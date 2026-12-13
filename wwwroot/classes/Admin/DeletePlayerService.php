@@ -69,7 +69,7 @@ final readonly class DeletePlayerService
 
             // Avoid one player.trophy_count_npwr UPDATE per deleted NPWR row; the player
             // row is deleted in this same transaction. Session var is honored by the
-            // trophy_earned triggers (see database/mysql84_trophy_earned_triggers.sql).
+            // trophy_earned triggers (see database/psn100.sql).
             $skipTrophyCountEnabled = $this->setSkipTrophyCountTriggers(true);
 
             $counts = [];

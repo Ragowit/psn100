@@ -11,7 +11,7 @@ require_once __DIR__ . '/../PlayerStatus.php';
  * ThirtyMinuteCronJob::run() so the main scan loop can focus on PSN API
  * orchestration.
  *
- * Ranking tiers are split into per-index range seeks (UNION ALL) so MySQL 8.4
+ * Ranking tiers are split into per-index range seeks (UNION ALL) so MySQL
  * can use idx_pr_ranking_account / idx_pr_rarity_ranking_account /
  * idx_pr_in_game_rarity_ranking_account instead of filtering an OR across all
  * three ranking columns.
