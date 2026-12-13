@@ -37,7 +37,7 @@ the non-obvious steps to actually run the services.
 
 ### Web app (PHP built-in server)
 
-- Production uses Apache with `FallbackResource /index.php` (see `wwwroot/.htaccess`).
+- Production uses nginx with `try_files ... /index.php` (see `DEPLOYMENT.md`).
   The PHP built-in server has no equivalent, so pretty URLs (`/about/`, `/game/1`,
   `/player/<id>`) need a tiny router script that serves real files directly and
   routes everything else through `index.php`.
@@ -72,10 +72,9 @@ the non-obvious steps to actually run the services.
 
 ### `/admin` and `/cron` access control
 
-- Production Apache hosts should copy the templates in `wwwroot/admin/.htaccess.example`
-  and `wwwroot/cron/.htaccess.example` to `.htaccess` in those directories (adjust
-  `AuthUserFile` and the allowed cron IP before enabling).
-- The PHP built-in server does not read `.htaccess`. Cron scripts are still blocked
+- In production nginx protects `/admin/` with HTTP Basic auth and blocks `/cron`
+  (see `DEPLOYMENT.md`).
+- The PHP built-in server applies neither. Cron scripts are still blocked
   over HTTP because `CronCliAccessGuard` runs in `init.php` and `CronJobBootstrapper`.
   Admin is intentionally left reachable in dev for login testing.
 - Cron jobs must be run via CLI, e.g. `php wwwroot/cron/hourly.php`. Each script in
@@ -102,8 +101,7 @@ updating if a cron run gives up.
   unrecoverable (e.g. invalid player data), not on transient errors.
 
 - Queue polling and admin login abuse controls use `ip_rate_limit` and
-  `admin_login_throttle` tables (see `database/psn100.sql`). Import the schema on
-  fresh VMs; existing production DBs need those tables added before deploying Phase 2.
+  `admin_login_throttle` tables (see `database/psn100.sql`).
 
 ### Tests
 
