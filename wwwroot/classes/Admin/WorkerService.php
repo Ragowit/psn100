@@ -7,6 +7,7 @@ require_once __DIR__ . '/WorkerCredentialField.php';
 require_once __DIR__ . '/CommandExecutionResult.php';
 require_once __DIR__ . '/CommandExecutorInterface.php';
 require_once __DIR__ . '/SystemCommandExecutor.php';
+require_once __DIR__ . '/WorkerRestartRequestExecutor.php';
 require_once __DIR__ . '/WorkerSortField.php';
 require_once __DIR__ . '/WorkerSortDirection.php';
 
@@ -22,7 +23,7 @@ final readonly class WorkerService
         final private PDO $database,
         ?CommandExecutorInterface $commandExecutor = null,
     ) {
-        $this->commandExecutor = $commandExecutor ?? new SystemCommandExecutor();
+        $this->commandExecutor = $commandExecutor ?? new WorkerRestartRequestExecutor();
     }
 
     /**
