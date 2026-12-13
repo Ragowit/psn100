@@ -38,8 +38,7 @@ The document root is `wwwroot/`. The server block must:
 - use the client IP from Cloudflare (`real_ip_header CF-Connecting-IP` plus Cloudflare's
   ranges in `set_real_ip_from`)
 
-`wwwroot/.htaccess` and the `.htaccess.example` files are for Apache and are not read by
-nginx. With nginx's real-IP module in place, `TRUSTED_PROXY_IPS` can stay unset; set it
+With nginx's real-IP module in place, `TRUSTED_PROXY_IPS` can stay unset; set it
 only if PHP itself sees a proxy as `REMOTE_ADDR` (see [README.md](README.md)).
 
 ## Admin access

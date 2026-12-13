@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Ensures cron entry scripts cannot be executed over HTTP.
  *
- * Apache should also deny web access (see wwwroot/cron/.htaccess.example). This guard
+ * nginx also denies web access to /cron (see DEPLOYMENT.md). This guard
  * covers the PHP built-in server, misconfigured virtual hosts, and other SAPIs.
  */
 final readonly class CronCliAccessGuard
