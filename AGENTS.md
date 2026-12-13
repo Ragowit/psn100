@@ -32,7 +32,8 @@ the non-obvious steps to actually run the services.
     GRANT ALL PRIVILEGES ON psn100.* TO 'psn100'@'127.0.0.1'; FLUSH PRIVILEGES;"
   sudo mysql psn100 < database/psn100.sql
   ```
-  The schema imports cleanly on the bundled MySQL 8.0 even though README targets 8.4.
+  The schema imports cleanly on the bundled MySQL 8.0 even though production runs
+  MySQL 9.7 LTS. Skip `database/histograms.sql` on 8.0 (`AUTO UPDATE` needs 8.4+).
 
 ### Web app (PHP built-in server)
 

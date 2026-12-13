@@ -7,7 +7,7 @@ Apache rules should be enabled on every production server.
 ## Quick checklist
 
 - [ ] `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` are set for the web and cron environments
-- [ ] `database/psn100.sql` is imported (fresh install) or required tables are migrated (existing install)
+- [ ] `database/psn100.sql` and `database/histograms.sql` are imported
 - [ ] `wwwroot/vendor/` is installed (`composer install` in `wwwroot/`) for admin/cron PSN scanning
 - [ ] **`wwwroot/admin/.htaccess`** is created from `wwwroot/admin/.htaccess.example`
 - [ ] **`wwwroot/cron/.htaccess`** is created from `wwwroot/cron/.htaccess.example`
@@ -21,7 +21,7 @@ Apache rules should be enabled on every production server.
 - **Apache 2.4+** with `AllowOverride` enabled for `wwwroot/` so `.htaccess` files are read
 - **`mod_auth_basic`** enabled (admin HTTP Basic authentication)
 - **PHP 8.6** with extensions used by the app (`pdo_mysql`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
-- **MySQL 8.4+** (production target; the structure-only schema may import on 8.0 for local smoke tests, but `database/mysql84_histograms.sql` requires 8.4 `AUTO UPDATE` histograms)
+- **MySQL 9.7 LTS** (`database/histograms.sql` uses `AUTO UPDATE` histograms, which need 8.4+)
 - Paths to password files and cron runner IP addresses decided before go-live
 
 Committed templates (safe to version):
@@ -175,67 +175,9 @@ The PHP built-in server does **not** read `.htaccess`:
 
 Local setup details are in [AGENTS.md](AGENTS.md).
 
-## Schema notes for existing databases
+## Database
 
-Fresh installs: import `database/psn100.sql`.
-
-Upgrades from older deployments may need these tables for abuse controls:
-
-- `ip_rate_limit` — public JSON endpoint rate limits
-- `admin_login_throttle` — admin login lockouts
-
-See [README.md](README.md#schema-updates) for limits and behavior.
-
-### MySQL 8.4 optimizer statistics and covering indexes
-
-After schema import or large data changes on MySQL 8.4+, run:
-
-```bash
-mysql "$DB_NAME" < database/mysql84_histograms.sql
-mysql "$DB_NAME" < database/mysql84_covering_indexes.sql
-mysql "$DB_NAME" < database/mysql84_trophy_earned_triggers.sql
-```
-
-Histograms use `AUTO UPDATE` on heavily filtered columns (`player.status`,
-`trophy_title_player.progress`, `trophy_title_meta.status`/`difficulty`/`rarity_points`,
-and others). Histograms help the 8.4 optimizer choose better plans for leaderboard, queue,
-and cron queries. Re-run after bulk imports; a weekly `ANALYZE TABLE` cron is optional but
-reasonable on busy sites.
-
-`mysql84_covering_indexes.sql` adds descending covering indexes for game leaderboard sorts
-and popular/game-list ordering, status CHECK constraints, and migrates
-`setting.scan_progress` to JSON. Safe to re-run on upgraded databases.
-
-`trophy_group_player` (~227M rows / ~24 GiB) and `trophy_title_player` (~123M rows /
-~33 GiB) are large enough that index builds are scheduled ops, not routine deploys.
-Fresh installs from `psn100.sql` already use `trophy_group_player.idx_tgp_account_np`
-`(account_id, np_communication_id)`. Upgrades that still have `idx_account_id` can apply
-the optional online swap when disk/IO allow:
-
-```bash
-mysql "$DB_NAME" < database/mysql84_trophy_group_player_index.sql
-```
-
-`player_ranking` is excluded from histograms because `PlayerRankingUpdater` rebuilds and
-swaps that table every five minutes, which would invalidate histograms immediately.
-
-`trophy_earned` is excluded: at production scale (billions of rows, hundreds of GiB) an
-`ANALYZE TABLE` would run for hours and `AUTO UPDATE` would rebuild histograms on every
-InnoDB stats refresh. Existing queries filter by `account_id` (partition key) or
-`np_communication_id` (leading primary-key column), so histograms would add little value.
-
-`mysql84_trophy_earned_triggers.sql` recreates the three `trophy_earned` triggers so bulk
-deletes can set `@psn100_skip_trophy_count = 1` to skip per-row counter updates (fresh
-installs from `psn100.sql` already include this). Safe to re-run; it only replaces trigger
-definitions. (`earned` only transitions `0` → `1`, never `1` → `0`.)
-
-Older databases may still carry redundant indexes dropped from the current schema. Apply
-(safe to re-run; skips indexes that are already absent):
-
-```bash
-mysql "$DB_NAME" < database/mysql84_drop_redundant_indexes.sql
-```
-
-Dropped indexes are either redundant with an existing primary/unique/composite key, or
-unused by application query predicates (country ranking indexes and
-`idx_trophy_count_npwr`). The script also adds `chk_trophy_type` when missing.
+Import `database/psn100.sql` (structure only; includes indexes, CHECK constraints and the
+`trophy_earned` triggers), then `database/histograms.sql`. Re-run the histogram script
+after large bulk imports. `player_ranking` and `trophy_earned` are intentionally left
+without histograms; see the comments in the script.

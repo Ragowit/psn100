@@ -10,122 +10,37 @@ To maintain a competitive edge, PSN 100% calculates statistics exclusively from 
 
 PSN 100% is not a community for discussion (forum), gaming/boosting sessions or trophy guides. Other sites already handle this with greatness, please use them.
 
-## Stack
+## Requirements
 
-- **PHP:** 8.6
-- **MySQL:** 8.4
+- PHP 8.6 (`pdo_mysql`, `sqlite3`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
+- MySQL 9.7 LTS
+- Composer (only for the admin/cron PSN scanning in `wwwroot/`)
 
-## Configuration
-
-### Database
-
-The app connects using `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. Values are read
-from `$_ENV` when populated, and fall back to `getenv()` otherwise. Missing configuration
-throws `DatabaseConnectionException` instead of attempting a connection with empty credentials.
-
-When using PHP's built-in server, pass `-d variables_order=EGPCS` (or export the variables in
-your shell) so `$_ENV` is populated. See `AGENTS.md` for a full local dev setup.
-
-### Reverse proxies
-
-Queue submissions and player reports rate-limit by client IP using `REMOTE_ADDR` by default.
-
-Behind a trusted reverse proxy, set `TRUSTED_PROXY_IPS` to a comma-separated list of proxy
-addresses. When the direct client is listed, the leftmost valid `X-Forwarded-For` address is
-used. Only enable this when the proxy strips untrusted `X-Forwarded-For` values from clients.
+## Local setup
 
 ```bash
-export TRUSTED_PROXY_IPS=127.0.0.1,10.0.0.1
+mysql -e "CREATE DATABASE psn100 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
+mysql psn100 < database/psn100.sql
+mysql psn100 < database/histograms.sql   # optional optimizer histograms
+cd wwwroot && composer install
 ```
 
-## Deployment
+The app reads `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from the environment. With
+PHP's built-in server, pass `-d variables_order=EGPCS` so `$_ENV` is populated. See
+[AGENTS.md](AGENTS.md) for a dev router script and other local details, and
+[DEPLOYMENT.md](DEPLOYMENT.md) for production (admin access, cron, verification).
 
-See **[DEPLOYMENT.md](DEPLOYMENT.md)** for the production checklist, Apache `.htaccess`
-setup for `/admin` and `/cron`, cron scheduling, and post-deploy verification.
-
-### Admin access
-
-Admin pages require a row in `admin_user`. Create an account with a bcrypt hash:
-
-```bash
-php -r "echo password_hash('your-password', PASSWORD_DEFAULT), PHP_EOL;"
-```
-
-```sql
-INSERT INTO admin_user (username, password_hash) VALUES ('admin', '$2y$10$...');
-```
-
-Production also requires HTTP Basic auth via `wwwroot/admin/.htaccess` (from
-`wwwroot/admin/.htaccess.example`). Full steps are in [DEPLOYMENT.md](DEPLOYMENT.md#admin-http-basic-authentication).
-
-### Schema updates
-
-Import `database/psn100.sql` on fresh databases. Existing deployments need these tables
-for abuse controls:
-
-- `ip_rate_limit` — fixed-window IP rate limits for public JSON endpoints
-- `admin_login_throttle` — failed admin login tracking and temporary lockouts
-
-On MySQL 8.4+, after importing or upgrading the schema, run the optimizer maintenance
-scripts:
-
-```bash
-mysql psn100 < database/mysql84_histograms.sql
-mysql psn100 < database/mysql84_covering_indexes.sql
-mysql psn100 < database/mysql84_trophy_earned_triggers.sql
-```
-
-Histograms use MySQL 8.4 `AUTO UPDATE` so they stay current when `ANALYZE TABLE` runs or
-InnoDB recalculates persistent statistics. Re-run after large bulk imports or major data
-migrations. `player_ranking` is intentionally excluded because that table is rebuilt and
-swapped every five minutes.
-
-`trophy_earned` is intentionally excluded at production scale (billions of rows,
-hundreds of GiB): `ANALYZE TABLE` would be extremely slow and `AUTO UPDATE` would add
-ongoing overhead with negligible benefit for partition- and PK-scoped lookups.
-
-`mysql84_covering_indexes.sql` adds descending covering indexes for game leaderboard and
-game-list/popular sorts, status CHECK constraints, and migrates `setting.scan_progress` to
-JSON. Safe to re-run.
-
-`mysql84_trophy_earned_triggers.sql` recreates the `trophy_earned` triggers so bulk deletes
-can set `@psn100_skip_trophy_count = 1` to skip per-row counter updates. Safe to re-run;
-does not alter the multi-billion-row table itself. (`earned` only transitions `0` → `1`.)
-
-`trophy_group_player` / `trophy_title_player` are large (~227M / ~24 GiB and ~123M / ~33 GiB).
-The optional `mysql84_trophy_group_player_index.sql` swaps `idx_account_id` for
-`idx_tgp_account_np`; schedule that online ALTER separately (fresh `psn100.sql` installs
-already have it).
-
-Existing databases that still have legacy or unused indexes can apply (safe to re-run; skips
-indexes that are already absent):
-
-```bash
-mysql psn100 < database/mysql84_drop_redundant_indexes.sql
-```
-
-Fresh installs from the current `psn100.sql` already include the covering indexes and status
-CHECK constraints (`chk_trophy_type`, `chk_player_status`, `chk_ttm_status`, `chk_tm_status`).
-The drop script also adds `chk_trophy_type` when missing.
-
-Queue polling (`check_queue_position.php`) requires a `poll_token` from the CSRF-protected
-`add_to_queue.php` response (60 requests per IP per minute). `scan_log_poll.php` allows 30
-per IP per minute. Admin login locks an IP for 15 minutes after five failed attempts.
-
-## Security
-
-`init.php` sends standard security headers including an enforced `Content-Security-Policy`
-(see `ContentSecurityPolicy`). Scripts and styles are served from `'self'`; Bootstrap and
-Popper are vendored under `wwwroot/lib/`. User-facing output escaping uses `Html::escape()`.
-Admin logout requires POST with CSRF validation and calls `session_destroy()`.
+Behind a reverse proxy, set `TRUSTED_PROXY_IPS` (comma-separated) so rate limits use the
+real client IP from `X-Forwarded-For`.
 
 ## Tests
 
-Run the suite with `php tests/run.php` (custom runner, no PHPUnit). Most tests use in-memory
-SQLite and do not need MySQL.
+```bash
+php tests/run.php
+```
 
-Optional integration tests (including IP lock acquisition) run when `PSN100_INTEGRATION_TEST_DB=1`
-and a reachable `DB_*` configuration are available.
+Custom runner, no PHPUnit. Most tests use in-memory SQLite and need no MySQL. MySQL
+integration tests run when `PSN100_INTEGRATION_TEST_DB=1` and `DB_*` point at a database.
 
 ## Merge guideline priorities
 

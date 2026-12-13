@@ -1,4 +1,4 @@
--- MySQL 8.4 histogram maintenance for PSN 100%.
+-- Optimizer histograms for PSN 100% (MySQL 9.7 LTS; AUTO UPDATE needs 8.4+).
 -- Run after initial schema import and periodically after large data changes.
 -- AUTO UPDATE keeps histograms current when ANALYZE TABLE runs or InnoDB
 -- recalculates persistent statistics.
