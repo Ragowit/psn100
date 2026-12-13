@@ -14,7 +14,7 @@ require_once __DIR__ . '/SystemCommandExecutor.php';
  * nothing. When the spool directory exists, the restart target ("all" or a worker id) is
  * written to it, a systemd path unit runs pkill outside the web domain, and the helper's
  * exit code and output are read back. Without the spool directory (development, other
- * hosts) the command runs directly as before.
+ * hosts) the command runs directly as before. One request is handled at a time (flock).
  */
 final readonly class WorkerRestartRequestExecutor implements CommandExecutorInterface
 {
@@ -46,6 +46,51 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
             return $this->fallback->run($command);
         }
 
+        $lockHandle = $this->acquireLock();
+
+        if ($lockHandle === null) {
+            return new CommandExecutionResult(2, 'Another worker restart request is in progress. Try again in a moment.');
+        }
+
+        try {
+            return $this->queueAndWait($target);
+        } finally {
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
+        }
+    }
+
+    /**
+     * Serializes the whole enqueue/wait transaction across PHP processes, so concurrent
+     * admin requests can neither overwrite each other's request nor read each other's result.
+     *
+     * @return resource|null
+     */
+    private function acquireLock()
+    {
+        $handle = @fopen($this->spoolDirectory . '/lock', 'c');
+
+        if ($handle === false) {
+            return null;
+        }
+
+        $deadline = microtime(true) + $this->timeoutSeconds;
+
+        do {
+            if (flock($handle, LOCK_EX | LOCK_NB)) {
+                return $handle;
+            }
+
+            usleep(100_000);
+        } while (microtime(true) < $deadline);
+
+        fclose($handle);
+
+        return null;
+    }
+
+    private function queueAndWait(string $target): CommandExecutionResult
+    {
         $requestPath = $this->spoolDirectory . '/request';
         $resultPath = $this->spoolDirectory . '/result';
 
@@ -79,6 +124,9 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
 
             usleep(100_000);
         } while (microtime(true) < $deadline);
+
+        // Withdraw an unconsumed request so that it cannot be handled later for another caller.
+        @unlink($requestPath);
 
         return new CommandExecutionResult(
             2,

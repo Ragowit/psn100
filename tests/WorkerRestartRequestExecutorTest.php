@@ -62,7 +62,6 @@ final class WorkerRestartRequestExecutorTest extends TestCase
 
         $result = $executor->run(['pkill', '-u', 'psn100', '-f', 'worker=5([^0-9]|$)']);
 
-        $this->assertSame("5\n", (string) file_get_contents($this->spoolDirectory . '/request'));
         $this->assertSame([], $fallback->commands);
         $this->assertSame(2, $result->getExitCode(), 'A stale result from before the request must not be used.');
     }
@@ -76,7 +75,26 @@ final class WorkerRestartRequestExecutorTest extends TestCase
 
         $this->assertSame(2, $result->getExitCode());
         $this->assertStringContainsString('not confirmed', $result->getOutput());
-        $this->assertSame("all\n", (string) file_get_contents($this->spoolDirectory . '/request'));
+        $this->assertFalse(is_file($this->spoolDirectory . '/request'), 'An unconsumed request must be withdrawn.');
+    }
+
+    public function testConcurrentRequestIsRejectedWhileAnotherIsInProgress(): void
+    {
+        mkdir($this->spoolDirectory, 0700);
+        $heldLock = fopen($this->spoolDirectory . '/lock', 'c');
+        $this->assertTrue(is_resource($heldLock) && flock($heldLock, LOCK_EX | LOCK_NB));
+
+        try {
+            $executor = new WorkerRestartRequestExecutor($this->spoolDirectory, 0.2, $this->createRecordingExecutor(new CommandExecutionResult(0, '')));
+            $result = $executor->run(['pkill', '-u', 'psn100', '-f', 'worker=1([^0-9]|$)']);
+        } finally {
+            flock($heldLock, LOCK_UN);
+            fclose($heldLock);
+        }
+
+        $this->assertSame(2, $result->getExitCode());
+        $this->assertStringContainsString('in progress', $result->getOutput());
+        $this->assertFalse(is_file($this->spoolDirectory . '/request'), 'No request may be queued without the lock.');
     }
 
     private function createRecordingExecutor(CommandExecutionResult $result): CommandExecutorInterface
