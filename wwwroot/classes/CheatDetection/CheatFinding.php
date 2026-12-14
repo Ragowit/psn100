@@ -42,6 +42,22 @@ final readonly class CheatFinding
         );
     }
 
+    #[\NoDiscard]
+    public function withRule(CheatRule $rule): self
+    {
+        return new self(
+            $rule,
+            $this->accountId,
+            $this->onlineId,
+            $this->playerStatus,
+            $this->gameId,
+            $this->gameName,
+            $this->firstEarnedDate,
+            $this->secondEarnedDate,
+            $this->trophyCount,
+        );
+    }
+
     /**
      * Short evidence text, e.g. "#33 at 2020-01-01 10:00:00, #34 at 2020-01-01 10:00:05".
      */

@@ -202,6 +202,34 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
     }
 
+    public function testRuleTurnedOffWhileRunningFlagsNobody(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        // An admin turns the rule off after a run already loaded it as active.
+        $this->service->deactivateRule($rule);
+
+        $this->assertSame([], $this->service->applyRule($rule));
+        $this->assertFalse($this->service->checkPlayer(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
+    public function testRuleSetToReviewWhileRunningOnlyRecordsFindings(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        $this->service->changeMode($rule, CheatRuleMode::REVIEW);
+
+        $this->assertSame([], $this->service->applyRule($rule));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');

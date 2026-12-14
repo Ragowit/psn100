@@ -107,6 +107,56 @@ final readonly class CheatRuleRepository
         return $stored;
     }
 
+    /**
+     * Re-reads a rule with an exclusive row lock (MySQL) so a rule change and an
+     * in-flight check or re-run cannot interleave. Call inside a transaction.
+     */
+    #[\NoDiscard]
+    public function lockForUpdate(int $id): ?CheatRule
+    {
+        return $this->fetchRules(
+            'SELECT * FROM cheat_rule WHERE id = :id' . $this->lockClause('FOR UPDATE'),
+            [':id' => [$id, PDO::PARAM_INT]]
+        )[0] ?? null;
+    }
+
+    /**
+     * Re-reads rules with a shared row lock (MySQL) before findings based on them
+     * are written. Call inside a transaction.
+     *
+     * @param list<int> $ids
+     * @return array<int, CheatRule> rule id => current rule
+     */
+    #[\NoDiscard]
+    public function lockForShare(array $ids): array
+    {
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+
+        $parameters = [];
+        foreach ($ids as $index => $id) {
+            $parameters[':id' . $index] = [$id, PDO::PARAM_INT];
+        }
+
+        $rules = $this->fetchRules(
+            sprintf(
+                'SELECT * FROM cheat_rule WHERE id IN (%s) ORDER BY id%s',
+                implode(', ', array_keys($parameters)),
+                $this->lockClause('FOR SHARE')
+            ),
+            $parameters
+        );
+
+        $byId = [];
+        foreach ($rules as $rule) {
+            $byId[$rule->id] = $rule;
+        }
+
+        return $byId;
+    }
+
     public function updateMode(int $id, CheatRuleMode $mode): void
     {
         $statement = $this->database->prepare('UPDATE cheat_rule SET mode = :mode WHERE id = :id');
@@ -139,6 +189,12 @@ final readonly class CheatRuleRepository
             CheatRule::fromRow(...),
             $statement->fetchAll(PDO::FETCH_ASSOC)
         );
+    }
+
+    private function lockClause(string $clause): string
+    {
+        // SQLite (tests) has no row locks and serializes writers anyway.
+        return $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' ' . $clause : '';
     }
 
     private function bindNullableInt(PDOStatement $statement, string $name, ?int $value): void

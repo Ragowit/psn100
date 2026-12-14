@@ -44,6 +44,7 @@ final readonly class CheatFlagService
         $findings = $this->detectionService->detect($accountId);
 
         return $this->inTransaction(function () use ($accountId, $findings): bool {
+            $findings = $this->withCurrentRules($findings);
             $this->findingRepository->replaceForAccount($accountId, $findings);
 
             return $this->flagAutoMatches($findings) !== [];
@@ -64,7 +65,14 @@ final readonly class CheatFlagService
         $findings = $this->detectionService->detectForRule($rule);
 
         return $this->inTransaction(function () use ($rule, $findings): array {
-            $this->findingRepository->replaceForRule($rule, $findings);
+            $current = $this->ruleRepository->lockForShare([$rule->id])[$rule->id] ?? null;
+            if ($current === null || !$current->isActive) {
+                // Turned off while the rule was running: write nothing.
+                return [];
+            }
+
+            $findings = $this->withCurrentRules($findings);
+            $this->findingRepository->replaceForRule($current, $findings);
 
             return $this->flagAutoMatches($findings);
         });
@@ -108,6 +116,8 @@ final readonly class CheatFlagService
     public function deactivateRule(CheatRule $rule): array
     {
         return $this->inTransaction(function () use ($rule): array {
+            // Lock first so a running check or re-run finishes before players are released.
+            $rule = $this->ruleRepository->lockForUpdate($rule->id) ?? $rule;
             // Only an active auto rule can have flagged anyone.
             $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
                 ? $this->releasePlayers($rule, 'turned off')
@@ -147,7 +157,10 @@ final readonly class CheatFlagService
 
         if ($mode === CheatRuleMode::REVIEW) {
             $unflagged = $this->inTransaction(function () use ($rule): array {
-                $released = $this->releasePlayers($rule, 'set to review');
+                $rule = $this->ruleRepository->lockForUpdate($rule->id) ?? $rule;
+                $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
+                    ? $this->releasePlayers($rule, 'set to review')
+                    : [];
                 $this->ruleRepository->updateMode($rule->id, CheatRuleMode::REVIEW);
 
                 return $released;
@@ -192,6 +205,33 @@ final readonly class CheatFlagService
         );
 
         return ['flagged' => $flagged, 'manual' => $manual];
+    }
+
+    /**
+     * Re-reads the rules behind the findings under a shared lock and keeps only
+     * findings whose rule is still active, using its current mode. A rule turned
+     * off or set to review meanwhile therefore cannot flag anyone afterwards.
+     *
+     * @param list<CheatFinding> $findings
+     * @return list<CheatFinding>
+     */
+    private function withCurrentRules(array $findings): array
+    {
+        $current = $this->ruleRepository->lockForShare(
+            array_map(static fn(CheatFinding $finding): int => $finding->rule->id, $findings)
+        );
+
+        $result = [];
+        foreach ($findings as $finding) {
+            $rule = $current[$finding->rule->id] ?? null;
+            if ($rule === null || !$rule->isActive) {
+                continue;
+            }
+
+            $result[] = $rule === $finding->rule ? $finding : $finding->withRule($rule);
+        }
+
+        return $result;
     }
 
     /**
