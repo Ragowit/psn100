@@ -26,7 +26,7 @@ final class MaintenancePageTest extends TestCase
         $this->assertCount(1, $stylesheets);
 
         $stylesheet = $stylesheets[0];
-        $this->assertStringContainsString('/lib/bootstrap/5.3.8/css/bootstrap.min.css?v=', $stylesheet->getHref());
+        $this->assertStringContainsString('/lib/bootstrap/5.3.9/css/bootstrap.min.css?v=', $stylesheet->getHref());
         $this->assertSame('stylesheet', $stylesheet->getRel());
         $this->assertSame(null, $stylesheet->getIntegrity());
         $this->assertSame(null, $stylesheet->getCrossorigin());
@@ -58,7 +58,7 @@ final class MaintenancePageTest extends TestCase
 
         $bootstrap = MaintenancePageStylesheet::bootstrap();
 
-        $this->assertStringContainsString('/lib/bootstrap/5.3.8/css/bootstrap.min.css?v=', $bootstrap->getHref());
+        $this->assertStringContainsString('/lib/bootstrap/5.3.9/css/bootstrap.min.css?v=', $bootstrap->getHref());
         $this->assertSame('stylesheet', $bootstrap->getRel());
         $this->assertSame(null, $bootstrap->getIntegrity());
         $this->assertSame(null, $bootstrap->getCrossorigin());

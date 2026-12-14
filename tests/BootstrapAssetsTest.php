@@ -10,7 +10,7 @@ final class BootstrapAssetsTest extends TestCase
     {
         $url = BootstrapAssets::stylesheetUrl();
 
-        $this->assertStringContainsString('/lib/bootstrap/5.3.8/css/bootstrap.min.css?v=', $url);
+        $this->assertStringContainsString('/lib/bootstrap/5.3.9/css/bootstrap.min.css?v=', $url);
         $this->assertTrue((bool) preg_match('/\?v=\d+$/', $url));
     }
 
@@ -18,7 +18,7 @@ final class BootstrapAssetsTest extends TestCase
     {
         $url = BootstrapAssets::scriptUrl();
 
-        $this->assertStringContainsString('/lib/bootstrap/5.3.8/js/bootstrap.min.js?v=', $url);
+        $this->assertStringContainsString('/lib/bootstrap/5.3.9/js/bootstrap.min.js?v=', $url);
         $this->assertTrue((bool) preg_match('/\?v=\d+$/', $url));
     }
 
