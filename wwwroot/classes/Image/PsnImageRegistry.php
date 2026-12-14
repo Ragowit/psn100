@@ -17,6 +17,7 @@ require_once __DIR__ . '/PsnImageFingerprint.php';
 final readonly class PsnImageRegistry
 {
     private const string DUPLICATE_KEY_SQLSTATE = '23000';
+    private const int LOCK_TIMEOUT_SECONDS = 30;
 
     public function __construct(
         final private PDO $database,
@@ -132,6 +133,41 @@ final readonly class PsnImageRegistry
         $query->bindValue(':image_type', $type->value, PDO::PARAM_STR);
         $query->bindValue(':filename', $filename, PDO::PARAM_STR);
         $query->execute();
+    }
+
+    /**
+     * Runs $operation while holding a cross-process lock for one canonical file, so the
+     * read-compare-replace of the best variant cannot interleave between scan workers
+     * and admin rescans. Uses MySQL named locks; other drivers (tests) run unlocked.
+     *
+     * @template T
+     * @param \Closure(): T $operation
+     * @return T
+     */
+    public function withFileLock(PsnImageType $type, string $filename, \Closure $operation): mixed
+    {
+        if ($this->database->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return $operation();
+        }
+
+        // Named locks are limited to 64 characters; the hash keeps names short and unique.
+        $lockName = 'psn100_image_' . md5($type->value . '/' . $filename);
+        $acquire = $this->database->prepare('SELECT GET_LOCK(:name, :timeout)');
+        $acquire->bindValue(':name', $lockName, PDO::PARAM_STR);
+        $acquire->bindValue(':timeout', self::LOCK_TIMEOUT_SECONDS, PDO::PARAM_INT);
+        $acquire->execute();
+
+        if ((int) $acquire->fetchColumn() !== 1) {
+            throw new RuntimeException(sprintf('Timed out waiting for image lock on "%s".', $filename));
+        }
+
+        try {
+            return $operation();
+        } finally {
+            $release = $this->database->prepare('SELECT RELEASE_LOCK(:name)');
+            $release->bindValue(':name', $lockName, PDO::PARAM_STR);
+            $release->execute();
+        }
     }
 
     private function executeIgnoringDuplicate(PDOStatement $query): void

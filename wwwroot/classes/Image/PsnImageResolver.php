@@ -137,6 +137,22 @@ final readonly class PsnImageResolver
         PsnImageFingerprint $incoming,
         string $contents,
     ): void {
+        $this->registry->withFileLock(
+            $type,
+            $filename,
+            function () use ($type, $directory, $filename, $incoming, $contents): void {
+                $this->replaceIfBetter($type, $directory, $filename, $incoming, $contents);
+            },
+        );
+    }
+
+    private function replaceIfBetter(
+        PsnImageType $type,
+        string $directory,
+        string $filename,
+        PsnImageFingerprint $incoming,
+        string $contents,
+    ): void {
         $path = $directory . $filename;
         $stored = $this->registry->findImage($type, $filename);
 
