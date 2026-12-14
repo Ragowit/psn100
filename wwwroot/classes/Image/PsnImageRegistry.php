@@ -61,29 +61,6 @@ final readonly class PsnImageRegistry
     }
 
     /**
-     * Canonical files with the same dimensions and difference hash: candidates that still
-     * have to pass the pixel comparison.
-     *
-     * @return list<string>
-     */
-    public function findCandidateFilenames(PsnImageType $type, PsnImageFingerprint $fingerprint, int $limit = 20): array
-    {
-        $query = $this->database->prepare(
-            'SELECT filename FROM psn100_image
-            WHERE image_type = :image_type AND width = :width AND height = :height AND dhash = :dhash
-            ORDER BY filename
-            LIMIT ' . max(1, $limit)
-        );
-        $query->bindValue(':image_type', $type->value, PDO::PARAM_STR);
-        $query->bindValue(':width', $fingerprint->width, PDO::PARAM_INT);
-        $query->bindValue(':height', $fingerprint->height, PDO::PARAM_INT);
-        $query->bindValue(':dhash', $fingerprint->dHash, PDO::PARAM_STR);
-        $query->execute();
-
-        return array_values(array_map(strval(...), $query->fetchAll(PDO::FETCH_COLUMN)));
-    }
-
-    /**
      * Registers a canonical file. An existing row is left untouched.
      */
     public function registerImage(PsnImageType $type, string $filename, PsnImageFingerprint $fingerprint): void

@@ -105,8 +105,43 @@ final class PsnImageResolverTest extends TestCase
         $original = PsnImageTestArtwork::png($artwork);
 
         $this->assertTrue($analyzer->isSameImage($original, PsnImageTestArtwork::jpeg($artwork, 75)));
-        $this->assertTrue($analyzer->isSameImage($original, PsnImageTestArtwork::palettePng($artwork)));
         $this->assertTrue($analyzer->isSameImage($original, $original));
+
+        // PSN serves palette PNGs for icons with few colours, where quantisation is (almost)
+        // lossless. GD's own quantiser is too crude to stand in for it on smooth artwork.
+        $flat = PsnImageTestArtwork::flatIcon(240, 240);
+        $this->assertTrue($analyzer->isSameImage(PsnImageTestArtwork::png($flat), PsnImageTestArtwork::palettePng($flat)));
+    }
+
+    public function testAnalyzerKeepsSeriesIconsWithADifferentNumberApart(): void
+    {
+        $analyzer = new PsnImageAnalyzer();
+        $levelOne = PsnImageTestArtwork::flatIcon(240, 240, label: 'LEVEL 1');
+        $levelTwo = PsnImageTestArtwork::flatIcon(240, 240, label: 'LEVEL 2');
+
+        $comparison = $analyzer->compare(PsnImageTestArtwork::png($levelOne), PsnImageTestArtwork::png($levelTwo));
+        $this->assertTrue($comparison !== null);
+        $this->assertFalse($comparison->isSameImage(), $comparison->describe());
+        $this->assertFalse($analyzer->isSameImage(
+            PsnImageTestArtwork::png($levelOne),
+            PsnImageTestArtwork::jpeg($levelTwo, 75),
+        ));
+    }
+
+    public function testAnalyzerKeepsRecolouredTiersApart(): void
+    {
+        $analyzer = new PsnImageAnalyzer();
+        // Same luminance (about 128), different hue: a bronze and a teal version of one icon.
+        $bronze = PsnImageTestArtwork::flatIcon(240, 240, emblem: [205, 105, 50], emblemDivisor: 8);
+        $teal = PsnImageTestArtwork::flatIcon(240, 240, emblem: [50, 165, 140], emblemDivisor: 8);
+
+        $comparison = $analyzer->compare(PsnImageTestArtwork::png($bronze), PsnImageTestArtwork::png($teal));
+        $this->assertTrue($comparison !== null);
+        $this->assertFalse($comparison->isSameImage(), $comparison->describe());
+        // PSNR and the luminance blocks alone cannot tell them apart; the colour window can.
+        $this->assertTrue($comparison->psnrOnBlack >= PsnImageComparison::MIN_PSNR_DB, $comparison->describe());
+        $this->assertTrue($comparison->maxBlockLumaOnBlack <= PsnImageComparison::MAX_BLOCK_LUMA_DIFFERENCE, $comparison->describe());
+        $this->assertTrue($comparison->maxLocalColorOnBlack > PsnImageComparison::MAX_LOCAL_COLOR_DIFFERENCE, $comparison->describe());
     }
 
     public function testAnalyzerKeepsLocalEditsApart(): void
@@ -193,22 +228,44 @@ final class PsnImageResolverTest extends TestCase
         $this->assertCount(1, $this->filesOnDisk());
     }
 
-    public function testVariantIsFoundThroughRegistryForAnotherTitle(): void
+    public function testSimilarArtworkOfAnotherTrophyIsNotMerged(): void
     {
         $artwork = PsnImageTestArtwork::icon(240, 240);
-        $pngFilename = $this->store(PsnImageTestArtwork::png($artwork));
+        $this->store(PsnImageTestArtwork::png($artwork));
 
-        // Same artwork re-encoded: new pixel hash, no current filename (e.g. another game
-        // sharing the icon). Found through width, height and difference hash.
-        $jpeg = PsnImageTestArtwork::jpeg($artwork, 90);
-        $analyzer = new PsnImageAnalyzer();
-        $this->assertSame(
-            $analyzer->fingerprint(PsnImageTestArtwork::png($artwork))?->dHash,
-            $analyzer->fingerprint($jpeg)?->dHash,
-        );
+        // Same artwork re-encoded, but for a trophy without that file: never matched by
+        // similarity, so it gets its own file.
+        $this->store(PsnImageTestArtwork::jpeg($artwork, 90));
 
-        $this->assertSame($pngFilename, $this->store($jpeg));
-        $this->assertCount(1, $this->filesOnDisk());
+        $this->assertCount(2, $this->filesOnDisk());
+    }
+
+    public function testCurrentFileIsKeptOverAKnownVariantElsewhere(): void
+    {
+        $artwork = PsnImageTestArtwork::icon(240, 240);
+        $png = PsnImageTestArtwork::png($artwork);
+        $jpeg = PsnImageTestArtwork::jpeg($artwork, 80);
+
+        $first = $this->store($png);
+        $this->assertSame($first, $this->store($jpeg, $first));
+
+        // Another trophy already shows the same picture from an older, lower-quality copy.
+        $other = PsnImageTestArtwork::jpeg($artwork, 60);
+        $otherFilename = $this->store($other);
+        $this->assertTrue($otherFilename !== $first);
+
+        // When PSN now serves it the JPEG known as a variant of the first file, it keeps
+        // its own filename instead of moving to the first file (no history entry).
+        $this->assertSame($otherFilename, $this->store($jpeg, $otherFilename));
+    }
+
+    public function testSeriesIconOfAnotherLevelGetsNewFilename(): void
+    {
+        $levelOne = $this->store(PsnImageTestArtwork::png(PsnImageTestArtwork::flatIcon(240, 240, label: 'LEVEL 1')));
+        $levelTwo = $this->store(PsnImageTestArtwork::png(PsnImageTestArtwork::flatIcon(240, 240, label: 'LEVEL 2')), $levelOne);
+
+        $this->assertTrue($levelOne !== $levelTwo);
+        $this->assertCount(2, $this->filesOnDisk());
     }
 
     public function testBetterVariantReplacesFileContentsButKeepsFilename(): void
@@ -359,6 +416,41 @@ final class PsnImageTestArtwork
         if ($withBadge) {
             imagefilledrectangle($image, $width - 40, $height - 40, $width - 16, $height - 16, imagecolorallocate($image, 250, 210, 20));
         }
+
+        return $image;
+    }
+
+    /**
+     * Icon made of a few flat colours, like most series and tier icons.
+     *
+     * @param array{int, int, int} $emblem
+     */
+    public static function flatIcon(
+        int $width,
+        int $height,
+        string $label = 'TROPHY',
+        array $emblem = [30, 60, 160],
+        int $emblemDivisor = 2,
+        int $labelFont = 5,
+    ): \GdImage
+    {
+        $image = imagecreatetruecolor($width, $height);
+        $bands = [[60, 20, 90], [90, 30, 120], [120, 40, 150]];
+        foreach ($bands as $index => [$red, $green, $blue]) {
+            $top = intdiv($height * $index, count($bands));
+            $bottom = intdiv($height * ($index + 1), count($bands)) - 1;
+            imagefilledrectangle($image, 0, $top, $width - 1, $bottom, imagecolorallocate($image, $red, $green, $blue));
+        }
+
+        imagefilledellipse(
+            $image,
+            intdiv($width, 2),
+            intdiv($height, 2),
+            intdiv($width, $emblemDivisor),
+            intdiv($height, $emblemDivisor),
+            imagecolorallocate($image, $emblem[0], $emblem[1], $emblem[2]),
+        );
+        imagestring($image, $labelFont, intdiv($width, 2) - 28, $height - 30, $label, imagecolorallocate($image, 255, 255, 255));
 
         return $image;
     }

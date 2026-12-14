@@ -15,7 +15,6 @@ require_once __DIR__ . '/ImageReferenceColumn.php';
 final readonly class ImageMigrationRepository
 {
     public const string TABLE = 'psn100_image_migration';
-    public const int PAGE_SIZE = 5000;
 
     public function __construct(
         final private PDO $database,
@@ -119,83 +118,85 @@ final readonly class ImageMigrationRepository
     }
 
     /**
-     * Streams decoded rows of one type ordered by dimensions and one 16-bit band of the
-     * difference hash, so rows sharing that band arrive next to each other.
+     * Decoded files of one type, keyed by filename.
      *
-     * Rows are read in buffered pages (keyset pagination) instead of one unbuffered result:
-     * the caller runs slow pixel comparisons between rows, and an unbuffered result held
-     * open that long makes MySQL drop the connection (net_write_timeout).
-     *
-     * @return iterable<array{id: int, filename: string, width: int, height: int, dhash: string, thumbnail: string}>
+     * @return array<string, array{id: int, width: int, height: int}>
      */
-    public function streamByBand(PsnImageType $type, int $band, int $pageSize = self::PAGE_SIZE): iterable
+    public function decodedFiles(PsnImageType $type): array
     {
-        if ($pageSize < 1) {
-            throw new InvalidArgumentException('Page size must be positive.');
+        $query = $this->database->prepare(
+            'SELECT id, filename, width, height FROM psn100_image_migration
+            WHERE image_type = :type AND decoded = 1'
+        );
+        $query->bindValue(':type', $type->value, PDO::PARAM_STR);
+        $query->execute();
+
+        $files = [];
+        while (($row = $query->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $files[(string) $row['filename']] = [
+                'id' => (int) $row['id'],
+                'width' => (int) $row['width'],
+                'height' => (int) $row['height'],
+            ];
         }
 
-        $start = $band * 4 + 1;
-        $first = $this->database->prepare(
-            'SELECT id, filename, width, height, dhash, thumbnail, SUBSTR(dhash, :start, 4) AS band_key
-            FROM psn100_image_migration
-            WHERE image_type = :type AND decoded = 1
-            ORDER BY width, height, band_key, id
-            LIMIT :limit'
+        return $files;
+    }
+
+    /**
+     * For every trophy, group or title that has referenced more than one file over time
+     * (current row plus history), the distinct filenames it used. Rewards have no history.
+     *
+     * @return list<list<string>>
+     */
+    public function entityFileSets(PsnImageType $type): array
+    {
+        $source = match ($type) {
+            PsnImageType::Title => 'SELECT tt.np_communication_id AS np, \'\' AS grp, 0 AS ord, tt.icon_url AS filename
+                FROM trophy_title tt
+                UNION ALL
+                SELECT tt.np_communication_id, \'\', 0, th.icon_url
+                FROM trophy_title_history th JOIN trophy_title tt ON tt.id = th.trophy_title_id',
+            PsnImageType::Group => 'SELECT tg.np_communication_id AS np, tg.group_id AS grp, 0 AS ord, tg.icon_url AS filename
+                FROM trophy_group tg
+                UNION ALL
+                SELECT tt.np_communication_id, gh.group_id, 0, gh.icon_url
+                FROM trophy_group_history gh
+                JOIN trophy_title_history th ON th.id = gh.title_history_id
+                JOIN trophy_title tt ON tt.id = th.trophy_title_id',
+            PsnImageType::Trophy => 'SELECT t.np_communication_id AS np, t.group_id AS grp, t.order_id AS ord, t.icon_url AS filename
+                FROM trophy t
+                UNION ALL
+                SELECT tt.np_communication_id, h.group_id, h.order_id, h.icon_url
+                FROM trophy_history h
+                JOIN trophy_title_history th ON th.id = h.title_history_id
+                JOIN trophy_title tt ON tt.id = th.trophy_title_id',
+            PsnImageType::Reward => null,
+        };
+
+        if ($source === null) {
+            return [];
+        }
+
+        if ($this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            $this->database->exec('SET SESSION group_concat_max_len = 1048576');
+        }
+
+        $rows = $this->database->query(
+            "SELECT GROUP_CONCAT(DISTINCT filename) AS filenames FROM ({$source}) AS used
+            WHERE filename IS NOT NULL AND filename <> '' AND filename <> '.png'
+            GROUP BY np, grp, ord
+            HAVING COUNT(DISTINCT filename) > 1"
         );
-        $next = $this->database->prepare(
-            'SELECT id, filename, width, height, dhash, thumbnail, SUBSTR(dhash, :start, 4) AS band_key
-            FROM psn100_image_migration
-            WHERE image_type = :type AND decoded = 1
-              AND (width > :w1
-                OR (width = :w2 AND height > :h1)
-                OR (width = :w3 AND height = :h2 AND SUBSTR(dhash, :start2, 4) > :k1)
-                OR (width = :w4 AND height = :h3 AND SUBSTR(dhash, :start3, 4) = :k2 AND id > :id))
-            ORDER BY width, height, band_key, id
-            LIMIT :limit'
-        );
 
-        $last = null;
-        do {
-            $query = $last === null ? $first : $next;
-            $query->bindValue(':type', $type->value, PDO::PARAM_STR);
-            $query->bindValue(':start', $start, PDO::PARAM_INT);
-            $query->bindValue(':limit', $pageSize, PDO::PARAM_INT);
-            if ($last !== null) {
-                foreach ([':w1', ':w2', ':w3', ':w4'] as $name) {
-                    $query->bindValue($name, $last['width'], PDO::PARAM_INT);
-                }
-                foreach ([':h1', ':h2', ':h3'] as $name) {
-                    $query->bindValue($name, $last['height'], PDO::PARAM_INT);
-                }
-                $query->bindValue(':start2', $start, PDO::PARAM_INT);
-                $query->bindValue(':start3', $start, PDO::PARAM_INT);
-                $query->bindValue(':k1', $last['band_key'], PDO::PARAM_STR);
-                $query->bindValue(':k2', $last['band_key'], PDO::PARAM_STR);
-                $query->bindValue(':id', $last['id'], PDO::PARAM_INT);
-            }
+        $sets = [];
+        foreach ($rows as $row) {
+            $filenames = array_values(array_unique(explode(',', (string) $row['filenames'])));
+            sort($filenames);
+            $sets[] = $filenames;
+        }
 
-            $query->execute();
-            $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-            $query->closeCursor();
-
-            foreach ($rows as $row) {
-                $last = [
-                    'id' => (int) $row['id'],
-                    'width' => (int) $row['width'],
-                    'height' => (int) $row['height'],
-                    'band_key' => (string) $row['band_key'],
-                ];
-
-                yield [
-                    'id' => (int) $row['id'],
-                    'filename' => (string) $row['filename'],
-                    'width' => (int) $row['width'],
-                    'height' => (int) $row['height'],
-                    'dhash' => (string) $row['dhash'],
-                    'thumbnail' => (string) $row['thumbnail'],
-                ];
-            }
-        } while (count($rows) === $pageSize);
+        return $sets;
     }
 
     /**

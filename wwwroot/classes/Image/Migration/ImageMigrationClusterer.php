@@ -10,19 +10,16 @@ require_once __DIR__ . '/ImageMigrationRepository.php';
 /**
  * Phase 2: groups indexed files that show the same picture and picks the best one.
  *
- * Candidates must have the same width and height and share at least one 16-bit band of
- * the difference hash (so up to three flipped bits are still found). Cheap filters
- * (Hamming distance, thumbnail distance) run before the full pixel comparison. Every
+ * Only files that one and the same trophy, group or title has used over time (current row
+ * plus its history) are compared, so icons of different trophies in a series (LEVEL 1 vs
+ * LEVEL 2, bronze vs silver) are never matched however alike they look. Within such a
+ * set, files must have the same width and height and pass the pixel comparison. Every
  * member is finally compared with the chosen canonical file directly, so a chain of
- * near matches can never pull in a picture that differs from the one that is kept.
+ * matches can never pull in a picture that differs from the one that is kept.
  * Only the work table is written.
  */
 final class ImageMigrationClusterer
 {
-    public const int MAX_HAMMING_DISTANCE = 8;
-    public const float MAX_THUMBNAIL_DISTANCE = 8.0;
-    private const int BANDS = 4;
-
     /** @var array<int, int> */
     private array $parent = [];
 
@@ -47,29 +44,22 @@ final class ImageMigrationClusterer
         $this->pixelComparisons = 0;
         $this->repository->resetClusters($type);
 
-        for ($band = 0; $band < self::BANDS; $band++) {
-            $bucket = [];
-            $bucketKey = null;
+        $rows = $this->repository->decodedFiles($type);
+        $entitySets = $this->repository->entityFileSets($type);
+        ($this->output)(sprintf('  %s: %d items have used more than one file', $type->value, count($entitySets)));
 
-            foreach ($this->repository->streamByBand($type, $band) as $row) {
-                $key = sprintf('%dx%d:%s', $row['width'], $row['height'], substr($row['dhash'], $band * 4, 4));
-                if ($key !== $bucketKey) {
-                    $this->compareBucket($bucket, $directory);
-                    $bucket = [];
-                    $bucketKey = $key;
-                }
+        foreach ($entitySets as $index => $filenames) {
+            $this->compareSet($filenames, $rows, $directory);
 
-                $bucket[] = $row;
+            if (($index + 1) % 10_000 === 0) {
+                ($this->output)(sprintf(
+                    '  %s: %d/%d items, %d pixel comparisons so far',
+                    $type->value,
+                    $index + 1,
+                    count($entitySets),
+                    $this->pixelComparisons,
+                ));
             }
-
-            $this->compareBucket($bucket, $directory);
-            ($this->output)(sprintf(
-                '  %s: band %d/%d done, %d pixel comparisons so far',
-                $type->value,
-                $band + 1,
-                self::BANDS,
-                $this->pixelComparisons,
-            ));
         }
 
         $roots = [];
@@ -89,22 +79,26 @@ final class ImageMigrationClusterer
     }
 
     /**
-     * @param list<array{id: int, filename: string, width: int, height: int, dhash: string, thumbnail: string}> $bucket
+     * @param list<string> $filenames
+     * @param array<string, array{id: int, width: int, height: int}> $rows
      */
-    private function compareBucket(array $bucket, string $directory): void
+    private function compareSet(array $filenames, array $rows, string $directory): void
     {
-        $count = count($bucket);
+        $members = [];
+        foreach ($filenames as $filename) {
+            if (isset($rows[$filename])) {
+                $members[] = ['filename' => $filename] + $rows[$filename];
+            }
+        }
+
+        $count = count($members);
         for ($i = 0; $i < $count; $i++) {
             for ($j = $i + 1; $j < $count; $j++) {
-                $a = $bucket[$i];
-                $b = $bucket[$j];
+                $a = $members[$i];
+                $b = $members[$j];
 
-                if ($this->find($a['id']) === $this->find($b['id'])) {
-                    continue;
-                }
-
-                if (PsnImageAnalyzer::hammingDistance($a['dhash'], $b['dhash']) > self::MAX_HAMMING_DISTANCE
-                    || PsnImageAnalyzer::thumbnailDistance($a['thumbnail'], $b['thumbnail']) > self::MAX_THUMBNAIL_DISTANCE
+                if ($a['width'] !== $b['width'] || $a['height'] !== $b['height']
+                    || $this->find($a['id']) === $this->find($b['id'])
                 ) {
                     continue;
                 }
