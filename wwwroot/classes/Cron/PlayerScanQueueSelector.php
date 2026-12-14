@@ -228,11 +228,21 @@ final readonly class PlayerScanQueueSelector
     }
 
     /**
+     * The EXISTS guard depends only on the cutoff, so MySQL evaluates it once
+     * as a single seek on player_idx_status_last_date_online_id. When no NORMAL
+     * player is older than the cutoff (the usual state for the weekly tier),
+     * the branch is skipped instead of joining 10,000 ranking rows to player
+     * only to find nothing. player_ranking is rebuilt from NORMAL players every
+     * few minutes; a ranked player whose status changed since then was just
+     * scanned, so it is never older than these cutoffs and the guard does not
+     * change which player is selected.
+     *
      * @param list<string> $predicates
      * @return list<string>
      */
     private static function rankingTierBranches(string $cutoffColumn, array $predicates): array
     {
+        $normalStatus = PlayerStatus::NORMAL->value;
         $branches = [];
 
         foreach ($predicates as $predicate) {
@@ -248,6 +258,10 @@ final readonly class PlayerScanQueueSelector
                 WHERE
                     {$predicate}
                     AND p.last_updated_date < nv.{$cutoffColumn}
+                    AND EXISTS (
+                        SELECT 1 FROM player sp
+                        WHERE sp.status = {$normalStatus} AND sp.last_updated_date < nv.{$cutoffColumn}
+                    )
                     AND NOT EXISTS (
                         SELECT 1 FROM setting s
                         WHERE s.scanning = p.online_id AND s.id != :worker_id

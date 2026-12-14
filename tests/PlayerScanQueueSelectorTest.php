@@ -94,7 +94,7 @@ final class PlayerScanQueueSelectorTest extends TestCase
     public function testSelectNextCandidateSelectsStaleTopHundredPlayerForTierTwo(): void
     {
         $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(500, 'top-hundred', '2024-06-15 10:00:00', 99);
+        $this->insertPlayer(500, 'top-hundred', '2024-06-15 10:00:00', 0);
         $this->insertRanking(500, 75, 5000, 5000);
 
         $result = $selector->selectNextCandidate(1);
@@ -178,7 +178,7 @@ final class PlayerScanQueueSelectorTest extends TestCase
     public function testSelectNextCandidateSelectsPlayerViaRarityRankingOnlyBranch(): void
     {
         $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(920, 'rarity-only', '2024-06-15 10:00:00', 99);
+        $this->insertPlayer(920, 'rarity-only', '2024-06-15 10:00:00', 0);
         $this->insertRanking(920, 5000, 50, 5000);
 
         $result = $selector->selectNextCandidate(1);
@@ -277,6 +277,30 @@ final class PlayerScanQueueSelectorTest extends TestCase
         $result = $selector->selectNextCandidate(1);
 
         $this->assertSame('normal-ranked', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateSelectsStaleTopTenThousandPlayerForTierFour(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1070, 'stale-top-10k', '2024-06-01 00:00:00', 0);
+        $this->insertRanking(1070, 20000, 20000, 9000);
+        $this->insertPlayer(1071, 'stale-unavailable', '2024-05-01 00:00:00', 5);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('stale-top-10k', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateSkipsRankingTiersWhenNoNormalPlayerIsStale(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1080, 'fresh-top', '2024-06-15 11:50:00', 0);
+        $this->insertRanking(1080, 5, 5, 5);
+        $this->insertPlayer(1081, 'stale-unavailable', '2024-06-01 00:00:00', 5);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('stale-unavailable', $result['online_id']);
     }
 
     public function testSelectNextCandidateReturnsQueueEntryWithoutPlayerRow(): void
