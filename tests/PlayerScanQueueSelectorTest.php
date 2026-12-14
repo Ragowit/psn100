@@ -105,7 +105,7 @@ final class PlayerScanQueueSelectorTest extends TestCase
     public function testSelectNextCandidateFallsBackToTierNineForAnyRankedPlayer(): void
     {
         $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(600, 'fresh-top-hundred', '2024-06-15 11:30:00', 99);
+        $this->insertPlayer(600, 'fresh-top-hundred', '2024-06-15 11:30:00', 0);
         $this->insertRanking(600, 20, 20, 20);
 
         $result = $selector->selectNextCandidate(1);
@@ -205,6 +205,113 @@ final class PlayerScanQueueSelectorTest extends TestCase
         ));
     }
 
+    public function testSelectNextCandidatePrefersHigherTierOverOlderTimestamp(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1000, 'old-normal', '2020-01-01 00:00:00', 0);
+        $this->insertPlayer(1001, 'unavailable', '2024-06-13 00:00:00', 5);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('unavailable', $result['online_id']);
+    }
+
+    public function testSelectNextCandidatePicksOldestAcrossRankingBranchesOfOneTier(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1010, 'points-top', '2024-06-15 10:30:00', 0);
+        $this->insertRanking(1010, 10, 5000, 5000);
+        $this->insertPlayer(1011, 'in-game-top', '2024-06-15 09:00:00', 0);
+        $this->insertRanking(1011, 5000, 5000, 10);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('in-game-top', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateBreaksTimestampTiesByOnlineId(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1020, 'zeta', '2024-06-01 00:00:00', 0);
+        $this->insertPlayer(1021, 'alpha', '2024-06-01 00:00:00', 99);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('alpha', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateSkipsScannedPlayerWithinTierAndKeepsOrder(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->database->exec("UPDATE setting SET scanning = 'oldest' WHERE id = 2");
+        $this->insertPlayer(1030, 'oldest', '2024-01-01 00:00:00', 0);
+        $this->insertPlayer(1031, 'second', '2024-02-01 00:00:00', 0);
+        $this->insertPlayer(1032, 'third', '2024-03-01 00:00:00', 0);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('second', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateDoesNotSkipPlayerScannedByTheSameWorker(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->database->exec("UPDATE setting SET scanning = 'mine' WHERE id = 1");
+        $this->insertPlayer(1040, 'mine', '2024-01-01 00:00:00', 0);
+        $this->insertPlayer(1041, 'other', '2024-02-01 00:00:00', 0);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('mine', $result['online_id']);
+    }
+
+    public function testTierNineOnlyConsidersNormalPlayersBecauseOnlyTheyAreRanked(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        // A stale ranking row for a player whose status changed since the last rebuild.
+        $this->insertPlayer(1060, 'now-private', '2024-06-15 11:30:00', 3);
+        $this->insertRanking(1060, 20, 20, 20);
+        $this->insertPlayer(1061, 'normal-ranked', '2024-06-15 11:45:00', 0);
+        $this->insertRanking(1061, 30000, 30000, 30000);
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('normal-ranked', $result['online_id']);
+    }
+
+    public function testSelectNextCandidateReturnsQueueEntryWithoutPlayerRow(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->database->exec(
+            "INSERT INTO player_queue (online_id, request_time) VALUES ('brand-new', '2024-06-15 11:00:00')"
+        );
+
+        $result = $selector->selectNextCandidate(1);
+
+        $this->assertSame('brand-new', $result['online_id']);
+        $this->assertSame(null, $result['account_id']);
+    }
+
+    public function testEveryTierLimitsEachBranchToOneRow(): void
+    {
+        $sqls = PlayerScanQueueSelector::tierSqlsWithLiteralCutoffs(
+            '2024-06-15 12:00:00',
+            '2024-06-15 11:00:00',
+            '2024-06-14 12:00:00',
+            '2024-06-08 12:00:00',
+            '2024-05-15 12:00:00',
+            '2024-03-15 12:00:00',
+        );
+
+        $this->assertSame(9, count($sqls));
+        foreach ($sqls as $sql) {
+            $branches = substr_count($sql, ':worker_id_');
+            $this->assertTrue($branches >= 1);
+            // One LIMIT 1 per branch plus the outer LIMIT 1.
+            $this->assertSame($branches + 1, substr_count($sql, 'LIMIT 1'));
+        }
+    }
+
     private function createSelectorWithDefaultCutoffs(): PlayerScanQueueSelector
     {
         return $this->createSelector(
@@ -227,7 +334,7 @@ final class PlayerScanQueueSelectorTest extends TestCase
     ): PlayerScanQueueSelector {
         return new PlayerScanQueueSelector(
             $this->database,
-            PlayerScanQueueSelector::selectionSqlWithLiteralCutoffs(
+            PlayerScanQueueSelector::tierSqlsWithLiteralCutoffs(
                 $now,
                 $cutoff1Hour,
                 $cutoff1Day,
