@@ -10,37 +10,53 @@ require_once __DIR__ . '/../PlayerStatus.php';
  */
 final readonly class CheatFindingRepository
 {
+    private const string NOT_FLAGGED_CONDITION = 'NOT EXISTS (
+        SELECT 1
+        FROM player p
+        WHERE p.account_id = player_cheat_finding.account_id
+            AND p.status = :flagged_status
+    )';
+
     public function __construct(
         private PDO $database,
     ) {
     }
 
     /**
-     * Replaces all stored findings for one rule.
+     * Replaces the stored findings for one rule. Findings of flagged players are
+     * kept even when they no longer match, so a flag can always be traced back to
+     * the rule that set it and released when that rule is turned off.
      *
      * @param list<CheatFinding> $findings
      */
     public function replaceForRule(CheatRule $rule, array $findings): void
     {
-        $statement = $this->database->prepare('DELETE FROM player_cheat_finding WHERE rule_id = :rule_id');
+        $statement = $this->database->prepare(
+            'DELETE FROM player_cheat_finding WHERE rule_id = :rule_id AND ' . self::NOT_FLAGGED_CONDITION
+        );
         $statement->bindValue(':rule_id', $rule->id, PDO::PARAM_INT);
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $statement->execute();
 
-        $this->insertAll($findings);
+        $this->upsertAll($findings);
     }
 
     /**
-     * Replaces all stored findings for one player.
+     * Replaces the stored findings for one player. A flagged player's findings are
+     * only added to, never removed (see replaceForRule()).
      *
      * @param list<CheatFinding> $findings
      */
     public function replaceForAccount(int $accountId, array $findings): void
     {
-        $statement = $this->database->prepare('DELETE FROM player_cheat_finding WHERE account_id = :account_id');
+        $statement = $this->database->prepare(
+            'DELETE FROM player_cheat_finding WHERE account_id = :account_id AND ' . self::NOT_FLAGGED_CONDITION
+        );
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $statement->execute();
 
-        $this->insertAll($findings);
+        $this->upsertAll($findings);
     }
 
     public function deleteForRule(int $ruleId): void
@@ -126,12 +142,15 @@ final readonly class CheatFindingRepository
     /**
      * @param list<CheatFinding> $findings
      */
-    private function insertAll(array $findings): void
+    private function upsertAll(array $findings): void
     {
         if ($findings === []) {
             return;
         }
 
+        $delete = $this->database->prepare(
+            'DELETE FROM player_cheat_finding WHERE account_id = :account_id AND rule_id = :rule_id'
+        );
         $statement = $this->database->prepare(
             <<<'SQL'
             INSERT INTO player_cheat_finding (
@@ -143,6 +162,10 @@ final readonly class CheatFindingRepository
         );
 
         foreach ($findings as $finding) {
+            $delete->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
+            $delete->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
+            $delete->execute();
+
             $statement->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
             $statement->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
             $statement->bindValue(':np_communication_id', $finding->rule->npCommunicationId, PDO::PARAM_STR);

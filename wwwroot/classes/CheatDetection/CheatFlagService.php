@@ -93,6 +93,10 @@ final readonly class CheatFlagService
     #[\NoDiscard]
     public function previewRelease(CheatRule $rule): array
     {
+        if (!$rule->isActive || $rule->mode !== CheatRuleMode::AUTO) {
+            return [];
+        }
+
         return $this->findingRepository->findPlayersOnlyFlaggedByRule($rule->id);
     }
 
@@ -104,7 +108,10 @@ final readonly class CheatFlagService
     public function deactivateRule(CheatRule $rule): array
     {
         return $this->inTransaction(function () use ($rule): array {
-            $released = $this->releasePlayers($rule, 'turned off');
+            // Only an active auto rule can have flagged anyone.
+            $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
+                ? $this->releasePlayers($rule, 'turned off')
+                : [];
             $this->findingRepository->deleteForRule($rule->id);
             $this->ruleRepository->updateActive($rule->id, false);
             $this->logger->log(sprintf('Cheat detection: rule #%d (%s) turned off.', $rule->id, $rule->label));

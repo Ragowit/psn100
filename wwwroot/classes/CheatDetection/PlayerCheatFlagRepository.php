@@ -90,7 +90,8 @@ final readonly class PlayerCheatFlagRepository
     }
 
     /**
-     * Marks every flagged player without a stored finding as manually flagged.
+     * Marks every flagged player that no active auto rule explains as manually
+     * flagged. Review findings do not count: review rules never flag anyone.
      * Only correct right after all rules have been applied (see the backfill script).
      */
     public function markUnmatchedFlaggedPlayersAsManual(string $note): int
@@ -102,7 +103,14 @@ final readonly class PlayerCheatFlagRepository
             FROM player p
             WHERE
                 p.status = :flagged_status
-                AND NOT EXISTS (SELECT 1 FROM player_cheat_finding f WHERE f.account_id = p.account_id)
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM player_cheat_finding f
+                    JOIN cheat_rule r ON r.id = f.rule_id
+                    WHERE f.account_id = p.account_id
+                        AND r.is_active = 1
+                        AND r.mode = 'auto'
+                )
                 AND NOT EXISTS (SELECT 1 FROM player_cheat_manual_flag m WHERE m.account_id = p.account_id)
             SQL
         );

@@ -167,6 +167,41 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame(['flagged' => [], 'manual' => 0], $this->service->backfill(), 'Backfill can run again safely.');
     }
 
+    public function testBackfillProtectsFlaggedPlayersThatOnlyMatchReviewRules(): void
+    {
+        $reviewRule = $this->addRule(self::GAME, 1, 'review');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OldManualFlag', PlayerStatus::FLAGGED->value);
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        $this->assertSame(['flagged' => [], 'manual' => 1], $this->service->backfill());
+        $this->assertSame([], $this->service->previewRelease($reviewRule));
+        $this->assertSame([], $this->service->deactivateRule($reviewRule));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+    }
+
+    public function testFlaggedPlayersKeepTheirFindingWhenTheDataStopsMatching(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Flagged');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'ReviewOnly');
+        $reviewRule = $this->addRule(self::OTHER_GAME, 1, 'review');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyAllRules();
+
+        // The game disappears from both players' data (e.g. removed by Sony).
+        $this->database->exec('DELETE FROM trophy_earned');
+        $this->database->exec('DELETE FROM trophy_title_player');
+        $this->service->checkPlayer(1);
+        $this->service->checkPlayer(2);
+        $this->service->applyRule($rule);
+        $this->service->applyRule($reviewRule);
+
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertSame(['Flagged'], $this->service->deactivateRule($rule));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');
