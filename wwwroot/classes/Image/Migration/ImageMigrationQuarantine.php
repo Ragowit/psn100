@@ -49,6 +49,8 @@ final readonly class ImageMigrationQuarantine
             throw new RuntimeException(sprintf('Unable to open directory "%s".', $directory));
         }
 
+        $moved = [];
+
         try {
             while (($entry = readdir($handle)) !== false) {
                 if (str_starts_with($entry, '.') || isset($referenced[$entry])) {
@@ -73,9 +75,14 @@ final readonly class ImageMigrationQuarantine
                 }
 
                 file_put_contents($manifest, $type->value . "\t" . $entry . "\n", FILE_APPEND | LOCK_EX);
+                $moved[] = $entry;
             }
         } finally {
             closedir($handle);
+        }
+
+        if ($moved !== []) {
+            $this->restoreNewlyReferenced($type, $directory, $target, $moved);
         }
 
         ($this->output)(sprintf(
@@ -118,6 +125,29 @@ final readonly class ImageMigrationQuarantine
         ($this->output)(sprintf('  %s %d files', $apply ? 'restored' : 'would restore', $restored));
 
         return $restored;
+    }
+
+    /**
+     * Scans keep running during the move, and a scan may start referencing a file after
+     * the reference snapshot was taken. Re-read the references once all moves are done
+     * and put back every moved file that is referenced now.
+     *
+     * @param list<string> $moved
+     */
+    private function restoreNewlyReferenced(PsnImageType $type, string $directory, string $target, array $moved): void
+    {
+        $referenced = $this->referencedFilenames($type);
+        $restored = 0;
+
+        foreach ($moved as $entry) {
+            if (isset($referenced[$entry]) && !is_file($directory . $entry) && @rename($target . $entry, $directory . $entry)) {
+                $restored++;
+            }
+        }
+
+        if ($restored > 0) {
+            ($this->output)(sprintf('  %s: put back %d files that became referenced during the move', $type->value, $restored));
+        }
     }
 
     /**

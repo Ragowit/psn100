@@ -120,6 +120,26 @@ final readonly class PsnImageRegistry
     }
 
     /**
+     * Maps a variant's pixel hash to $filename, replacing an existing mapping. Used by
+     * the migration, whose choice of canonical file overrides earlier mappings.
+     */
+    public function assignVariant(PsnImageType $type, string $pixelMd5, string $filename): void
+    {
+        $update = $this->database->prepare(
+            'UPDATE psn100_image_variant SET filename = :filename
+            WHERE image_type = :image_type AND pixel_md5 = :pixel_md5'
+        );
+        $update->bindValue(':filename', $filename, PDO::PARAM_STR);
+        $update->bindValue(':image_type', $type->value, PDO::PARAM_STR);
+        $update->bindValue(':pixel_md5', $pixelMd5, PDO::PARAM_STR);
+        $update->execute();
+
+        if ($this->findVariantFilename($type, $pixelMd5) === null) {
+            $this->registerVariant($type, $pixelMd5, $filename);
+        }
+    }
+
+    /**
      * Records that the canonical file now holds a better variant.
      */
     public function updateStoredVariant(PsnImageType $type, string $filename, PsnImageFingerprint $fingerprint): void

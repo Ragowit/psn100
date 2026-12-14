@@ -146,6 +146,19 @@ final class ImageMigrationTest extends TestCase
         $this->assertSame($this->png, $this->fetchValue('SELECT icon_url FROM trophy WHERE id = 1'));
     }
 
+    public function testApplyOverridesVariantMappingsCreatedBeforeTheMigration(): void
+    {
+        $registry = new PsnImageRegistry($this->database);
+        $jpegMd5 = substr($this->jpeg, 0, 32);
+        $registry->registerVariant(PsnImageType::Trophy, $jpegMd5, $this->jpeg);
+
+        $this->run('index');
+        $this->run('cluster');
+        $this->run('apply', '--apply');
+
+        $this->assertSame($this->png, $registry->findVariantFilename(PsnImageType::Trophy, $jpegMd5));
+    }
+
     public function testApplyRefusesBeforeClustering(): void
     {
         $this->run('index', '--type=trophy');

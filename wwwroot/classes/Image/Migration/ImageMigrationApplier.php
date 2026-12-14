@@ -94,7 +94,8 @@ final readonly class ImageMigrationApplier
                 ));
             }
 
-            $this->registry->registerVariant($type, (string) $row['pixel_md5'], $canonical);
+            // Overrides mappings that scans created before the migration chose a file.
+            $this->registry->assignVariant($type, (string) $row['pixel_md5'], $canonical);
 
             if ($variants % self::REGISTRY_BATCH === 0) {
                 $database->commit();
