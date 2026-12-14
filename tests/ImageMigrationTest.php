@@ -159,6 +159,23 @@ final class ImageMigrationTest extends TestCase
         $this->assertSame($this->png, $registry->findVariantFilename(PsnImageType::Trophy, $jpegMd5));
     }
 
+    public function testPlaceholderFilenameIsLeftAlone(): void
+    {
+        file_put_contents($this->root . 'img/trophy/.png', 'placeholder');
+        touch($this->root . 'img/trophy/.png', time() - 30 * 86_400);
+        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (9, 'NPWR3', 'default', 0, '.png', '.png')");
+
+        $this->run('index');
+        $this->run('cluster');
+        $this->run('apply', '--apply');
+        $this->run('quarantine', '--apply');
+
+        $this->assertSame(0, (int) $this->fetchValue("SELECT COUNT(*) FROM psn100_image_migration WHERE filename = '.png'"));
+        $this->assertSame('.png', $this->fetchValue('SELECT icon_url FROM trophy WHERE id = 9'));
+        $this->assertSame('.png', $this->fetchValue('SELECT reward_image_url FROM trophy WHERE id = 9'));
+        $this->assertTrue(is_file($this->root . 'img/trophy/.png'));
+    }
+
     public function testApplyRefusesBeforeClustering(): void
     {
         $this->run('index', '--type=trophy');
