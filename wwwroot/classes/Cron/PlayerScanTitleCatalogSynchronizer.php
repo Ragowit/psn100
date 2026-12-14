@@ -8,7 +8,6 @@ require_once __DIR__ . '/../Psn100Logger.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../Image/PsnImageResolver.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyTitleNameFormatter.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';
@@ -413,6 +412,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         return $this->imageDirectories ?? TrophyImageDirectories::productionDefault();
     }
 
+    // The similarity resolver is switched off: its comparison merged trophy icons that differ
+    // only in a small number or in colour. Files are named by their exact pixel hash again.
     private function downloader(): TrophyImageDownloader
     {
         return $this->imageDownloader ?? new TrophyImageDownloader(
@@ -420,7 +421,6 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             function (string $message): void {
                 $this->logger->log($message);
             },
-            imageResolver: PsnImageResolver::fromDatabase($this->database),
         );
     }
 
