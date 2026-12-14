@@ -12,7 +12,6 @@ require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../Image/PsnImageResolver.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../ChangelogEntry.php';
 require_once __DIR__ . '/PsnGameLookupService.php';
@@ -63,8 +62,9 @@ final class GameRescanService
             ?? new PsnTrophyLookupGroupDataProvider($this->psnGameLookupService);
         $this->imageDirectories = $imageDirectories ?? TrophyImageDirectories::productionDefault();
         $this->imageDownloader = $imageDownloader ?? new TrophyImageDownloader(
+            // The similarity resolver is switched off: its comparison merged trophy icons that differ
+            // only in a small number or in colour. Files are named by their exact pixel hash again.
             $this->imageHashCalculator,
-            imageResolver: PsnImageResolver::fromDatabase($database),
         );
         $this->trophyCatalogSynchronizer = $trophyCatalogSynchronizer ?? new TrophyCatalogSynchronizer($database);
         $workerAuthenticator = $workerAuthenticator ?? PlayStationWorkerAuthenticator::fromWorkerService(
