@@ -50,6 +50,7 @@ final readonly class AdminNavigation
     private static function createDefaultItems(): array
     {
         return [
+            new AdminNavigationItem('Cheat Detection (dry run)', '/admin/cheat-detection.php'),
             new AdminNavigationItem('Cheater', '/admin/cheater.php'),
             new AdminNavigationItem('Copy group and trophy data', '/admin/copy.php'),
             new AdminNavigationItem('Delete Player', '/admin/delete-player.php'),

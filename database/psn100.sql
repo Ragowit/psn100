@@ -40,6 +40,31 @@ CREATE TABLE `admin_user` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `cheat_rule`
+--
+CREATE TABLE `cheat_rule` (
+  `id` int UNSIGNED NOT NULL,
+  `rule_type` enum('unobtainable','pair_timing','after_marker') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `mode` enum('review','auto') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'review',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `label` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `order_id` smallint UNSIGNED NOT NULL,
+  `second_order_id` smallint UNSIGNED DEFAULT NULL,
+  `earned_from` datetime DEFAULT NULL,
+  `earned_before` datetime DEFAULT NULL,
+  `absolute_difference` tinyint(1) NOT NULL DEFAULT '0',
+  `min_seconds` int DEFAULT NULL,
+  `max_seconds` int DEFAULT NULL,
+  `min_count` smallint UNSIGNED DEFAULT NULL,
+  `note` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `ip_rate_limit`
 --
 CREATE TABLE `ip_rate_limit` (
@@ -480,6 +505,13 @@ ALTER TABLE `admin_user`
   ADD PRIMARY KEY (`username`);
 
 --
+-- Indexes for table `cheat_rule`
+--
+ALTER TABLE `cheat_rule`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_cheat_rule_active` (`is_active`,`np_communication_id`);
+
+--
 -- Indexes for table `ip_rate_limit`
 --
 ALTER TABLE `ip_rate_limit`
@@ -668,6 +700,12 @@ ALTER TABLE `trophy_title_player`
 --
 -- AUTO_INCREMENT for dumped tables
 --
+
+--
+-- AUTO_INCREMENT for table `cheat_rule`
+--
+ALTER TABLE `cheat_rule`
+  MODIFY `id` int UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `log`
