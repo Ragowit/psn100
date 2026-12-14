@@ -15,6 +15,7 @@ require_once __DIR__ . '/ImageReferenceColumn.php';
 final readonly class ImageMigrationRepository
 {
     public const string TABLE = 'psn100_image_migration';
+    public const int PAGE_SIZE = 5000;
 
     public function __construct(
         final private PDO $database,
@@ -121,26 +122,70 @@ final readonly class ImageMigrationRepository
      * Streams decoded rows of one type ordered by dimensions and one 16-bit band of the
      * difference hash, so rows sharing that band arrive next to each other.
      *
+     * Rows are read in buffered pages (keyset pagination) instead of one unbuffered result:
+     * the caller runs slow pixel comparisons between rows, and an unbuffered result held
+     * open that long makes MySQL drop the connection (net_write_timeout).
+     *
      * @return iterable<array{id: int, filename: string, width: int, height: int, dhash: string, thumbnail: string}>
      */
-    public function streamByBand(PsnImageType $type, int $band): iterable
+    public function streamByBand(PsnImageType $type, int $band, int $pageSize = self::PAGE_SIZE): iterable
     {
-        $query = $this->database->prepare(
-            'SELECT id, filename, width, height, dhash, thumbnail
+        if ($pageSize < 1) {
+            throw new InvalidArgumentException('Page size must be positive.');
+        }
+
+        $start = $band * 4 + 1;
+        $first = $this->database->prepare(
+            'SELECT id, filename, width, height, dhash, thumbnail, SUBSTR(dhash, :start, 4) AS band_key
             FROM psn100_image_migration
             WHERE image_type = :type AND decoded = 1
-            ORDER BY width, height, SUBSTR(dhash, :start, 4), id'
+            ORDER BY width, height, band_key, id
+            LIMIT :limit'
         );
-        $query->bindValue(':type', $type->value, PDO::PARAM_STR);
-        $query->bindValue(':start', $band * 4 + 1, PDO::PARAM_INT);
+        $next = $this->database->prepare(
+            'SELECT id, filename, width, height, dhash, thumbnail, SUBSTR(dhash, :start, 4) AS band_key
+            FROM psn100_image_migration
+            WHERE image_type = :type AND decoded = 1
+              AND (width > :w1
+                OR (width = :w2 AND height > :h1)
+                OR (width = :w3 AND height = :h2 AND SUBSTR(dhash, :start2, 4) > :k1)
+                OR (width = :w4 AND height = :h3 AND SUBSTR(dhash, :start3, 4) = :k2 AND id > :id))
+            ORDER BY width, height, band_key, id
+            LIMIT :limit'
+        );
 
-        // Stream instead of buffering every row in PHP; no other query runs meanwhile.
-        $unbuffered = $this->setBuffered(false);
+        $last = null;
+        do {
+            $query = $last === null ? $first : $next;
+            $query->bindValue(':type', $type->value, PDO::PARAM_STR);
+            $query->bindValue(':start', $start, PDO::PARAM_INT);
+            $query->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+            if ($last !== null) {
+                foreach ([':w1', ':w2', ':w3', ':w4'] as $name) {
+                    $query->bindValue($name, $last['width'], PDO::PARAM_INT);
+                }
+                foreach ([':h1', ':h2', ':h3'] as $name) {
+                    $query->bindValue($name, $last['height'], PDO::PARAM_INT);
+                }
+                $query->bindValue(':start2', $start, PDO::PARAM_INT);
+                $query->bindValue(':start3', $start, PDO::PARAM_INT);
+                $query->bindValue(':k1', $last['band_key'], PDO::PARAM_STR);
+                $query->bindValue(':k2', $last['band_key'], PDO::PARAM_STR);
+                $query->bindValue(':id', $last['id'], PDO::PARAM_INT);
+            }
 
-        try {
             $query->execute();
+            $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+            $query->closeCursor();
 
-            while (($row = $query->fetch(PDO::FETCH_ASSOC)) !== false) {
+            foreach ($rows as $row) {
+                $last = [
+                    'id' => (int) $row['id'],
+                    'width' => (int) $row['width'],
+                    'height' => (int) $row['height'],
+                    'band_key' => (string) $row['band_key'],
+                ];
+
                 yield [
                     'id' => (int) $row['id'],
                     'filename' => (string) $row['filename'],
@@ -150,21 +195,7 @@ final readonly class ImageMigrationRepository
                     'thumbnail' => (string) $row['thumbnail'],
                 ];
             }
-        } finally {
-            $query->closeCursor();
-            if ($unbuffered) {
-                $this->setBuffered(true);
-            }
-        }
-    }
-
-    private function setBuffered(bool $buffered): bool
-    {
-        if ($this->database->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql' || !class_exists(Pdo\Mysql::class)) {
-            return false;
-        }
-
-        return $this->database->setAttribute(Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, $buffered);
+        } while (count($rows) === $pageSize);
     }
 
     /**

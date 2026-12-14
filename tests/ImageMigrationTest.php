@@ -109,6 +109,47 @@ final class ImageMigrationTest extends TestCase
         $this->assertSame(4, (int) $this->fetchValue('SELECT COUNT(*) FROM psn100_image_migration'));
     }
 
+    public function testStreamByBandPagesReturnEveryRowInOrder(): void
+    {
+        $repository = new ImageMigrationRepository($this->database);
+        $insert = $this->database->prepare(
+            "INSERT INTO psn100_image_migration (image_type, filename, decoded, width, height, dhash)
+            VALUES ('trophy', :filename, :decoded, :width, :height, :dhash)"
+        );
+        $rows = [
+            ['a', 1, 240, 240, 'ffff000000000001'],
+            ['b', 1, 240, 240, '0000ffff00000002'],
+            ['c', 1, 240, 240, 'ffff000000000003'],
+            ['d', 1, 512, 512, '0000000000000004'],
+            ['e', 1, 240, 240, 'ffff000000000005'],
+            ['f', 0, 0, 0, ''],
+            ['g', 1, 128, 128, 'ffff000000000006'],
+            ['h', 1, 240, 512, '0000000000000007'],
+        ];
+        foreach ($rows as [$filename, $decoded, $width, $height, $dhash]) {
+            $insert->execute([':filename' => $filename, ':decoded' => $decoded, ':width' => $width, ':height' => $height, ':dhash' => $dhash]);
+        }
+
+        $filenames = static fn (iterable $stream): array => array_map(
+            static fn (array $row): string => $row['filename'],
+            iterator_to_array($stream, false),
+        );
+
+        $this->assertSame(['g', 'b', 'a', 'c', 'e', 'h', 'd'], $filenames($repository->streamByBand(PsnImageType::Trophy, 0, 1000)));
+
+        foreach ([0, 1, 2, 3] as $band) {
+            $expected = $filenames($repository->streamByBand(PsnImageType::Trophy, $band, 1000));
+            $this->assertCount(7, $expected);
+            foreach ([1, 2, 3, 7] as $pageSize) {
+                $this->assertSame(
+                    $expected,
+                    $filenames($repository->streamByBand(PsnImageType::Trophy, $band, $pageSize)),
+                    sprintf('band %d, page size %d', $band, $pageSize),
+                );
+            }
+        }
+    }
+
     public function testApplyDryRunChangesNothing(): void
     {
         $this->run('index');
