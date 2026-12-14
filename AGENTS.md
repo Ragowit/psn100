@@ -107,7 +107,16 @@ updating if a cron run gives up.
 
 - Run the full suite with `php tests/run.php` (custom runner, no PHPUnit). It does not
   need MySQL — DB-backed tests use in-memory SQLite, so `php8.6-sqlite3` must be
-  installed.
+  installed. The suite takes about 15 seconds.
+- The code uses PHP 8.5+ syntax (e.g. the pipe operator), so older PHP fails with a
+  parse error. On an Ubuntu 24.04 sandbox without PHP 8.6 (e.g. Claude Code cloud
+  sessions, which ship PHP 8.3), run `scripts/install-php86-sandbox.sh` first. It
+  installs PHP 8.6 from the ondrej/php PPA via `http://ppa.launchpad.net` (the
+  `ppa.launchpadcontent.net` host is usually blocked by the sandbox proxy; packages are
+  still signature-checked) and makes it the default `php`. Run the tests before
+  opening a PR.
+- CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 for every push
+  and pull request to `master`.
 - Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
   `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
 

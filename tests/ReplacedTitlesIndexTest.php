@@ -13,6 +13,10 @@ final class ReplacedTitlesIndexTest extends TestCase
 
         $this->assertStringContainsString('MEMBER OF (ttm.obsolete_ids_json)', $service);
         $this->assertStringContainsString('`obsolete_ids_json` json GENERATED ALWAYS AS', $schema);
-        $this->assertStringContainsString('`idx_ttm_obsolete_ids` ((CAST(`obsolete_ids_json` AS UNSIGNED ARRAY)))', $schema);
+        // SQL keywords are case-insensitive and schema exports differ in casing.
+        $this->assertStringContainsString(
+            '`idx_ttm_obsolete_ids` ((cast(`obsolete_ids_json` as unsigned array)))',
+            strtolower($schema)
+        );
     }
 }
