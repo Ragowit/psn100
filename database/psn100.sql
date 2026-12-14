@@ -1,11 +1,11 @@
 -- phpMyAdmin SQL Dump
--- version 6.0.0-dev+20260330.e0748802af
+-- version 6.0.0-dev
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: May 08, 2026 at 08:33 AM
--- Server version: 8.4.9
--- PHP Version: 8.5.5
+-- Generation Time: Dec 13, 2026 at 11:56 PM
+-- Server version: 9.7.4
+-- PHP Version: 8.6.0
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -17,21 +17,8 @@ START TRANSACTION;
 -- --------------------------------------------------------
 
 --
--- Table structure for table `admin_user`
---
-
-CREATE TABLE `admin_user` (
-  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `password_hash` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `admin_login_throttle`
 --
-
 CREATE TABLE `admin_login_throttle` (
   `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `failure_count` smallint UNSIGNED NOT NULL DEFAULT '0',
@@ -42,9 +29,19 @@ CREATE TABLE `admin_login_throttle` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `admin_user`
+--
+CREATE TABLE `admin_user` (
+  `username` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `password_hash` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `ip_rate_limit`
 --
-
 CREATE TABLE `ip_rate_limit` (
   `bucket_key` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `window_start` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -56,7 +53,6 @@ CREATE TABLE `ip_rate_limit` (
 --
 -- Table structure for table `log`
 --
-
 CREATE TABLE `log` (
   `id` bigint UNSIGNED NOT NULL,
   `time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -68,7 +64,6 @@ CREATE TABLE `log` (
 --
 -- Table structure for table `player`
 --
-
 CREATE TABLE `player` (
   `account_id` bigint UNSIGNED NOT NULL,
   `online_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -104,16 +99,14 @@ CREATE TABLE `player` (
   `in_game_uncommon` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_rare` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_epic` mediumint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_legendary` mediumint UNSIGNED NOT NULL DEFAULT '0',
-  CONSTRAINT `chk_player_status` CHECK (`status` IN (0, 1, 3, 4, 5, 99))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+  `in_game_legendary` mediumint UNSIGNED NOT NULL DEFAULT '0'
+) ;
 
 -- --------------------------------------------------------
 
 --
 -- Table structure for table `player_queue`
 --
-
 CREATE TABLE `player_queue` (
   `online_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `request_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -126,7 +119,6 @@ CREATE TABLE `player_queue` (
 --
 -- Table structure for table `player_ranking`
 --
-
 CREATE TABLE `player_ranking` (
   `account_id` bigint UNSIGNED NOT NULL,
   `ranking` mediumint UNSIGNED NOT NULL,
@@ -142,7 +134,6 @@ CREATE TABLE `player_ranking` (
 --
 -- Table structure for table `player_report`
 --
-
 CREATE TABLE `player_report` (
   `report_id` bigint UNSIGNED NOT NULL,
   `account_id` bigint UNSIGNED NOT NULL,
@@ -155,7 +146,6 @@ CREATE TABLE `player_report` (
 --
 -- Table structure for table `psn100_avatars`
 --
-
 CREATE TABLE `psn100_avatars` (
   `avatar_id` bigint UNSIGNED NOT NULL,
   `size` varchar(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -169,7 +159,6 @@ CREATE TABLE `psn100_avatars` (
 --
 -- Table structure for table `psn100_change`
 --
-
 CREATE TABLE `psn100_change` (
   `id` bigint UNSIGNED NOT NULL,
   `time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -184,7 +173,6 @@ CREATE TABLE `psn100_change` (
 --
 -- Table structure for table `setting`
 --
-
 CREATE TABLE `setting` (
   `id` bigint UNSIGNED NOT NULL,
   `refresh_token` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -199,7 +187,6 @@ CREATE TABLE `setting` (
 --
 -- Table structure for table `trophy`
 --
-
 CREATE TABLE `trophy` (
   `id` bigint UNSIGNED NOT NULL,
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -212,16 +199,14 @@ CREATE TABLE `trophy` (
   `icon_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `progress_target_value` int UNSIGNED DEFAULT NULL,
   `reward_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
-  `reward_image_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
-  CONSTRAINT `chk_trophy_type` CHECK (`type` IN ('bronze', 'silver', 'gold', 'platinum'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+  `reward_image_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL
+) ;
 
 -- --------------------------------------------------------
 
 --
 -- Table structure for table `trophy_earned`
 --
-
 CREATE TABLE `trophy_earned` (
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -275,7 +260,6 @@ DELIMITER ;
 --
 -- Table structure for table `trophy_group`
 --
-
 CREATE TABLE `trophy_group` (
   `id` bigint UNSIGNED NOT NULL,
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -294,7 +278,6 @@ CREATE TABLE `trophy_group` (
 --
 -- Table structure for table `trophy_group_history`
 --
-
 CREATE TABLE `trophy_group_history` (
   `title_history_id` bigint UNSIGNED NOT NULL,
   `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -308,7 +291,6 @@ CREATE TABLE `trophy_group_history` (
 --
 -- Table structure for table `trophy_group_player`
 --
-
 CREATE TABLE `trophy_group_player` (
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -325,7 +307,6 @@ CREATE TABLE `trophy_group_player` (
 --
 -- Table structure for table `trophy_history`
 --
-
 CREATE TABLE `trophy_history` (
   `title_history_id` bigint UNSIGNED NOT NULL,
   `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -341,7 +322,6 @@ CREATE TABLE `trophy_history` (
 --
 -- Table structure for table `trophy_merge`
 --
-
 CREATE TABLE `trophy_merge` (
   `child_np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `child_group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -356,7 +336,6 @@ CREATE TABLE `trophy_merge` (
 --
 -- Table structure for table `trophy_meta`
 --
-
 CREATE TABLE `trophy_meta` (
   `trophy_id` bigint UNSIGNED NOT NULL,
   `rarity_percent` decimal(5,2) UNSIGNED NOT NULL DEFAULT '0.00',
@@ -366,16 +345,14 @@ CREATE TABLE `trophy_meta` (
   `rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `in_game_rarity_percent` decimal(5,2) UNSIGNED NOT NULL DEFAULT '0.00',
   `in_game_rarity_point` mediumint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'NONE',
-  CONSTRAINT `chk_tm_status` CHECK (`status` IN (0, 1))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+  `in_game_rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'NONE'
+) ;
 
 -- --------------------------------------------------------
 
 --
 -- Table structure for table `trophy_title`
 --
-
 CREATE TABLE `trophy_title` (
   `id` bigint UNSIGNED NOT NULL,
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -395,7 +372,6 @@ CREATE TABLE `trophy_title` (
 --
 -- Table structure for table `trophy_title_history`
 --
-
 CREATE TABLE `trophy_title_history` (
   `id` bigint UNSIGNED NOT NULL,
   `trophy_title_id` bigint UNSIGNED NOT NULL,
@@ -410,7 +386,6 @@ CREATE TABLE `trophy_title_history` (
 --
 -- Table structure for table `trophy_title_meta`
 --
-
 CREATE TABLE `trophy_title_meta` (
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `owners` int UNSIGNED NOT NULL DEFAULT '0',
@@ -423,18 +398,16 @@ CREATE TABLE `trophy_title_meta` (
   `parent_np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
   `region` varchar(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
   `obsolete_ids` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
-  `obsolete_ids_json` json GENERATED ALWAYS AS (cast(concat('[',`obsolete_ids`,']') as json)) STORED,
+  `obsolete_ids_json` json GENERATED ALWAYS AS (cast(concat(_utf8mb4'[',`obsolete_ids`,_utf8mb4']') as json)) STORED,
   `rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
-  CONSTRAINT `chk_ttm_status` CHECK (`status` IN (0, 1, 2, 3, 4))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+  `in_game_rarity_points` int UNSIGNED NOT NULL DEFAULT '0'
+) ;
 
 -- --------------------------------------------------------
 
 --
 -- Table structure for table `trophy_title_player`
 --
-
 CREATE TABLE `trophy_title_player` (
   `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `account_id` bigint UNSIGNED NOT NULL,
@@ -463,16 +436,16 @@ CREATE TABLE `trophy_title_player` (
 --
 
 --
--- Indexes for table `admin_user`
---
-ALTER TABLE `admin_user`
-  ADD PRIMARY KEY (`username`);
-
---
 -- Indexes for table `admin_login_throttle`
 --
 ALTER TABLE `admin_login_throttle`
   ADD PRIMARY KEY (`ip_address`);
+
+--
+-- Indexes for table `admin_user`
+--
+ALTER TABLE `admin_user`
+  ADD PRIMARY KEY (`username`);
 
 --
 -- Indexes for table `ip_rate_limit`
@@ -553,7 +526,7 @@ ALTER TABLE `setting`
 ALTER TABLE `trophy`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `u_npcid_oid` (`np_communication_id`,`order_id`) USING BTREE,
-  ADD KEY `idx_npcid_gid_oid` (`np_communication_id`,`group_id`,`order_id`,`type`,`id`);
+  ADD KEY `idx_npcid_gid_oid` (`np_communication_id`,`group_id`,`order_id`,`type`,`id`) USING BTREE;
 
 --
 -- Indexes for table `trophy_earned`
@@ -628,23 +601,23 @@ ALTER TABLE `trophy_title_history`
 --
 ALTER TABLE `trophy_title_meta`
   ADD PRIMARY KEY (`np_communication_id`),
+  ADD KEY `idx_ttm_parent_np_communication_id` (`parent_np_communication_id`),
+  ADD KEY `idx_ttm_psnprofiles_id` (`psnprofiles_id`),
   ADD KEY `idx_ttm_status_recent_players` (`status`,`recent_players` DESC),
   ADD KEY `idx_ttm_status_difficulty_owners` (`status`,`difficulty` DESC,`owners` DESC),
   ADD KEY `idx_ttm_status_owners` (`status`,`owners` DESC),
   ADD KEY `idx_ttm_status_rarity_owners` (`status`,`rarity_points` DESC,`owners` DESC),
   ADD KEY `idx_ttm_status_igrp_owners` (`status`,`in_game_rarity_points` DESC,`owners` DESC),
-  ADD KEY `idx_ttm_parent_np_communication_id` (`parent_np_communication_id`),
-  ADD KEY `idx_ttm_psnprofiles_id` (`psnprofiles_id`),
-  ADD KEY `idx_ttm_obsolete_ids` ((CAST(`obsolete_ids_json` AS UNSIGNED ARRAY)));
+  ADD KEY `idx_ttm_obsolete_ids` ((cast(`obsolete_ids_json` as unsigned array)));
 
 --
 -- Indexes for table `trophy_title_player`
 --
 ALTER TABLE `trophy_title_player`
   ADD PRIMARY KEY (`np_communication_id`,`account_id`) USING BTREE,
-  ADD KEY `idx_ttp_leaderboard` (`np_communication_id`,`progress` DESC,`platinum` DESC,`gold` DESC,`silver` DESC,`bronze` DESC,`last_updated_date`),
   ADD KEY `idx_npcid_lupdate` (`np_communication_id`,`last_updated_date`),
-  ADD KEY `idx_ttp_account_id_progress_updated` (`account_id`,`progress`,`last_updated_date`);
+  ADD KEY `idx_ttp_account_id_progress_updated` (`account_id`,`progress`,`last_updated_date`),
+  ADD KEY `idx_ttp_leaderboard` (`np_communication_id`,`progress` DESC,`platinum` DESC,`gold` DESC,`silver` DESC,`bronze` DESC,`last_updated_date`);
 
 --
 -- AUTO_INCREMENT for dumped tables
