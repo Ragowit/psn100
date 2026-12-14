@@ -35,27 +35,36 @@ final readonly class ImageHashCalculator
         }
 
         try {
-            $width = $this->imageProcessor->getWidth($image);
-            $height = $this->imageProcessor->getHeight($image);
-
-            if ($width <= 0 || $height <= 0) {
-                return null;
-            }
-
-            // Ensure stable pixel representation
-            if (!$this->imageProcessor->isTrueColor($image)) {
-                $this->imageProcessor->convertPaletteToTrueColor($image);
-            }
-
-            // Optional but helps ensure GD keeps alpha as expected
-            // (No harm for hashing; makes behavior more predictable.)
-            (void) imagesavealpha($image, true);
-            (void) imagealphablending($image, false);
-
-            return $this->hashRgbaPixels($image, $width, $height);
+            return $this->calculateFromImage($image);
         } finally {
             $this->imageProcessor->destroyImage($image);
         }
+    }
+
+    /**
+     * Same hash as calculate(), for an image that is already decoded. Converts palette
+     * images to truecolour in place.
+     */
+    public function calculateFromImage(\GdImage $image): ?string
+    {
+        $width = $this->imageProcessor->getWidth($image);
+        $height = $this->imageProcessor->getHeight($image);
+
+        if ($width <= 0 || $height <= 0) {
+            return null;
+        }
+
+        // Ensure stable pixel representation
+        if (!$this->imageProcessor->isTrueColor($image)) {
+            $this->imageProcessor->convertPaletteToTrueColor($image);
+        }
+
+        // Optional but helps ensure GD keeps alpha as expected
+        // (No harm for hashing; makes behavior more predictable.)
+        (void) imagesavealpha($image, true);
+        (void) imagealphablending($image, false);
+
+        return $this->hashRgbaPixels($image, $width, $height);
     }
 
     /**

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/PsnImageEncoding.php';
 require_once __DIR__ . '/PsnImageFingerprint.php';
 require_once __DIR__ . '/PsnImageComparison.php';
+require_once __DIR__ . '/PsnImageAnalysis.php';
 
 /**
  * Fingerprints PSN artwork and decides whether two files show the same picture.
@@ -23,6 +24,7 @@ final readonly class PsnImageAnalyzer
     private const int GD_ALPHA_MAX = 127;
     private const int DHASH_WIDTH = 9;
     private const int DHASH_HEIGHT = 8;
+    private const int THUMBNAIL_SIZE = 8;
 
     public function __construct(
         final private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
@@ -32,28 +34,75 @@ final readonly class PsnImageAnalyzer
 
     public function fingerprint(string $contents): ?PsnImageFingerprint
     {
-        if ($contents === '' || !$this->imageProcessor->isSupported()) {
-            return null;
-        }
+        return $this->analyze($contents)?->fingerprint;
+    }
 
+    /**
+     * Fingerprint plus a small colour thumbnail, from a single decode.
+     */
+    public function analyze(string $contents): ?PsnImageAnalysis
+    {
         $image = $this->decode($contents);
         if ($image === null) {
             return null;
         }
 
-        $pixelMd5 = $this->hashCalculator->calculate($contents);
+        $pixelMd5 = $this->hashCalculator->calculateFromImage($image);
         if ($pixelMd5 === null) {
             return null;
         }
 
-        return new PsnImageFingerprint(
-            imagesx($image),
-            imagesy($image),
-            PsnImageEncoding::detect($contents),
-            $pixelMd5,
-            $this->differenceHash($image),
-            strlen($contents),
+        return new PsnImageAnalysis(
+            new PsnImageFingerprint(
+                imagesx($image),
+                imagesy($image),
+                PsnImageEncoding::detect($contents),
+                $pixelMd5,
+                $this->differenceHash($image),
+                strlen($contents),
+            ),
+            $this->thumbnail($image),
         );
+    }
+
+    /**
+     * Number of differing bits between two 16-character difference hashes.
+     */
+    public static function hammingDistance(string $first, string $second): int
+    {
+        if (strlen($first) !== 16 || strlen($second) !== 16) {
+            return 64;
+        }
+
+        $distance = 0;
+        for ($i = 0; $i < 16; $i += 4) {
+            $distance += substr_count(
+                decbin(hexdec(substr($first, $i, 4)) ^ hexdec(substr($second, $i, 4))),
+                '1'
+            );
+        }
+
+        return $distance;
+    }
+
+    /**
+     * Mean absolute difference (0-255) between two thumbnails from analyze().
+     */
+    public static function thumbnailDistance(string $first, string $second): float
+    {
+        $a = hex2bin($first);
+        $b = hex2bin($second);
+        if ($a === false || $b === false || strlen($a) !== strlen($b) || $a === '') {
+            return 255.0;
+        }
+
+        $sum = 0;
+        $length = strlen($a);
+        for ($i = 0; $i < $length; $i++) {
+            $sum += abs(ord($a[$i]) - ord($b[$i]));
+        }
+
+        return $sum / $length;
     }
 
     public function isSameImage(string $first, string $second): bool
@@ -227,6 +276,27 @@ final readonly class PsnImageAnalyzer
         }
 
         return $hash;
+    }
+
+    /**
+     * 8x8 RGB thumbnail composited on black, as 384 hex characters.
+     */
+    private function thumbnail(\GdImage $image): string
+    {
+        $size = self::THUMBNAIL_SIZE;
+        $sample = imagecreatetruecolor($size, $size);
+        (void) imagealphablending($sample, true);
+        (void) imagecopyresampled($sample, $image, 0, 0, 0, 0, $size, $size, imagesx($image), imagesy($image));
+
+        $bytes = '';
+        for ($y = 0; $y < $size; $y++) {
+            for ($x = 0; $x < $size; $x++) {
+                $color = imagecolorat($sample, $x, $y);
+                $bytes .= chr(($color >> 16) & 0xFF) . chr(($color >> 8) & 0xFF) . chr($color & 0xFF);
+            }
+        }
+
+        return bin2hex($bytes);
     }
 
     private function luminance(int $color): float
