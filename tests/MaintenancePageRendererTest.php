@@ -20,7 +20,7 @@ final class MaintenancePageRendererTest extends TestCase
             $html
         );
         $this->assertStringContainsString(
-            '<link rel="stylesheet" href="/lib/bootstrap/5.3.8/css/bootstrap.min.css?v=',
+            '<link rel="stylesheet" href="/lib/bootstrap/5.3.9/css/bootstrap.min.css?v=',
             $html
         );
         $this->assertFalse(str_contains($html, 'integrity='));
