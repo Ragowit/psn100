@@ -20,6 +20,8 @@ require_once __DIR__ . '/PsnImageAnalysis.php';
 final readonly class PsnImageAnalyzer
 {
     public const int BLOCK_SIZE = 16;
+    /** Window for the local colour check; also evaluated shifted by half a window. */
+    public const int COLOR_WINDOW = 6;
 
     private const int GD_ALPHA_MAX = 127;
     private const int DHASH_WIDTH = 9;
@@ -144,6 +146,22 @@ final readonly class PsnImageAnalyzer
         $aHasAlpha = false;
         $bHasAlpha = false;
 
+        // Signed mean colour difference per small window, per channel, on black and on
+        // white. Lossy re-encoding keeps local averages; a changed digit or a recoloured
+        // tier does not. Windows are laid out twice, the second set shifted by half a window.
+        $window = self::COLOR_WINDOW;
+        $shift = intdiv($window, 2);
+        $windowsX = [0 => intdiv($width + $window - 1, $window), 1 => intdiv($width + $shift + $window - 1, $window)];
+        $windowsY = [0 => intdiv($height + $window - 1, $window), 1 => intdiv($height + $shift + $window - 1, $window)];
+        $colorSums = [
+            0 => array_fill(0, $windowsX[0] * $windowsY[0] * 6, 0.0),
+            1 => array_fill(0, $windowsX[1] * $windowsY[1] * 6, 0.0),
+        ];
+        $colorPixels = [
+            0 => array_fill(0, $windowsX[0] * $windowsY[0], 0),
+            1 => array_fill(0, $windowsX[1] * $windowsY[1], 0),
+        ];
+
         for ($y = 0; $y < $height; $y++) {
             $rowBlock = intdiv($y, $blockSize) * $blocksX;
 
@@ -174,10 +192,27 @@ final readonly class PsnImageAnalyzer
                 $lumaOnWhite[$block] += abs(0.299 * $wr + 0.587 * $wg + 0.114 * $wb);
                 $alphaDiff[$block] += abs($alphaA - $alphaB) * 255;
                 $blockPixels[$block]++;
+
+                foreach ([0 => 0, 1 => $shift] as $layout => $offset) {
+                    $cell = intdiv($y + $offset, $window) * $windowsX[$layout] + intdiv($x + $offset, $window);
+                    $base = $cell * 6;
+                    $colorSums[$layout][$base] += $dr;
+                    $colorSums[$layout][$base + 1] += $dg;
+                    $colorSums[$layout][$base + 2] += $db;
+                    $colorSums[$layout][$base + 3] += $wr;
+                    $colorSums[$layout][$base + 4] += $wg;
+                    $colorSums[$layout][$base + 5] += $wb;
+                    $colorPixels[$layout][$cell]++;
+                }
             }
         }
 
         $samples = $width * $height * 3;
+        [$localColorOnBlack, $localColorOnWhite] = self::maxWindowColorDifference(
+            $colorSums,
+            $colorPixels,
+            intdiv($window * $window, 2),
+        );
 
         return new PsnImageComparison(
             self::psnr($squaredOnBlack / $samples),
@@ -185,7 +220,45 @@ final readonly class PsnImageAnalyzer
             self::maxBlockAverage($lumaOnBlack, $blockPixels),
             self::maxBlockAverage($lumaOnWhite, $blockPixels),
             $aHasAlpha && $bHasAlpha ? self::maxBlockAverage($alphaDiff, $blockPixels) : null,
+            $localColorOnBlack,
+            $localColorOnWhite,
         );
+    }
+
+    /**
+     * Largest absolute mean channel difference of any window that is at least half full.
+     *
+     * @param array<int, list<float>> $sums
+     * @param array<int, list<int>> $pixels
+     * @return array{float, float} On black, on white.
+     */
+    private static function maxWindowColorDifference(array $sums, array $pixels, int $minimumPixels): array
+    {
+        $onBlack = 0.0;
+        $onWhite = 0.0;
+        foreach ($pixels as $layout => $counts) {
+            foreach ($counts as $cell => $count) {
+                if ($count < $minimumPixels) {
+                    continue;
+                }
+
+                $base = $cell * 6;
+                $onBlack = max(
+                    $onBlack,
+                    abs($sums[$layout][$base]) / $count,
+                    abs($sums[$layout][$base + 1]) / $count,
+                    abs($sums[$layout][$base + 2]) / $count,
+                );
+                $onWhite = max(
+                    $onWhite,
+                    abs($sums[$layout][$base + 3]) / $count,
+                    abs($sums[$layout][$base + 4]) / $count,
+                    abs($sums[$layout][$base + 5]) / $count,
+                );
+            }
+        }
+
+        return [$onBlack, $onWhite];
     }
 
     private static function psnr(float $meanSquaredError): float

@@ -12,14 +12,17 @@ require_once __DIR__ . '/PsnImageRegistry.php';
  * PSN (Akamai Image Manager) may answer the same image URL with the original PNG one
  * day and with a palette PNG or JPEG derivative the next. Hashing the pixels gives each
  * derivative its own filename, which used to create bogus history entries and made icons
- * flip back and forth. This resolver maps every variant of a picture to one canonical
- * file and keeps the best variant in it:
+ * flip back and forth. This resolver keeps one filename per trophy, group or title icon
+ * across such re-encodes and keeps the best variant in it:
  *
- *  1. A known variant (pixel MD5 in psn100_image_variant) resolves immediately.
- *  2. Otherwise the file currently referenced by the caller, and registered files with
- *     the same width, height and difference hash, are compared pixel by pixel.
- *  3. Only when nothing matches is the download stored as a new canonical file, named
- *     after its pixel MD5 exactly as before.
+ *  1. The download is compared with the file the caller currently references (the same
+ *     trophy, group or title). When it is the same picture, that filename is kept.
+ *  2. Otherwise, a download whose exact pixels are already known (psn100_image_variant)
+ *     resolves to the file that holds them.
+ *  3. Otherwise it is stored as a new file, named after its pixel MD5 exactly as before.
+ *
+ * Downloads are never matched against other trophies by similarity: series and tier
+ * icons (LEVEL 1/LEVEL 2, bronze/silver) can be too alike for any pixel threshold.
  *
  * When the new download is a better variant than the stored file, the file's contents are
  * replaced in place; the filename, and therefore every database reference, stays the same.
@@ -59,6 +62,30 @@ final readonly class PsnImageResolver
         }
 
         $knownFilename = $this->registry->findVariantFilename($type, $fingerprint->pixelMd5);
+        $current = $this->currentFile($directory, $currentFilename);
+
+        if ($current !== null) {
+            if ($knownFilename === $current || $fingerprint->pixelMd5 . $extension === $current) {
+                $this->keepBestVariant($type, $directory, $current, $fingerprint, $contents);
+
+                return $current;
+            }
+
+            $currentContents = @file_get_contents($directory . $current);
+            if ($currentContents !== false && $this->analyzer->isSameImage($contents, $currentContents)) {
+                $currentFingerprint = $this->analyzer->fingerprint($currentContents);
+                if ($currentFingerprint !== null) {
+                    $this->registry->registerImage($type, $current, $currentFingerprint);
+                    $this->registry->registerVariant($type, $currentFingerprint->pixelMd5, $current);
+                }
+
+                $this->registry->registerVariant($type, $fingerprint->pixelMd5, $current);
+                $this->keepBestVariant($type, $directory, $current, $fingerprint, $contents);
+
+                return $current;
+            }
+        }
+
         if ($knownFilename !== null) {
             $path = $directory . $knownFilename;
             if (!is_file($path)) {
@@ -69,24 +96,6 @@ final readonly class PsnImageResolver
             }
 
             return $knownFilename;
-        }
-
-        foreach ($this->candidateFilenames($type, $directory, $fingerprint, $currentFilename) as $candidate) {
-            $candidateContents = @file_get_contents($directory . $candidate);
-            if ($candidateContents === false || !$this->analyzer->isSameImage($contents, $candidateContents)) {
-                continue;
-            }
-
-            $candidateFingerprint = $this->analyzer->fingerprint($candidateContents);
-            if ($candidateFingerprint !== null) {
-                $this->registry->registerImage($type, $candidate, $candidateFingerprint);
-                $this->registry->registerVariant($type, $candidateFingerprint->pixelMd5, $candidate);
-            }
-
-            $this->registry->registerVariant($type, $fingerprint->pixelMd5, $candidate);
-            $this->keepBestVariant($type, $directory, $candidate, $fingerprint, $contents);
-
-            return $candidate;
         }
 
         $filename = $fingerprint->pixelMd5 . $extension;
@@ -101,33 +110,18 @@ final readonly class PsnImageResolver
         return $filename;
     }
 
-    /**
-     * @return list<string>
-     */
-    private function candidateFilenames(
-        PsnImageType $type,
-        string $directory,
-        PsnImageFingerprint $fingerprint,
-        ?string $currentFilename,
-    ): array {
-        $candidates = [];
-
-        if ($currentFilename !== null
-            && $currentFilename !== ''
-            && $currentFilename !== self::PLACEHOLDER_FILENAME
-            && basename($currentFilename) === $currentFilename
-            && is_file($directory . $currentFilename)
+    private function currentFile(string $directory, ?string $currentFilename): ?string
+    {
+        if ($currentFilename === null
+            || $currentFilename === ''
+            || $currentFilename === self::PLACEHOLDER_FILENAME
+            || basename($currentFilename) !== $currentFilename
+            || !is_file($directory . $currentFilename)
         ) {
-            $candidates[] = $currentFilename;
+            return null;
         }
 
-        foreach ($this->registry->findCandidateFilenames($type, $fingerprint) as $filename) {
-            if (!in_array($filename, $candidates, true) && is_file($directory . $filename)) {
-                $candidates[] = $filename;
-            }
-        }
-
-        return $candidates;
+        return $currentFilename;
     }
 
     private function keepBestVariant(

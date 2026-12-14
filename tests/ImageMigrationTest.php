@@ -92,6 +92,22 @@ final class ImageMigrationTest extends TestCase
         $this->assertSame(0, (int) $this->fetchValue('SELECT COUNT(*) FROM psn100_image'));
     }
 
+    public function testOnlyFilesUsedByTheSameItemAreCompared(): void
+    {
+        // The same artwork re-encoded, but used by another trophy only: not merged.
+        $artwork = PsnImageTestArtwork::icon(240, 240);
+        $contents = PsnImageTestArtwork::jpeg($artwork, 90);
+        $filename = (new ImageHashCalculator())->calculate($contents) . '.png';
+        file_put_contents($this->root . 'img/trophy/' . $filename, $contents);
+        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (4, 'NPWR3', 'default', 0, '{$filename}', NULL)");
+
+        $this->run('index', '--type=trophy');
+        $this->run('cluster', '--type=trophy');
+
+        $this->assertSame($filename, $this->fetchValue("SELECT canonical_filename FROM psn100_image_migration WHERE filename = '{$filename}'"));
+        $this->assertSame($this->png, $this->fetchValue("SELECT canonical_filename FROM psn100_image_migration WHERE filename = '{$this->jpeg}'"));
+    }
+
     public function testIndexIsResumable(): void
     {
         $this->run('index', '--type=trophy', '--limit=2');
@@ -107,47 +123,6 @@ final class ImageMigrationTest extends TestCase
         $this->run('index', '--type=trophy', '--shard=1/2');
 
         $this->assertSame(4, (int) $this->fetchValue('SELECT COUNT(*) FROM psn100_image_migration'));
-    }
-
-    public function testStreamByBandPagesReturnEveryRowInOrder(): void
-    {
-        $repository = new ImageMigrationRepository($this->database);
-        $insert = $this->database->prepare(
-            "INSERT INTO psn100_image_migration (image_type, filename, decoded, width, height, dhash)
-            VALUES ('trophy', :filename, :decoded, :width, :height, :dhash)"
-        );
-        $rows = [
-            ['a', 1, 240, 240, 'ffff000000000001'],
-            ['b', 1, 240, 240, '0000ffff00000002'],
-            ['c', 1, 240, 240, 'ffff000000000003'],
-            ['d', 1, 512, 512, '0000000000000004'],
-            ['e', 1, 240, 240, 'ffff000000000005'],
-            ['f', 0, 0, 0, ''],
-            ['g', 1, 128, 128, 'ffff000000000006'],
-            ['h', 1, 240, 512, '0000000000000007'],
-        ];
-        foreach ($rows as [$filename, $decoded, $width, $height, $dhash]) {
-            $insert->execute([':filename' => $filename, ':decoded' => $decoded, ':width' => $width, ':height' => $height, ':dhash' => $dhash]);
-        }
-
-        $filenames = static fn (iterable $stream): array => array_map(
-            static fn (array $row): string => $row['filename'],
-            iterator_to_array($stream, false),
-        );
-
-        $this->assertSame(['g', 'b', 'a', 'c', 'e', 'h', 'd'], $filenames($repository->streamByBand(PsnImageType::Trophy, 0, 1000)));
-
-        foreach ([0, 1, 2, 3] as $band) {
-            $expected = $filenames($repository->streamByBand(PsnImageType::Trophy, $band, 1000));
-            $this->assertCount(7, $expected);
-            foreach ([1, 2, 3, 7] as $pageSize) {
-                $this->assertSame(
-                    $expected,
-                    $filenames($repository->streamByBand(PsnImageType::Trophy, $band, $pageSize)),
-                    sprintf('band %d, page size %d', $band, $pageSize),
-                );
-            }
-        }
     }
 
     public function testApplyDryRunChangesNothing(): void
