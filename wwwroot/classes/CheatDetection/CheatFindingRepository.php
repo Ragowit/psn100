@@ -10,11 +10,23 @@ require_once __DIR__ . '/../PlayerStatus.php';
  */
 final readonly class CheatFindingRepository
 {
-    private const string NOT_FLAGGED_CONDITION = 'NOT EXISTS (
-        SELECT 1
-        FROM player p
-        WHERE p.account_id = player_cheat_finding.account_id
-            AND p.status = :flagged_status
+    /**
+     * Findings that may be replaced: those of players who are not flagged, and
+     * those of review rules (which never flag anyone, so they explain no flag).
+     */
+    private const string REPLACEABLE_CONDITION = '(
+        NOT EXISTS (
+            SELECT 1
+            FROM player p
+            WHERE p.account_id = player_cheat_finding.account_id
+                AND p.status = :flagged_status
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM cheat_rule r
+            WHERE r.id = player_cheat_finding.rule_id
+                AND r.mode = \'review\'
+        )
     )';
 
     public function __construct(
@@ -23,8 +35,8 @@ final readonly class CheatFindingRepository
     }
 
     /**
-     * Replaces the stored findings for one rule. Findings of flagged players are
-     * kept even when they no longer match, so a flag can always be traced back to
+     * Replaces the stored findings for one rule. Auto-rule findings of flagged
+     * players are kept even when they no longer match, so a flag can always be traced back to
      * the rule that set it and released when that rule is turned off.
      *
      * @param list<CheatFinding> $findings
@@ -32,7 +44,7 @@ final readonly class CheatFindingRepository
     public function replaceForRule(CheatRule $rule, array $findings): void
     {
         $statement = $this->database->prepare(
-            'DELETE FROM player_cheat_finding WHERE rule_id = :rule_id AND ' . self::NOT_FLAGGED_CONDITION
+            'DELETE FROM player_cheat_finding WHERE rule_id = :rule_id AND ' . self::REPLACEABLE_CONDITION
         );
         $statement->bindValue(':rule_id', $rule->id, PDO::PARAM_INT);
         $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
@@ -42,15 +54,15 @@ final readonly class CheatFindingRepository
     }
 
     /**
-     * Replaces the stored findings for one player. A flagged player's findings are
-     * only added to, never removed (see replaceForRule()).
+     * Replaces the stored findings for one player. A flagged player's auto-rule
+     * findings are only added to, never removed (see replaceForRule()).
      *
      * @param list<CheatFinding> $findings
      */
     public function replaceForAccount(int $accountId, array $findings): void
     {
         $statement = $this->database->prepare(
-            'DELETE FROM player_cheat_finding WHERE account_id = :account_id AND ' . self::NOT_FLAGGED_CONDITION
+            'DELETE FROM player_cheat_finding WHERE account_id = :account_id AND ' . self::REPLACEABLE_CONDITION
         );
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
         $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);

@@ -116,8 +116,9 @@ final readonly class CheatFlagService
     public function deactivateRule(CheatRule $rule): array
     {
         return $this->inTransaction(function () use ($rule): array {
-            // Lock first so a running check or re-run finishes before players are released.
-            $rule = $this->ruleRepository->lockForUpdate($rule->id) ?? $rule;
+            // Lock first so running checks, re-runs and other rule changes finish
+            // before deciding which players to release.
+            $rule = $this->ruleRepository->lockAllAndFind($rule->id) ?? $rule;
             // Only an active auto rule can have flagged anyone.
             $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
                 ? $this->releasePlayers($rule, 'turned off')
@@ -157,7 +158,7 @@ final readonly class CheatFlagService
 
         if ($mode === CheatRuleMode::REVIEW) {
             $unflagged = $this->inTransaction(function () use ($rule): array {
-                $rule = $this->ruleRepository->lockForUpdate($rule->id) ?? $rule;
+                $rule = $this->ruleRepository->lockAllAndFind($rule->id) ?? $rule;
                 $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
                     ? $this->releasePlayers($rule, 'set to review')
                     : [];
@@ -170,7 +171,11 @@ final readonly class CheatFlagService
             return ['flagged' => [], 'unflagged' => $unflagged];
         }
 
-        $this->ruleRepository->updateMode($rule->id, CheatRuleMode::AUTO);
+        $this->inTransaction(function () use ($rule): void {
+            // Review findings never flagged anyone and may be outdated; start over.
+            $this->findingRepository->deleteForRule($rule->id);
+            $this->ruleRepository->updateMode($rule->id, CheatRuleMode::AUTO);
+        });
         $this->logger->log(sprintf('Cheat detection: rule #%d (%s) set to auto.', $rule->id, $rule->label));
         $updated = $this->requireRule($rule->id);
 

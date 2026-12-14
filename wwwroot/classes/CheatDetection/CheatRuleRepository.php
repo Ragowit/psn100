@@ -108,16 +108,20 @@ final readonly class CheatRuleRepository
     }
 
     /**
-     * Re-reads a rule with an exclusive row lock (MySQL) so a rule change and an
-     * in-flight check or re-run cannot interleave. Call inside a transaction.
+     * Takes an exclusive lock on every rule row (MySQL) and returns the rule.
+     * Rule changes that can release players call this first, so they run one at
+     * a time and wait for in-flight checks and re-runs (which hold shared locks
+     * on the rules they write findings for). Call inside a transaction, before
+     * any other read.
      */
     #[\NoDiscard]
-    public function lockForUpdate(int $id): ?CheatRule
+    public function lockAllAndFind(int $id): ?CheatRule
     {
-        return $this->fetchRules(
-            'SELECT * FROM cheat_rule WHERE id = :id' . $this->lockClause('FOR UPDATE'),
-            [':id' => [$id, PDO::PARAM_INT]]
-        )[0] ?? null;
+        $statement = $this->database->prepare('SELECT id FROM cheat_rule ORDER BY id' . $this->lockClause('FOR UPDATE'));
+        $statement->execute();
+        $statement->fetchAll();
+
+        return $this->findById($id);
     }
 
     /**

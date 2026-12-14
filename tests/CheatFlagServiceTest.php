@@ -230,6 +230,37 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
     }
 
+    public function testOutdatedReviewFindingDoesNotKeepPlayerFlaggedAfterPromotion(): void
+    {
+        $reviewRule = $this->addRule(self::GAME, 1, 'review');
+        $autoRule = $this->addRule(self::OTHER_GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyAllRules();
+
+        // The review rule stops matching, then gets promoted to auto.
+        $this->database->exec("DELETE FROM trophy_earned WHERE np_communication_id = '" . self::GAME . "'");
+        $this->service->changeMode($reviewRule, CheatRuleMode::AUTO);
+
+        $this->assertSame([$autoRule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertSame(['Player'], $this->service->deactivateRule($autoRule));
+    }
+
+    public function testReviewFindingsOfFlaggedPlayersAreReplaced(): void
+    {
+        $reviewRule = $this->addRule(self::GAME, 1, 'review');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player', PlayerStatus::FLAGGED->value);
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyRule($reviewRule);
+        $this->assertSame([$reviewRule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+
+        $this->database->exec('DELETE FROM trophy_earned');
+        $this->service->checkPlayer(1);
+
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');
