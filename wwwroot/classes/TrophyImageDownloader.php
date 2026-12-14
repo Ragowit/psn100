@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/ImageHashCalculator.php';
+require_once __DIR__ . '/Image/PsnImageResolver.php';
 
 /**
  * Downloads PSN trophy artwork and stores hashed filenames on disk.
@@ -18,6 +19,7 @@ final readonly class TrophyImageDownloader
         final private ImageHashCalculator $imageHashCalculator,
         final private ?\Closure $logger = null,
         final private ?\Closure $remoteFileFetcher = null,
+        final private ?PsnImageResolver $imageResolver = null,
     ) {
     }
 
@@ -47,7 +49,7 @@ final readonly class TrophyImageDownloader
             return self::PLACEHOLDER_FILENAME;
         }
 
-        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents);
+        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents, $existingFilename);
 
         return $storedFilename ?? self::PLACEHOLDER_FILENAME;
     }
@@ -75,7 +77,7 @@ final readonly class TrophyImageDownloader
             return self::PLACEHOLDER_FILENAME;
         }
 
-        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents);
+        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents, $existingFilename);
 
         return $storedFilename ?? self::PLACEHOLDER_FILENAME;
     }
@@ -105,7 +107,7 @@ final readonly class TrophyImageDownloader
             throw new RuntimeException(sprintf('Unable to download image from "%s".', $url));
         }
 
-        return $this->storeImageContentsForRescan($url, $directory, $contents);
+        return $this->storeImageContentsForRescan($url, $directory, $contents, $existingFilename);
     }
 
     /**
@@ -136,7 +138,7 @@ final readonly class TrophyImageDownloader
             return $existingFilename;
         }
 
-        return $this->storeImageContentsForRescan($url, $directory, $contents);
+        return $this->storeImageContentsForRescan($url, $directory, $contents, $existingFilename);
     }
 
     public function fetchRemoteFile(string $url): ?string
@@ -178,12 +180,58 @@ final readonly class TrophyImageDownloader
     public function buildFilename(string $url, string $contents): string
     {
         $hash = $this->imageHashCalculator->calculate($contents) ?? md5($contents);
-        $extension = (Uri\WhatWg\Url::parse($url)?->getPath() ?? '')
+
+        return $hash . $this->extensionFromUrl($url);
+    }
+
+    private function extensionFromUrl(string $url): string
+    {
+        return (Uri\WhatWg\Url::parse($url)?->getPath() ?? '')
             |> (fn (string $path): string => pathinfo($path, PATHINFO_EXTENSION))
             |> strtolower(...)
             |> (fn (string $ext): string => $ext === '' ? '' : '.' . $ext);
+    }
 
-        return $hash . $extension;
+    /**
+     * Resolves the download to a canonical filename through the image registry so that
+     * re-encoded variants of the same picture keep the filename already in use.
+     *
+     * @return string|null Null when no resolver applies and legacy naming should be used.
+     *
+     * @throws RuntimeException When the file cannot be written.
+     */
+    private function resolveWithRegistry(
+        string $url,
+        string $directory,
+        string $contents,
+        ?string $existingFilename,
+    ): ?string {
+        if ($this->imageResolver === null) {
+            return null;
+        }
+
+        $type = PsnImageType::fromDirectory($directory);
+        if ($type === null) {
+            return null;
+        }
+
+        try {
+            return $this->imageResolver->store(
+                $type,
+                $directory,
+                $this->extensionFromUrl($url),
+                $contents,
+                $existingFilename,
+            );
+        } catch (PDOException $exception) {
+            $this->log(sprintf(
+                'Image registry unavailable (%s); storing "%s" without variant matching.',
+                $exception->getMessage(),
+                $url
+            ));
+
+            return null;
+        }
     }
 
     private function shouldLogDownloadFailure(?string $existingFilename): bool
@@ -200,7 +248,20 @@ final readonly class TrophyImageDownloader
         string $directory,
         string $description,
         string $contents,
+        ?string $existingFilename = null,
     ): ?string {
+        try {
+            $resolvedFilename = $this->resolveWithRegistry($url, $directory, $contents, $existingFilename);
+        } catch (RuntimeException $exception) {
+            $this->log(sprintf('Unable to save %s from "%s": %s', $description, $url, $exception->getMessage()));
+
+            return null;
+        }
+
+        if ($resolvedFilename !== null) {
+            return $resolvedFilename;
+        }
+
         $filename = $this->buildFilename($url, $contents);
         $path = $directory . $filename;
 
@@ -215,8 +276,17 @@ final readonly class TrophyImageDownloader
         return $filename;
     }
 
-    private function storeImageContentsForRescan(string $url, string $directory, string $contents): string
-    {
+    private function storeImageContentsForRescan(
+        string $url,
+        string $directory,
+        string $contents,
+        ?string $existingFilename = null,
+    ): string {
+        $resolvedFilename = $this->resolveWithRegistry($url, $directory, $contents, $existingFilename);
+        if ($resolvedFilename !== null) {
+            return $resolvedFilename;
+        }
+
         $filename = $this->buildFilename($url, $contents);
         $path = $directory . $filename;
 

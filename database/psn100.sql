@@ -158,6 +158,34 @@ CREATE TABLE `psn100_avatars` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `psn100_image`
+--
+CREATE TABLE `psn100_image` (
+  `image_type` enum('title','group','trophy','reward') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `filename` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `width` smallint UNSIGNED NOT NULL,
+  `height` smallint UNSIGNED NOT NULL,
+  `dhash` char(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `encoding` enum('png','png8','webp','avif','jpeg','other') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `byte_size` int UNSIGNED NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `psn100_image_variant`
+--
+CREATE TABLE `psn100_image_variant` (
+  `image_type` enum('title','group','trophy','reward') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `pixel_md5` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `filename` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `psn100_change`
 --
 CREATE TABLE `psn100_change` (
@@ -509,6 +537,20 @@ ALTER TABLE `psn100_avatars`
   ADD PRIMARY KEY (`avatar_id`),
   ADD KEY `idx_avatar_url` (`avatar_url`(760)),
   ADD KEY `md5_hash` (`md5_hash`);
+
+--
+-- Indexes for table `psn100_image`
+--
+ALTER TABLE `psn100_image`
+  ADD PRIMARY KEY (`image_type`,`filename`),
+  ADD KEY `idx_image_identity` (`image_type`,`width`,`height`,`dhash`);
+
+--
+-- Indexes for table `psn100_image_variant`
+--
+ALTER TABLE `psn100_image_variant`
+  ADD PRIMARY KEY (`image_type`,`pixel_md5`),
+  ADD KEY `idx_image_variant_filename` (`image_type`,`filename`);
 
 --
 -- Indexes for table `psn100_change`

@@ -12,6 +12,7 @@ require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
+require_once __DIR__ . '/../Image/PsnImageResolver.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../ChangelogEntry.php';
 require_once __DIR__ . '/PsnGameLookupService.php';
@@ -61,7 +62,10 @@ final class GameRescanService
         $this->trophyLookupGroupDataProvider = $trophyLookupGroupDataProvider
             ?? new PsnTrophyLookupGroupDataProvider($this->psnGameLookupService);
         $this->imageDirectories = $imageDirectories ?? TrophyImageDirectories::productionDefault();
-        $this->imageDownloader = $imageDownloader ?? new TrophyImageDownloader($this->imageHashCalculator);
+        $this->imageDownloader = $imageDownloader ?? new TrophyImageDownloader(
+            $this->imageHashCalculator,
+            imageResolver: PsnImageResolver::fromDatabase($database),
+        );
         $this->trophyCatalogSynchronizer = $trophyCatalogSynchronizer ?? new TrophyCatalogSynchronizer($database);
         $workerAuthenticator = $workerAuthenticator ?? PlayStationWorkerAuthenticator::fromWorkerService(
             new WorkerService($database),
