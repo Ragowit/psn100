@@ -163,7 +163,7 @@ final readonly class PlayerScanQueueSelector
                 'pr.ranking <= 10000',
                 'pr.rarity_ranking <= 10000',
                 'pr.in_game_rarity_ranking <= 10000',
-            ]),
+            ], guard: true),
             // Tier 5: unavailable players, retried daily.
             [self::statusBranch($unavailableStatus, 'cutoff_1d')],
             // Tier 6: normal and new players outside the top 10000 in any ranking, weekly.
@@ -228,21 +228,32 @@ final readonly class PlayerScanQueueSelector
     }
 
     /**
-     * The EXISTS guard depends only on the cutoff, so MySQL evaluates it once
-     * as a single seek on player_idx_status_last_date_online_id. When no NORMAL
-     * player is older than the cutoff (the usual state for the weekly tier),
-     * the branch is skipped instead of joining 10,000 ranking rows to player
-     * only to find nothing. player_ranking is rebuilt from NORMAL players every
-     * few minutes; a ranked player whose status changed since then was just
-     * scanned, so it is never older than these cutoffs and the guard does not
-     * change which player is selected.
+     * With $guard, each branch gets an EXISTS that depends only on the cutoff,
+     * so MySQL evaluates it once as a single seek on
+     * player_idx_status_last_date_online_id. When no NORMAL player is older
+     * than the cutoff (the usual state for the weekly tier), the branch is
+     * skipped instead of joining 10,000 ranking rows to player only to find
+     * nothing. Only the weekly tier uses it: for the hourly and daily tiers the
+     * guard is almost always true, and production showed it made them slower.
+     * player_ranking is rebuilt from NORMAL players every few minutes; a ranked
+     * player whose status changed since then was just scanned, so it is never
+     * older than a week and the guard does not change which player is selected.
      *
      * @param list<string> $predicates
      * @return list<string>
      */
-    private static function rankingTierBranches(string $cutoffColumn, array $predicates): array
+    private static function rankingTierBranches(string $cutoffColumn, array $predicates, bool $guard = false): array
     {
         $normalStatus = PlayerStatus::NORMAL->value;
+        $guardSql = $guard
+            ? <<<SQL
+
+                    AND EXISTS (
+                        SELECT 1 FROM player sp
+                        WHERE sp.status = {$normalStatus} AND sp.last_updated_date < nv.{$cutoffColumn}
+                    )
+                SQL
+            : '';
         $branches = [];
 
         foreach ($predicates as $predicate) {
@@ -257,11 +268,7 @@ final readonly class PlayerScanQueueSelector
                     JOIN now_values nv
                 WHERE
                     {$predicate}
-                    AND p.last_updated_date < nv.{$cutoffColumn}
-                    AND EXISTS (
-                        SELECT 1 FROM player sp
-                        WHERE sp.status = {$normalStatus} AND sp.last_updated_date < nv.{$cutoffColumn}
-                    )
+                    AND p.last_updated_date < nv.{$cutoffColumn}{$guardSql}
                     AND NOT EXISTS (
                         SELECT 1 FROM setting s
                         WHERE s.scanning = p.online_id AND s.id != :worker_id
