@@ -6,6 +6,8 @@ require_once __DIR__ . '/CheatRule.php';
 
 final readonly class CheatRuleRepository
 {
+    private const string DATE_FORMAT = 'Y-m-d H:i:s';
+
     public function __construct(
         private PDO $database,
     ) {
@@ -17,14 +19,141 @@ final readonly class CheatRuleRepository
     #[\NoDiscard]
     public function findActive(): array
     {
-        $statement = $this->database->prepare(
-            'SELECT * FROM cheat_rule WHERE is_active = 1 ORDER BY label, id'
+        return $this->fetchRules('SELECT * FROM cheat_rule WHERE is_active = 1 ORDER BY label, id');
+    }
+
+    /**
+     * Active rules for the games a player has played.
+     *
+     * @return list<CheatRule>
+     */
+    #[\NoDiscard]
+    public function findActiveForAccount(int $accountId): array
+    {
+        return $this->fetchRules(
+            <<<'SQL'
+            SELECT
+                r.*
+            FROM
+                cheat_rule r
+            JOIN trophy_title_player ttp ON
+                ttp.np_communication_id = r.np_communication_id
+                AND ttp.account_id = :account_id
+            WHERE
+                r.is_active = 1
+            ORDER BY
+                r.label,
+                r.id
+            SQL,
+            [':account_id' => [$accountId, PDO::PARAM_INT]]
         );
+    }
+
+    /**
+     * @return list<CheatRule>
+     */
+    #[\NoDiscard]
+    public function findAll(): array
+    {
+        return $this->fetchRules('SELECT * FROM cheat_rule ORDER BY is_active DESC, label, id');
+    }
+
+    #[\NoDiscard]
+    public function findById(int $id): ?CheatRule
+    {
+        return $this->fetchRules(
+            'SELECT * FROM cheat_rule WHERE id = :id',
+            [':id' => [$id, PDO::PARAM_INT]]
+        )[0] ?? null;
+    }
+
+    /**
+     * Stores a new rule and returns it with its id.
+     */
+    public function insert(CheatRule $rule): CheatRule
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO cheat_rule (
+                rule_type, mode, is_active, np_communication_id, label, order_id, second_order_id,
+                earned_from, earned_before, absolute_difference, min_seconds, max_seconds, min_count, note
+            ) VALUES (
+                :rule_type, :mode, :is_active, :np_communication_id, :label, :order_id, :second_order_id,
+                :earned_from, :earned_before, :absolute_difference, :min_seconds, :max_seconds, :min_count, :note
+            )
+            SQL
+        );
+        $statement->bindValue(':rule_type', $rule->type->value, PDO::PARAM_STR);
+        $statement->bindValue(':mode', $rule->mode->value, PDO::PARAM_STR);
+        $statement->bindValue(':is_active', $rule->isActive ? 1 : 0, PDO::PARAM_INT);
+        $statement->bindValue(':np_communication_id', $rule->npCommunicationId, PDO::PARAM_STR);
+        $statement->bindValue(':label', $rule->label, PDO::PARAM_STR);
+        $statement->bindValue(':order_id', $rule->orderId, PDO::PARAM_INT);
+        $this->bindNullableInt($statement, ':second_order_id', $rule->secondOrderId);
+        $this->bindNullableDate($statement, ':earned_from', $rule->earnedFrom);
+        $this->bindNullableDate($statement, ':earned_before', $rule->earnedBefore);
+        $statement->bindValue(':absolute_difference', $rule->absoluteDifference ? 1 : 0, PDO::PARAM_INT);
+        $this->bindNullableInt($statement, ':min_seconds', $rule->minSeconds);
+        $this->bindNullableInt($statement, ':max_seconds', $rule->maxSeconds);
+        $this->bindNullableInt($statement, ':min_count', $rule->minCount);
+        $statement->bindValue(':note', $rule->note, PDO::PARAM_STR);
+        $statement->execute();
+
+        $stored = $this->findById((int) $this->database->lastInsertId());
+        if ($stored === null) {
+            throw new RuntimeException('The new cheat rule could not be read back.');
+        }
+
+        return $stored;
+    }
+
+    public function updateMode(int $id, CheatRuleMode $mode): void
+    {
+        $statement = $this->database->prepare('UPDATE cheat_rule SET mode = :mode WHERE id = :id');
+        $statement->bindValue(':mode', $mode->value, PDO::PARAM_STR);
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
+    public function updateActive(int $id, bool $isActive): void
+    {
+        $statement = $this->database->prepare('UPDATE cheat_rule SET is_active = :is_active WHERE id = :id');
+        $statement->bindValue(':is_active', $isActive ? 1 : 0, PDO::PARAM_INT);
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
+    /**
+     * @param array<string, array{0: int|string, 1: int}> $parameters
+     * @return list<CheatRule>
+     */
+    private function fetchRules(string $sql, array $parameters = []): array
+    {
+        $statement = $this->database->prepare($sql);
+        foreach ($parameters as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
         $statement->execute();
 
         return array_map(
             CheatRule::fromRow(...),
             $statement->fetchAll(PDO::FETCH_ASSOC)
         );
+    }
+
+    private function bindNullableInt(PDOStatement $statement, string $name, ?int $value): void
+    {
+        $statement->bindValue($name, $value, $value === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    }
+
+    private function bindNullableDate(PDOStatement $statement, string $name, ?DateTimeImmutable $value): void
+    {
+        if ($value === null) {
+            $statement->bindValue($name, null, PDO::PARAM_NULL);
+
+            return;
+        }
+
+        $statement->bindValue($name, $value->format(self::DATE_FORMAT), PDO::PARAM_STR);
     }
 }

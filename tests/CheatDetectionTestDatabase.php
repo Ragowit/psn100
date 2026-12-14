@@ -17,7 +17,41 @@ final class CheatDetectionTestDatabase
             CREATE TABLE player (
                 account_id INTEGER PRIMARY KEY,
                 online_id TEXT NOT NULL,
-                status INTEGER NOT NULL DEFAULT 0
+                status INTEGER NOT NULL DEFAULT 0,
+                rank_last_week INTEGER NOT NULL DEFAULT 0,
+                rarity_rank_last_week INTEGER NOT NULL DEFAULT 0,
+                in_game_rarity_rank_last_week INTEGER NOT NULL DEFAULT 0,
+                rank_country_last_week INTEGER NOT NULL DEFAULT 0,
+                rarity_rank_country_last_week INTEGER NOT NULL DEFAULT 0,
+                in_game_rarity_rank_country_last_week INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE player_queue (
+                online_id TEXT NOT NULL UNIQUE,
+                request_time TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ip_address TEXT NOT NULL
+            );
+
+            CREATE TABLE log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL
+            );
+
+            CREATE TABLE player_cheat_finding (
+                account_id INTEGER NOT NULL,
+                rule_id INTEGER NOT NULL,
+                np_communication_id TEXT NOT NULL,
+                first_earned_date TEXT,
+                second_earned_date TEXT,
+                trophy_count INTEGER,
+                detected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (account_id, rule_id)
+            );
+
+            CREATE TABLE player_cheat_manual_flag (
+                account_id INTEGER PRIMARY KEY,
+                flagged_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                note TEXT NOT NULL DEFAULT ''
             );
 
             CREATE TABLE trophy_title (

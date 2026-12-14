@@ -50,14 +50,14 @@ final readonly class AdminNavigation
     private static function createDefaultItems(): array
     {
         return [
-            new AdminNavigationItem('Cheat Detection (dry run)', '/admin/cheat-detection.php'),
+            new AdminNavigationItem('Cheat Detection', '/admin/cheat-detection.php'),
+            new AdminNavigationItem('Cheat Rules', '/admin/cheat-rules.php'),
             new AdminNavigationItem('Cheater', '/admin/cheater.php'),
             new AdminNavigationItem('Copy group and trophy data', '/admin/copy.php'),
             new AdminNavigationItem('Delete Player', '/admin/delete-player.php'),
             new AdminNavigationItem('Game Details', '/admin/detail.php'),
             new AdminNavigationItem('Game Merge', '/admin/merge.php'),
             new AdminNavigationItem('Logs', '/admin/log.php'),
-            new AdminNavigationItem('Possible Cheaters', '/admin/possible.php'),
             new AdminNavigationItem('PSN Game Lookup', '/admin/psn-game-lookup.php'),
             new AdminNavigationItem('PSN Player Lookup', '/admin/psn-player-lookup.php'),
             new AdminNavigationItem('PSN Trophy Title Compare', '/admin/psn-trophy-title-compare.php'),

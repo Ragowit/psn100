@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/../wwwroot/classes/CheatDetection/CheatFlagService.php';
+require_once __DIR__ . '/../wwwroot/classes/Admin/CheaterService.php';
+
+final class CheatFlagServiceTest extends TestCase
+{
+    private const string GAME = 'NPWR00001_00';
+    private const string OTHER_GAME = 'NPWR00002_00';
+
+    private PDO $database;
+    private CheatFlagService $service;
+    private CheatRuleRepository $rules;
+
+    protected function setUp(): void
+    {
+        $this->database = CheatDetectionTestDatabase::create();
+        $this->service = new CheatFlagService($this->database, new Psn100Logger($this->database));
+        $this->rules = new CheatRuleRepository($this->database);
+        CheatDetectionTestDatabase::addGame($this->database, 1, self::GAME, 'Game One');
+        CheatDetectionTestDatabase::addGame($this->database, 2, self::OTHER_GAME, 'Game Two');
+    }
+
+    public function testApplyRuleFlagsAutoMatchesAndStoresFindings(): void
+    {
+        $autoRule = $this->addRule(self::GAME, 1, 'auto');
+        $reviewRule = $this->addRule(self::OTHER_GAME, 1, 'review');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'AutoMatch');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'ReviewMatch');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+
+        $this->assertSame(['AutoMatch'], $this->service->applyRule($autoRule));
+        $this->assertSame([], $this->service->applyRule($reviewRule));
+        // Running again does not flag anyone twice.
+        $this->assertSame([], $this->service->applyRule($autoRule));
+
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(2));
+        $this->assertSame([$autoRule->id => 1, $reviewRule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertStringContainsString('flagged AutoMatch (1) by rule #' . $autoRule->id, $this->logMessages());
+    }
+
+    public function testCheckPlayerReplacesFindingsAndFlags(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Scanned');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'Other');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        $this->assertTrue($this->service->checkPlayer(1));
+        $this->assertFalse($this->service->checkPlayer(1));
+
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(2), 'Only the scanned player is checked.');
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+    }
+
+    public function testDeactivateRuleUnflagsOnlyPlayersThatRuleAloneFlagged(): void
+    {
+        $ruleA = $this->addRule(self::GAME, 1, 'auto');
+        $ruleB = $this->addRule(self::OTHER_GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OnlyRuleA');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'BothRules');
+        CheatDetectionTestDatabase::addPlayer($this->database, 3, 'ManualAndRuleA');
+        foreach ([1, 2, 3] as $accountId) {
+            CheatDetectionTestDatabase::addProgress($this->database, $accountId, self::GAME, [1 => '2020-01-01 00:00:00']);
+        }
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+        new CheaterService($this->database)->markPlayerAsCheater('ManualAndRuleA');
+        $this->service->applyAllRules();
+
+        $this->assertSame(
+            [['account_id' => 1, 'online_id' => 'OnlyRuleA']],
+            $this->service->previewRelease($ruleA)
+        );
+
+        $this->assertSame(['OnlyRuleA'], $this->service->deactivateRule($ruleA));
+
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(2));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(3));
+        $this->assertFalse((bool) $this->rules->findById($ruleA->id)?->isActive);
+        $this->assertSame([$ruleB->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertSame(['OnlyRuleA'], $this->database->query('SELECT online_id FROM player_queue')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertStringContainsString('unflagged OnlyRuleA (1)', $this->logMessages());
+    }
+
+    public function testReviewRuleDoesNotKeepPlayerFlaggedWhenAutoRuleIsTurnedOff(): void
+    {
+        $autoRule = $this->addRule(self::GAME, 1, 'auto');
+        $this->addRule(self::OTHER_GAME, 1, 'review');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyAllRules();
+
+        $this->assertSame(['Player'], $this->service->deactivateRule($autoRule));
+    }
+
+    public function testChangeModeReleasesAndFlags(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyRule($rule);
+
+        $toReview = $this->service->changeMode($rule, CheatRuleMode::REVIEW);
+        $this->assertSame(['flagged' => [], 'unflagged' => ['Player']], $toReview);
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+
+        $reviewRule = $this->rules->findById($rule->id);
+        $this->assertSame(CheatRuleMode::REVIEW, $reviewRule?->mode);
+
+        $toAuto = $this->service->changeMode($reviewRule, CheatRuleMode::AUTO);
+        $this->assertSame(['flagged' => ['Player'], 'unflagged' => []], $toAuto);
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+    }
+
+    public function testActivateRuleAppliesItAgain(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyRule($rule);
+        $this->service->deactivateRule($rule);
+
+        $this->assertSame(['Player'], $this->service->activateRule($rule));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+    }
+
+    public function testApplyRuleRejectsInactiveRule(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        $this->service->deactivateRule($rule);
+
+        try {
+            $this->service->applyRule($this->rules->findById($rule->id) ?? $rule);
+            $this->fail('Expected InvalidArgumentException.');
+        } catch (InvalidArgumentException) {
+            // expected
+        }
+    }
+
+    public function testBackfillMarksUnexplainedFlaggedPlayersAsManual(): void
+    {
+        $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'RuleMatch');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'FlaggedLongAgo', PlayerStatus::FLAGGED->value);
+        CheatDetectionTestDatabase::addPlayer($this->database, 3, 'FlaggedAndMatched', PlayerStatus::FLAGGED->value);
+        CheatDetectionTestDatabase::addPlayer($this->database, 4, 'Clean');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 3, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        $result = $this->service->backfill();
+
+        $this->assertSame(['flagged' => ['RuleMatch'], 'manual' => 1], $result);
+        $this->assertSame(
+            [2],
+            array_map('intval', $this->database->query('SELECT account_id FROM player_cheat_manual_flag')->fetchAll(PDO::FETCH_COLUMN))
+        );
+        $this->assertSame(['flagged' => [], 'manual' => 0], $this->service->backfill(), 'Backfill can run again safely.');
+    }
+
+    public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
+    {
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');
+        $cheaterService = new CheaterService($this->database);
+
+        $cheaterService->markPlayerAsCheater('Manual');
+        $cheaterService->markPlayerAsCheater('Manual');
+
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(1, (int) $this->database->query('SELECT COUNT(*) FROM player_cheat_manual_flag')->fetchColumn());
+
+        try {
+            $cheaterService->markPlayerAsCheater('Nobody');
+            $this->fail('Expected InvalidArgumentException.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertSame('Player not found.', $exception->getMessage());
+        }
+    }
+
+    private function addRule(string $npCommunicationId, int $orderId, string $mode): CheatRule
+    {
+        $id = CheatDetectionTestDatabase::insertRule($this->database, [
+            'rule_type' => 'unobtainable',
+            'mode' => $mode,
+            'np_communication_id' => $npCommunicationId,
+            'label' => $npCommunicationId,
+            'order_id' => $orderId,
+        ]);
+
+        return $this->rules->findById($id) ?? throw new RuntimeException('Rule not stored.');
+    }
+
+    private function status(int $accountId): int
+    {
+        $statement = $this->database->prepare('SELECT status FROM player WHERE account_id = ?');
+        $statement->execute([$accountId]);
+
+        return (int) $statement->fetchColumn();
+    }
+
+    private function logMessages(): string
+    {
+        return implode("\n", $this->database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN));
+    }
+}

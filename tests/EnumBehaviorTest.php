@@ -22,7 +22,6 @@ require_once __DIR__ . '/../wwwroot/classes/RouteName.php';
 require_once __DIR__ . '/../wwwroot/classes/AvatarSize.php';
 require_once __DIR__ . '/../wwwroot/classes/GameRegion.php';
 require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PossibleCheaterDateOperator.php';
 require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineEntry.php';
 require_once __DIR__ . '/../wwwroot/classes/Platform.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyGroupId.php';
@@ -232,15 +231,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(NpServiceName::Trophy2, NpServiceName::preferForPlatformLabels(['PS5']));
         $this->assertSame(NpServiceName::Trophy2, NpServiceName::tryFromMixed(' TROPHY2 '));
         $this->assertSame(null, NpServiceName::tryFromMixed('unknown'));
-    }
-
-    public function testPossibleCheaterDateOperatorTryFromMixed(): void
-    {
-        $this->assertSame(PossibleCheaterDateOperator::GreaterThanOrEqual, PossibleCheaterDateOperator::tryFromMixed('>='));
-        $this->assertSame(PossibleCheaterDateOperator::LessThanOrEqual, PossibleCheaterDateOperator::tryFromMixed('<='));
-        $this->assertSame(PossibleCheaterDateOperator::LessThan, PossibleCheaterDateOperator::tryFromMixed('<'));
-        $this->assertSame(null, PossibleCheaterDateOperator::tryFromMixed(''));
-        $this->assertSame(null, PossibleCheaterDateOperator::tryFromMixed(null));
     }
 
     public function testTrophyGroupIdDefaultSqlLiteral(): void

@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/CheatFinding.php';
+require_once __DIR__ . '/../PlayerStatus.php';
+
+/**
+ * Stores which rules matched which players (player_cheat_finding).
+ */
+final readonly class CheatFindingRepository
+{
+    public function __construct(
+        private PDO $database,
+    ) {
+    }
+
+    /**
+     * Replaces all stored findings for one rule.
+     *
+     * @param list<CheatFinding> $findings
+     */
+    public function replaceForRule(CheatRule $rule, array $findings): void
+    {
+        $statement = $this->database->prepare('DELETE FROM player_cheat_finding WHERE rule_id = :rule_id');
+        $statement->bindValue(':rule_id', $rule->id, PDO::PARAM_INT);
+        $statement->execute();
+
+        $this->insertAll($findings);
+    }
+
+    /**
+     * Replaces all stored findings for one player.
+     *
+     * @param list<CheatFinding> $findings
+     */
+    public function replaceForAccount(int $accountId, array $findings): void
+    {
+        $statement = $this->database->prepare('DELETE FROM player_cheat_finding WHERE account_id = :account_id');
+        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $statement->execute();
+
+        $this->insertAll($findings);
+    }
+
+    public function deleteForRule(int $ruleId): void
+    {
+        $statement = $this->database->prepare('DELETE FROM player_cheat_finding WHERE rule_id = :rule_id');
+        $statement->bindValue(':rule_id', $ruleId, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
+    /**
+     * @return array<int, int> rule id => number of players with a stored finding
+     */
+    #[\NoDiscard]
+    public function countByRule(): array
+    {
+        $statement = $this->database->prepare(
+            'SELECT rule_id, COUNT(*) AS player_count FROM player_cheat_finding GROUP BY rule_id'
+        );
+        $statement->execute();
+
+        $counts = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $counts[(int) $row['rule_id']] = (int) $row['player_count'];
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Flagged players who would no longer be flagged if the given rule stopped
+     * counting: they have a finding for the rule, no finding for any other
+     * active auto rule, and were not flagged by hand.
+     *
+     * @return list<array{account_id: int, online_id: string}>
+     */
+    #[\NoDiscard]
+    public function findPlayersOnlyFlaggedByRule(int $ruleId): array
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            SELECT
+                p.account_id,
+                p.online_id
+            FROM
+                player_cheat_finding f
+            JOIN player p ON p.account_id = f.account_id
+            WHERE
+                f.rule_id = :rule_id
+                AND p.status = :flagged_status
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM player_cheat_manual_flag m
+                    WHERE m.account_id = f.account_id
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM player_cheat_finding other
+                    JOIN cheat_rule r ON r.id = other.rule_id
+                    WHERE
+                        other.account_id = f.account_id
+                        AND other.rule_id != :other_rule_id
+                        AND r.is_active = 1
+                        AND r.mode = 'auto'
+                )
+            ORDER BY
+                p.online_id
+            SQL
+        );
+        $statement->bindValue(':rule_id', $ruleId, PDO::PARAM_INT);
+        $statement->bindValue(':other_rule_id', $ruleId, PDO::PARAM_INT);
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $statement->execute();
+
+        return array_map(
+            static fn(array $row): array => [
+                'account_id' => (int) $row['account_id'],
+                'online_id' => (string) $row['online_id'],
+            ],
+            $statement->fetchAll(PDO::FETCH_ASSOC)
+        );
+    }
+
+    /**
+     * @param list<CheatFinding> $findings
+     */
+    private function insertAll(array $findings): void
+    {
+        if ($findings === []) {
+            return;
+        }
+
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO player_cheat_finding (
+                account_id, rule_id, np_communication_id, first_earned_date, second_earned_date, trophy_count
+            ) VALUES (
+                :account_id, :rule_id, :np_communication_id, :first_earned_date, :second_earned_date, :trophy_count
+            )
+            SQL
+        );
+
+        foreach ($findings as $finding) {
+            $statement->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
+            $statement->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
+            $statement->bindValue(':np_communication_id', $finding->rule->npCommunicationId, PDO::PARAM_STR);
+            $statement->bindValue(':first_earned_date', $finding->firstEarnedDate, $finding->firstEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $statement->bindValue(':second_earned_date', $finding->secondEarnedDate, $finding->secondEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $statement->bindValue(':trophy_count', $finding->trophyCount, $finding->trophyCount === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $statement->execute();
+        }
+    }
+}
