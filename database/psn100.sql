@@ -99,8 +99,9 @@ CREATE TABLE `player` (
   `in_game_uncommon` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_rare` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_epic` mediumint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_legendary` mediumint UNSIGNED NOT NULL DEFAULT '0'
-) ;
+  `in_game_legendary` mediumint UNSIGNED NOT NULL DEFAULT '0',
+  CONSTRAINT `chk_player_status` CHECK (`status` IN (0, 1, 3, 4, 5, 99))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
@@ -199,8 +200,9 @@ CREATE TABLE `trophy` (
   `icon_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `progress_target_value` int UNSIGNED DEFAULT NULL,
   `reward_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
-  `reward_image_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL
-) ;
+  `reward_image_url` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
+  CONSTRAINT `chk_trophy_type` CHECK (`type` IN ('bronze', 'silver', 'gold', 'platinum'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
@@ -345,8 +347,9 @@ CREATE TABLE `trophy_meta` (
   `rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `in_game_rarity_percent` decimal(5,2) UNSIGNED NOT NULL DEFAULT '0.00',
   `in_game_rarity_point` mediumint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'NONE'
-) ;
+  `in_game_rarity_name` enum('LEGENDARY','EPIC','RARE','UNCOMMON','COMMON','NONE') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'NONE',
+  CONSTRAINT `chk_tm_status` CHECK (`status` IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
@@ -400,8 +403,9 @@ CREATE TABLE `trophy_title_meta` (
   `obsolete_ids` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
   `obsolete_ids_json` json GENERATED ALWAYS AS (cast(concat(_utf8mb4'[',`obsolete_ids`,_utf8mb4']') as json)) STORED,
   `rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rarity_points` int UNSIGNED NOT NULL DEFAULT '0'
-) ;
+  `in_game_rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
+  CONSTRAINT `chk_ttm_status` CHECK (`status` IN (0, 1, 2, 3, 4))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
