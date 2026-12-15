@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Routing/LeaderboardRouteHandler.php';
+use PSN100\Routing\LeaderboardRouteHandler;
+
+require_once __DIR__ . '/../wwwroot/classes/LeaderboardView.php';
 require_once __DIR__ . '/TestCase.php';
 
 final class LeaderboardRouteHandlerTest extends TestCase

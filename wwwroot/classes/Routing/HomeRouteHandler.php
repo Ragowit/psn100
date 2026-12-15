@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/RouteHandlerInterface.php';
+namespace PSN100\Routing;
+
+use RouteResult;
 
 final readonly class HomeRouteHandler implements RouteHandlerInterface
 {

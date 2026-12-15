@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Routing/TrophyRouteHandler.php';
+use PSN100\Routing\TrophyRouteHandler;
+
+require_once __DIR__ . '/../wwwroot/classes/PsnOnlineIdValidator.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyRepository.php';
 
 final class TrophyRouteHandlerTest extends TestCase
 {

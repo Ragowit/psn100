@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Routing\GameRouteHandler;
+use PSN100\Routing\PlayerRouteHandler;
+use PSN100\Routing\TrophyRouteHandler;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/ApplicationContainer.php';
 require_once __DIR__ . '/../wwwroot/classes/GameRepository.php';

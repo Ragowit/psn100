@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../wwwroot/autoload.php';
 require_once __DIR__ . '/TestResult.php';
 require_once __DIR__ . '/TestStatus.php';
 
