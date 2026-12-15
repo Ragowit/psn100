@@ -11,6 +11,8 @@ class PsnpPlusClient
 {
     private const string DATA_URL = 'https://psnp-plus.huskycode.dev/list.json';
 
+    private const int DOWNLOAD_TIMEOUT_SECONDS = 15;
+
     /**
      * @var array<int, array<string, mixed>>|null
      */
@@ -29,7 +31,12 @@ class PsnpPlusClient
         self::$configuredCachePath = null;
     }
 
-    public function __construct(?string $cacheFilePath = null)
+    /**
+     * @param bool $allowRemoteFetch Whether a missing or unreadable cache may be replaced by a
+     *     live download. Public page requests pass false so that a slow or unreachable PSNP+
+     *     server can never hold a php-fpm worker; the cache is refreshed from the admin page.
+     */
+    public function __construct(?string $cacheFilePath = null, private readonly bool $allowRemoteFetch = true)
     {
         $this->cacheFilePath = $this->normalizeCachePath(
             $cacheFilePath
@@ -111,6 +118,10 @@ class PsnpPlusClient
             return self::$cachedList;
         }
 
+        if (!$this->allowRemoteFetch) {
+            return [];
+        }
+
         $list = $this->downloadList();
         self::$cachedList = $list;
 
@@ -161,9 +172,17 @@ class PsnpPlusClient
 
     protected function downloadListJson(): string
     {
-        $json = @file_get_contents(self::DATA_URL);
+        $context = stream_context_create([
+            'http' => [
+                'timeout' => self::DOWNLOAD_TIMEOUT_SECONDS,
+                'ignore_errors' => true,
+            ],
+        ]);
 
-        if ($json === false) {
+        http_clear_last_response_headers();
+        $json = @file_get_contents(self::DATA_URL, false, $context);
+
+        if ($json === false || !HttpResponseHeaders::isFinalStatusSuccessful(http_get_last_response_headers())) {
             throw new RuntimeException('Unable to download PSNP+ data.');
         }
 

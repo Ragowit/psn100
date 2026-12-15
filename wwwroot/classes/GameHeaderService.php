@@ -17,7 +17,7 @@ readonly class GameHeaderService
 {
     public function __construct(
         private PDO $database,
-        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient()
+        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient(allowRemoteFetch: false)
     ) {
     }
 
