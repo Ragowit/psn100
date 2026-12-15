@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageType.php';
-require_once __DIR__ . '/ImageMigrationRepository.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use PSN100\Image\PsnImageType;
 
 /**
  * Summarises the work table and writes an HTML page for visually checking merges:

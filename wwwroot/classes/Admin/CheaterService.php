@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../CheatDetection/PlayerCheatFlagRepository.php';
+use PSN100\CheatDetection\PlayerCheatFlagRepository;
+
+require_once __DIR__ . '/../PlayerStatus.php';
 
 final readonly class CheaterService
 {

@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+use PSN100\Game\GamePlayerProgress;
+
 require_once __DIR__ . '/classes/CommaSeparatedValues.php';
 require_once __DIR__ . '/classes/Html.php';
 require_once __DIR__ . '/classes/Platform.php';
 
-require_once __DIR__ . '/classes/Game/GamePlayerProgress.php';
 require_once __DIR__ . '/classes/GameAvailabilityStatus.php';
 require_once __DIR__ . '/classes/GameMessageSanitizer.php';
 

@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Image;
+
+use GdImageProcessor;
+use ImageHashCalculator;
+use ImageProcessorInterface;
+
 require_once __DIR__ . '/../ImageProcessor.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/PsnImageEncoding.php';
-require_once __DIR__ . '/PsnImageFingerprint.php';
-require_once __DIR__ . '/PsnImageComparison.php';
-require_once __DIR__ . '/PsnImageAnalysis.php';
 
 /**
  * Fingerprints PSN artwork and decides whether two files show the same picture.

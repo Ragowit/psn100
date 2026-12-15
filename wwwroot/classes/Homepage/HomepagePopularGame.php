@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Homepage;
+
+use HistoryIconType;
+
 require_once __DIR__ . '/../HistoryIconType.php';
 
 final readonly class HomepagePopularGame extends HomepageTitle

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\PsnImageResolver;
+
 require_once __DIR__ . '/GameRescanProgressListener.php';
 require_once __DIR__ . '/GameRescanProgressReporter.php';
 require_once __DIR__ . '/GameRescanDifferenceTracker.php';
@@ -12,7 +14,6 @@ require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../Image/PsnImageResolver.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../ChangelogEntry.php';
 require_once __DIR__ . '/PsnGameLookupService.php';

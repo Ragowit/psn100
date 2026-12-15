@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageType.php';
-require_once __DIR__ . '/../PsnImageAnalysis.php';
-require_once __DIR__ . '/ImageReferenceColumn.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use PDOException;
+use PSN100\Image\PsnImageAnalysis;
+use PSN100\Image\PsnImageType;
 
 /**
  * Work table for the one-off migration of existing artwork (psn100_image_migration).

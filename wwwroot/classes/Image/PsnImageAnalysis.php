@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnImageFingerprint.php';
+namespace PSN100\Image;
 
 /**
  * Fingerprint of an image plus an 8x8 RGB thumbnail (hex) used to pre-filter

@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatFinding.php';
+namespace PSN100\CheatDetection;
+
+use PDO;
+use PlayerStatus;
+
 require_once __DIR__ . '/../PlayerStatus.php';
 
 /**

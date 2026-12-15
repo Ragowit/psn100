@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Game/GamePlayerProgress.php';
+use PSN100\Game\GamePlayerProgress;
 
 final readonly class GamePlayerProgressService
 {

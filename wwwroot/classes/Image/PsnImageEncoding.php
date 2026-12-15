@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Image;
+
 /**
  * How an image file is encoded, ranked by how much of the original artwork it preserves.
  *

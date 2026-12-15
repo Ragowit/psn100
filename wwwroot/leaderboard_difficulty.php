@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Leaderboard\DifficultyLeaderboardPageContext;
+
 require_once __DIR__ . '/classes/Html.php';
 
 require_once 'classes/Leaderboard/DifficultyLeaderboardPageContext.php';

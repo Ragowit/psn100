@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatDetectionDryRunReport.php';
-require_once __DIR__ . '/CheatDetectionService.php';
-require_once __DIR__ . '/CheatRuleRepository.php';
+namespace PSN100\CheatDetection;
+
+use PDO;
+use PlayerStatus;
+use Throwable;
+
 require_once __DIR__ . '/../PlayerStatus.php';
 
 final readonly class CheatDetectionDryRunService

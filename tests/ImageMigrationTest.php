@@ -2,9 +2,16 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\Migration\ImageMigrationCommand;
+use PSN100\Image\PsnImageEncoding;
+use PSN100\Image\PsnImageRegistry;
+use PSN100\Image\PsnImageType;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/PsnImageResolverTest.php';
-require_once __DIR__ . '/../wwwroot/classes/Image/Migration/ImageMigrationCommand.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
+require_once __DIR__ . '/../wwwroot/classes/ImageProcessor.php';
+require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
 
 final class ImageMigrationTest extends TestCase
 {

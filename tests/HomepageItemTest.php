@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageItem.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageTitle.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageNewGame.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageDlc.php';
+use PSN100\Homepage\HomepageDlc;
+use PSN100\Homepage\HomepageNewGame;
+
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
+require_once __DIR__ . '/../wwwroot/classes/HistoryIconType.php';
+require_once __DIR__ . '/../wwwroot/classes/Platform.php';
 require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class HomepageItemTest extends TestCase

@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Game;
+
+use Html;
+use TrophyMetaStatus;
+use TrophyType;
+use Uri;
+use Utility;
+
 require_once __DIR__ . '/../Utility.php';
 require_once __DIR__ . '/../TrophyType.php';
 require_once __DIR__ . '/../TrophyMetaStatus.php';

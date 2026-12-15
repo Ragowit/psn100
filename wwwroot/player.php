@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\PlayerCheatGameRepository;
+use PSN100\CheatDetection\PlayerCheatGamesRenderer;
+
 require_once __DIR__ . '/classes/Html.php';
 
 require_once __DIR__ . '/classes/PlayerPageAccessGuard.php';
@@ -10,8 +13,7 @@ require_once __DIR__ . '/classes/PlayerGamesSort.php';
 require_once __DIR__ . '/classes/PlayerPlatformFilterRenderer.php';
 require_once __DIR__ . '/classes/PlayerStatusNotice.php';
 require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
-require_once __DIR__ . '/classes/CheatDetection/PlayerCheatGameRepository.php';
-require_once __DIR__ . '/classes/CheatDetection/PlayerCheatGamesRenderer.php';
+require_once __DIR__ . '/classes/Utility.php';
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();

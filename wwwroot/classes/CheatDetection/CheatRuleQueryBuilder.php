@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatRule.php';
-require_once __DIR__ . '/CheatRuleQuery.php';
+namespace PSN100\CheatDetection;
+
+use DateTimeImmutable;
+use PDO;
 
 /**
  * Builds one read-only query per rule. Every query returns the same columns:

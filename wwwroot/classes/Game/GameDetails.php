@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Game;
+
+use CommaSeparatedValues;
+use GameAvailabilityStatus;
+use GameStatusBadge;
+
 require_once __DIR__ . '/../CommaSeparatedValues.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';
 require_once __DIR__ . '/../GameStatusBadge.php';

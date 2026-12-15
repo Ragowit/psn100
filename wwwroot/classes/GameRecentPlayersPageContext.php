@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+use PSN100\Game\GamePlayerProgress;
+
 require_once __DIR__ . '/GameRecentPlayersPage.php';
 require_once __DIR__ . '/GameRecentPlayersService.php';
 require_once __DIR__ . '/GameHeaderService.php';

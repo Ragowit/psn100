@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatCheckRunner;
+use PSN100\CheatDetection\CheatFlagService;
+
 require_once __DIR__ . '/CronJobInterface.php';
 require_once __DIR__ . '/../Admin/PlayStationWorkerAuthenticator.php';
 require_once __DIR__ . '/../Admin/WorkerService.php';
@@ -31,7 +34,6 @@ require_once __DIR__ . '/PlayerScanTrophyTitleRefresher.php';
 require_once __DIR__ . '/PlayerScanTrophyTitleLoop.php';
 require_once __DIR__ . '/PlayerScanTrophyTitleLoopResult.php';
 require_once __DIR__ . '/../PlayerCountryCode.php';
-require_once __DIR__ . '/../CheatDetection/CheatCheckRunner.php';
 
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;

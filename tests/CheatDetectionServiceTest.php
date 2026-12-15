@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatDetectionService;
+use PSN100\CheatDetection\CheatFinding;
+use PSN100\CheatDetection\CheatRule;
+use PSN100\CheatDetection\CheatRuleMode;
+use PSN100\CheatDetection\CheatRuleQueryBuilder;
+use PSN100\CheatDetection\CheatRuleType;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/CheatDetection/CheatDetectionService.php';
 
 final class CheatDetectionServiceTest extends TestCase
 {

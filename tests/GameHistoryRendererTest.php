@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+
 require_once __DIR__ . '/../wwwroot/classes/GameHistoryRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/Game/GameDetails.php';
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
+require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
+require_once __DIR__ . '/../wwwroot/classes/GameStatusBadge.php';
 
 final class GameHistoryRendererTest extends TestCase
 {

@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AbstractLeaderboardPageContext.php';
+namespace PSN100\Leaderboard;
+
+use PDO;
+use PlayerDifficultyLeaderboardService;
+use PlayerLeaderboardDataProvider;
+use PlayerLeaderboardFilter;
+use Utility;
+
 require_once __DIR__ . '/../PlayerDifficultyLeaderboardService.php';
-require_once __DIR__ . '/DifficultyLeaderboardRow.php';
 
 final class DifficultyLeaderboardPageContext extends AbstractLeaderboardPageContext
 {

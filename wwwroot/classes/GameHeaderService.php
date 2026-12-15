@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Game/GameObsoleteReplacement.php';
-require_once __DIR__ . '/Game/GameReplacedTitle.php';
-require_once __DIR__ . '/Game/GameDetails.php';
-require_once __DIR__ . '/Game/GameHeaderData.php';
-require_once __DIR__ . '/Game/GameHeaderParent.php';
-require_once __DIR__ . '/Game/GameHeaderStack.php';
+use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+use PSN100\Game\GameHeaderParent;
+use PSN100\Game\GameHeaderStack;
+use PSN100\Game\GameObsoleteReplacement;
+use PSN100\Game\GameReplacedTitle;
+
+require_once __DIR__ . '/CommaSeparatedValues.php';
+require_once __DIR__ . '/GameStatusBadge.php';
 require_once __DIR__ . '/GameAvailabilityStatus.php';
 require_once __DIR__ . '/GameRegion.php';
 require_once __DIR__ . '/MergeNpCommunicationId.php';

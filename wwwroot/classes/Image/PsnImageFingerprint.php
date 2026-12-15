@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnImageEncoding.php';
+namespace PSN100\Image;
 
 /**
  * Decoded properties of one downloaded image file.

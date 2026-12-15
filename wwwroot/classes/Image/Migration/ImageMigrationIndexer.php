@@ -2,8 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageAnalyzer.php';
-require_once __DIR__ . '/ImageMigrationRepository.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use RuntimeException;
+use PSN100\Image\PsnImageAnalyzer;
+use PSN100\Image\PsnImageType;
+
+require_once __DIR__ . '/../../ImageProcessor.php';
+require_once __DIR__ . '/../../ImageHashCalculator.php';
 
 /**
  * Phase 1: decodes every stored file once and records its fingerprint in the work table.

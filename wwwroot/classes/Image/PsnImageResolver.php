@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnImageType.php';
-require_once __DIR__ . '/PsnImageAnalyzer.php';
-require_once __DIR__ . '/PsnImageRegistry.php';
+namespace PSN100\Image;
+
+use PDO;
+use RuntimeException;
 
 /**
  * Stores downloaded PSN artwork under a stable filename.

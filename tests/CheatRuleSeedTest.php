@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatRule;
+use PSN100\CheatDetection\CheatRuleMode;
+use PSN100\CheatDetection\CheatRuleRepository;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/CheatDetection/CheatRuleRepository.php';
 
 /**
  * Guards database/cheat_rule.sql, the migration that seeds cheat_rule from the

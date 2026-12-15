@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AbstractLeaderboardRow.php';
+namespace PSN100\Leaderboard;
+
+use PlayerLeaderboardFilter;
+use Utility;
 
 final readonly class TrophyLeaderboardRow extends AbstractLeaderboardRow
 {
