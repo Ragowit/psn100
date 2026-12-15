@@ -81,4 +81,70 @@ final class PsnpPlusClientTest extends TestCase
 
         $this->assertSame([789 => [5]], $client->getTrophiesByPsnprofilesId());
     }
+
+    public function testCacheOnlyClientDoesNotDownloadWhenCacheIsMissing(): void
+    {
+        $client = new class ($this->temporaryDirectory . '/missing.json', false) extends PsnpPlusClient {
+            public int $downloadCalls = 0;
+
+            protected function downloadListJson(): string
+            {
+                $this->downloadCalls++;
+
+                return json_encode(['list' => [123 => ['note' => 'Live note']]], JSON_THROW_ON_ERROR);
+            }
+        };
+
+        $this->assertSame(null, $client->getNote(123));
+        $this->assertSame([], $client->getTrophiesByPsnprofilesId());
+        $this->assertSame(0, $client->downloadCalls);
+    }
+
+    public function testCacheOnlyClientDoesNotDownloadWhenCacheIsCorrupt(): void
+    {
+        $cacheFile = $this->temporaryDirectory . '/cache.json';
+        file_put_contents($cacheFile, '{not json');
+
+        $client = new class ($cacheFile, false) extends PsnpPlusClient {
+            public int $downloadCalls = 0;
+
+            protected function downloadListJson(): string
+            {
+                $this->downloadCalls++;
+
+                return json_encode(['list' => []], JSON_THROW_ON_ERROR);
+            }
+        };
+
+        $this->assertSame(null, $client->getNote(123));
+        $this->assertSame(0, $client->downloadCalls);
+    }
+
+    public function testCacheOnlyClientReadsNoteFromCache(): void
+    {
+        $cacheFile = $this->temporaryDirectory . '/cache.json';
+        $cacheContents = json_encode(['list' => [123 => ['note' => ' Cached note ']]], JSON_THROW_ON_ERROR);
+        file_put_contents($cacheFile, $cacheContents);
+
+        $client = new PsnpPlusClient($cacheFile, false);
+
+        $this->assertSame('Cached note', $client->getNote(123));
+    }
+
+    public function testDefaultClientDownloadsWhenCacheIsMissing(): void
+    {
+        $client = new class ($this->temporaryDirectory . '/missing.json') extends PsnpPlusClient {
+            public int $downloadCalls = 0;
+
+            protected function downloadListJson(): string
+            {
+                $this->downloadCalls++;
+
+                return json_encode(['list' => [123 => ['note' => 'Live note']]], JSON_THROW_ON_ERROR);
+            }
+        };
+
+        $this->assertSame('Live note', $client->getNote(123));
+        $this->assertSame(1, $client->downloadCalls);
+    }
 }
