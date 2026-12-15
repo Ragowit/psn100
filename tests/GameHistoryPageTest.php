@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+
 require_once __DIR__ . '/../wwwroot/classes/GameHistoryPage.php';
 
 final class GameHistoryPageTest extends TestCase

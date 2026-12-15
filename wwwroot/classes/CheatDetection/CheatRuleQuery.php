@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\CheatDetection;
+
 /**
  * A prepared SQL statement and its bound values for one rule.
  */

@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/GameHeaderService.php';
-require_once __DIR__ . '/../wwwroot/classes/Game/GameDetails.php';
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
+require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
+require_once __DIR__ . '/../wwwroot/classes/GameStatusBadge.php';
 
 final class TestPsnpPlusClient extends PsnpPlusClient
 {

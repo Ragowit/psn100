@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Game/GameTrophyRow.php';
+use PSN100\Game\GameTrophyRow;
+
+require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
 
 final class GameTrophyRowTest extends TestCase
 {

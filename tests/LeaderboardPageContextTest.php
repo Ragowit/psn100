@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\Leaderboard\AbstractLeaderboardPageContext;
+use PSN100\Leaderboard\AbstractLeaderboardRow;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Leaderboard/AbstractLeaderboardPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/Leaderboard/AbstractLeaderboardRow.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardFilter.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardPage.php';
 require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardDataProvider.php';
 require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Game/GameTrophyGroup.php';
+use PSN100\Game\GameTrophyGroup;
+
+require_once __DIR__ . '/../wwwroot/classes/TrophyGroupId.php';
 
 final class GameTrophyGroupTest extends TestCase
 {

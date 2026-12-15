@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageType.php';
-require_once __DIR__ . '/ImageMigrationRepository.php';
-require_once __DIR__ . '/ImageReferenceColumn.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use RuntimeException;
+use PSN100\Image\PsnImageType;
 
 /**
  * Phase 4: moves files that no row references any more (current or history) out of

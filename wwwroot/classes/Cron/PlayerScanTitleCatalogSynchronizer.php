@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\PsnImageResolver;
+
 require_once __DIR__ . '/../Admin/PsnGameLookupService.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/../Psn100Logger.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../Image/PsnImageResolver.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyTitleNameFormatter.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';

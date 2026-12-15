@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerCheatGame.php';
+namespace PSN100\CheatDetection;
+
+use Html;
+use PlayerUrlBuilder;
+use Utility;
+
 require_once __DIR__ . '/../Html.php';
 require_once __DIR__ . '/../PlayerUrlBuilder.php';
 require_once __DIR__ . '/../Utility.php';

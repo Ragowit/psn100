@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatFlagService;
+use PSN100\CheatDetection\CheatRule;
+use PSN100\CheatDetection\CheatRuleMode;
+use PSN100\CheatDetection\CheatRuleRepository;
+
 require_once __DIR__ . '/AdminRequest.php';
 require_once __DIR__ . '/CheatRuleAdminResult.php';
 require_once __DIR__ . '/CheatRuleFormParser.php';
-require_once __DIR__ . '/../CheatDetection/CheatFlagService.php';
-require_once __DIR__ . '/../CheatDetection/CheatRuleRepository.php';
+require_once __DIR__ . '/../Psn100Logger.php';
 
 /**
  * Handles the POST actions on admin/cheat-rules.php.

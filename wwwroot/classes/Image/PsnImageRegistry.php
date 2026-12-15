@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnImageType.php';
-require_once __DIR__ . '/PsnImageEncoding.php';
-require_once __DIR__ . '/PsnImageFingerprint.php';
+namespace PSN100\Image;
+
+use PDO;
+use PDOException;
+use PDOStatement;
+use RuntimeException;
 
 /**
  * Database catalogue of stored PSN artwork.

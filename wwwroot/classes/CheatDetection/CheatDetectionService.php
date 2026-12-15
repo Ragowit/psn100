@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatFinding.php';
-require_once __DIR__ . '/CheatRuleQueryBuilder.php';
-require_once __DIR__ . '/CheatRuleRepository.php';
+namespace PSN100\CheatDetection;
+
+use PDO;
 
 /**
  * Runs the active cheat rules against trophy data. Read-only: it never changes

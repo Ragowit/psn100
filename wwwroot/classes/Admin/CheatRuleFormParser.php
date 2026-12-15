@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatRule;
+use PSN100\CheatDetection\CheatRuleMode;
+use PSN100\CheatDetection\CheatRuleType;
+
 require_once __DIR__ . '/AdminRequest.php';
-require_once __DIR__ . '/../CheatDetection/CheatRule.php';
 
 /**
  * Turns the "add rule" form on admin/cheat-rules.php into a CheatRule.

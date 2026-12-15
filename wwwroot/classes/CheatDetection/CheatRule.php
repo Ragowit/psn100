@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatRuleMode.php';
-require_once __DIR__ . '/CheatRuleType.php';
+namespace PSN100\CheatDetection;
+
+use DateTimeImmutable;
+use InvalidArgumentException;
 
 final readonly class CheatRule
 {

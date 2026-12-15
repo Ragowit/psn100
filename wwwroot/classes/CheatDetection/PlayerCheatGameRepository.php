@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerCheatGame.php';
+namespace PSN100\CheatDetection;
+
+use PDO;
 
 /**
  * Looks up the games behind a player's flag, for the public profile page.

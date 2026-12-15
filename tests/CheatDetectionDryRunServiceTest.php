@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatDetectionDryRunService;
+use PSN100\CheatDetection\CheatDetectionPlayerResult;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/CheatDetection/CheatDetectionDryRunService.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
 
 final class CheatDetectionDryRunServiceTest extends TestCase
 {

@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+
 require_once __DIR__ . '/GameService.php';
 require_once __DIR__ . '/GameHistoryService.php';
 require_once __DIR__ . '/GameHistoryChangeFilter.php';
 require_once __DIR__ . '/GameHeaderService.php';
 require_once __DIR__ . '/GameNotFoundException.php';
-require_once __DIR__ . '/Game/GameDetails.php';
-require_once __DIR__ . '/Game/GameHeaderData.php';
+require_once __DIR__ . '/CommaSeparatedValues.php';
+require_once __DIR__ . '/GameAvailabilityStatus.php';
+require_once __DIR__ . '/GameStatusBadge.php';
 require_once __DIR__ . '/PageMetaData.php';
 require_once __DIR__ . '/Utility.php';
 

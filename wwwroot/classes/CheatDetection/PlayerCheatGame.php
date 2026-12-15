@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\CheatDetection;
+
 /**
  * A game in which an active auto rule found irregular trophy data for a player.
  */

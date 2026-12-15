@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatFlagService.php';
+namespace PSN100\CheatDetection;
+
+use PDOException;
+use Psn100Logger;
+use Throwable;
+
 require_once __DIR__ . '/../Psn100Logger.php';
 
 /**

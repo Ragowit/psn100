@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Homepage/HomepageItem.php';
-require_once __DIR__ . '/Homepage/HomepageTitle.php';
-require_once __DIR__ . '/Homepage/HomepageNewGame.php';
-require_once __DIR__ . '/Homepage/HomepageDlc.php';
-require_once __DIR__ . '/Homepage/HomepagePopularGame.php';
+use PSN100\Homepage\HomepageDlc;
+use PSN100\Homepage\HomepageNewGame;
+use PSN100\Homepage\HomepagePopularGame;
+
+require_once __DIR__ . '/CommaSeparatedValues.php';
+require_once __DIR__ . '/HistoryIconType.php';
 require_once __DIR__ . '/HomepagePopularGamesFilter.php';
 require_once __DIR__ . '/GameAvailabilityStatus.php';
 require_once __DIR__ . '/Platform.php';

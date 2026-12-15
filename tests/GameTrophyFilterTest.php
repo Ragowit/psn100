@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameTrophyGroupPlayer;
+use PSN100\Game\GameTrophyRow;
+
 require_once __DIR__ . '/../wwwroot/classes/GameTrophyFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/Game/GameTrophyGroupPlayer.php';
 
 final class GameTrophyFilterTest extends TestCase
 {

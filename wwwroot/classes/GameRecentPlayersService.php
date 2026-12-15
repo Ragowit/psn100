@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Game/GameDetails.php';
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayerProgress;
+
+require_once __DIR__ . '/CommaSeparatedValues.php';
+require_once __DIR__ . '/GameAvailabilityStatus.php';
+require_once __DIR__ . '/GameStatusBadge.php';
 require_once __DIR__ . '/GamePlayerProgressService.php';
 require_once __DIR__ . '/GameRecentPlayer.php';
 require_once __DIR__ . '/GameRecentPlayersQueryBuilder.php';

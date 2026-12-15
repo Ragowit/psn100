@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageRegistry.php';
-require_once __DIR__ . '/../PsnImageFingerprint.php';
-require_once __DIR__ . '/../PsnImageEncoding.php';
-require_once __DIR__ . '/ImageMigrationRepository.php';
-require_once __DIR__ . '/ImageReferenceColumn.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use RuntimeException;
+use PSN100\Image\PsnImageEncoding;
+use PSN100\Image\PsnImageFingerprint;
+use PSN100\Image\PsnImageRegistry;
+use PSN100\Image\PsnImageType;
 
 /**
  * Phase 3: points every reference at the canonical file and fills the image registry.

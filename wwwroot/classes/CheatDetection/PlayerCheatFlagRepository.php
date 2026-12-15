@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\CheatDetection;
+
+use PDO;
+use PlayerStatus;
+
 require_once __DIR__ . '/../PlayerStatus.php';
 
 /**

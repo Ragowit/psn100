@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\CheatDetection;
+
 enum CheatRuleType: string
 {
     /** A trophy the community considers bugged or impossible, optionally within a date window. */

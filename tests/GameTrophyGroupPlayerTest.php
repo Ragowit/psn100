@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Game/GameTrophyGroupPlayer.php';
+use PSN100\Game\GameTrophyGroupPlayer;
 
 final class GameTrophyGroupPlayerTest extends TestCase
 {

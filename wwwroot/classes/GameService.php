@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Game/GameDetails.php';
-require_once __DIR__ . '/Game/GameTrophyGroupPlayer.php';
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayerProgress;
+use PSN100\Game\GameTrophyGroupPlayer;
+
+require_once __DIR__ . '/CommaSeparatedValues.php';
+require_once __DIR__ . '/GameAvailabilityStatus.php';
+require_once __DIR__ . '/GameStatusBadge.php';
 require_once __DIR__ . '/GamePlayerProgressService.php';
 require_once __DIR__ . '/GameTrophySort.php';
 require_once __DIR__ . '/TrophyGroupId.php';

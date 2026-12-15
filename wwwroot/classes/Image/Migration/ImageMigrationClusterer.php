@@ -2,10 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageAnalyzer.php';
-require_once __DIR__ . '/../PsnImageEncoding.php';
-require_once __DIR__ . '/../PsnImageFingerprint.php';
-require_once __DIR__ . '/ImageMigrationRepository.php';
+namespace PSN100\Image\Migration;
+
+use PDO;
+use PSN100\Image\PsnImageAnalyzer;
+use PSN100\Image\PsnImageEncoding;
+use PSN100\Image\PsnImageFingerprint;
+use PSN100\Image\PsnImageType;
+
+require_once __DIR__ . '/../../ImageProcessor.php';
+require_once __DIR__ . '/../../ImageHashCalculator.php';
 
 /**
  * Phase 2: groups indexed files that show the same picture and picks the best one.

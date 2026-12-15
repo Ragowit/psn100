@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Image\Migration;
+
+use DateInterval;
+use DateTimeImmutable;
+use PDO;
+
 /**
  * Phase 5 (optional): deletes history snapshots that are identical to the snapshot
  * before them for the same title.

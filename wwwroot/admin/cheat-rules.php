@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatFindingRepository;
+use PSN100\CheatDetection\CheatFlagService;
+use PSN100\CheatDetection\CheatRuleMode;
+use PSN100\CheatDetection\CheatRuleRepository;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/Admin/CheatRuleRequestHandler.php';
 require_once '../classes/CheatDetection/CheatFindingRepository.php';

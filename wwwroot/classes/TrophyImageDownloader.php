@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\PsnImageResolver;
+use PSN100\Image\PsnImageType;
+
 require_once __DIR__ . '/ImageHashCalculator.php';
-require_once __DIR__ . '/Image/PsnImageResolver.php';
 
 /**
  * Downloads PSN trophy artwork and stores hashed filenames on disk.

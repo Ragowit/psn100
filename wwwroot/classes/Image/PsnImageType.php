@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Image;
+
 /**
  * Kinds of PSN artwork that are cached under public_html/img/<type>/.
  *

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Homepage/HomepageNewGame.php';
-require_once __DIR__ . '/Homepage/HomepageDlc.php';
-require_once __DIR__ . '/Homepage/HomepagePopularGame.php';
+use PSN100\Homepage\HomepageDlc;
+use PSN100\Homepage\HomepageNewGame;
+use PSN100\Homepage\HomepagePopularGame;
+
+require_once __DIR__ . '/HistoryIconType.php';
 require_once __DIR__ . '/HomepagePopularGamesFilter.php';
 
 final readonly class HomepageViewModel

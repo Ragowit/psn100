@@ -2,11 +2,18 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Leaderboard;
+
+use PDO;
+use PlayerLeaderboardDataProvider;
+use PlayerLeaderboardFilter;
+use PlayerLeaderboardPage;
+use Utility;
+
 require_once __DIR__ . '/../PlayerLeaderboardFilter.php';
 require_once __DIR__ . '/../PlayerLeaderboardPage.php';
 require_once __DIR__ . '/../PlayerLeaderboardDataProvider.php';
 require_once __DIR__ . '/../Utility.php';
-require_once __DIR__ . '/AbstractLeaderboardRow.php';
 
 abstract class AbstractLeaderboardPageContext
 {

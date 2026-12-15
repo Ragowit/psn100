@@ -158,7 +158,8 @@ updating if a cron run gives up.
 - Namespaced classes need no `require_once`; reference them with `use`. Classes that
   are not namespaced yet still use `require_once`, and namespaced files import them
   with `use ClassName;`.
-- Namespaced so far: `Routing`.
+- Namespaced so far: `Routing`, `Game`, `Homepage`, `Leaderboard`, `Image`,
+  `Image/Migration`, `CheatDetection`.
 
 ### Composer
 

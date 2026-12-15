@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Image;
+
 /**
  * Result of comparing two equally sized images pixel by pixel.
  *

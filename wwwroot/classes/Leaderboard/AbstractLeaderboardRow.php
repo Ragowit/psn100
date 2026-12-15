@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Leaderboard;
+
+use PlayerLeaderboardFilter;
+use Utility;
+
 require_once __DIR__ . '/../PlayerLeaderboardFilter.php';
 require_once __DIR__ . '/../Utility.php';
 

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatFlagService;
+
 require_once __DIR__ . '/CronJobInterface.php';
-require_once __DIR__ . '/../CheatDetection/CheatFlagService.php';
 require_once __DIR__ . '/../Psn100Logger.php';
 
 /**

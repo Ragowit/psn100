@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatDetectionPlayerResult.php';
-require_once __DIR__ . '/CheatRule.php';
+namespace PSN100\CheatDetection;
 
 /**
  * Compares what the rules find with who is flagged today, without changing anything.

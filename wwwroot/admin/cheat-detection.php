@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CheatDetection\CheatDetectionDryRunService;
+use PSN100\CheatDetection\CheatFinding;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/CheatDetection/CheatDetectionDryRunService.php';
 require_once '../classes/PlayerUrlBuilder.php';

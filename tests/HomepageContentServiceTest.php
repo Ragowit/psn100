@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\Homepage\HomepageDlc;
+use PSN100\Homepage\HomepageNewGame;
+use PSN100\Homepage\HomepagePopularGame;
+
 require_once __DIR__ . '/../wwwroot/classes/HomepageContentService.php';
 require_once __DIR__ . '/../wwwroot/classes/HomepagePopularGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageNewGame.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepageDlc.php';
-require_once __DIR__ . '/../wwwroot/classes/Homepage/HomepagePopularGame.php';
+require_once __DIR__ . '/../wwwroot/classes/HistoryIconType.php';
 
 final class HomepageContentServiceTest extends TestCase
 {

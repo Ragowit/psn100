@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AbstractLeaderboardPageContext.php';
+namespace PSN100\Leaderboard;
+
+use PDO;
+use PlayerLeaderboardDataProvider;
+use PlayerLeaderboardFilter;
+use PlayerRarityLeaderboardService;
+use Utility;
+
 require_once __DIR__ . '/../PlayerRarityLeaderboardService.php';
-require_once __DIR__ . '/RarityLeaderboardRow.php';
 
 final class RarityLeaderboardPageContext extends AbstractLeaderboardPageContext
 {

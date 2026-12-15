@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PsnImageType.php';
+namespace PSN100\Image\Migration;
+
+use PSN100\Image\PsnImageType;
 
 /**
  * A database column that stores an image filename, with the primary key needed to

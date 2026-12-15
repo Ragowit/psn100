@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CheatFinding.php';
+namespace PSN100\CheatDetection;
+
+use PlayerStatus;
 
 /**
  * All findings for one player, together with their current status.
