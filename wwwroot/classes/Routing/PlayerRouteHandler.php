@@ -2,10 +2,16 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Routing;
+
+use PlayerRepository;
+use PlayerRouteView;
+use PlayerUrlBuilder;
+use RouteResult;
+
 require_once __DIR__ . '/../PlayerRepository.php';
 require_once __DIR__ . '/../PlayerRouteView.php';
 require_once __DIR__ . '/../PlayerUrlBuilder.php';
-require_once __DIR__ . '/RouteHandlerInterface.php';
 
 final readonly class PlayerRouteHandler implements RouteHandlerInterface
 {

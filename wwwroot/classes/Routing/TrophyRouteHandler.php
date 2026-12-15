@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Routing;
+
+use PsnOnlineIdValidator;
+use RouteResult;
+use TrophyRepository;
+
 require_once __DIR__ . '/../PsnOnlineIdValidator.php';
 require_once __DIR__ . '/../TrophyRepository.php';
-require_once __DIR__ . '/RouteHandlerInterface.php';
 
 final readonly class TrophyRouteHandler implements RouteHandlerInterface
 {

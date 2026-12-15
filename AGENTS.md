@@ -148,6 +148,18 @@ updating if a cron run gives up.
 - Admin templates load `Html.php` via `admin/bootstrap.php`; admin request handlers
   (`GameDetailPage`, `CheaterRequestHandler`, etc.) use `Html::escape()`.
 
+### Namespaces and autoloading
+
+- Classes are being moved into the `PSN100\` namespace one directory at a time
+  (PSR-4: `PSN100\Routing\GameRouteHandler` lives in
+  `wwwroot/classes/Routing/GameRouteHandler.php`). `wwwroot/autoload.php` loads them;
+  it is required first by `index.php`, `init.php`, `cron/bootstrap.php` and
+  `tests/TestCase.php`.
+- Namespaced classes need no `require_once`; reference them with `use`. Classes that
+  are not namespaced yet still use `require_once`, and namespaced files import them
+  with `use ClassName;`.
+- Namespaced so far: `Routing`.
+
 ### Composer
 
 - The website + tests run without Composer; `wwwroot/composer.json` deps

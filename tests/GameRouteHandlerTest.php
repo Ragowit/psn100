@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Routing/GameRouteHandler.php';
+use PSN100\Routing\GameRouteHandler;
+
+require_once __DIR__ . '/../wwwroot/classes/GameRepository.php';
+require_once __DIR__ . '/../wwwroot/classes/PsnOnlineIdValidator.php';
 
 final class GameRouteHandlerTest extends TestCase
 {
