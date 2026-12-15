@@ -276,6 +276,16 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame(['Player'], $this->service->deactivateRule($reviewRule));
     }
 
+    public function testUnflagNeverReleasesAManuallyFlaggedPlayer(): void
+    {
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');
+        new CheaterService($this->database)->markPlayerAsCheater('Manual');
+
+        // Even when a release decision was made before the manual flag existed.
+        $this->assertFalse(new PlayerCheatFlagRepository($this->database)->unflag(1, 'Manual'));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');

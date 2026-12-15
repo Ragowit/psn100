@@ -43,12 +43,24 @@ final readonly class PlayerCheatFlagRepository
 
     /**
      * Unflags the player and queues a rescan so status and ranks are recalculated.
-     * Returns true when the status changed.
+     * Never unflags a manually flagged player: the manual marker is re-checked in
+     * the same statement, which on MySQL also locks it against a concurrent
+     * manual flag. Returns true when the status changed.
      */
     public function unflag(int $accountId, string $onlineId): bool
     {
         $statement = $this->database->prepare(
-            'UPDATE player SET `status` = :normal_status WHERE account_id = :account_id AND `status` = :flagged_status'
+            <<<'SQL'
+            UPDATE player
+            SET `status` = :normal_status
+            WHERE account_id = :account_id
+                AND `status` = :flagged_status
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM player_cheat_manual_flag m
+                    WHERE m.account_id = player.account_id
+                )
+            SQL
         );
         $statement->bindValue(':normal_status', PlayerStatus::NORMAL->value, PDO::PARAM_INT);
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
