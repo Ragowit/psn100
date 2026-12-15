@@ -68,65 +68,6 @@ final class PlayerRandomGamesServiceTest extends TestCase
         );
     }
 
-    public function testFallbackExcludesAlreadySeenIds(): void
-    {
-        $this->insertEligibleGames(total: 40, platform: 'PS4');
-
-        $rows = $this->invokeFetchFallbackGames(
-            accountId: 55,
-            filter: PlayerRandomGamesFilter::fromArray([]),
-            limit: 8,
-            seenIds: [1, 2, 3, 4, 5, 6]
-        );
-
-        $this->assertCount(8, $rows);
-        foreach ($rows as $row) {
-            $this->assertTrue(!in_array((int) $row['id'], [1, 2, 3, 4, 5, 6], true));
-        }
-    }
-
-    public function testFallbackSelectionVariesAcrossRepeatedRunsWithLargePool(): void
-    {
-        $this->insertEligibleGames(total: 80, platform: 'PS5');
-
-        $selectedIds = [];
-        for ($i = 0; $i < 25; $i++) {
-            $rows = $this->invokeFetchFallbackGames(
-                accountId: 88,
-                filter: PlayerRandomGamesFilter::fromArray([]),
-                limit: 1,
-                seenIds: [1, 2, 3, 4, 5]
-            );
-
-            $this->assertCount(1, $rows);
-            $selectedIds[] = (int) $rows[0]['id'];
-        }
-
-        $this->assertTrue(
-            count(array_unique($selectedIds)) > 1,
-            'Expected fallback selection to vary across repeated runs when many eligible rows exist.'
-        );
-    }
-
-    public function testPs3FallbackCanStillReturnEligibleRowsWhenRandomIdSamplingUnderfills(): void
-    {
-        $this->insertEligibleGames(total: 12, platform: 'PS3');
-        $this->insertEligibleGames(total: 50, platform: 'PS5', startingId: 1000);
-
-        $rows = $this->invokeFetchFallbackGames(
-            accountId: 77,
-            filter: PlayerRandomGamesFilter::fromArray([Platform::Ps3->value => '1']),
-            limit: 30,
-            seenIds: [1, 2]
-        );
-
-        $this->assertCount(10, $rows);
-        foreach ($rows as $row) {
-            $this->assertStringContainsString('PS3', (string) $row['platform']);
-            $this->assertTrue(!in_array((int) $row['id'], [1, 2], true));
-        }
-    }
-
     public function testGetRandomGamesSamplesFromSparsePs3EligibleSet(): void
     {
         $this->insertEligibleGames(total: 7, platform: 'PS3', startingId: 10);
@@ -218,21 +159,5 @@ final class PlayerRandomGamesServiceTest extends TestCase
             new Utility(),
             new Randomizer(new Mt19937($seed))
         );
-    }
-
-    /**
-     * @param list<int> $seenIds
-     * @return array<int, array<string, mixed>>
-     */
-    private function invokeFetchFallbackGames(int $accountId, PlayerRandomGamesFilter $filter, int $limit, array $seenIds): array
-    {
-        $reflectionMethod = new ReflectionMethod(PlayerRandomGamesService::class, 'fetchFallbackGames');
-        $reflectionMethod->setAccessible(true);
-
-        $result = $reflectionMethod->invoke($this->service, $accountId, $filter, $limit, $seenIds);
-
-        $this->assertTrue(is_array($result));
-
-        return $result;
     }
 }

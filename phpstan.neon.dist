@@ -74,9 +74,3 @@ parameters:
             identifier: classConstant.unused
             path: wwwroot/classes/Cron/DailyCronJob.php
             count: 1
-        # Not wired into getRandomGames() but covered by tests; whether to use or
-        # remove it is an open product decision.
-        -
-            identifier: method.unused
-            path: wwwroot/classes/PlayerRandomGamesService.php
-            count: 1
