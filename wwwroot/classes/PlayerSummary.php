@@ -5,10 +5,10 @@ declare(strict_types=1);
 final readonly class PlayerSummary
 {
     public function __construct(
-        final private int $numberOfGames,
-        final private int $numberOfCompletedGames,
-        final private ?float $averageProgress,
-        final private int $unearnedTrophies
+        private int $numberOfGames,
+        private int $numberOfCompletedGames,
+        private ?float $averageProgress,
+        private int $unearnedTrophies
     ) {
     }
 

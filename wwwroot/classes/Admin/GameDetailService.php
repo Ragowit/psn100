@@ -7,7 +7,7 @@ require_once __DIR__ . '/../ChangelogEntry.php';
 final readonly class GameDetailService
 {
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 

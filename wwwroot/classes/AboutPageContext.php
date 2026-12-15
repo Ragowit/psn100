@@ -12,19 +12,17 @@ final readonly class AboutPageContext
     private const string DEFAULT_TITLE = 'About ~ PSN 100%';
 
     /**
-     * @param list<AboutPagePlayer> $scanLogPlayers
      * @param list<AboutPagePlayer> $initialScanLogPlayers
      * @param list<array<string, mixed>> $serializedScanLogPlayers
      */
     private function __construct(
-        final private AboutPageScanSummary $scanSummary,
-        final private array $scanLogPlayers,
-        final private array $initialScanLogPlayers,
-        final private array $serializedScanLogPlayers,
-        final private int $scanLogLimit,
-        final private int $initialDisplayCount,
-        final private int $maxInitialDisplayCount,
-        final private string $title,
+        private AboutPageScanSummary $scanSummary,
+        private array $initialScanLogPlayers,
+        private array $serializedScanLogPlayers,
+        private int $scanLogLimit,
+        private int $initialDisplayCount,
+        private int $maxInitialDisplayCount,
+        private string $title,
     ) {
     }
 
@@ -43,7 +41,6 @@ final readonly class AboutPageContext
 
         return new self(
             $scanSummary,
-            $scanLogPlayers,
             $initialScanLogPlayers,
             $serializedScanLogPlayers,
             $scanLogLimit,

@@ -9,20 +9,20 @@ require_once __DIR__ . '/RequestParameter.php';
 final readonly class GameListFilter
 {
     private function __construct(
-        final private ?string $player,
-        final private GameListSort $sort,
-        final private bool $sortSpecified,
-        final private string $search,
-        final private int $page,
-        final private bool $uncompletedOnly,
+        private ?string $player,
+        private GameListSort $sort,
+        private bool $sortSpecified,
+        private string $search,
+        private int $page,
+        private bool $uncompletedOnly,
         /**
          * @var array<string, bool>
          */
-        final private array $platformFilters,
+        private array $platformFilters,
         /**
          * @var array<string, string>
          */
-        final private array $originalParameters
+        private array $originalParameters
     ) {
     }
 

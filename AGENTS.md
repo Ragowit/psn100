@@ -121,6 +121,11 @@ updating if a cron run gives up.
   multiple-class and line-length sniffs are excluded until PSR-4 autoloading lands).
   Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
   root. CI runs `phpcs` in the `coding-standard` job.
+- Static analysis: PHPStan level 6 on `wwwroot/classes`, configured in
+  `phpstan.neon.dist` (needs `composer install` in `wwwroot/` for the PSN client
+  types). Run `phpstan analyse --memory-limit=2G` from the repo root. CI runs it in
+  the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
+  exception; fix new findings instead of adding entries.
 - Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
   `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
 

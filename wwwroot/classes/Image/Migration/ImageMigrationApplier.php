@@ -25,9 +25,9 @@ final readonly class ImageMigrationApplier
      * @param \Closure(string): void $output
      */
     public function __construct(
-        final private ImageMigrationRepository $repository,
-        final private PsnImageRegistry $registry,
-        final private \Closure $output,
+        private ImageMigrationRepository $repository,
+        private PsnImageRegistry $registry,
+        private \Closure $output,
     ) {
     }
 

@@ -20,15 +20,18 @@ use Tustin\PlayStation\Client;
 final readonly class GameRescanCatalogUpdater
 {
     public function __construct(
-        final private PDO $database,
-        final private TrophyCatalogSynchronizer $trophyCatalogSynchronizer,
-        final private TrophyMetaRepository $trophyMetaRepository,
-        final private GameRescanGroupDataFetcher $groupDataFetcher,
-        final private TrophyImageDirectories $imageDirectories,
-        final private TrophyImageDownloader $imageDownloader,
+        private PDO $database,
+        private TrophyCatalogSynchronizer $trophyCatalogSynchronizer,
+        private TrophyMetaRepository $trophyMetaRepository,
+        private GameRescanGroupDataFetcher $groupDataFetcher,
+        private TrophyImageDirectories $imageDirectories,
+        private TrophyImageDownloader $imageDownloader,
     ) {
     }
 
+    /**
+     * @return list<mixed>
+     */
     public function updateFromPsn(
         Client $client,
         object $trophyTitle,

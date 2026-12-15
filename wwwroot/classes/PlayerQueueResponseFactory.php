@@ -15,12 +15,7 @@ final readonly class PlayerQueueResponseFactory
 {
     private const string EMPTY_NAME_MESSAGE = "PSN name can't be empty.";
 
-
     private const string BUSY_MESSAGE = 'The server is busy processing another request. Please try again in a moment.';
-
-    public function __construct(final private PlayerQueueService $service)
-    {
-    }
 
     #[\NoDiscard]
     public function createEmptyNameResponse(): PlayerQueueResponse

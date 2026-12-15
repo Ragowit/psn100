@@ -9,7 +9,7 @@ final readonly class PlayerLeaderboardFilter extends GamePlayerFilter
     private function __construct(
         ?string $country,
         ?string $avatar,
-        final private int $page,
+        private int $page,
     ) {
         parent::__construct($country, $avatar);
     }

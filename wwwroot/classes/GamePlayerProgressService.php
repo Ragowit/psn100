@@ -6,7 +6,7 @@ require_once __DIR__ . '/Game/GamePlayerProgress.php';
 
 final readonly class GamePlayerProgressService
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

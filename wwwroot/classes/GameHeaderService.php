@@ -18,8 +18,8 @@ require_once __DIR__ . '/TrophyMetaStatus.php';
 readonly class GameHeaderService
 {
     public function __construct(
-        final private PDO $database,
-        final private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient()
+        private PDO $database,
+        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient()
     ) {
     }
 
@@ -110,10 +110,6 @@ readonly class GameHeaderService
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!is_array($rows)) {
-            return [];
-        }
-
         return array_map(GameHeaderStack::fromArray(...), $rows);
     }
 
@@ -164,9 +160,6 @@ readonly class GameHeaderService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-        if (!is_array($rows)) {
-            return [];
-        }
 
         $replacementsById = [];
         foreach ($rows as $row) {
@@ -217,9 +210,6 @@ readonly class GameHeaderService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-        if (!is_array($rows)) {
-            return [];
-        }
 
         return array_map(GameReplacedTitle::fromArray(...), $rows);
     }
@@ -312,9 +302,6 @@ readonly class GameHeaderService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_COLUMN);
-        if (!is_array($rows)) {
-            return [];
-        }
 
         return $rows
             |> (fn (array $rows): array => array_map(strval(...), $rows))

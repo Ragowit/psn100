@@ -7,9 +7,9 @@ require_once __DIR__ . '/Platform.php';
 readonly final class PlayerPlatformFilterOption
 {
     public function __construct(
-        final private string $key,
-        final private string $label,
-        final private bool $selected
+        private string $key,
+        private string $label,
+        private bool $selected
     ) {
     }
 
@@ -39,7 +39,7 @@ readonly final class PlayerPlatformFilterOptions
     /**
      * @param PlayerPlatformFilterOption[] $options
      */
-    private function __construct(final private array $options)
+    private function __construct(private array $options)
     {
     }
 

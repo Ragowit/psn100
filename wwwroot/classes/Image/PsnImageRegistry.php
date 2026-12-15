@@ -20,7 +20,7 @@ final readonly class PsnImageRegistry
     private const int LOCK_TIMEOUT_SECONDS = 30;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 

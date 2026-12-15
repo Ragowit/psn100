@@ -29,8 +29,8 @@ final readonly class PsnImageAnalyzer
     private const int THUMBNAIL_SIZE = 8;
 
     public function __construct(
-        final private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
-        final private ImageHashCalculator $hashCalculator = new ImageHashCalculator(),
+        private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
+        private ImageHashCalculator $hashCalculator = new ImageHashCalculator(),
     ) {
     }
 
@@ -297,16 +297,12 @@ final readonly class PsnImageAnalyzer
             return null;
         }
 
-        if (imagesx($image) <= 0 || imagesy($image) <= 0) {
-            return null;
-        }
-
         if (!imageistruecolor($image)) {
             (void) @imagepalettetotruecolor($image);
         }
 
-        (void) imagealphablending($image, false);
-        (void) imagesavealpha($image, true);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
 
         return $image;
     }
@@ -317,9 +313,9 @@ final readonly class PsnImageAnalyzer
     private function differenceHash(\GdImage $image): string
     {
         $sample = imagecreatetruecolor(self::DHASH_WIDTH, self::DHASH_HEIGHT);
-        (void) imagealphablending($sample, false);
-        (void) imagesavealpha($sample, true);
-        (void) imagecopyresampled(
+        imagealphablending($sample, false);
+        imagesavealpha($sample, true);
+        imagecopyresampled(
             $sample,
             $image,
             0,
@@ -358,8 +354,8 @@ final readonly class PsnImageAnalyzer
     {
         $size = self::THUMBNAIL_SIZE;
         $sample = imagecreatetruecolor($size, $size);
-        (void) imagealphablending($sample, true);
-        (void) imagecopyresampled($sample, $image, 0, 0, 0, 0, $size, $size, imagesx($image), imagesy($image));
+        imagealphablending($sample, true);
+        imagecopyresampled($sample, $image, 0, 0, 0, 0, $size, $size, imagesx($image), imagesy($image));
 
         $bytes = '';
         for ($y = 0; $y < $size; $y++) {

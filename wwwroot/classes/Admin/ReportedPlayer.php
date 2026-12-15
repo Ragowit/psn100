@@ -5,9 +5,9 @@ declare(strict_types=1);
 final readonly class ReportedPlayer
 {
     public function __construct(
-        final private int $reportId,
-        final private string $onlineId,
-        final private string $explanation
+        private int $reportId,
+        private string $onlineId,
+        private string $explanation
     ) {
     }
 

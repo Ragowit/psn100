@@ -26,13 +26,17 @@ class PlayerQueueController
         ?IpRateLimitService $rateLimitService = null,
     ): self {
         $service = new PlayerQueueService($database);
-        $responseFactory = new PlayerQueueResponseFactory($service);
+        $responseFactory = new PlayerQueueResponseFactory();
         $handler = new PlayerQueueHandler($service, $responseFactory, $pollTokenManager);
         $rateLimiter = $rateLimitService ?? new IpRateLimitService($database);
 
         return new self($handler, $rateLimiter);
     }
 
+    /**
+     * @param array<string, mixed> $requestData
+     * @param array<string, mixed> $serverData
+     */
     public function handleAddToQueue(array $requestData, array $serverData): PlayerQueueResponse
     {
         $request = PlayerQueueRequest::fromArrays($requestData, $serverData);
@@ -52,6 +56,10 @@ class PlayerQueueController
         return $this->handler->handleAddToQueueRequest($request);
     }
 
+    /**
+     * @param array<string, mixed> $requestData
+     * @param array<string, mixed> $serverData
+     */
     public function handleQueuePosition(array $requestData, array $serverData): PlayerQueueResponse
     {
         $request = PlayerQueueRequest::fromArrays($requestData, $serverData);

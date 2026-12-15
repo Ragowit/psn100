@@ -11,7 +11,7 @@ require_once __DIR__ . '/Admin/TrophyMergeProgressListener.php';
  */
 final readonly class TrophyMergeEarnedCopier
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

@@ -7,7 +7,7 @@ require_once __DIR__ . '/ReportedPlayer.php';
 final readonly class PlayerReportAdminService
 {
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 

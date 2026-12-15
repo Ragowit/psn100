@@ -87,9 +87,9 @@ final readonly class HourlyCronJob implements CronJobInterface
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
     public function __construct(
-        final private PDO $database,
-        final private int $retryDelaySeconds = 3,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private int $retryDelaySeconds = 3,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 
@@ -184,6 +184,9 @@ final readonly class HourlyCronJob implements CronJobInterface
         }
     }
 
+    /**
+     * @return list<string>
+     */
     private function getBatchNpCommunicationIds(?string $lastId, int $limit): array
     {
         $baseQuery = 'SELECT np_communication_id FROM trophy_title_meta %s ORDER BY np_communication_id LIMIT :limit';
@@ -201,6 +204,9 @@ final readonly class HourlyCronJob implements CronJobInterface
         return $query->fetchAll(PDO::FETCH_COLUMN);
     }
 
+    /**
+     * @param list<string> $batchIds
+     */
     private function updateStatisticsForBatch(array $batchIds): void
     {
         $this->database->exec('DELETE FROM tmp_hourly_batch');
@@ -237,6 +243,9 @@ final readonly class HourlyCronJob implements CronJobInterface
         $this->database->exec('DROP TEMPORARY TABLE IF EXISTS tmp_hourly_ranked_players');
     }
 
+    /**
+     * @param list<string> $batchIds
+     */
     private function insertBatchIdsIntoTemporaryTable(array $batchIds): void
     {
         $placeholders = implode(', ', array_fill(0, count($batchIds), '(?)'));

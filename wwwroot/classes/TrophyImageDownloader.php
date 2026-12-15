@@ -16,10 +16,10 @@ final readonly class TrophyImageDownloader
     public const string PLACEHOLDER_FILENAME = '.png';
 
     public function __construct(
-        final private ImageHashCalculator $imageHashCalculator,
-        final private ?\Closure $logger = null,
-        final private ?\Closure $remoteFileFetcher = null,
-        final private ?PsnImageResolver $imageResolver = null,
+        private ImageHashCalculator $imageHashCalculator,
+        private ?\Closure $logger = null,
+        private ?\Closure $remoteFileFetcher = null,
+        private ?PsnImageResolver $imageResolver = null,
     ) {
     }
 

@@ -9,7 +9,7 @@ require_once __DIR__ . '/GameRescanRequestHandler.php';
 
 final readonly class GameRescanProcessor
 {
-    public function __construct(final private GameRescanRequestHandler $requestHandler)
+    public function __construct(private GameRescanRequestHandler $requestHandler)
     {
     }
 

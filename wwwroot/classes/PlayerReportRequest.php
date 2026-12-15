@@ -8,11 +8,11 @@ require_once __DIR__ . '/CsrfTokenManager.php';
 final readonly class PlayerReportRequest
 {
     private function __construct(
-        final private string $explanation,
-        final private bool $explanationSubmitted,
-        final private string $ipAddress,
+        private string $explanation,
+        private bool $explanationSubmitted,
+        private string $ipAddress,
         #[\SensitiveParameter]
-        final private string $csrfToken,
+        private string $csrfToken,
     ) {
     }
 

@@ -18,12 +18,12 @@ final readonly class GameRecentPlayersPage
      * @param GamePlayerProgress|null $gamePlayer
      */
     private function __construct(
-        final private GameDetails $game,
-        final private GameHeaderData $gameHeaderData,
-        final private GamePlayerFilter $filter,
-        final private array $recentPlayers,
-        final private ?string $playerAccountId,
-        final private ?GamePlayerProgress $gamePlayer,
+        private GameDetails $game,
+        private GameHeaderData $gameHeaderData,
+        private GamePlayerFilter $filter,
+        private array $recentPlayers,
+        private ?string $playerAccountId,
+        private ?GamePlayerProgress $gamePlayer,
     ) {
     }
 

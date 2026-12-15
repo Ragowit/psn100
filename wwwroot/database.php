@@ -5,11 +5,11 @@ declare(strict_types=1);
 final readonly class DatabaseConfig
 {
     public function __construct(
-        final private string $host,
-        final private string $database,
-        final private string $user,
+        private string $host,
+        private string $database,
+        private string $user,
         #[\SensitiveParameter]
-        final private string $password,
+        private string $password,
     ) {
     }
 

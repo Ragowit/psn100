@@ -11,10 +11,10 @@ final readonly class HomepageNewGame extends HomepageTitle
         string $name,
         string $iconUrl,
         string $platform,
-        final private int $platinum,
-        final private int $gold,
-        final private int $silver,
-        final private int $bronze,
+        private int $platinum,
+        private int $gold,
+        private int $silver,
+        private int $bronze,
     ) {
         parent::__construct($id, $name, $iconUrl, $platform, HistoryIconType::Title);
     }

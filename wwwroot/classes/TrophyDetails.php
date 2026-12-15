@@ -16,24 +16,24 @@ final readonly class TrophyDetails
     private const string MISSING_PS4_TROPHY_ICON = '../missing-ps4-trophy.png';
 
     public function __construct(
-        final private int $id,
-        final private string $npCommunicationId,
-        final private int $groupId,
-        final private int $orderId,
-        final private TrophyType $type,
-        final private string $name,
-        final private string $detail,
-        final private string $iconFileName,
-        final private float $rarityPercent,
-        final private ?float $inGameRarityPercent,
-        final private TrophyMetaStatus $status,
-        final private ?string $progressTargetValue,
-        final private ?string $rewardName,
-        final private ?string $rewardImageUrl,
-        final private int $gameId,
-        final private string $gameName,
-        final private string $gameIconFileName,
-        final private string $platform
+        private int $id,
+        private string $npCommunicationId,
+        private int $groupId,
+        private int $orderId,
+        private TrophyType $type,
+        private string $name,
+        private string $detail,
+        private string $iconFileName,
+        private float $rarityPercent,
+        private ?float $inGameRarityPercent,
+        private TrophyMetaStatus $status,
+        private ?string $progressTargetValue,
+        private ?string $rewardName,
+        private ?string $rewardImageUrl,
+        private int $gameId,
+        private string $gameName,
+        private string $gameIconFileName,
+        private string $platform
     ) {
     }
 

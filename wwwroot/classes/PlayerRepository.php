@@ -96,6 +96,9 @@ class PlayerRepository
         return (int) $accountId;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     public function fetchPlayerByAccountId(int $accountId): ?array
     {
         $query = $this->database->prepare('

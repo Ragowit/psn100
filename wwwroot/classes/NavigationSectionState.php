@@ -7,8 +7,8 @@ require_once __DIR__ . '/NavigationSection.php';
 final readonly class NavigationSectionState
 {
     public function __construct(
-        final private NavigationSection $section,
-        final private bool $active,
+        private NavigationSection $section,
+        private bool $active,
     ) {
     }
 

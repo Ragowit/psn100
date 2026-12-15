@@ -15,9 +15,9 @@ require_once __DIR__ . '/../AvatarSize.php';
 final readonly class PlayerAvatarSynchronizer
 {
     public function __construct(
-        final private PDO $database,
-        final private ImageHashCalculator $imageHashCalculator,
-        final private string $avatarStorageDirectory = '/home/psn100/public_html/img/avatar/',
+        private PDO $database,
+        private ImageHashCalculator $imageHashCalculator,
+        private string $avatarStorageDirectory = '/home/psn100/public_html/img/avatar/',
     ) {
     }
 

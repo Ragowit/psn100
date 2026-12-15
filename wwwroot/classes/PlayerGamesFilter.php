@@ -14,15 +14,15 @@ final readonly class PlayerGamesFilter
      * @param list<string> $platforms
      */
     private function __construct(
-        final private string $search,
-        final private PlayerGamesSort $sort,
-        final private bool $completed,
-        final private bool $uncompleted,
-        final private bool $base,
-        final private array $platforms,
-        final private int $page,
-        final private int $limit,
-        final private bool $sortProvided,
+        private string $search,
+        private PlayerGamesSort $sort,
+        private bool $completed,
+        private bool $uncompleted,
+        private bool $base,
+        private array $platforms,
+        private int $page,
+        private int $limit,
+        private bool $sortProvided,
     ) {
     }
 

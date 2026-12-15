@@ -10,7 +10,7 @@ require_once __DIR__ . '/CheaterService.php';
 
 final readonly class CheaterRequestHandler
 {
-    public function __construct(final private CheaterService $cheaterService)
+    public function __construct(private CheaterService $cheaterService)
     {
     }
 

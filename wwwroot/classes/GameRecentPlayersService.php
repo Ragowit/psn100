@@ -11,7 +11,7 @@ final readonly class GameRecentPlayersService
 {
     public const int RECENT_PLAYERS_LIMIT = 10;
 
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
@@ -82,10 +82,6 @@ final readonly class GameRecentPlayersService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        if (!is_array($rows)) {
-            return [];
-        }
 
         return array_map(GameRecentPlayer::fromArray(...), $rows);
     }

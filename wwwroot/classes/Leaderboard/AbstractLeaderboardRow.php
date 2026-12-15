@@ -17,15 +17,15 @@ abstract readonly class AbstractLeaderboardRow
      */
     public function __construct(
         final protected array $player,
-        final private PlayerLeaderboardFilter $filter,
-        final private Utility $utility,
+        private PlayerLeaderboardFilter $filter,
+        private Utility $utility,
         ?string $highlightedPlayerId,
         /** @var array<string, int|string> */
-        final private array $filterParameters,
-        final private string $rankingField,
-        final private string $rankingLastWeekField,
-        final private string $countryRankingField,
-        final private string $countryRankingLastWeekField,
+        private array $filterParameters,
+        private string $rankingField,
+        private string $rankingLastWeekField,
+        private string $countryRankingField,
+        private string $countryRankingLastWeekField,
     ) {
         $this->highlightedPlayerId = $highlightedPlayerId !== null ? trim($highlightedPlayerId) : null;
     }

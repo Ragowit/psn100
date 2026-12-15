@@ -11,7 +11,7 @@ require_once __DIR__ . '/../GameResetService.php';
 
 final readonly class GameResetRequestHandler
 {
-    public function __construct(final private GameResetService $gameResetService)
+    public function __construct(private GameResetService $gameResetService)
     {
     }
 

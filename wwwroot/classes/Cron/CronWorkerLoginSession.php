@@ -17,11 +17,11 @@ final readonly class CronWorkerLoginSession
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
     public function __construct(
-        final private PDO $database,
-        final private PlayStationWorkerAuthenticator $workerAuthenticator,
-        final private WorkerScanCoordinator $workerScanCoordinator,
-        final private Psn100Logger $logger,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private PlayStationWorkerAuthenticator $workerAuthenticator,
+        private WorkerScanCoordinator $workerScanCoordinator,
+        private Psn100Logger $logger,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 

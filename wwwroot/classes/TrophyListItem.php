@@ -14,23 +14,26 @@ final readonly class TrophyListItem
     private const string MISSING_PS4_TROPHY_ICON = '../missing-ps4-trophy.png';
 
     public function __construct(
-        final private int $trophyId,
-        final private TrophyType $trophyType,
-        final private string $trophyName,
-        final private string $trophyDetail,
-        final private string $trophyIcon,
-        final private float $rarityPercent,
-        final private ?float $inGameRarityPercent,
-        final private ?int $progressTargetValue,
-        final private ?string $rewardName,
-        final private ?string $rewardImageUrl,
-        final private int $gameId,
-        final private string $gameName,
-        final private string $gameIcon,
-        final private string $platform,
+        private int $trophyId,
+        private TrophyType $trophyType,
+        private string $trophyName,
+        private string $trophyDetail,
+        private string $trophyIcon,
+        private float $rarityPercent,
+        private ?float $inGameRarityPercent,
+        private ?int $progressTargetValue,
+        private ?string $rewardName,
+        private ?string $rewardImageUrl,
+        private int $gameId,
+        private string $gameName,
+        private string $gameIcon,
+        private string $platform,
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     #[\NoDiscard]
     public static function fromArray(array $data): self
     {

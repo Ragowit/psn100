@@ -10,8 +10,8 @@ require_once __DIR__ . '/GameListSort.php';
 final readonly class PlayerNavigation
 {
     private function __construct(
-        final private string $onlineId,
-        final private ?PlayerNavigationSection $activeSection,
+        private string $onlineId,
+        private ?PlayerNavigationSection $activeSection,
     ) {
     }
 
@@ -69,9 +69,9 @@ final readonly class PlayerNavigation
 final readonly class PlayerNavigationLink
 {
     public function __construct(
-        final private string $label,
-        final private string $url,
-        final private bool $active,
+        private string $label,
+        private string $url,
+        private bool $active,
     ) {
     }
 

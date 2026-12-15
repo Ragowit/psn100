@@ -7,7 +7,7 @@ require_once __DIR__ . '/RouteHandlerInterface.php';
 final readonly class HomeRouteHandler implements RouteHandlerInterface
 {
     public function __construct(
-        final private string $includeFile = 'home.php',
+        private string $includeFile = 'home.php',
     ) {
     }
 

@@ -7,10 +7,13 @@ require_once __DIR__ . '/../RequestParameter.php';
 
 final readonly class GameCopyHandler
 {
-    public function __construct(final private GameCopyService $gameCopyService)
+    public function __construct(private GameCopyService $gameCopyService)
     {
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     public function handle(array $postData): string
     {
         if (!$this->hasRequiredIds($postData)) {
@@ -43,6 +46,9 @@ final readonly class GameCopyHandler
         return 'The group and trophy data have been copied.';
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function hasRequiredIds(array $postData): bool
     {
         return array_key_exists('child', $postData) && array_key_exists('parent', $postData);
@@ -61,6 +67,9 @@ final readonly class GameCopyHandler
         return (int) $value;
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function shouldCopySetting(array $postData, string $key): bool
     {
         if (!array_key_exists($key, $postData)) {

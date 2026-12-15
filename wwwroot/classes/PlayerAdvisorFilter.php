@@ -9,12 +9,12 @@ require_once __DIR__ . '/RequestParameter.php';
 final readonly class PlayerAdvisorFilter
 {
     private function __construct(
-        final private int $page,
-        final private PlayerAdvisorSort $sort,
+        private int $page,
+        private PlayerAdvisorSort $sort,
         /**
          * @var array<int, string>
          */
-        final private array $platforms,
+        private array $platforms,
     ) {
     }
 

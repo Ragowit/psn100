@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final readonly class TrophyStatusInputParser
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
@@ -21,7 +21,7 @@ final readonly class TrophyStatusInputParser
         $ids = [];
 
         foreach ($values as $value) {
-            if ($value === null || $value === '') {
+            if ($value === '') {
                 continue;
             }
 
@@ -61,7 +61,7 @@ final readonly class TrophyStatusInputParser
 
         $trophies = $query->fetchAll(PDO::FETCH_COLUMN);
 
-        if ($trophies === false || $trophies === []) {
+        if ($trophies === []) {
             throw new InvalidArgumentException('No trophies found for the selected game.');
         }
 

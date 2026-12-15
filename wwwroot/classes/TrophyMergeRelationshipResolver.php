@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final readonly class TrophyMergeRelationshipResolver
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

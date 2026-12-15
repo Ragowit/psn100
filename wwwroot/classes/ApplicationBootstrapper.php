@@ -8,7 +8,7 @@ require_once __DIR__ . '/MaintenanceResponder.php';
 
 final readonly class ApplicationBootstrapper
 {
-    private function __construct(final private ApplicationContainer $applicationContainer)
+    private function __construct(private ApplicationContainer $applicationContainer)
     {
     }
 

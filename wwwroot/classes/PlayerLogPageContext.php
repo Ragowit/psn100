@@ -76,12 +76,12 @@ final readonly class PlayerLogPageContext
     }
 
     private function __construct(
-        final private PlayerLogPage $playerLogPage,
-        final private PlayerSummary $playerSummary,
-        final private PlayerLogFilter $filter,
-        final private string $playerOnlineId,
-        final private int $playerAccountId,
-        final private PlayerStatus $playerStatus,
+        private PlayerLogPage $playerLogPage,
+        private PlayerSummary $playerSummary,
+        private PlayerLogFilter $filter,
+        private string $playerOnlineId,
+        private int $playerAccountId,
+        private PlayerStatus $playerStatus,
     ) {
         $this->playerNavigation = PlayerNavigation::forSection($playerOnlineId, PlayerNavigationSection::LOG);
         $this->platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
@@ -159,16 +159,25 @@ final readonly class PlayerLogPageContext
         return $this->playerLogPage->getTrophies();
     }
 
+    /**
+     * @param array<string, mixed> $playerData
+     */
     private static function extractOnlineId(array $playerData): string
     {
         return (string) ($playerData['online_id'] ?? '');
     }
 
+    /**
+     * @param array<string, mixed> $playerData
+     */
     private static function extractPlayerAccountId(array $playerData): int
     {
         return (int) ($playerData['account_id'] ?? 0);
     }
 
+    /**
+     * @param array<string, mixed> $playerData
+     */
     private static function extractPlayerStatus(array $playerData): PlayerStatus
     {
         return PlayerStatus::fromValue((int) ($playerData['status'] ?? PlayerStatus::NORMAL->value));

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 final readonly class PsnpPlusMissingGame
 {
-    public function __construct(final private int $psnprofilesId)
+    public function __construct(private int $psnprofilesId)
     {
     }
 

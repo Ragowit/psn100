@@ -31,7 +31,7 @@ class ApplicationContainer
     public static function create(): self
     {
         return new self(
-            Database::fromEnvironment($_ENV ?? []),
+            Database::fromEnvironment($_ENV),
             new Utility(),
             new PaginationRenderer()
         );

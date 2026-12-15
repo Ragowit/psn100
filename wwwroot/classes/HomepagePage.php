@@ -11,12 +11,12 @@ final readonly class HomepagePage
     private const string DEFAULT_TITLE = 'PSN 100% ~ PlayStation Leaderboards & Trophies';
 
     public function __construct(
-        final private HomepageContentService $contentService,
-        final private string $title = self::DEFAULT_TITLE,
-        final private ?int $newGamesLimit = null,
-        final private ?int $newDlcsLimit = null,
-        final private ?int $popularGamesLimit = null,
-        final private ?HomepagePopularGamesFilter $popularGamesFilter = null,
+        private HomepageContentService $contentService,
+        private string $title = self::DEFAULT_TITLE,
+        private ?int $newGamesLimit = null,
+        private ?int $newDlcsLimit = null,
+        private ?int $popularGamesLimit = null,
+        private ?HomepagePopularGamesFilter $popularGamesFilter = null,
     ) {
     }
 

@@ -12,8 +12,8 @@ readonly class PlayerRandomGamesService
     private Randomizer $randomizer;
 
     public function __construct(
-        final private PDO $database,
-        final private Utility $utility,
+        private PDO $database,
+        private Utility $utility,
         ?Randomizer $randomizer = null,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
@@ -110,7 +110,7 @@ readonly class PlayerRandomGamesService
         $statement->execute();
 
         $results = $statement->fetchAll(PDO::FETCH_COLUMN);
-        if (!is_array($results) || $results === []) {
+        if ($results === []) {
             return [];
         }
 
@@ -176,6 +176,7 @@ readonly class PlayerRandomGamesService
 
     /**
      * @param list<int> $ids
+     * @param list<int> $excludeIds
      * @return array<int, array<string, mixed>>
      */
     private function fetchSampledGames(
@@ -209,7 +210,7 @@ readonly class PlayerRandomGamesService
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!is_array($rows) || $rows === []) {
+        if ($rows === []) {
             return [];
         }
 
@@ -223,6 +224,7 @@ readonly class PlayerRandomGamesService
     }
 
     /**
+     * @param list<int> $seenIds
      * @return array<int, array<string, mixed>>
      */
     private function fetchFallbackGames(int $accountId, PlayerRandomGamesFilter $filter, int $limit, array $seenIds = []): array
@@ -278,7 +280,7 @@ readonly class PlayerRandomGamesService
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!is_array($rows) || $rows === []) {
+        if ($rows === []) {
             return [];
         }
 

@@ -17,7 +17,7 @@ final readonly class TrophyListPage
 
     public function __construct(
         TrophyListService $service,
-        final private TrophyListFilter $filter,
+        private TrophyListFilter $filter,
     ) {
         $totalTrophies = $service->countTrophies();
         $this->paginator = new ChangelogPaginator(

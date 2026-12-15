@@ -9,7 +9,7 @@ require_once __DIR__ . '/MergeNpCommunicationId.php';
 
 final readonly class GameResetService
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

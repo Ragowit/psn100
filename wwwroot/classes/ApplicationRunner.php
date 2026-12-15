@@ -11,8 +11,8 @@ final readonly class ApplicationRunner
     private MaintenanceResponder $maintenanceResponder;
 
     public function __construct(
-        final private ApplicationContainer $applicationContainer,
-        final private MaintenanceMode $maintenanceMode,
+        private ApplicationContainer $applicationContainer,
+        private MaintenanceMode $maintenanceMode,
         ?MaintenanceResponder $maintenanceResponder = null
     ) {
         $this->maintenanceResponder = $maintenanceResponder ?? new MaintenanceResponder();

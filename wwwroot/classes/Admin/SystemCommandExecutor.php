@@ -41,6 +41,9 @@ final readonly class SystemCommandExecutor implements CommandExecutorInterface
         return new CommandExecutionResult($exitCode, $output);
     }
 
+    /**
+     * @param list<string> $command
+     */
     private function buildCommandString(array $command): string
     {
         return $command

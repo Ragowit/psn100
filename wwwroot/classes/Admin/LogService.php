@@ -11,8 +11,8 @@ final class LogService
     private ?int $cachedEntryCount = null;
 
     public function __construct(
-        final private readonly PDO $database,
-        final private readonly LogEntryFormatter $formatter,
+        private readonly PDO $database,
+        private readonly LogEntryFormatter $formatter,
     ) {
     }
 
@@ -46,7 +46,7 @@ final class LogService
             return [];
         }
 
-        if (!is_array($rows) || $rows === []) {
+        if ($rows === []) {
             return [];
         }
 

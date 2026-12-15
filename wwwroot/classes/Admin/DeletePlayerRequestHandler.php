@@ -9,7 +9,7 @@ require_once __DIR__ . '/../Html.php';
 
 final readonly class DeletePlayerRequestHandler
 {
-    public function __construct(final private DeletePlayerService $service)
+    public function __construct(private DeletePlayerService $service)
     {
     }
 

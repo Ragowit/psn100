@@ -9,13 +9,13 @@ final readonly class GameHeaderData
      * @param GameObsoleteReplacement[] $obsoleteReplacements
      */
     public function __construct(
-        final private ?GameHeaderParent $parentGame,
-        final private array $stacks,
-        final private int $unobtainableTrophyCount,
-        final private array $obsoleteReplacements,
-        final private ?string $psnpPlusNote,
+        private ?GameHeaderParent $parentGame,
+        private array $stacks,
+        private int $unobtainableTrophyCount,
+        private array $obsoleteReplacements,
+        private ?string $psnpPlusNote,
         /** @var GameReplacedTitle[] */
-        final private array $replacedTitles = [],
+        private array $replacedTitles = [],
     ) {
     }
 

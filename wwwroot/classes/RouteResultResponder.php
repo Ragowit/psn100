@@ -15,8 +15,8 @@ require_once __DIR__ . '/TemplateRenderer.php';
 final readonly class RouteResultResponder
 {
     public function __construct(
-        final private TemplateRenderer $templateRenderer,
-        final private string $notFoundTemplate = '404.php',
+        private TemplateRenderer $templateRenderer,
+        private string $notFoundTemplate = '404.php',
     ) {
     }
 

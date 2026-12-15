@@ -9,13 +9,16 @@ require_once __DIR__ . '/RequestParameter.php';
 final readonly class PlayerLogFilter
 {
     private function __construct(
-        final private PlayerLogSort $sort,
-        final private int $page,
+        private PlayerLogSort $sort,
+        private int $page,
         /** @var array<int, string> */
-        final private array $platforms,
+        private array $platforms,
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $parameters
+     */
     #[\NoDiscard]
     public static function fromArray(array $parameters): self
     {

@@ -18,8 +18,8 @@ final readonly class ChangelogPage
      * @param ChangelogDateGroup[] $dateGroups
      */
     private function __construct(
-        final private ChangelogPaginator $paginator,
-        final private array $dateGroups,
+        private ChangelogPaginator $paginator,
+        private array $dateGroups,
     ) {
     }
 

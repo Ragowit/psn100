@@ -5,10 +5,10 @@ declare(strict_types=1);
 final readonly class GameReplacedTitle
 {
     private function __construct(
-        final private int $id,
-        final private string $name,
-        final private string $platform,
-        final private ?string $region,
+        private int $id,
+        private string $name,
+        private string $platform,
+        private ?string $region,
     ) {
     }
 

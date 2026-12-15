@@ -36,6 +36,9 @@ class TrophyMergeService
         $this->transactionRunner = $transactionRunner ?? new NestedDatabaseTransactionRunner($database);
     }
 
+    /**
+     * @param list<int> $childTrophyIds
+     */
     public function mergeSpecificTrophies(int $parentTrophyId, array $childTrophyIds): string
     {
         if ($childTrophyIds === []) {
@@ -226,6 +229,9 @@ class TrophyMergeService
         $this->playerProgressUpdater()->recomputeByParent($parentNpCommunicationId);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function getTrophyById(int $trophyId): array
     {
         $query = $this->database->prepare(

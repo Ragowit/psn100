@@ -9,7 +9,7 @@ require_once __DIR__ . '/RouteHandlerInterface.php';
 
 final readonly class PlayerRouteHandler implements RouteHandlerInterface
 {
-    public function __construct(final private PlayerRepository $playerRepository)
+    public function __construct(private PlayerRepository $playerRepository)
     {
     }
 
@@ -23,7 +23,7 @@ final readonly class PlayerRouteHandler implements RouteHandlerInterface
             return RouteResult::redirect('/leaderboard/trophy');
         }
 
-        $onlineIdSegment = array_first($segments) ?? '';
+        $onlineIdSegment = array_first($segments);
         $onlineId = rawurldecode($onlineIdSegment);
         $segments = array_slice($segments, 1);
 
@@ -35,7 +35,7 @@ final readonly class PlayerRouteHandler implements RouteHandlerInterface
 
         $player = $this->playerRepository->fetchPlayerByAccountId($accountId);
 
-        if (!is_array($player) || $player === []) {
+        if ($player === []) {
             return RouteResult::redirect('/player/');
         }
 

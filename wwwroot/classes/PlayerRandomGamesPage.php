@@ -20,9 +20,9 @@ final readonly class PlayerRandomGamesPage
     public function __construct(
         PlayerRandomGamesService $randomGamesService,
         PlayerSummaryService $summaryService,
-        final private PlayerRandomGamesFilter $filter,
+        private PlayerRandomGamesFilter $filter,
         int $accountId,
-        final private PlayerStatus $playerStatus,
+        private PlayerStatus $playerStatus,
     ) {
         $this->playerSummary = $summaryService->getSummary($accountId);
         $this->randomGames = $this->shouldLoadRandomGames()

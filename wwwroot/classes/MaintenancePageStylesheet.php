@@ -7,10 +7,10 @@ require_once __DIR__ . '/BootstrapAssets.php';
 final readonly class MaintenancePageStylesheet
 {
     private function __construct(
-        final private string $href,
-        final private string $rel = 'stylesheet',
-        final private ?string $integrity = null,
-        final private ?string $crossorigin = null,
+        private string $href,
+        private string $rel = 'stylesheet',
+        private ?string $integrity = null,
+        private ?string $crossorigin = null,
     ) {
     }
 

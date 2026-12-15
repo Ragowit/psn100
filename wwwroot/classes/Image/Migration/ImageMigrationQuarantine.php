@@ -22,9 +22,9 @@ final readonly class ImageMigrationQuarantine
      * @param \Closure(string): void $output
      */
     public function __construct(
-        final private ImageMigrationRepository $repository,
-        final private \Closure $output,
-        final private int $graceSeconds = self::DEFAULT_GRACE_SECONDS,
+        private ImageMigrationRepository $repository,
+        private \Closure $output,
+        private int $graceSeconds = self::DEFAULT_GRACE_SECONDS,
     ) {
     }
 

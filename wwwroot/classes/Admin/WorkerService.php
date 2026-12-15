@@ -20,7 +20,7 @@ final readonly class WorkerService
     private const string WORKER_SCRIPT = '30th_minute.php';
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?CommandExecutorInterface $commandExecutor = null,
     ) {
         $this->commandExecutor = $commandExecutor ?? new WorkerRestartRequestExecutor();

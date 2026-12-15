@@ -10,8 +10,8 @@ require_once __DIR__ . '/TrophyMergeMetadataRepository.php';
 final readonly class TrophyMergeParentOwnershipGuard
 {
     public function __construct(
-        final private PDO $database,
-        final private TrophyMergeMetadataRepository $metadataRepository
+        private PDO $database,
+        private TrophyMergeMetadataRepository $metadataRepository
     ) {
     }
 

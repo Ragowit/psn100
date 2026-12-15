@@ -76,6 +76,6 @@ final class CronJobRunner
 
         $parsed = ini_parse_quantity($trimmed);
 
-        return is_int($parsed) && $parsed >= 0 ? $parsed : null;
+        return $parsed >= 0 ? $parsed : null;
     }
 }

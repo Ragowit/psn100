@@ -15,7 +15,7 @@ final readonly class ChangelogDateGroup
      * @param ChangelogEntryPresenter[] $entries
      */
     public function __construct(
-        final private string $dateLabel,
+        private string $dateLabel,
         array $entries,
     ) {
         $this->entries = array_values($entries);

@@ -15,9 +15,9 @@ require_once __DIR__ . '/../GameAvailabilityStatus.php';
 final readonly class GameDetailPage
 {
     public function __construct(
-        final private GameDetailService $gameDetailService,
-        final private GameStatusService $gameStatusService,
-        final private GameDetailFormParser $formParser = new GameDetailFormParser(),
+        private GameDetailService $gameDetailService,
+        private GameStatusService $gameStatusService,
+        private GameDetailFormParser $formParser = new GameDetailFormParser(),
     ) {
     }
 

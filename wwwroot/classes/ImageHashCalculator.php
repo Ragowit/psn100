@@ -10,7 +10,7 @@ final readonly class ImageHashCalculator
     private const int RGBA_CHANNEL_MAX = 255;
 
     public function __construct(
-        final private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
+        private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
     ) {
     }
 
@@ -61,8 +61,8 @@ final readonly class ImageHashCalculator
 
         // Optional but helps ensure GD keeps alpha as expected
         // (No harm for hashing; makes behavior more predictable.)
-        (void) imagesavealpha($image, true);
-        (void) imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagealphablending($image, false);
 
         return $this->hashRgbaPixels($image, $width, $height);
     }
@@ -110,11 +110,11 @@ final readonly class ImageHashCalculator
             }
 
             // Prepare the sample to handle transparency correctly
-            (void) imagealphablending($sample, false);
-            (void) imagesavealpha($sample, true);
+            imagealphablending($sample, false);
+            imagesavealpha($sample, true);
 
             // Resize original image to the sampling grid
-            (void) imagecopyresampled(
+            imagecopyresampled(
                 $sample,
                 $image,
                 0,
@@ -261,7 +261,7 @@ final readonly class ImageHashCalculator
             }
 
             // Stream into MD5 context to avoid a huge buffer
-            (void) hash_update($ctx, $row);
+            hash_update($ctx, $row);
         }
 
         return hash_final($ctx);

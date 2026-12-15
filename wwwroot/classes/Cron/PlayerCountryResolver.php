@@ -15,7 +15,7 @@ require_once __DIR__ . '/../PlayerCountryCode.php';
 final readonly class PlayerCountryResolver
 {
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 

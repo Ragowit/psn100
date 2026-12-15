@@ -18,9 +18,9 @@ require_once __DIR__ . '/PlayerScanNewTitleMergeHandler.php';
 final readonly class PlayerScanCatalogSideEffects
 {
     public function __construct(
-        final private PDO $database,
-        final private ?TrophyHistoryRecorder $historyRecorder = null,
-        final private ?PlayerScanNewTitleMergeHandler $newTitleMergeHandler = null,
+        private PDO $database,
+        private ?TrophyHistoryRecorder $historyRecorder = null,
+        private ?PlayerScanNewTitleMergeHandler $newTitleMergeHandler = null,
     ) {
     }
 

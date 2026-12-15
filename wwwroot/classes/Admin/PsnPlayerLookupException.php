@@ -6,7 +6,7 @@ final class PsnPlayerLookupException extends RuntimeException
 {
     public function __construct(
         string $message,
-        final private readonly ?int $statusCode = null,
+        private readonly ?int $statusCode = null,
         ?Throwable $previous = null,
     ) {
         parent::__construct($message, 0, $previous);

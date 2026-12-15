@@ -83,11 +83,7 @@ final readonly class TrophyRarityFormatter
             return $rarityPercent;
         }
 
-        if (is_int($rarityPercent) || is_float($rarityPercent)) {
-            return number_format((float) $rarityPercent, 2, '.', '');
-        }
-
-        return null;
+        return number_format((float) $rarityPercent, 2, '.', '');
     }
 
     /**

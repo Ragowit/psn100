@@ -9,8 +9,8 @@ require_once __DIR__ . '/Html.php';
 final readonly class NavigationBarRenderer
 {
     private function __construct(
-        final private NavigationState $state,
-        final private NavigationMenu $menu,
+        private NavigationState $state,
+        private NavigationMenu $menu,
     ) {
     }
 

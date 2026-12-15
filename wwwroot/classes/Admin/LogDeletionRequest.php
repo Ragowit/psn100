@@ -10,11 +10,11 @@ final readonly class LogDeletionRequest
      * @param list<int> $bulkDeletionIds
      */
     private function __construct(
-        final private ?LogDeletionAction $action,
-        final private ?int $singleDeletionId,
+        private ?LogDeletionAction $action,
+        private ?int $singleDeletionId,
         /** @var list<int> */
-        final private array $bulkDeletionIds,
-        final private ?string $errorMessage
+        private array $bulkDeletionIds,
+        private ?string $errorMessage
     ) {
     }
 

@@ -8,13 +8,17 @@ require_once __DIR__ . '/RequestParameter.php';
 final readonly class PlayerQueueRequest
 {
     private function __construct(
-        final private string $playerName,
-        final private string $ipAddress,
+        private string $playerName,
+        private string $ipAddress,
         #[\SensitiveParameter]
-        final private string $pollToken,
+        private string $pollToken,
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $requestData
+     * @param array<string, mixed> $serverData
+     */
     #[\NoDiscard]
     public static function fromArrays(array $requestData, array $serverData): self
     {

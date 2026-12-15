@@ -52,11 +52,11 @@ WHERE `status` =
 SQL . PlayerStatus::NORMAL->value;
 
     public function __construct(
-        final private PDO $database,
-        final private int $retryDelaySeconds = self::DEFAULT_RETRY_DELAY_SECONDS,
-        final private int $maxRetryDelaySeconds = self::DEFAULT_MAX_RETRY_DELAY_SECONDS,
-        final private ?Psn100Logger $logger = null,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private int $retryDelaySeconds = self::DEFAULT_RETRY_DELAY_SECONDS,
+        private int $maxRetryDelaySeconds = self::DEFAULT_MAX_RETRY_DELAY_SECONDS,
+        private ?Psn100Logger $logger = null,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 

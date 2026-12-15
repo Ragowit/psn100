@@ -106,7 +106,7 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
 
         $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
 
-        return is_array($rows) ? $rows : [];
+        return $rows;
     }
 
     #[\Override]

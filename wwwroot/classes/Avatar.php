@@ -5,8 +5,8 @@ declare(strict_types=1);
 final readonly class Avatar
 {
     public function __construct(
-        final private string $url,
-        final private int $count
+        private string $url,
+        private int $count
     ) {
     }
 

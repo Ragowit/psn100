@@ -8,8 +8,8 @@ final readonly class PsnTrophyGroupApiAdapter
      * @param array<string, mixed> $rawGroup
      */
     public function __construct(
-        final private string $groupId,
-        final private array $rawGroup,
+        private string $groupId,
+        private array $rawGroup,
     ) {
     }
 

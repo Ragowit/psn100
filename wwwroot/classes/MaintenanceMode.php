@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 final readonly class MaintenanceMode
 {
-    private function __construct(final private bool $enabled, final private string $templatePath)
+    private function __construct(private bool $enabled, private string $templatePath)
     {
     }
 
@@ -34,7 +34,7 @@ final readonly class MaintenanceMode
     {
         $serverValue = $server['MAINTENANCE_MODE'] ?? getenv('MAINTENANCE_MODE');
 
-        if ($serverValue === false || $serverValue === null) {
+        if ($serverValue === false) {
             return new self($default, $templatePath);
         }
 

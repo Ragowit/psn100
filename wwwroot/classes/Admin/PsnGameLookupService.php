@@ -21,7 +21,7 @@ final readonly class PsnGameLookupService
     private PsnTrophyGroupAssembler $trophyGroupAssembler;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         callable $workerFetcher,
         ?callable $clientFactory = null,
         ?callable $refreshTokenSaver = null,

@@ -14,8 +14,8 @@ final readonly class PlayerAdvisorService
     public const int PAGE_SIZE = 50;
 
     public function __construct(
-        final private PDO $database,
-        final private Utility $utility,
+        private PDO $database,
+        private Utility $utility,
     ) {
     }
 

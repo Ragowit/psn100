@@ -36,8 +36,8 @@ final readonly class PlayerScanQueueSelector
      * @param list<string>|null $tierSqls Per-tier selection statements, highest priority first.
      */
     public function __construct(
-        final private PDO $database,
-        final private ?array $tierSqls = null,
+        private PDO $database,
+        private ?array $tierSqls = null,
     ) {
     }
 

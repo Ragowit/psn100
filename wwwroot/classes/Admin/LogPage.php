@@ -12,7 +12,7 @@ final readonly class LogPage
     private int $entriesPerPage;
 
     public function __construct(
-        final private LogService $logService,
+        private LogService $logService,
         int $entriesPerPage = 50,
     ) {
         $this->entriesPerPage = max(1, $entriesPerPage);

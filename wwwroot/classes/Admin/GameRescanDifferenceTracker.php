@@ -81,10 +81,6 @@ final class GameRescanDifferenceTracker
             return (string) $value;
         }
 
-        if (is_scalar($value)) {
-            return (string) $value;
-        }
-
         try {
             return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         } catch (JsonException) {

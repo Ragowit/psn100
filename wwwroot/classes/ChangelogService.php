@@ -11,7 +11,7 @@ final class ChangelogService
 
     private ?int $cachedTotalChangeCount = null;
 
-    public function __construct(final private readonly PDO $database)
+    public function __construct(private readonly PDO $database)
     {
     }
 
@@ -90,10 +90,6 @@ final class ChangelogService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        if (!is_array($rows)) {
-            return [];
-        }
 
         if ($rows !== []) {
             $firstRow = array_first($rows);

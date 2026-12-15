@@ -14,6 +14,9 @@ class TrophyMergeRequestHandler
     {
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     public function handle(array $postData): string
     {
         if ($postData === []) {
@@ -41,6 +44,9 @@ class TrophyMergeRequestHandler
         return '';
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function isSpecificTrophyMerge(array $postData): bool
     {
         if (!array_key_exists('trophyparent', $postData) || !array_key_exists('trophychild', $postData)) {
@@ -50,6 +56,9 @@ class TrophyMergeRequestHandler
         return $this->isNumeric($postData['trophyparent']);
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function handleSpecificTrophyMerge(array $postData): string
     {
         $parentId = (int) $postData['trophyparent'];
@@ -76,6 +85,9 @@ class TrophyMergeRequestHandler
         return $childTrophyIds;
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function isGameMerge(array $postData): bool
     {
         return $this->isNumericValueFromArray($postData, 'parent')
@@ -100,6 +112,9 @@ class TrophyMergeRequestHandler
         return $this->trophyMergeService->mergeGames($childId, $parentId, $method, $progressListener);
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function handleGameMerge(array $postData): string
     {
         $childId = (int) $postData['child'];
@@ -109,11 +124,17 @@ class TrophyMergeRequestHandler
         return $this->trophyMergeService->mergeGames($childId, $parentId, $method);
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function isCloneRequest(array $postData): bool
     {
         return $this->isNumericValueFromArray($postData, 'clone');
     }
 
+    /**
+     * @param array<string, mixed> $postData
+     */
     private function handleCloneRequest(array $postData): string
     {
         $cloneId = (int) $postData['clone'];
@@ -121,6 +142,9 @@ class TrophyMergeRequestHandler
         return $this->trophyMergeService->cloneGame($cloneId);
     }
 
+    /**
+     * @param array<mixed> $values
+     */
     private function isNumericValueFromArray(array $values, string $key): bool
     {
         if (!array_key_exists($key, $values)) {

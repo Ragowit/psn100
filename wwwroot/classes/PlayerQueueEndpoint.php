@@ -10,8 +10,8 @@ require_once __DIR__ . '/JsonResponseEmitter.php';
 final readonly class PlayerQueueEndpoint
 {
     private function __construct(
-        final private PlayerQueueController $controller,
-        final private JsonResponseEmitter $jsonResponder,
+        private PlayerQueueController $controller,
+        private JsonResponseEmitter $jsonResponder,
     ) {
     }
 
@@ -30,6 +30,10 @@ final readonly class PlayerQueueEndpoint
         return self::create($controller, $responder);
     }
 
+    /**
+     * @param array<string, mixed> $requestData
+     * @param array<string, mixed> $serverData
+     */
     public function handleAddToQueue(array $requestData, array $serverData): void
     {
         $response = $this->controller->handleAddToQueue($requestData, $serverData);
@@ -37,6 +41,10 @@ final readonly class PlayerQueueEndpoint
         $this->jsonResponder->respond($response->toArray(), $response->getHttpStatusCode());
     }
 
+    /**
+     * @param array<string, mixed> $requestData
+     * @param array<string, mixed> $serverData
+     */
     public function handleQueuePosition(array $requestData, array $serverData): void
     {
         $response = $this->controller->handleQueuePosition($requestData, $serverData);
