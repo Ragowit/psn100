@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyTitleNameFormatter;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyTitleNameFormatter.php';
 
 final class TrophyTitleNamingTest extends TestCase
 {

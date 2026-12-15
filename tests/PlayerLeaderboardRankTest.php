@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardRank.php';
+use PSN100\PlayerLeaderboardRank;
 
 final class PlayerLeaderboardRankTest extends TestCase
 {

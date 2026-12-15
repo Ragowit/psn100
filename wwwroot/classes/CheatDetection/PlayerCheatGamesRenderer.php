@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\CheatDetection;
 
-use Html;
-use PlayerUrlBuilder;
-use Utility;
-
-require_once __DIR__ . '/../Html.php';
-require_once __DIR__ . '/../PlayerUrlBuilder.php';
-require_once __DIR__ . '/../Utility.php';
+use PSN100\Html;
+use PSN100\PlayerUrlBuilder;
+use PSN100\Utility;
 
 /**
  * Renders the game table rows shown on a flagged player's profile.

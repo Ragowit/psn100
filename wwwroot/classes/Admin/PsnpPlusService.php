@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PDO;
-use PsnpPlusClient;
-use TrophyMetaStatus;
-
-require_once __DIR__ . '/../PsnpPlusClient.php';
-require_once __DIR__ . '/../TrophyMetaStatus.php';
+use PSN100\PsnpPlusClient;
+use PSN100\TrophyMetaStatus;
 
 final readonly class PsnpPlusService
 {

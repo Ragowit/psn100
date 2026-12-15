@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGame.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGamesService.php';
-
+use PSN100\Platform;
+use PSN100\PlayerRandomGamesFilter;
+use PSN100\PlayerRandomGamesService;
+use PSN100\Utility;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 

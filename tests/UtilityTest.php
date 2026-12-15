@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+use PSN100\Utility;
 
 final class UtilityTest extends TestCase
 {

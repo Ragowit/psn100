@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final class SearchQueryHelper
 {
     private const int ROMAN_MIN = 1;

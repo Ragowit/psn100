@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\ChangelogEntryType;
+use PSN100\ChangelogPaginator;
+use PSN100\ChangelogService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogService.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogPaginator.php';
 
 final class ChangelogServiceTest extends TestCase
 {
@@ -67,7 +69,6 @@ final class ChangelogServiceTest extends TestCase
         $this->assertSame('EU', $entry->getParam1Region());
         $this->assertSame('US', $entry->getParam2Region());
     }
-
 
     public function testGetChangesAndCountExcludeGameRescanAndGameVersion(): void
     {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AbstractPlayerLeaderboardService.php';
+namespace PSN100;
 
 final readonly class PlayerRarityLeaderboardService extends AbstractPlayerLeaderboardService
 {

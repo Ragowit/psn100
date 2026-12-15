@@ -15,7 +15,7 @@ the non-obvious steps to actually run the services.
 
 - MySQL does not auto-start. Start it each session with `sudo service mysql start`.
 - The app reads its DB connection from **environment variables**: `DB_HOST`,
- `DB_NAME`, `DB_USER`, `DB_PASSWORD` (see `wwwroot/database.php` /
+ `DB_NAME`, `DB_USER`, `DB_PASSWORD` (see `wwwroot/classes/DatabaseConfig.php` /
  `ApplicationContainer::create()`). There is no config file fallback.
  `DatabaseConfig::fromEnvironment()` also falls back to `getenv()` when `$_ENV`
  is empty, but missing values still produce a clear connection error.
@@ -117,8 +117,9 @@ updating if a cron run gives up.
   opening a PR.
 - CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 for every push
   and pull request to `master`.
-- Coding standard: PSR-12, configured in `phpcs.xml.dist` (namespace, side-effect,
-  multiple-class and line-length sniffs are excluded until PSR-4 autoloading lands).
+- Coding standard: PSR-12, configured in `phpcs.xml.dist`. The line-length sniff is
+  excluded everywhere; the namespace, side-effect and multiple-class sniffs are
+  excluded only for `tests/`, whose files keep their helper classes next to the test.
   Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
   root. CI runs `phpcs` in the `coding-standard` job.
 - Static analysis: PHPStan level 6 on `wwwroot/classes`, configured in
@@ -145,26 +146,24 @@ updating if a cron run gives up.
   `PlayerHeaderViewModel` use `Html::escape()` for output escaping.
 - Game page templates (`game.php`, `game_header.php`, `game_history.php`, `games.php`,
   `trophy.php`, `trophies.php`, `home.php`) and `TrophyPage` use `Html::escape()`.
-- Admin templates load `Html.php` via `admin/bootstrap.php`; admin request handlers
+- Admin templates import `PSN100\Html`; admin request handlers
   (`GameDetailPage`, `CheaterRequestHandler`, etc.) use `Html::escape()`.
 
 ### Namespaces and autoloading
 
-- Classes are being moved into the `PSN100\` namespace one directory at a time
-  (PSR-4: `PSN100\Routing\GameRouteHandler` lives in
-  `wwwroot/classes/Routing/GameRouteHandler.php`). `wwwroot/autoload.php` loads them;
-  it is required first by `index.php`, `init.php`, `cron/bootstrap.php` and
-  `tests/TestCase.php`. Classes in the root of `wwwroot/classes/` are not namespaced
-  yet and are autoloaded from `wwwroot/classes/<ClassName>.php`, so every file holds
-  exactly one class named after the file (`AutoloadTest` checks this).
-- Namespaced classes need no `require_once`; reference them with `use`. Classes that
-  are not namespaced yet still use `require_once`, and namespaced files import them
-  with `use ClassName;`.
+- Every class in `wwwroot/classes/` is in the `PSN100\` namespace (PSR-4:
+  `PSN100\Routing\GameRouteHandler` lives in
+  `wwwroot/classes/Routing/GameRouteHandler.php`, `PSN100\Html` in
+  `wwwroot/classes/Html.php`). Every file holds exactly one class named after the
+  file (`AutoloadTest` checks this).
+- `wwwroot/autoload.php` loads them; it is required first by `index.php`, `init.php`,
+  `cron/bootstrap.php`, `tests/TestCase.php` and the standalone pages `404.php` and
+  `maintenance.php`. Do not `require_once` class files; import classes with `use`.
 - Inside a namespace, refer to PHP's own namespaced classes with a leading
   backslash (`\Uri\Rfc3986\Uri`, `\Uri\WhatWg\Url`) and import global classes such
   as `PDO` or `Closure` with `use`, including ones only named in PHPDoc.
-- Namespaced so far: `Routing`, `Game`, `Homepage`, `Leaderboard`, `Image`,
-  `Image/Migration`, `CheatDetection`, `Cron`, `Admin`.
+- Page templates, cron scripts and tests stay in the global namespace and import the
+  classes they use (`use PSN100\Html;`).
 
 ### Composer
 

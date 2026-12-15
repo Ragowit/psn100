@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class StaticAsset
 {
     #[\NoDiscard]
@@ -16,7 +18,7 @@ final readonly class StaticAsset
 
         $versionQuery = 'v=' . filemtime($fullPath);
 
-        return Uri\Rfc3986\Uri::parse($webPath)
+        return \Uri\Rfc3986\Uri::parse($webPath)
             ?->withQuery($versionQuery)
             ->toRawString()
             ?? $webPath . '?' . $versionQuery;

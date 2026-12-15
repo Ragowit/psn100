@@ -2,20 +2,23 @@
 
 declare(strict_types=1);
 
+use PSN100\Application;
+use PSN100\ApplicationContainer;
+use PSN100\Database;
+use PSN100\GameRepository;
+use PSN100\HttpRequest;
+use PSN100\PaginationRenderer;
+use PSN100\PlayerRepository;
+use PSN100\Router;
+use PSN100\RouteResultResponder;
 use PSN100\Routing\GameRouteHandler;
 use PSN100\Routing\PlayerRouteHandler;
 use PSN100\Routing\TrophyRouteHandler;
+use PSN100\TemplateRenderer;
+use PSN100\TrophyRepository;
+use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/ApplicationContainer.php';
-require_once __DIR__ . '/../wwwroot/classes/GameRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/Router.php';
-require_once __DIR__ . '/../wwwroot/classes/TemplateRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/Application.php';
-require_once __DIR__ . '/../wwwroot/classes/RouteResultResponder.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpRequest.php';
 
 final class ApplicationContainerTestDatabase extends Database
 {

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
+
 /**
  * Matches child trophies to parent merge-title trophies and persists trophy_merge rows.
  */

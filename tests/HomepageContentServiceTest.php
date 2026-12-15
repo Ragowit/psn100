@@ -5,10 +5,8 @@ declare(strict_types=1);
 use PSN100\Homepage\HomepageDlc;
 use PSN100\Homepage\HomepageNewGame;
 use PSN100\Homepage\HomepagePopularGame;
-
-require_once __DIR__ . '/../wwwroot/classes/HomepageContentService.php';
-require_once __DIR__ . '/../wwwroot/classes/HomepagePopularGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/HistoryIconType.php';
+use PSN100\HomepageContentService;
+use PSN100\HomepagePopularGamesFilter;
 
 final class HomepageContentServiceTest extends TestCase
 {

@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerUrlBuilder.php';
-require_once __DIR__ . '/PlayerStatusNotice.php';
-require_once __DIR__ . '/PlayerQueueMessagePartType.php';
+namespace PSN100;
 
 final class PlayerQueueMessageBuilder
 {

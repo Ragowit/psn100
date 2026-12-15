@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\IpRateLimitBucket;
+use PSN100\IpRateLimitService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/IpRateLimitService.php';
 
 final class IpRateLimitServiceTest extends TestCase
 {

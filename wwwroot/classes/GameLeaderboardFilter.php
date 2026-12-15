@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class GameLeaderboardFilter extends GamePlayerFilter
 {
     private function __construct(

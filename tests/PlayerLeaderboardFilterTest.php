@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardFilter.php';
+use PSN100\PlayerLeaderboardFilter;
 
 final class PlayerLeaderboardFilterTest extends TestCase
 {

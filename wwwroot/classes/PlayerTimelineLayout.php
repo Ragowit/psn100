@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerTimelineEntry.php';
-require_once __DIR__ . '/PlayerTimelineLayoutItem.php';
+namespace PSN100;
+
+use DateTimeImmutable;
 
 final readonly class PlayerTimelineLayout
 {

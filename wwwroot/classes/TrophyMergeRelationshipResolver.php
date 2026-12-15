@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
+use RuntimeException;
+
 /**
  * Resolves parent/child relationships for merged trophy titles from trophy_merge and trophy_title_meta.
  */

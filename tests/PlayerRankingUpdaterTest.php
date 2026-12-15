@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerRankingUpdater;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class PlayerRankingUpdaterTest extends TestCase
 {

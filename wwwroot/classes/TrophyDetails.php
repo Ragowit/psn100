@@ -2,12 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/PlayerUrlBuilder.php';
-require_once __DIR__ . '/TrophyType.php';
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/Utility.php';
+namespace PSN100;
 
 final readonly class TrophyDetails
 {

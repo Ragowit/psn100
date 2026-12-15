@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\BootstrapAssets;
+use PSN100\CsrfTokenManager;
+use PSN100\Html;
+use PSN100\HttpMethod;
+use PSN100\IpAddressResolver;
+use PSN100\SessionManager;
 
 require_once __DIR__ . '/../init.php';
-require_once __DIR__ . '/../classes/IpAddressResolver.php';
-require_once __DIR__ . '/../classes/SessionManager.php';
-require_once __DIR__ . '/../classes/CsrfTokenManager.php';
-require_once __DIR__ . '/../classes/HttpMethod.php';
-require_once __DIR__ . '/../classes/Html.php';
-require_once __DIR__ . '/../classes/BootstrapAssets.php';
 
 SessionManager::ensureStarted();
 

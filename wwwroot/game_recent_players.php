@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/GameRecentPlayersPageContext.php';
+use PSN100\GameRecentPlayersPageContext;
+use PSN100\Html;
 
 $pageContext = GameRecentPlayersPageContext::fromGlobals(
     $database,

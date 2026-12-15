@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
+use PSN100\Psn100Logger;
+use PSN100\TrophyHistoryRecorder;
 
 final class TrophyHistorySnapshotTest extends TestCase
 {

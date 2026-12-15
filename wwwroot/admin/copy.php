@@ -5,10 +5,10 @@ declare(strict_types=1);
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\GameCopyHandler;
 use PSN100\Admin\GameCopyService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/Admin/GameCopyService.php';
-require_once '../classes/Admin/GameCopyHandler.php';
 
 $gameCopyService = new GameCopyService($database);
 $gameCopyHandler = new GameCopyHandler($gameCopyService);

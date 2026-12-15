@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameHistoryChangeFilter.php';
+use PSN100\GameHistoryChangeFilter;
 
 final class GameHistoryChangeFilterTest extends TestCase
 {

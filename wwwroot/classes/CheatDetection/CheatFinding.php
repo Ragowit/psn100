@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\CheatDetection;
 
-use PlayerStatus;
-
-require_once __DIR__ . '/../PlayerStatus.php';
+use PSN100\PlayerStatus;
 
 /**
  * One rule matching one player, with the trophy data that triggered it.

@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerAdvisorFilter;
+use PSN100\PlayerAdvisorPage;
+use PSN100\PlayerAdvisorService;
+use PSN100\PlayerStatus;
+use PSN100\PlayerSummary;
+use PSN100\PlayerSummaryService;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorPage.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummaryService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class PlayerAdvisorPageTest extends TestCase
 {

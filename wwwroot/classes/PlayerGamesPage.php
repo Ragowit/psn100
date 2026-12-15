@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogPaginator.php';
-require_once __DIR__ . '/PlayerGamesFilter.php';
-require_once __DIR__ . '/PlayerGamesService.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
 
 class PlayerGamesPage
 {

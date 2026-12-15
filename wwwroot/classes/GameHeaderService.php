@@ -2,21 +2,16 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Game\GameHeaderParent;
 use PSN100\Game\GameHeaderStack;
 use PSN100\Game\GameObsoleteReplacement;
 use PSN100\Game\GameReplacedTitle;
-
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameRegion.php';
-require_once __DIR__ . '/MergeNpCommunicationId.php';
-require_once __DIR__ . '/PsnpPlusClient.php';
-require_once __DIR__ . '/Html.php';
-require_once __DIR__ . '/TrophyMetaStatus.php';
+use RuntimeException;
 
 readonly class GameHeaderService
 {
@@ -341,7 +336,7 @@ readonly class GameHeaderService
 
             $url = trim($matches['url'][0]);
             $linkText = $matches['text'][0];
-            $scheme = Uri\WhatWg\Url::parse($url)?->getScheme();
+            $scheme = \Uri\WhatWg\Url::parse($url)?->getScheme();
 
             if ($scheme === 'http' || $scheme === 'https') {
                 $formatted .= sprintf(

@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/GamePage.php';
-require_once __DIR__ . '/classes/GameTrophyFilter.php';
-require_once __DIR__ . '/classes/TrophyRarityFormatter.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
-require_once __DIR__ . '/classes/DateDurationSummary.php';
+use PSN100\DateDurationSummary;
+use PSN100\GameHeaderService;
+use PSN100\GameLeaderboardPlayerNotFoundException;
+use PSN100\GameNotFoundException;
+use PSN100\GamePage;
+use PSN100\GameService;
+use PSN100\GameTrophyFilter;
+use PSN100\GameTrophySort;
+use PSN100\Html;
+use PSN100\TrophyRarityFormatter;
 
 if (!isset($gameId)) {
     header("Location: /game/", true, 303);

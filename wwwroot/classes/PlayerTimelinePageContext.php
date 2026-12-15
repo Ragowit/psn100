@@ -2,16 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
+
 //require_once __DIR__ . '/PlayerTimeline.php';
-require_once __DIR__ . '/PlayerTimelineData.php';
-require_once __DIR__ . '/PlayerTimelinePage.php';
-require_once __DIR__ . '/PlayerTimelineService.php';
-require_once __DIR__ . '/PlayerSummary.php';
-require_once __DIR__ . '/PlayerSummaryService.php';
-require_once __DIR__ . '/PlayerNavigation.php';
-require_once __DIR__ . '/PlayerNavigationSection.php';
-require_once __DIR__ . '/Utility.php';
-require_once __DIR__ . '/PlayerStatus.php';
 
 final readonly class PlayerTimelinePageContext
 {

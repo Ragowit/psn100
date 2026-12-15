@@ -2,22 +2,11 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerScanTitleCatalogSyncResult;
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
+use PSN100\Cron\PlayerScanTitleCatalogSyncResult;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
-require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyTitleNameFormatter.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
 
 final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 {

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 class TrophyRepository
 {
     public function __construct(private readonly \PDO $database)

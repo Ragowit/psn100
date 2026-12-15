@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerPlatformFilterOptions;
+use PSN100\PlayerPlatformFilterRenderer;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerPlatformFilterRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerPlatformFilterOptions.php';
 
 final class PlayerPlatformFilterRendererTest extends TestCase
 {

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Avatar.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class AvatarService
 {

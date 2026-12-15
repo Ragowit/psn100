@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Html;
 use PSN100\Leaderboard\TrophyLeaderboardPageContext;
-
-require_once __DIR__ . '/classes/Html.php';
-
-require_once 'classes/Leaderboard/TrophyLeaderboardPageContext.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+use PSN100\PlayerUrlBuilder;
 
 $trophyLeaderboardPageContext = TrophyLeaderboardPageContext::fromGlobals($database, $utility, $_GET ?? []);
 $title = $trophyLeaderboardPageContext->getTitle();

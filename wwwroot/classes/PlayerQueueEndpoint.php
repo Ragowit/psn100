@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../database.php';
-require_once __DIR__ . '/PlayerQueueController.php';
-require_once __DIR__ . '/PlayerQueueResponse.php';
-require_once __DIR__ . '/JsonResponseEmitter.php';
+namespace PSN100;
 
 final readonly class PlayerQueueEndpoint
 {

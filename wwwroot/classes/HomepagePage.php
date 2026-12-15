@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/HomepageContentService.php';
-require_once __DIR__ . '/HomepageViewModel.php';
-require_once __DIR__ . '/HomepagePopularGamesFilter.php';
+namespace PSN100;
+
+use InvalidArgumentException;
 
 final readonly class HomepagePage
 {

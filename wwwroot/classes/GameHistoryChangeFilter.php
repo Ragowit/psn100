@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use DateTimeImmutable;
+
 /**
  * Filters raw game history rows down to entries with meaningful changes and
  * annotates each row with field-level diff metadata for rendering.

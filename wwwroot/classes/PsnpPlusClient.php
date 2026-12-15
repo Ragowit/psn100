@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use JsonException;
+use RuntimeException;
+
 class PsnpPlusClient
 {
     private const string DATA_URL = 'https://psnp-plus.huskycode.dev/list.json';

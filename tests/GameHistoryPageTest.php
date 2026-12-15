@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-
-require_once __DIR__ . '/../wwwroot/classes/GameHistoryPage.php';
+use PSN100\GameHeaderService;
+use PSN100\GameHistoryPage;
+use PSN100\GameHistoryService;
+use PSN100\GameService;
+use PSN100\Utility;
 
 final class GameHistoryPageTest extends TestCase
 {

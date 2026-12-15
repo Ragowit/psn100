@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use GameAvailabilityStatus;
-
-require_once __DIR__ . '/../GameAvailabilityStatus.php';
+use PSN100\GameAvailabilityStatus;
 
 final readonly class GameDetail
 {

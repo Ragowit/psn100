@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\ChangelogEntryType;
+use PSN100\TrophyMetaStatus;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
 
 final class TrophyMetaStatusTest extends TestCase
 {

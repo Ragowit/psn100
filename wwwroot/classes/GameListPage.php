@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/GameListService.php';
-require_once __DIR__ . '/GameListFilter.php';
+namespace PSN100;
 
 final readonly class GameListPage
 {

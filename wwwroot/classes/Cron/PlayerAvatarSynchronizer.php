@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use AvatarSize;
-use ImageHashCalculator;
 use PDO;
-
-require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/../AvatarSize.php';
+use PSN100\AvatarSize;
+use PSN100\ImageHashCalculator;
 
 /**
  * Downloads PSN profile avatars, deduplicates them via perceptual hash, and caches

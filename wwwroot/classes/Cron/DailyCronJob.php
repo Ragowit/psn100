@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use GameAvailabilityStatus;
 use PDO;
+use PSN100\GameAvailabilityStatus;
+use PSN100\TrophyMetaStatus;
+use PSN100\TrophyRarityName;
 use Throwable;
-use TrophyMetaStatus;
-use TrophyRarityName;
-
-require_once __DIR__ . '/../TrophyMetaStatus.php';
-require_once __DIR__ . '/../GameAvailabilityStatus.php';
-require_once __DIR__ . '/../TrophyRarityName.php';
 
 final readonly class DailyCronJob implements CronJobInterface
 {

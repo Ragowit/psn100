@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\ImageHashCalculator;
+use PSN100\ImageProcessorInterface;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageProcessor.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
 
 final class ImageHashCalculatorTest extends TestCase
 {

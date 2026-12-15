@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-require_once __DIR__ . '/classes/PsnOnlineIdValidator.php';
-
-require_once 'classes/HomepageController.php';
-require_once 'classes/HomepagePopularGamesFilter.php';
+use PSN100\HomepageController;
+use PSN100\HomepagePopularGamesFilter;
+use PSN100\Html;
+use PSN100\PsnOnlineIdValidator;
+use PSN100\StaticAsset;
 
 $popularGamesFilter = HomepagePopularGamesFilter::fromArray($_GET ?? []);
 $homepageController = HomepageController::fromDatabase($database)

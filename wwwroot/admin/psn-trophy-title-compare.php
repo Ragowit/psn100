@@ -5,14 +5,11 @@ declare(strict_types=1);
 use PSN100\Admin\PsnTrophyTitleComparisonRequestHandler;
 use PSN100\Admin\PsnTrophyTitleComparisonService;
 use PSN100\Admin\PsnTrophyTitleComparisonSource;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
 require_once '../vendor/autoload.php';
-require_once '../classes/Admin/PsnTrophyTitleComparisonException.php';
-require_once '../classes/Admin/PsnTrophyTitleComparisonRequestHandler.php';
-require_once '../classes/Admin/PsnTrophyTitleComparisonRequestResult.php';
-require_once '../classes/Admin/PsnTrophyTitleComparisonService.php';
-require_once '../classes/Admin/PsnTrophyTitleComparisonSource.php';
 
 $accountId = (string) ($_GET['accountId'] ?? '');
 $source = (string) ($_GET['source'] ?? PsnTrophyTitleComparisonSource::Direct->value);

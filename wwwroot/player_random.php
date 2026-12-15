@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/PlayerPageAccessGuard.php';
-require_once __DIR__ . '/classes/PlayerRandomGamesPageContext.php';
-require_once __DIR__ . '/classes/PlayerPlatformFilterRenderer.php';
-require_once __DIR__ . '/classes/PlayerStatusNotice.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+use PSN100\Html;
+use PSN100\PlayerPageAccessGuard;
+use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\PlayerRandomGamesPageContext;
+use PSN100\PlayerStatusNotice;
+use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\Game\GameTrophyRow;
-
-require_once __DIR__ . '/../wwwroot/classes/GameTrophyFilter.php';
+use PSN100\GameTrophyFilter;
+use PSN100\Utility;
 
 final class GameTrophyFilterTest extends TestCase
 {

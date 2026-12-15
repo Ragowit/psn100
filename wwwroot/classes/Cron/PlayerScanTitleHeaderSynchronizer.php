@@ -5,17 +5,11 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use Platform;
-use TrophyCatalogSynchronizer;
-use TrophyImageDirectories;
-use TrophyImageDownloader;
-use TrophyTitleNameFormatter;
-
-require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../TrophyImageDirectories.php';
-require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../TrophyTitleNameFormatter.php';
-require_once __DIR__ . '/../Platform.php';
+use PSN100\Platform;
+use PSN100\TrophyCatalogSynchronizer;
+use PSN100\TrophyImageDirectories;
+use PSN100\TrophyImageDownloader;
+use PSN100\TrophyTitleNameFormatter;
 
 /**
  * Synchronizes trophy title header rows and ensures trophy_title_meta exists.

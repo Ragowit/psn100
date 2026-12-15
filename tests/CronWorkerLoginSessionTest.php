@@ -5,9 +5,9 @@ declare(strict_types=1);
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Cron\CronWorkerLoginSession;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class CronWorkerLoginSessionTest extends TestCase
 {

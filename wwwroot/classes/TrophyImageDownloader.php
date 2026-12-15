@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDOException;
 use PSN100\Admin\GameRescanService;
 use PSN100\Cron\ThirtyMinuteCronJob;
 use PSN100\Image\PsnImageResolver;
 use PSN100\Image\PsnImageType;
-
-require_once __DIR__ . '/ImageHashCalculator.php';
+use RuntimeException;
 
 /**
  * Downloads PSN trophy artwork and stores hashed filenames on disk.
@@ -190,7 +192,7 @@ final readonly class TrophyImageDownloader
 
     private function extensionFromUrl(string $url): string
     {
-        return (Uri\WhatWg\Url::parse($url)?->getPath() ?? '')
+        return (\Uri\WhatWg\Url::parse($url)?->getPath() ?? '')
             |> (fn (string $path): string => pathinfo($path, PATHINFO_EXTENSION))
             |> strtolower(...)
             |> (fn (string $ext): string => $ext === '' ? '' : '.' . $ext);

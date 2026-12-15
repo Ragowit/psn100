@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
+use PSN100\GameHeaderService;
+use PSN100\GameLeaderboardPage;
+use PSN100\GameLeaderboardService;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameLeaderboardPage.php';
-require_once __DIR__ . '/../wwwroot/classes/GameLeaderboardService.php';
-require_once __DIR__ . '/../wwwroot/classes/GameHeaderService.php';
 
 final class GameLeaderboardPageTest extends TestCase
 {

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\AvatarPage;
+use PSN100\AvatarService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/AvatarPage.php';
-require_once __DIR__ . '/../wwwroot/classes/AvatarService.php';
-require_once __DIR__ . '/../wwwroot/classes/Avatar.php';
 
 final class AvatarPageTest extends TestCase
 {

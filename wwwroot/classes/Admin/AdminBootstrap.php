@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use CsrfTokenManager;
-use Html;
-use HttpMethod;
 use LogicException;
 use PDO;
-use SessionManager;
-
-require_once __DIR__ . '/../CsrfTokenManager.php';
-require_once __DIR__ . '/../SessionManager.php';
-require_once __DIR__ . '/../Html.php';
-require_once __DIR__ . '/../HttpMethod.php';
+use PSN100\CsrfTokenManager;
+use PSN100\Html;
+use PSN100\HttpMethod;
+use PSN100\SessionManager;
 
 final readonly class AdminBootstrap
 {

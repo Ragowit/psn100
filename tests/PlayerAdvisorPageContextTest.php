@@ -2,8 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+use PSN100\PlayerAdvisableTrophy;
+use PSN100\PlayerAdvisorFilter;
+use PSN100\PlayerAdvisorPage;
+use PSN100\PlayerAdvisorPageContext;
+use PSN100\PlayerPlatformFilterOption;
+use PSN100\PlayerStatus;
+use PSN100\PlayerStatusNotice;
+use PSN100\PlayerSummary;
+use PSN100\TrophyRarityFormatter;
+use PSN100\Utility;
 
 final class PlayerAdvisorPageContextTest extends TestCase
 {

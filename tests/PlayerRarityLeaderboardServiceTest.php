@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerRarityLeaderboardService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardFilter.php';
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\PlayerRarityLeaderboardService;
 
 final class PlayerRarityLeaderboardServiceTest extends TestCase
 {

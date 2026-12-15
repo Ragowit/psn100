@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/TrophyType.php';
+namespace PSN100;
+
+use PDO;
+use RuntimeException;
 
 /**
  * Recalculates trophy group/title player progress aggregates for merged titles.

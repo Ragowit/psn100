@@ -2,11 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerLogEntry.php';
-require_once __DIR__ . '/PlayerLogSort.php';
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/TrophyMetaStatus.php';
+namespace PSN100;
+
+use PDO;
 
 readonly class PlayerLogService
 {

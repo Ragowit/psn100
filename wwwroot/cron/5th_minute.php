@@ -6,9 +6,9 @@ use PSN100\Cron\CronJobEntryPoint;
 use PSN100\Cron\CronJobInterface;
 use PSN100\Cron\PlayerRankingCronJob;
 use PSN100\Cron\PlayerRankingUpdater;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once dirname(__DIR__) . '/classes/Psn100Logger.php';
 
 $entryPoint = CronJobEntryPoint::create(dirname(__DIR__));
 $entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {

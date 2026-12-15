@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogEntry.php';
-require_once __DIR__ . '/Utility.php';
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
 
 final readonly class ChangelogEntryPresenter
 {
@@ -148,7 +146,7 @@ final readonly class ChangelogEntryPresenter
         $idPart = $id !== null ? (string) $id : '';
         $name = $name ?? '';
         $path = '/game/' . $idPart . '-' . $this->utility->slugify($name);
-        $url = Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        $url = \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
 
         return sprintf(
             '<a href="%s">%s</a>',

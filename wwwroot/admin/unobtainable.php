@@ -6,8 +6,14 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\TrophyStatusInputParser;
 use PSN100\Admin\TrophyStatusPage;
 use PSN100\Admin\TrophyStatusService;
+use PSN100\BootstrapAssets;
+use PSN100\ExecutionEnvironmentConfigurator;
+use PSN100\Html;
+use PSN100\HttpMethod;
+use PSN100\TrophyMetaStatus;
 
-require_once __DIR__ . '/../classes/ExecutionEnvironmentConfigurator.php';
+// bootstrap.php connects to the database, so load the autoloader here to apply these limits first.
+require_once __DIR__ . '/../autoload.php';
 
 ExecutionEnvironmentConfigurator::create()
     ->addIniSetting('max_execution_time', '0')
@@ -17,10 +23,6 @@ ExecutionEnvironmentConfigurator::create()
     ->configure();
 
 require_once __DIR__ . '/bootstrap.php';
-require_once("../classes/Admin/TrophyStatusInputParser.php");
-require_once("../classes/Admin/TrophyStatusService.php");
-require_once("../classes/Admin/TrophyStatusPage.php");
-require_once("../classes/TrophyMetaStatus.php");
 
 $trophyStatusInputParser = new TrophyStatusInputParser($database);
 $trophyStatusService = new TrophyStatusService($database);

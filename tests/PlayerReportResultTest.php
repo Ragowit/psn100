@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportResult.php';
+use PSN100\PlayerReportResult;
 
 final class PlayerReportResultTest extends TestCase
 {

@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Router.php';
+use PSN100\GameRepository;
+use PSN100\PlayerRepository;
+use PSN100\Router;
+use PSN100\TrophyRepository;
 
 final class RouterTest extends TestCase
 {

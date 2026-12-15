@@ -9,7 +9,6 @@ use PSN100\Cron\CronJobEntryPoint;
 // database/cheat_detection_findings.sql: php wwwroot/cron/cheat_detection_backfill.php
 
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/../classes/Psn100Logger.php';
 
 $entryPoint = CronJobEntryPoint::create(dirname(__DIR__));
 $entryPoint->runJob(CheatDetectionBackfillJob::class);

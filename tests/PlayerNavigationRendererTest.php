@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerNavigationRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerNavigation.php';
+use PSN100\PlayerNavigation;
+use PSN100\PlayerNavigationRenderer;
+use PSN100\PlayerNavigationSection;
 
 final class PlayerNavigationRendererTest extends TestCase
 {

@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/NavigationSection.php';
-require_once __DIR__ . '/NavigationSectionState.php';
-require_once __DIR__ . '/RequestParameter.php';
-require_once __DIR__ . '/RequestUriPath.php';
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
 
 final readonly class NavigationState
 {

@@ -2,15 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-
-require_once __DIR__ . '/GameLeaderboardPage.php';
-require_once __DIR__ . '/GameLeaderboardService.php';
-require_once __DIR__ . '/GameHeaderService.php';
-require_once __DIR__ . '/Utility.php';
-require_once __DIR__ . '/GameNotFoundException.php';
-require_once __DIR__ . '/GameLeaderboardPlayerNotFoundException.php';
+use RuntimeException;
 
 final readonly class GameLeaderboardPageContext
 {

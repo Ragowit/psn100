@@ -4,18 +4,13 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use CommaSeparatedValues;
-use Html;
 use InvalidArgumentException;
+use PSN100\CommaSeparatedValues;
+use PSN100\Html;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
 use RuntimeException;
 use Throwable;
-use TrophyMergeMethod;
-use TrophyMergeService;
-
-require_once __DIR__ . '/../CommaSeparatedValues.php';
-require_once __DIR__ . '/../Html.php';
-require_once __DIR__ . '/../TrophyMergeMethod.php';
-
 
 class TrophyMergeRequestHandler
 {

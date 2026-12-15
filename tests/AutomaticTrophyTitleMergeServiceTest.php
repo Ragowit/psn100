@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\Admin\TrophyMergeProgressListener;
-
-require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergePlayerProgressUpdater.php';
+use PSN100\AutomaticTrophyTitleMergeService;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergePlayerProgressUpdater;
+use PSN100\TrophyMergeService;
 
 final class AutomaticTrophyTitleMergeServiceTest extends TestCase
 {

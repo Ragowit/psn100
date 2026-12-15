@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerReportHandler.php';
-require_once __DIR__ . '/PlayerReportResult.php';
-require_once __DIR__ . '/PlayerReportRequest.php';
-require_once __DIR__ . '/PlayerSummary.php';
-require_once __DIR__ . '/PlayerSummaryService.php';
+namespace PSN100;
 
 final readonly class PlayerReportPage
 {

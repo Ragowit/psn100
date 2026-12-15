@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 class Utility
 {
     private const string SLUG_TRANSLITERATOR_RULES = ':: Any-Latin;'

@@ -14,7 +14,6 @@ use PSN100\Admin\WorkerSortDirection;
 use PSN100\Admin\WorkerSortField;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
 
 final class AdminWorkerPageTest extends TestCase
 {

@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace PSN100\CheatDetection;
 
 use PDO;
-use PlayerStatus;
+use PSN100\PlayerStatus;
 use Throwable;
-
-require_once __DIR__ . '/../PlayerStatus.php';
 
 final readonly class CheatDetectionDryRunService
 {

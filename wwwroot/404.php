@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
+use PSN100\Html;
+use PSN100\NotFoundPage;
 
-require_once __DIR__ . '/classes/NotFoundPage.php';
+require_once __DIR__ . '/autoload.php';
 
 $notFoundPage = NotFoundPage::createDefault();
 

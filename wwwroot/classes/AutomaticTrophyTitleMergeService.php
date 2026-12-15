@@ -2,15 +2,10 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerScanNewTitleMergeHandler;
+namespace PSN100;
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/MergeNpCommunicationId.php';
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/TrophyMergeMethod.php';
-require_once __DIR__ . '/TrophyMergeService.php';
-require_once __DIR__ . '/TrophySetComparator.php';
+use PDO;
+use PSN100\Cron\PlayerScanNewTitleMergeHandler;
 
 final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeHandler
 {

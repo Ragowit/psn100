@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 use PSN100\Homepage\HomepageDlc;
 use PSN100\Homepage\HomepageNewGame;
-
-require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
-require_once __DIR__ . '/../wwwroot/classes/HistoryIconType.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+use PSN100\Utility;
 
 final class HomepageItemTest extends TestCase
 {

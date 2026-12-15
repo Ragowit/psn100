@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/BootstrapAssets.php';
+namespace PSN100;
+
+use InvalidArgumentException;
 
 final readonly class MaintenancePageStylesheet
 {

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerGamesService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/SearchQueryHelper.php';
+use PSN100\Platform;
+use PSN100\PlayerGamesFilter;
+use PSN100\PlayerGamesService;
+use PSN100\SearchQueryHelper;
 
 final class PlayerGamesServiceTest extends TestCase
 {
@@ -229,7 +229,6 @@ final class PlayerGamesServiceTest extends TestCase
 
         $this->assertSame('Completed in 1 years and 2 months', $label);
     }
-
 
     public function testGetPlayerGamesIgnoresInvalidCompletionDates(): void
     {

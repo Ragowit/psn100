@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\AdminNavigation;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
 

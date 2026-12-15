@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/HomepagePopularGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
+use PSN100\HomepagePopularGamesFilter;
+use PSN100\Platform;
 
 final class HomepagePopularGamesFilterTest extends TestCase
 {

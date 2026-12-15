@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use Psn100Logger;
 use PSN100\CheatDetection\CheatFlagService;
-
-require_once __DIR__ . '/../Psn100Logger.php';
+use PSN100\Psn100Logger;
 
 /**
  * One-time setup for automatic cheat detection: applies every active rule to all

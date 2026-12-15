@@ -2,8 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGamesPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+use PSN100\PlayerPlatformFilterOption;
+use PSN100\PlayerRandomGame;
+use PSN100\PlayerRandomGamesFilter;
+use PSN100\PlayerRandomGamesPage;
+use PSN100\PlayerRandomGamesPageContext;
+use PSN100\PlayerRandomGamesService;
+use PSN100\PlayerStatus;
+use PSN100\PlayerSummary;
+use PSN100\PlayerSummaryService;
+use PSN100\Utility;
 
 final class PlayerRandomGamesPageContextTest extends TestCase
 {

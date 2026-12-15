@@ -2,22 +2,13 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use InvalidArgumentException;
+use PDO;
 use PSN100\Admin\GameCopyService;
 use PSN100\Admin\TrophyMergeProgressListener;
-
-require_once __DIR__ . '/TrophyHistoryRecorder.php';
-require_once __DIR__ . '/ChangelogEntry.php';
-require_once __DIR__ . '/TrophyRarityName.php';
-require_once __DIR__ . '/TrophyGroupId.php';
-require_once __DIR__ . '/MergeNpCommunicationId.php';
-require_once __DIR__ . '/NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/TrophyMergeEarnedCopier.php';
-require_once __DIR__ . '/TrophyMergeMappingService.php';
-require_once __DIR__ . '/TrophyMergeMetadataRepository.php';
-require_once __DIR__ . '/TrophyMergeMethod.php';
-require_once __DIR__ . '/TrophyMergeParentOwnershipGuard.php';
-require_once __DIR__ . '/TrophyMergePlayerProgressUpdater.php';
-require_once __DIR__ . '/TrophyTitleCloneService.php';
+use RuntimeException;
 
 class TrophyMergeService
 {

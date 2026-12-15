@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/FooterViewModel.php';
-require_once __DIR__ . '/classes/FooterRenderer.php';
-require_once __DIR__ . '/classes/BootstrapAssets.php';
+use PSN100\BootstrapAssets;
+use PSN100\FooterRenderer;
+use PSN100\FooterViewModel;
+use PSN100\Html;
 
 $footerViewModel = FooterViewModel::createDefault();
 $footerRenderer = new FooterRenderer();

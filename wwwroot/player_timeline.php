@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-require_once __DIR__ . '/classes/PlayerPageAccessGuard.php';
-require_once __DIR__ . '/classes/PlayerTimelineLayout.php';
-require_once __DIR__ . '/classes/PlayerTimelinePageContext.php';
-require_once __DIR__ . '/classes/PlayerStatusNotice.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+use PSN100\Html;
+use PSN100\PlayerPageAccessGuard;
+use PSN100\PlayerStatusNotice;
+use PSN100\PlayerTimelineLayout;
+use PSN100\PlayerTimelinePageContext;
+use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();

@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
+use Throwable;
+
 /**
  * Runs callables inside a single PDO transaction, tracking logical nesting depth so
  * inner execute() calls reuse the outer database transaction.

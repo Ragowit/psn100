@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\PlayerScanQueueSelector;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
 
 final class PlayerScanQueueSelectorTest extends TestCase
 {

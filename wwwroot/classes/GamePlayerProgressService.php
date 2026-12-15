@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
 use PSN100\Game\GamePlayerProgress;
 
 final readonly class GamePlayerProgressService

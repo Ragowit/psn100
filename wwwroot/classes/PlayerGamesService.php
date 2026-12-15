@@ -2,14 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerGame.php';
-require_once __DIR__ . '/PlayerGamesFilter.php';
-require_once __DIR__ . '/PlayerGamesSort.php';
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/SearchQueryHelper.php';
-require_once __DIR__ . '/DateDurationSummary.php';
-require_once __DIR__ . '/TrophyGroupId.php';
+namespace PSN100;
+
+use PDO;
+use PDOStatement;
 
 final readonly class PlayerGamesService
 {
@@ -274,7 +270,6 @@ final readonly class PlayerGamesService
 
         return array_keys($uniqueIds);
     }
-
 
     private function formatCompletionLabel(mixed $firstTrophy, mixed $lastTrophy): ?string
     {

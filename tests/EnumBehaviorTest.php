@@ -5,28 +5,28 @@ declare(strict_types=1);
 use PSN100\Admin\WorkerAction;
 use PSN100\Admin\WorkerSortDirection;
 use PSN100\Admin\WorkerSortField;
+use PSN100\AvatarSize;
+use PSN100\GameRegion;
+use PSN100\GameTrophySort;
+use PSN100\HistoryDiffTokenState;
+use PSN100\HistoryIconType;
+use PSN100\HttpMethod;
+use PSN100\JsonResponseStatus;
+use PSN100\LeaderboardView;
+use PSN100\NpServiceName;
+use PSN100\Platform;
+use PSN100\PlayerCountryCode;
+use PSN100\PlayerQueueMessagePartType;
+use PSN100\PlayerRouteView;
+use PSN100\PlayerTimelineEntry;
+use PSN100\PlayerTimelineStatus;
+use PSN100\RouteName;
+use PSN100\TrophyGroupId;
+use PSN100\TrophyMetaStatus;
+use PSN100\TrophyRarityName;
+use PSN100\TrophyType;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameTrophySort.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueMessagePartType.php';
-require_once __DIR__ . '/../wwwroot/classes/JsonResponseStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/HistoryIconType.php';
-require_once __DIR__ . '/../wwwroot/classes/HistoryDiffTokenState.php';
-require_once __DIR__ . '/../wwwroot/classes/LeaderboardView.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRouteView.php';
-require_once __DIR__ . '/../wwwroot/classes/RouteName.php';
-require_once __DIR__ . '/../wwwroot/classes/AvatarSize.php';
-require_once __DIR__ . '/../wwwroot/classes/GameRegion.php';
-require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineEntry.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyGroupId.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerCountryCode.php';
 
 final class EnumBehaviorTest extends TestCase
 {

@@ -5,10 +5,12 @@ declare(strict_types=1);
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\AdminRequest;
 use PSN100\Admin\GameResetRequestHandler;
+use PSN100\BootstrapAssets;
+use PSN100\GameResetAction;
+use PSN100\GameResetService;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/GameResetService.php';
-require_once '../classes/Admin/GameResetRequestHandler.php';
 
 $gameResetService = new GameResetService($database);
 $requestHandler = new GameResetRequestHandler($gameResetService);

@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/GameLeaderboardPageContext.php';
-require_once __DIR__ . '/classes/GamePlayerProgressService.php';
+use PSN100\GameLeaderboardPageContext;
+use PSN100\GamePlayerProgressService;
+use PSN100\Html;
 
 $pageContext = GameLeaderboardPageContext::fromGlobals(
     $database,

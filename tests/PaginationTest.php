@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Pagination.php';
-require_once __DIR__ . '/../wwwroot/classes/PaginationItem.php';
+use PSN100\Pagination;
+use PSN100\PaginationItem;
 
 final class PaginationTest extends TestCase
 {

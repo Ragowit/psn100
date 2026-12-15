@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarityFormatter.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarity.php';
+use PSN100\TrophyRarityFormatter;
 
 final class TrophyRarityFormatterTest extends TestCase
 {

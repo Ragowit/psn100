@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-require_once __DIR__ . '/classes/PsnOnlineIdValidator.php';
-
-require_once __DIR__ . '/classes/GameListFilter.php';
-require_once __DIR__ . '/classes/GameListSort.php';
-require_once __DIR__ . '/classes/GameListService.php';
-require_once __DIR__ . '/classes/GameListPage.php';
-require_once __DIR__ . '/classes/PlayerPlatformFilterOptions.php';
-require_once __DIR__ . '/classes/PlayerPlatformFilterRenderer.php';
-require_once __DIR__ . '/classes/SearchQueryHelper.php';
+use PSN100\GameListFilter;
+use PSN100\GameListItem;
+use PSN100\GameListPage;
+use PSN100\GameListService;
+use PSN100\GameListSort;
+use PSN100\Html;
+use PSN100\PlayerPlatformFilterOptions;
+use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\PsnOnlineIdValidator;
+use PSN100\SearchQueryHelper;
 
 $title = "Games ~ PSN 100%";
 

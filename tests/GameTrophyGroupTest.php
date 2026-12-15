@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use PSN100\Game\GameTrophyGroup;
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyGroupId.php';
-
 final class GameTrophyGroupTest extends TestCase
 {
     private function createGroup(array $data = [], bool $usesPlayStation5Assets = false): GameTrophyGroup

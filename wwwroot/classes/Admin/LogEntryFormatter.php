@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use Html;
 use PDO;
 use PDOException;
-use PlayerUrlBuilder;
-use Utility;
-
-require_once __DIR__ . '/../PlayerUrlBuilder.php';
-require_once __DIR__ . '/../Utility.php';
-require_once __DIR__ . '/../Html.php';
+use PSN100\Html;
+use PSN100\PlayerUrlBuilder;
+use PSN100\Utility;
 
 final class LogEntryFormatter
 {

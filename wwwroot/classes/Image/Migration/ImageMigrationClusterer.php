@@ -10,9 +10,6 @@ use PSN100\Image\PsnImageEncoding;
 use PSN100\Image\PsnImageFingerprint;
 use PSN100\Image\PsnImageType;
 
-require_once __DIR__ . '/../../ImageProcessor.php';
-require_once __DIR__ . '/../../ImageHashCalculator.php';
-
 /**
  * Phase 2: groups indexed files that show the same picture and picks the best one.
  *

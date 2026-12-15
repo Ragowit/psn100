@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMetaStatus.php';
+namespace PSN100;
+
+use DateTimeImmutable;
+use InvalidArgumentException;
+use PDO;
 
 final readonly class TrophyCalculator
 {

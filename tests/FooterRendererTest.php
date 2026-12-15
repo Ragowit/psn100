@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/FooterRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/FooterViewModel.php';
+use PSN100\FooterRenderer;
+use PSN100\FooterViewModel;
 
 final class FooterRendererTest extends TestCase
 {

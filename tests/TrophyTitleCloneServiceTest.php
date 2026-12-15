@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\NestedDatabaseTransactionRunner;
+use PSN100\TrophyTitleCloneService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyTitleCloneService.php';
 
 final class TrophyTitleCloneServiceTest extends TestCase
 {

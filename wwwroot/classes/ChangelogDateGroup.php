@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogEntryPresenter.php';
+namespace PSN100;
 
 final readonly class ChangelogDateGroup
 {

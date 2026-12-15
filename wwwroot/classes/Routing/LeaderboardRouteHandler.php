@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Routing;
 
-use LeaderboardView;
-use RouteResult;
-
-require_once __DIR__ . '/../LeaderboardView.php';
+use PSN100\LeaderboardView;
+use PSN100\RouteResult;
 
 final readonly class LeaderboardRouteHandler implements RouteHandlerInterface
 {

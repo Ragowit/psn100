@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\AboutPageService;
+use PSN100\PlayerStatus;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageService.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPagePlayer.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageScanSummary.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 /**
  * @extends PDO

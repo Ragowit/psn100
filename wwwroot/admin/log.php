@@ -6,14 +6,12 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogPage;
 use PSN100\Admin\LogService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
+use PSN100\HttpMethod;
+use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/StaticAsset.php';
-require_once '../classes/Admin/LogEntry.php';
-require_once '../classes/Admin/LogEntryFormatter.php';
-require_once '../classes/Admin/LogService.php';
-require_once '../classes/Admin/LogPageResult.php';
-require_once '../classes/Admin/LogPage.php';
 
 $formatter = new LogEntryFormatter($database, $utility);
 $logService = new LogService($database, $formatter);

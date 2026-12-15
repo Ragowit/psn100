@@ -7,15 +7,11 @@ use PSN100\Admin\Worker;
 use PSN100\Admin\WorkerService;
 use PSN100\Cron\ThirtyMinuteCronJob;
 use PSN100\Cron\ThirtyMinuteCronJobApplication;
+use PSN100\Psn100Logger;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyHistoryRecorder;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerCountryCode.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
 {

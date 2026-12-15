@@ -2,14 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameListItem.php';
-require_once __DIR__ . '/GameListPageResult.php';
-require_once __DIR__ . '/GameListSort.php';
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/PlayerStatus.php';
-require_once __DIR__ . '/SearchQueryHelper.php';
-require_once __DIR__ . '/PsnOnlineIdValidator.php';
+namespace PSN100;
+
+use PDO;
+use PDOStatement;
 
 final readonly class GameListService
 {

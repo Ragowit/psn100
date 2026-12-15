@@ -5,12 +5,10 @@ declare(strict_types=1);
 use PSN100\CheatDetection\PlayerCheatGame;
 use PSN100\CheatDetection\PlayerCheatGameRepository;
 use PSN100\CheatDetection\PlayerCheatGamesRenderer;
+use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/Html.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerUrlBuilder.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class PlayerCheatGamesTest extends TestCase
 {

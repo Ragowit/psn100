@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Router.php';
-require_once __DIR__ . '/HttpRequest.php';
-require_once __DIR__ . '/TemplateRenderer.php';
-require_once __DIR__ . '/RouteResultResponder.php';
+namespace PSN100;
 
 class Application
 {

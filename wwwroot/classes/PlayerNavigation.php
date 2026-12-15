@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerNavigationSection.php';
-require_once __DIR__ . '/PlayerRouteView.php';
-require_once __DIR__ . '/PlayerUrlBuilder.php';
-require_once __DIR__ . '/GameListSort.php';
-require_once __DIR__ . '/PlayerNavigationLink.php';
+namespace PSN100;
 
 final readonly class PlayerNavigation
 {

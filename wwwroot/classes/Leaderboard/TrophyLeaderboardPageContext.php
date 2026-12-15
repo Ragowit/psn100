@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Leaderboard;
 
 use PDO;
-use PlayerLeaderboardDataProvider;
-use PlayerLeaderboardFilter;
-use PlayerLeaderboardService;
-use Utility;
-
-require_once __DIR__ . '/../PlayerLeaderboardService.php';
+use PSN100\PlayerLeaderboardDataProvider;
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\PlayerLeaderboardService;
+use PSN100\Utility;
 
 final class TrophyLeaderboardPageContext extends AbstractLeaderboardPageContext
 {

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerReportRequest;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportRequest.php';
 
 final class PlayerReportRequestTest extends TestCase
 {

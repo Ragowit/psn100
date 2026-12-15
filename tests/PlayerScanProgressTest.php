@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerScanProgress;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerScanProgress.php';
 
 final class PlayerScanProgressTest extends TestCase
 {

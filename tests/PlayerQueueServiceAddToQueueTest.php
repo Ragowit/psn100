@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueService.php';
-require_once __DIR__ . '/../wwwroot/classes/IpSubmissionLockExecutor.php';
+use PSN100\PlayerQueueService;
 
 final class PlayerQueueServiceAddToQueueTest extends TestCase
 {

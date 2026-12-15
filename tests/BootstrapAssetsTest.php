@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/BootstrapAssets.php';
+use PSN100\BootstrapAssets;
 
 final class BootstrapAssetsTest extends TestCase
 {

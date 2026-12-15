@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameStatusBadge.php';
+use PSN100\GameStatusBadge;
 
 final class GameStatusBadgeTest extends TestCase
 {

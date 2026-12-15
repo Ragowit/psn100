@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/NotFoundPage.php';
+use PSN100\NotFoundPage;
 
 final class NotFoundPageTest extends TestCase
 {

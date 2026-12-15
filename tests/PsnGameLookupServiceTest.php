@@ -8,9 +8,6 @@ use PSN100\Admin\PsnGameLookupService;
 use PSN100\Admin\Worker;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
-require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
 
 if (!class_exists('Tustin\\Haste\\Exception\\NotFoundHttpException')) {
     eval('namespace Tustin\\Haste\\Exception; final class NotFoundHttpException extends \RuntimeException {}');

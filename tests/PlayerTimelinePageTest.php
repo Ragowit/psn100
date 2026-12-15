@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelinePage.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineData.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineEntry.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTimelineService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummary.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummaryService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+use PSN100\PlayerStatus;
+use PSN100\PlayerSummary;
+use PSN100\PlayerSummaryService;
+use PSN100\PlayerTimelineData;
+use PSN100\PlayerTimelineEntry;
+use PSN100\PlayerTimelinePage;
+use PSN100\PlayerTimelineService;
 
 final class PlayerTimelinePageTest extends TestCase
 {

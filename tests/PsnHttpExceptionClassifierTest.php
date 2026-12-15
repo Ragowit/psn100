@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
+use PSN100\PsnHttpExceptionClassifier;
 
 if (!class_exists('Tustin\\Haste\\Exception\\NotFoundHttpException')) {
     eval('namespace Tustin\\Haste\\Exception; final class NotFoundHttpException extends \RuntimeException {}');

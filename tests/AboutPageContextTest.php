@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\AboutPageContext;
+use PSN100\AboutPageDataProviderInterface;
+use PSN100\AboutPagePlayer;
+use PSN100\AboutPageScanSummary;
+use PSN100\PlayerStatus;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPagePlayer.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageScanSummary.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class AboutPageDataProviderStub implements AboutPageDataProviderInterface
 {

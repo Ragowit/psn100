@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PDO;
-use Psn100Logger;
-use TrophyCalculator;
-use TrophyHistoryRecorder;
-
-require_once __DIR__ . '/../TrophyCalculator.php';
-require_once __DIR__ . '/../Psn100Logger.php';
+use PSN100\Psn100Logger;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyHistoryRecorder;
 
 final readonly class GameRescanProcessor
 {

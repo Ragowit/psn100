@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\IpSubmissionLockExecutor;
+use PSN100\IpSubmissionLockUnavailableException;
+use PSN100\PlayerReportService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportResult.php';
-require_once __DIR__ . '/../wwwroot/classes/IpSubmissionLockExecutor.php';
-require_once __DIR__ . '/../wwwroot/classes/IpSubmissionLockUnavailableException.php';
 
 final class PlayerReportServiceTest extends TestCase
 {

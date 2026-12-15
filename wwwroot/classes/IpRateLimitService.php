@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/IpAddressResolver.php';
-require_once __DIR__ . '/IpRateLimitBucket.php';
+namespace PSN100;
+
+use DateTimeImmutable;
+use Exception;
+use PDO;
+use PDOException;
+use Throwable;
 
 /**
  * Fixed-window IP rate limiting backed by the ip_rate_limit table.

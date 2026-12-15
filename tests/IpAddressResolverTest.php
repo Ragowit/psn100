@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/IpAddressResolver.php';
+use PSN100\IpAddressResolver;
 
 final class IpAddressResolverTest extends TestCase
 {

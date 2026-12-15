@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
+
 final readonly class Psn100Logger
 {
     public function __construct(private PDO $database)

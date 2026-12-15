@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogEntry.php';
-require_once __DIR__ . '/ChangelogPaginator.php';
+namespace PSN100;
+
+use PDO;
 
 final class ChangelogService
 {

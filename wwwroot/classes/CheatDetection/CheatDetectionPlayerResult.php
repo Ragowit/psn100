@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\CheatDetection;
 
-use PlayerStatus;
+use PSN100\PlayerStatus;
 
 /**
  * All findings for one player, together with their current status.

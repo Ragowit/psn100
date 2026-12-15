@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\TrophyMergeRequestHandler;
+use PSN100\BootstrapAssets;
+use PSN100\ExecutionEnvironmentConfigurator;
+use PSN100\Html;
+use PSN100\StaticAsset;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
 
-require_once __DIR__ . '/../classes/ExecutionEnvironmentConfigurator.php';
+// bootstrap.php connects to the database, so load the autoloader here to apply these limits first.
+require_once __DIR__ . '/../autoload.php';
 
 ExecutionEnvironmentConfigurator::create()
     ->addIniSetting('max_execution_time', '0')
@@ -15,9 +22,6 @@ ExecutionEnvironmentConfigurator::create()
     ->configure();
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/StaticAsset.php';
-require_once("../classes/TrophyMergeService.php");
-require_once("../classes/Admin/TrophyMergeRequestHandler.php");
 
 $mergeService = new TrophyMergeService($database);
 $requestHandler = new TrophyMergeRequestHandler($mergeService);

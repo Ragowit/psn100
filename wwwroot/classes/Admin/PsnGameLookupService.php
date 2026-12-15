@@ -4,18 +4,13 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use CommaSeparatedValues;
 use InvalidArgumentException;
-use NpServiceName;
 use PDO;
-use PsnHttpExceptionClassifier;
+use PSN100\CommaSeparatedValues;
+use PSN100\NpServiceName;
+use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-
-require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../CommaSeparatedValues.php';
-require_once __DIR__ . '/../NpServiceName.php';
-
 use Tustin\PlayStation\Client;
 
 final readonly class PsnGameLookupService

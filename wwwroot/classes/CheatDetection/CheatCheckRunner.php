@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace PSN100\CheatDetection;
 
 use PDOException;
-use Psn100Logger;
+use PSN100\Psn100Logger;
 use Throwable;
-
-require_once __DIR__ . '/../Psn100Logger.php';
 
 /**
  * Runs the post-scan cheat check for one player. Transient database errors

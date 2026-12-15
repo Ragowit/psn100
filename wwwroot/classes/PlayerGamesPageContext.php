@@ -2,19 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PageMetaData.php';
-require_once __DIR__ . '/PlayerGamesFilter.php';
-require_once __DIR__ . '/PlayerGamesPage.php';
-require_once __DIR__ . '/PlayerGamesService.php';
-require_once __DIR__ . '/PlayerGamesSort.php';
-require_once __DIR__ . '/PlayerNavigation.php';
-require_once __DIR__ . '/PlayerNavigationSection.php';
-require_once __DIR__ . '/PlayerPlatformFilterOptions.php';
-require_once __DIR__ . '/SearchQueryHelper.php';
-require_once __DIR__ . '/PlayerSummary.php';
-require_once __DIR__ . '/PlayerSummaryService.php';
-require_once __DIR__ . '/PlayerStatus.php';
-require_once __DIR__ . '/PlayerUrlBuilder.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class PlayerGamesPageContext
 {

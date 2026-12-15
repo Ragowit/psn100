@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/ContentSecurityPolicy.php';
+use PSN100\ContentSecurityPolicy;
 
 final class ContentSecurityPolicyTest extends TestCase
 {

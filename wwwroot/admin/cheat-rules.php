@@ -5,15 +5,16 @@ declare(strict_types=1);
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\AdminRequest;
 use PSN100\Admin\CheatRuleRequestHandler;
+use PSN100\BootstrapAssets;
 use PSN100\CheatDetection\CheatFindingRepository;
 use PSN100\CheatDetection\CheatFlagService;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
+use PSN100\Html;
+use PSN100\PlayerUrlBuilder;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/Admin/CheatRuleRequestHandler.php';
-require_once '../classes/CheatDetection/CheatFindingRepository.php';
-require_once '../classes/PlayerUrlBuilder.php';
 
 $ruleRepository = new CheatRuleRepository($database);
 $findingRepository = new CheatFindingRepository($database);

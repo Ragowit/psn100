@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Pagination.php';
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
+
+use InvalidArgumentException;
 
 /**
  * Responsible for rendering Bootstrap pagination controls that match the site's

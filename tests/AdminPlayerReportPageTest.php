@@ -6,7 +6,6 @@ use PSN100\Admin\PlayerReportAdminPage;
 use PSN100\Admin\PlayerReportAdminService;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
 
 final class AdminPlayerReportPageTest extends TestCase
 {

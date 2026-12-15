@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AboutPageDataProviderInterface.php';
-require_once __DIR__ . '/AboutPagePlayer.php';
-require_once __DIR__ . '/AboutPageScanSummary.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class AboutPageService implements AboutPageDataProviderInterface
 {

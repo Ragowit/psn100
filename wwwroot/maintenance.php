@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/MaintenancePageRenderer.php';
+use PSN100\MaintenancePage;
+use PSN100\MaintenancePageRenderer;
+
+require_once __DIR__ . '/autoload.php';
 
 $page = MaintenancePage::createDefault();
 $renderer = new MaintenancePageRenderer();

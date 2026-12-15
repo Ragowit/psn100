@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 enum PlayerQueueMessagePartType: string
 {
     case Text = 'text';

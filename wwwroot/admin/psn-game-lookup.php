@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Admin\PsnGameLookupRequestHandler;
 use PSN100\Admin\PsnGameLookupService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
 require_once '../vendor/autoload.php';
-require_once '../classes/Admin/PsnGameLookupService.php';
-require_once '../classes/Admin/PsnGameLookupRequestHandler.php';
 
 $gameId = (string) ($_GET['gameId'] ?? '');
 $lookupService = PsnGameLookupService::fromDatabase($database);

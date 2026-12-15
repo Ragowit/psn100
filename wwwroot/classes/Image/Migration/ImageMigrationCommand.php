@@ -5,15 +5,11 @@ declare(strict_types=1);
 namespace PSN100\Image\Migration;
 
 use InvalidArgumentException;
-use TrophyImageDirectories;
 use PDO;
 use PSN100\Image\PsnImageAnalyzer;
 use PSN100\Image\PsnImageRegistry;
 use PSN100\Image\PsnImageType;
-
-require_once __DIR__ . '/../../TrophyImageDirectories.php';
-require_once __DIR__ . '/../../ImageProcessor.php';
-require_once __DIR__ . '/../../ImageHashCalculator.php';
+use PSN100\TrophyImageDirectories;
 
 /**
  * CLI for the one-off migration of existing PSN artwork to the image registry.

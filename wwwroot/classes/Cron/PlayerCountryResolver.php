@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PlayerCountryCode;
+use PSN100\PlayerCountryCode;
 use Throwable;
 use Tustin\PlayStation\Client;
-
-require_once __DIR__ . '/../PlayerCountryCode.php';
 
 /**
  * Resolves and persists player country codes during PSN profile scans.

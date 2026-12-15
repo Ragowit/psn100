@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 enum PlayerRouteView: string
 {
     case Advisor = 'advisor';

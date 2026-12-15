@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/NavigationMenu.php';
+use PSN100\NavigationMenu;
+use PSN100\NavigationState;
+
 require_once __DIR__ . '/TestCase.php';
 
 final class NavigationMenuTest extends TestCase

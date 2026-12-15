@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Cron\PlayerEarnedTrophyPersister;
 use PSN100\Cron\PlayerScanCatalogSideEffects;
 use PSN100\Cron\PlayerScanCompletionService;
@@ -12,28 +13,12 @@ use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
 use PSN100\Cron\PlayerScanTrophyTitleLoop;
 use PSN100\Cron\PlayerScanTrophyTitleRefresher;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\Psn100Logger;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyHistoryRecorder;
+use PSN100\TrophyMergeService;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
-require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyTitleNameFormatter.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayStationTrophyLevelCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
 
 final class PlayerScanTrophyTitleLoopTest extends TestCase
 {

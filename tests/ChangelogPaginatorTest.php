@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/ChangelogPaginator.php';
+use PSN100\ChangelogPaginator;
 
 final class ChangelogPaginatorTest extends TestCase
 {

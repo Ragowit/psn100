@@ -2,13 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogDateGroup.php';
-require_once __DIR__ . '/ChangelogEntry.php';
-require_once __DIR__ . '/ChangelogEntryPresenter.php';
-require_once __DIR__ . '/ChangelogPaginator.php';
-require_once __DIR__ . '/ChangelogService.php';
-require_once __DIR__ . '/RequestParameter.php';
-require_once __DIR__ . '/Utility.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class ChangelogPage
 {

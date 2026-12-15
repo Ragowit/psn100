@@ -2,14 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AboutPageDataProviderInterface.php';
-require_once __DIR__ . '/AboutPageScanSummary.php';
-require_once __DIR__ . '/AboutPagePlayerArraySerializer.php';
-require_once __DIR__ . '/JsonResponseEmitter.php';
-require_once __DIR__ . '/JsonResponseStatus.php';
-require_once __DIR__ . '/IpRateLimitService.php';
-require_once __DIR__ . '/IpRateLimitBucket.php';
-require_once __DIR__ . '/IpAddressResolver.php';
+namespace PSN100;
 
 final readonly class AboutPageScanLogController
 {

@@ -6,7 +6,7 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
-use Psn100Logger;
+use PSN100\Psn100Logger;
 use Throwable;
 use TypeError;
 

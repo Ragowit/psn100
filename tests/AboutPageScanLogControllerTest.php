@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
+use PSN100\AboutPageDataProviderInterface;
+use PSN100\AboutPagePlayer;
+use PSN100\AboutPagePlayerArraySerializer;
+use PSN100\AboutPageScanLogController;
+use PSN100\AboutPageScanSummary;
+use PSN100\IpRateLimitService;
+use PSN100\JsonResponseEmitter;
+use PSN100\PlayerStatus;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageScanLogController.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageDataProviderInterface.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageService.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPageScanSummary.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPagePlayer.php';
-require_once __DIR__ . '/../wwwroot/classes/AboutPagePlayerArraySerializer.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
-require_once __DIR__ . '/../wwwroot/classes/JsonResponseEmitter.php';
-require_once __DIR__ . '/../wwwroot/classes/IpRateLimitService.php';
 
 final class FakeAboutPageService implements AboutPageDataProviderInterface
 {

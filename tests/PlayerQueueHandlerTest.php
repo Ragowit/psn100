@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
+use PSN100\IpSubmissionLockUnavailableException;
+use PSN100\PlayerQueueHandler;
+use PSN100\PlayerQueuePollTokenManager;
+use PSN100\PlayerQueueRequest;
+use PSN100\PlayerQueueResponseFactory;
+use PSN100\PlayerQueueService;
+use PSN100\PlayerScanProgress;
+use PSN100\PlayerScanStatus;
+use PSN100\PsnOnlineIdValidator;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueResponseFactory.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueResponse.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueService.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnOnlineIdValidator.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueuePollTokenManager.php';
-require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
-require_once __DIR__ . '/../wwwroot/classes/IpSubmissionLockUnavailableException.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerScanProgress.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerScanStatus.php';
 
 final class ConfigurablePlayerQueueServiceStub extends PlayerQueueService
 {

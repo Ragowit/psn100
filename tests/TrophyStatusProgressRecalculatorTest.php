@@ -5,9 +5,6 @@ declare(strict_types=1);
 use PSN100\Admin\TrophyStatusProgressRecalculator;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
 
 final class TrophyStatusProgressRecalculatorTest extends TestCase
 {

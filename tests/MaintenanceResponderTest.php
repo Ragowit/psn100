@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\MaintenanceMode;
+use PSN100\MaintenanceResponder;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/MaintenanceResponder.php';
-require_once __DIR__ . '/../wwwroot/classes/MaintenanceMode.php';
 
 final class MaintenanceResponderTest extends TestCase
 {

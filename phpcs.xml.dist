@@ -10,11 +10,19 @@
     <arg value="sp"/>
 
     <rule ref="PSR12">
-        <!-- Classes have no namespaces yet; re-enable once PSR-4 autoloading is in place. -->
-        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
-        <exclude name="PSR1.Classes.ClassDeclaration.MultipleClasses"/>
-        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
         <!-- Long SQL strings and templates; handled as a separate follow-up. -->
         <exclude name="Generic.Files.LineLength.TooLong"/>
+    </rule>
+
+    <!-- Test files are loaded by tests/run.php and keep their helper classes
+         (fake databases, stubs) next to the test that uses them. -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Files.SideEffects.FoundWithSymbols">
+        <exclude-pattern>tests/*</exclude-pattern>
     </rule>
 </ruleset>

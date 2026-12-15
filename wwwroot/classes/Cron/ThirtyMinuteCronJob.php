@@ -4,32 +4,24 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use AutomaticTrophyTitleMergeService;
 use Exception;
-use ImageHashCalculator;
 use PDO;
 use PDOException;
-use PlayerCountryCode;
-use Psn100Logger;
-use Throwable;
-use TrophyCalculator;
-use TrophyHistoryRecorder;
-use TrophyMergeService;
-use TypeError;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\WorkerService;
+use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\CheatDetection\CheatCheckRunner;
 use PSN100\CheatDetection\CheatFlagService;
-
-require_once __DIR__ . '/../AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/../Psn100Logger.php';
-require_once __DIR__ . '/../TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../TrophyMergeService.php';
-require_once __DIR__ . '/../PlayerCountryCode.php';
-
+use PSN100\ImageHashCalculator;
+use PSN100\PlayerCountryCode;
+use PSN100\Psn100Logger;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyHistoryRecorder;
+use PSN100\TrophyMergeService;
+use Throwable;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
+use TypeError;
 
 final readonly class ThirtyMinuteCronJob implements CronJobInterface
 {

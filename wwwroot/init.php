@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\ApplicationBootstrapper;
+use PSN100\ContentSecurityPolicy;
 use PSN100\Cron\CronCliAccessGuard;
 
 require_once __DIR__ . '/autoload.php';
-require_once __DIR__ . '/classes/ContentSecurityPolicy.php';
 
 CronCliAccessGuard::denyWebCronScriptAccess($_SERVER ?? []);
 
@@ -16,8 +17,6 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
 header(ContentSecurityPolicy::HEADER_NAME . ': ' . ContentSecurityPolicy::value());
-
-require_once __DIR__ . '/classes/ApplicationBootstrapper.php';
 
 $applicationBootstrapper = ApplicationBootstrapper::bootstrap();
 $applicationContainer = $applicationBootstrapper->getApplicationContainer();

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueResponse.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueStatus.php';
+use PSN100\PlayerQueueResponse;
+use PSN100\PlayerQueueStatus;
 
 final class PlayerQueueResponseTest extends TestCase
 {

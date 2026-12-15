@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerReportService.php';
-require_once __DIR__ . '/PlayerReportResult.php';
-require_once __DIR__ . '/PlayerReportRequest.php';
-require_once __DIR__ . '/IpRateLimitService.php';
-require_once __DIR__ . '/IpRateLimitBucket.php';
+namespace PSN100;
 
 final readonly class PlayerReportHandler
 {

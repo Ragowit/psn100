@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/FooterViewModel.php';
+use PSN100\FooterViewModel;
 
 final class FooterViewModelTest extends TestCase
 {

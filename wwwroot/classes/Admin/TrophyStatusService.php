@@ -6,11 +6,9 @@ namespace PSN100\Admin;
 
 use InvalidArgumentException;
 use PDO;
+use PSN100\TrophyMetaStatus;
 use RuntimeException;
 use Throwable;
-use TrophyMetaStatus;
-
-require_once __DIR__ . '/../TrophyMetaStatus.php';
 
 final readonly class TrophyStatusService
 {

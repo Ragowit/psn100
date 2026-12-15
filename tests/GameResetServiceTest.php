@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/GameResetAction.php';
-require_once __DIR__ . '/../wwwroot/classes/GameResetService.php';
+use PSN100\GameAvailabilityStatus;
+use PSN100\GameResetAction;
+use PSN100\GameResetService;
 
 final class GameResetServiceTest extends TestCase
 {

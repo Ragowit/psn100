@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\IpRateLimitService;
+use PSN100\PlayerQueueController;
+use PSN100\PlayerQueueHandler;
+use PSN100\PlayerQueueRequest;
+use PSN100\PlayerQueueResponse;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueController.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueResponse.php';
-require_once __DIR__ . '/../wwwroot/classes/IpRateLimitService.php';
 
 final class PlayerQueueHandlerSpy extends PlayerQueueHandler
 {

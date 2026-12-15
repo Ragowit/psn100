@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/IpAddressResolver.php';
-require_once __DIR__ . '/CsrfTokenManager.php';
+namespace PSN100;
 
 final readonly class PlayerReportRequest
 {

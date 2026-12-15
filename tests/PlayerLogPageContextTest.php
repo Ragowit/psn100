@@ -2,8 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerLogPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+use PSN100\PlayerLogEntry;
+use PSN100\PlayerLogFilter;
+use PSN100\PlayerLogPage;
+use PSN100\PlayerLogPageContext;
+use PSN100\PlayerLogService;
+use PSN100\PlayerPlatformFilterOption;
+use PSN100\PlayerStatus;
+use PSN100\PlayerSummary;
+use PSN100\TrophyRarityFormatter;
 
 final class PlayerLogPageContextTest extends TestCase
 {

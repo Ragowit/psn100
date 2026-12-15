@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameLeaderboardRow.php';
-require_once __DIR__ . '/../wwwroot/classes/GamePlayerFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+use PSN100\GameLeaderboardRow;
+use PSN100\GamePlayerFilter;
+use PSN100\Utility;
 
 final class GameLeaderboardRowTest extends TestCase
 {

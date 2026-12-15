@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/CsrfTokenManager.php';
-require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
+use PSN100\CsrfTokenManager;
 
 final class CsrfTokenManagerTest extends TestCase
 {

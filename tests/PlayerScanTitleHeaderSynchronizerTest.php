@@ -3,14 +3,13 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTitleHeaderSynchronizer;
+use PSN100\ImageHashCalculator;
+use PSN100\TrophyCatalogSynchronizer;
+use PSN100\TrophyImageDirectories;
+use PSN100\TrophyImageDownloader;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/ImageHashCalculatorTest.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyTitleNameFormatter.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
 
 final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
 {

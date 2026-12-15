@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerStatusNoticeType.php';
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
 
 final readonly class PlayerStatusNotice
 {
@@ -49,7 +48,7 @@ final readonly class PlayerStatusNotice
             PHP_QUERY_RFC3986
         );
 
-        return Uri\Rfc3986\Uri::parse(self::DISPUTE_BASE_URL)
+        return \Uri\Rfc3986\Uri::parse(self::DISPUTE_BASE_URL)
             ?->withQuery($query)
             ->toRawString()
             ?? self::DISPUTE_BASE_URL . '?' . $query;

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\PlayerCountryResolver;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerCountryCode.php';
 
 if (!class_exists('Tustin\\PlayStation\\Client')) {
     eval('namespace Tustin\\PlayStation; final class Client {}');

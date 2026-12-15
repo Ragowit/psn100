@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueRequest.php';
+use PSN100\PlayerQueueRequest;
 
 final class PlayerQueueRequestTest extends TestCase
 {

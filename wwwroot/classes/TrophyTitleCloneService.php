@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/ChangelogEntry.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/MergeNpCommunicationId.php';
+namespace PSN100;
+
+use InvalidArgumentException;
+use PDO;
+use RuntimeException;
 
 /**
  * Clones a trophy title into a new MERGE_* title, including catalog rows and history.

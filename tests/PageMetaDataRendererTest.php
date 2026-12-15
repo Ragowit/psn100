@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PageMetaData.php';
-require_once __DIR__ . '/../wwwroot/classes/PageMetaDataRenderer.php';
+use PSN100\PageMetaData;
+use PSN100\PageMetaDataRenderer;
 
 final class PageMetaDataRendererTest extends TestCase
 {

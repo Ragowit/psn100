@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMergeRelationshipResolver.php';
-require_once __DIR__ . '/TrophyMergePlayerProgressRecalculator.php';
-require_once __DIR__ . '/MergeNpCommunicationId.php';
+namespace PSN100;
+
+use InvalidArgumentException;
+use PDO;
+use RuntimeException;
 
 /**
  * Orchestrates player progress updates for merged trophy titles.

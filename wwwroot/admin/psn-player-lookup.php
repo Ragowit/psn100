@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Admin\PsnPlayerLookupRequestHandler;
 use PSN100\Admin\PsnPlayerLookupService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
 require_once '../vendor/autoload.php';
-require_once '../classes/Admin/PsnPlayerLookupService.php';
-require_once '../classes/Admin/PsnPlayerLookupRequestHandler.php';
 
 $onlineId = (string) ($_GET['onlineId'] ?? '');
 $lookupService = PsnPlayerLookupService::fromDatabase($database);

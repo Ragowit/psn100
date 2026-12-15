@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\CheatDetection\CheatCheckRunner;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class CheatCheckRunnerTest extends TestCase
 {

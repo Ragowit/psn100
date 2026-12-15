@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
+use PSN100\StaticAsset;
 
 require_once("../vendor/autoload.php");
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/StaticAsset.php';
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGamesFilter.php';
+use PSN100\Platform;
+use PSN100\PlayerRandomGamesFilter;
 
 final class PlayerRandomGamesFilterTest extends TestCase
 {

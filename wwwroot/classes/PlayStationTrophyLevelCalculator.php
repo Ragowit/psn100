@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Converts PlayStation Network trophy points into PSN level and progress percentage.
  */

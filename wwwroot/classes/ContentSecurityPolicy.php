@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class ContentSecurityPolicy
 {
     public const string HEADER_NAME = 'Content-Security-Policy';

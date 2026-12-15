@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class PlayerLeaderboardRankChange
 {
     private const int NEW_RANK_SENTINEL = 16777215;
