@@ -12,7 +12,8 @@ final class TrophyMergeServiceTitlePlayerMergeTest extends TestCase
             'NP_CHILD_2',
             'MERGE_000010',
             ['NP_CHILD_1', 'NP_CHILD_2'],
-            ['platinum' => 0, 'max_score' => 0]
+            ['platinum' => 0, 'max_score' => 0],
+            ['7']
         );
         $updater = new TrophyMergePlayerProgressUpdater($pdo);
 
@@ -33,7 +34,8 @@ final class RecordingTitlePlayerPDO extends PDO
         private string $childNpCommunicationId,
         private string $parentNpCommunicationId,
         private array $childNpCommunicationIds,
-        private array $trophyTitle
+        private array $trophyTitle,
+        private array $childAccountIds = []
     ) {
     }
 
@@ -52,6 +54,10 @@ final class RecordingTitlePlayerPDO extends PDO
 
         if (str_starts_with($normalized, 'SELECT DISTINCT child_np_communication_id FROM trophy_merge')) {
             return new RecordingTitlePlayerColumnStatement($this->childNpCommunicationIds);
+        }
+
+        if (str_starts_with($normalized, 'SELECT account_id FROM trophy_title_player')) {
+            return new RecordingTitlePlayerColumnStatement($this->childAccountIds);
         }
 
         if (str_starts_with($normalized, 'SELECT platinum, bronze * 15 + silver * 30 + gold * 90 AS max_score FROM trophy_title')) {

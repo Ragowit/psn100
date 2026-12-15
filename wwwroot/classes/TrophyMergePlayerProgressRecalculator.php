@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PDOStatement;
 use RuntimeException;
 
 /**
@@ -22,10 +23,18 @@ class TrophyMergePlayerProgressRecalculator
     }
 
     /**
+     * Recalculates trophy_group_player rows of the merge parent for players of the given children.
+     *
+     * Only the parent groups that the given children map into are recalculated. Pass an account
+     * range to limit the work to one batch of players.
+     *
      * @param list<string> $childNpCommunicationIds
      */
-    public function recalculateGroupPlayer(string $parentNpCommunicationId, array $childNpCommunicationIds): void
-    {
+    public function recalculateGroupPlayer(
+        string $parentNpCommunicationId,
+        array $childNpCommunicationIds,
+        ?TrophyMergeAccountRange $accountRange = null,
+    ): void {
         if ($childNpCommunicationIds === []) {
             throw new RuntimeException('Unable to locate child trophy titles.');
         }
@@ -41,7 +50,7 @@ class TrophyMergePlayerProgressRecalculator
         $platinum = TrophyType::Platinum->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
 
-        $groups = $this->database->prepare(
+        $groups = $this->database->prepare(sprintf(
             <<<'SQL'
             SELECT DISTINCT
                 parent_group_id
@@ -49,10 +58,18 @@ class TrophyMergePlayerProgressRecalculator
                 trophy_merge
             WHERE
                 parent_np_communication_id = :parent_np_communication_id
+                AND child_np_communication_id IN (%s)
 SQL
-        );
+            ,
+            $childListSql
+        ));
         $groups->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+        $this->bindChildIds($groups, $childNpCommunicationIds);
         $groups->execute();
+
+        $accountFilterSql = $accountRange === null
+            ? ''
+            : ' AND account_id BETWEEN :account_from AND :account_to';
 
         while ($group = $groups->fetch(PDO::FETCH_ASSOC)) {
             // Drive trophy_earned from child title accounts so HASH(account_id)
@@ -83,7 +100,7 @@ SQL
                     FROM
                         trophy_title_player
                     WHERE
-                        np_communication_id IN (%s)
+                        np_communication_id IN (%s)%s
                 ),
                 player AS(
                     SELECT
@@ -156,14 +173,14 @@ SQL
                     progress = NEW.progress
 SQL
                 ,
-                $childListSql
+                $childListSql,
+                $accountFilterSql
             );
             $query = $this->database->prepare($mergeSql);
             $query->bindValue(':np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
             $query->bindValue(':group_id', $group['parent_group_id'], PDO::PARAM_STR);
-            foreach ($childNpCommunicationIds as $index => $childNpCommunicationId) {
-                $query->bindValue(':child_np_' . $index, $childNpCommunicationId, PDO::PARAM_STR);
-            }
+            $this->bindChildIds($query, $childNpCommunicationIds);
+            $this->bindAccountRange($query, $accountRange);
             $query->execute();
 
             $zeroProgressSql = sprintf(
@@ -190,7 +207,7 @@ SQL
                         AND tgp.platinum = 0
                         AND tgp.progress = 0
                         AND tgp.np_communication_id IN (%s)
-                        AND tgp.group_id = :group_id
+                        AND tgp.group_id = :group_id%s
                 )
                 SELECT
                     :np_communication_id,
@@ -205,23 +222,31 @@ SQL
                     player
 SQL
                 ,
-                $childListSql
+                $childListSql,
+                $accountRange === null ? '' : ' AND tgp.account_id BETWEEN :account_from AND :account_to'
             );
             $query = $this->database->prepare($zeroProgressSql);
             $query->bindValue(':np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
             $query->bindValue(':group_id', $group['parent_group_id'], PDO::PARAM_STR);
-            foreach ($childNpCommunicationIds as $index => $childNpCommunicationId) {
-                $query->bindValue(':child_np_' . $index, $childNpCommunicationId, PDO::PARAM_STR);
-            }
+            $this->bindChildIds($query, $childNpCommunicationIds);
+            $this->bindAccountRange($query, $accountRange);
             $query->execute();
         }
     }
 
     /**
+     * Recalculates trophy_title_player rows of the merge parent for players of the given children.
+     *
+     * Expects recalculateGroupPlayer() to have run for the same players first. Pass an account
+     * range to limit the work to one batch of players.
+     *
      * @param list<string> $childNpCommunicationIds
      */
-    public function recalculateTitlePlayer(string $parentNpCommunicationId, array $childNpCommunicationIds): void
-    {
+    public function recalculateTitlePlayer(
+        string $parentNpCommunicationId,
+        array $childNpCommunicationIds,
+        ?TrophyMergeAccountRange $accountRange = null,
+    ): void {
         if ($childNpCommunicationIds === []) {
             throw new RuntimeException('Unable to locate child trophy titles.');
         }
@@ -231,6 +256,9 @@ SQL
             $childPlaceholders[] = ':child_np_' . $index;
         }
         $childListSql = implode(', ', $childPlaceholders);
+        $accountFilterSql = $accountRange === null
+            ? ''
+            : ' AND ttp.account_id BETWEEN :account_from AND :account_to';
 
         $query = $this->database->prepare(
             <<<'SQL'
@@ -270,7 +298,7 @@ SQL
                 FROM
                     trophy_title_player ttp
                 WHERE
-                    ttp.np_communication_id IN (%s)
+                    ttp.np_communication_id IN (%s)%s
                 GROUP BY
                     ttp.account_id
             ),
@@ -340,15 +368,15 @@ SQL
                 )
 SQL
             ,
-            $childListSql
+            $childListSql,
+            $accountFilterSql
         );
         $query = $this->database->prepare($playerInsertSql);
         $query->bindValue(':np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':max_score', $trophyTitle['max_score'], PDO::PARAM_INT);
         $query->bindValue(':platinum', $trophyTitle['platinum'], PDO::PARAM_INT);
-        foreach ($childNpCommunicationIds as $index => $childNpCommunicationId) {
-            $query->bindValue(':child_np_' . $index, $childNpCommunicationId, PDO::PARAM_STR);
-        }
+        $this->bindChildIds($query, $childNpCommunicationIds);
+        $this->bindAccountRange($query, $accountRange);
         $query->execute();
 
         $playerZeroSql = sprintf(
@@ -371,7 +399,7 @@ SQL
                 FROM
                     trophy_title_player ttp
                 WHERE
-                    ttp.np_communication_id IN (%s)
+                    ttp.np_communication_id IN (%s)%s
                 GROUP BY
                     ttp.account_id
                 HAVING
@@ -390,13 +418,33 @@ SQL
                 player
 SQL
             ,
-            $childListSql
+            $childListSql,
+            $accountFilterSql
         );
         $query = $this->database->prepare($playerZeroSql);
         $query->bindValue(':np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
-        foreach ($childNpCommunicationIds as $index => $childNpCommunicationId) {
-            $query->bindValue(':child_np_' . $index, $childNpCommunicationId, PDO::PARAM_STR);
-        }
+        $this->bindChildIds($query, $childNpCommunicationIds);
+        $this->bindAccountRange($query, $accountRange);
         $query->execute();
+    }
+
+    /**
+     * @param list<string> $childNpCommunicationIds
+     */
+    private function bindChildIds(PDOStatement $statement, array $childNpCommunicationIds): void
+    {
+        foreach ($childNpCommunicationIds as $index => $childNpCommunicationId) {
+            $statement->bindValue(':child_np_' . $index, $childNpCommunicationId, PDO::PARAM_STR);
+        }
+    }
+
+    private function bindAccountRange(PDOStatement $statement, ?TrophyMergeAccountRange $accountRange): void
+    {
+        if ($accountRange === null) {
+            return;
+        }
+
+        $statement->bindValue(':account_from', $accountRange->firstAccountId, PDO::PARAM_INT);
+        $statement->bindValue(':account_to', $accountRange->lastAccountId, PDO::PARAM_INT);
     }
 }
