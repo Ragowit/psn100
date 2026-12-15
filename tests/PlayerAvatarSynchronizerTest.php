@@ -139,6 +139,92 @@ final class PlayerAvatarSynchronizerTest extends TestCase
 
         $this->assertSame('', $filename);
     }
+
+    public function testSkipsAvatarUrlsWithDisallowedExtensions(): void
+    {
+        $phpLookalikePath = $this->avatarSourcePath . '.php';
+        copy($this->avatarSourcePath, $phpLookalikePath);
+
+        $synchronizer = new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageHashCalculator(),
+            $this->avatarStorageDirectory,
+        );
+
+        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+            'xl' => 'file://' . $phpLookalikePath,
+            'l' => 'file://' . $this->avatarSourcePath,
+        ]));
+
+        unlink($phpLookalikePath);
+
+        $this->assertTrue(str_ends_with($filename, '.png'));
+        $this->assertSame([], glob($this->avatarStorageDirectory . '*.php'));
+    }
+
+    public function testFallsBackWhenFetcherReportsFailure(): void
+    {
+        $requestedUrls = [];
+        $imageContents = (string) file_get_contents($this->avatarSourcePath);
+        $synchronizer = new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageHashCalculator(),
+            $this->avatarStorageDirectory,
+            static function (string $url) use (&$requestedUrls, $imageContents): ?string {
+                $requestedUrls[] = $url;
+
+                return str_contains($url, 'avatar-xl') ? null : $imageContents;
+            },
+        );
+
+        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+            'xl' => 'https://example.test/avatar-xl.png',
+            'l' => 'https://example.test/avatar-l.png',
+        ]));
+
+        $this->assertSame(
+            ['https://example.test/avatar-xl.png', 'https://example.test/avatar-l.png'],
+            $requestedUrls
+        );
+        $this->assertTrue($filename !== '');
+        $this->assertTrue(file_exists($this->avatarStorageDirectory . $filename));
+    }
+
+    public function testIgnoresMissingAvatarSizes(): void
+    {
+        $synchronizer = new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageHashCalculator(),
+            $this->avatarStorageDirectory,
+        );
+
+        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+            's' => 'file://' . $this->avatarSourcePath,
+        ]));
+
+        $this->assertTrue($filename !== '');
+    }
+
+    public function testThrowsWhenAvatarFileCannotBeWritten(): void
+    {
+        $synchronizer = new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageHashCalculator(),
+            $this->avatarStorageDirectory . 'missing-directory/',
+        );
+
+        try {
+            @$synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+                'xl' => 'file://' . $this->avatarSourcePath,
+            ]));
+            $this->fail('Expected a RuntimeException when the avatar cannot be written.');
+        } catch (RuntimeException $exception) {
+            $this->assertTrue(str_contains($exception->getMessage(), 'Unable to write avatar file'));
+        }
+
+        $query = $this->database->query('SELECT COUNT(*) FROM psn100_avatars');
+        $this->assertSame(0, (int) $query->fetchColumn());
+    }
 }
 
 /**
