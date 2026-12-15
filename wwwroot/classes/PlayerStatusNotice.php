@@ -7,7 +7,8 @@ namespace PSN100;
 final readonly class PlayerStatusNotice
 {
     private const string DISPUTE_BASE_URL = 'https://github.com/Ragowit/psn100/issues';
-    private const string PRIVATE_PROFILE_URL = 'https://www.playstation.com/en-us/support/account/privacy-settings-psn/';
+    private const string PRIVATE_PROFILE_URL
+        = 'https://www.playstation.com/en-us/support/account/privacy-settings-psn/';
 
     private function __construct(
         private PlayerStatusNoticeType $type,
@@ -20,7 +21,8 @@ final readonly class PlayerStatusNotice
     {
         $disputeUrl = self::createDisputeUrl($onlineId, $accountId);
         $message = sprintf(
-            "This player has some funny looking trophy data. All data from this player will be excluded from site statistics and leaderboards. <a href=\"%s\">Dispute</a>?",
+            "This player has some funny looking trophy data. All data from this player will be excluded from site "
+            . "statistics and leaderboards. <a href=\"%s\">Dispute</a>?",
             Html::escape($disputeUrl)
         );
 
@@ -31,7 +33,8 @@ final readonly class PlayerStatusNotice
     public static function privateProfile(): self
     {
         $message = sprintf(
-            'This player seems to have a <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="%s">private</a> profile.',
+            'This player seems to have a <a class="link-underline link-underline-opacity-0 '
+            . 'link-underline-opacity-100-hover" href="%s">private</a> profile.',
             self::PRIVATE_PROFILE_URL |> Html::escape(...)
         );
 

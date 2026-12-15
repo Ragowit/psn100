@@ -51,6 +51,9 @@ enum TrophyType: string
                 static fn (self $type): string => "'" . $type->value . "'",
                 $types,
             ))
-            |> (fn (array $quotedValues): string => 'FIELD(' . $columnExpression . ', ' . implode(', ', $quotedValues) . ')');
+            |> (fn (array $quotedValues): string => 'FIELD(' . $columnExpression . ', ' . implode(
+                ', ',
+                $quotedValues
+            ) . ')');
     }
 }

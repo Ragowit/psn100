@@ -69,7 +69,10 @@ final readonly class PlayerScanPrivacyService
         try {
             return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
         } catch (TypeError) {
-            $this->pauseBeforeRetryingScan($workerId, 'Encountered a problem while scanning. Waiting 1 minute before retrying.');
+            $this->pauseBeforeRetryingScan(
+                $workerId,
+                'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+            );
 
             return PlayerScanTrophySummaryAccessResult::abortScan();
         } catch (Exception) {
@@ -82,7 +85,10 @@ final readonly class PlayerScanPrivacyService
             try {
                 return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
             } catch (TypeError) {
-                $this->pauseBeforeRetryingScan($workerId, 'Encountered a problem while scanning. Waiting 1 minute before retrying.');
+                $this->pauseBeforeRetryingScan(
+                    $workerId,
+                    'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+                );
 
                 return PlayerScanTrophySummaryAccessResult::abortScan();
             } catch (Exception) {

@@ -45,7 +45,9 @@ require_once("header.php");
     <div class="p-3">
         <div class="row">
             <div class="col-12 col-lg-3">
-                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger" href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report Player</a>
+                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
+                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report
+                    Player</a>
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
@@ -148,7 +150,11 @@ require_once("header.php");
 
                                 foreach ($period as $dt) {
                                     // Each day is 5px
-                                    echo "<li style='width: " . cal_days_in_month(CAL_GREGORIAN, (int) $dt->format("n"), (int) $dt->format("Y")) * 5 . "px;'><span>" . $dt->format("F Y") . "</span></li>";
+                                    echo "<li style='width: " . cal_days_in_month(
+                                        CAL_GREGORIAN,
+                                        (int) $dt->format("n"),
+                                        (int) $dt->format("Y")
+                                    ) * 5 . "px;'><span>" . $dt->format("F Y") . "</span></li>";
                                 }
                                 ?>
                             </ul>
@@ -172,7 +178,10 @@ require_once("header.php");
                                     $width = $item->getDurationDays() * 5;
 
                                     echo "<li style='margin-left: " . $marginLeft . "px; width: " . $width . "px;'>";
-                                    echo "<a class='" . Html::escape($class) . "' href='" . Html::escape($gamePath) . "' title=\"" . Html::escape($title) . "\">" . Html::escape($entry->getName()) . "</a>";
+                                    echo "<a class='" . Html::escape($class) . "' href='" . Html::escape($gamePath)
+                                        . "' title=\"" . Html::escape($title) . "\">" . Html::escape(
+                                            $entry->getName()
+                                        ) . "</a>";
                                     echo "</li>";
                                 }
                                 echo "</ul>";

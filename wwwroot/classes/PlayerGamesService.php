@@ -238,8 +238,11 @@ final readonly class PlayerGamesService
     /**
      * @param list<string> $npCommunicationIds
      */
-    private function bindCompletionLabelParameters(PDOStatement $statement, int $accountId, array $npCommunicationIds): void
-    {
+    private function bindCompletionLabelParameters(
+        PDOStatement $statement,
+        int $accountId,
+        array $npCommunicationIds
+    ): void {
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
 
         foreach ($npCommunicationIds as $index => $npCommunicationId) {

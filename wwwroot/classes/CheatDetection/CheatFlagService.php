@@ -221,7 +221,9 @@ final readonly class CheatFlagService
     {
         $flagged = $this->applyAllRules();
         $manual = $this->inTransaction(
-            fn(): int => $this->flagRepository->markUnmatchedFlaggedPlayersAsManual('Flagged before automatic cheat detection')
+            fn(): int => $this->flagRepository->markUnmatchedFlaggedPlayersAsManual(
+                'Flagged before automatic cheat detection'
+            )
         );
 
         return ['flagged' => $flagged, 'manual' => $manual];

@@ -146,7 +146,8 @@ final readonly class MergeTrophyGroupCopier
              AND    group_id = :group_id'
         );
         $upsert = $this->database->prepare(
-            'INSERT INTO trophy_group (np_communication_id, group_id, name, detail, icon_url, bronze, silver, gold, platinum)
+            'INSERT INTO trophy_group
+                (np_communication_id, group_id, name, detail, icon_url, bronze, silver, gold, platinum)
              VALUES (:np_communication_id, :group_id, :name, :detail, :icon_url, :bronze, :silver, :gold, :platinum)
              AS new
              ON DUPLICATE KEY UPDATE
@@ -276,7 +277,9 @@ final readonly class MergeTrophyGroupCopier
      */
     private function getExistingGroupIds(string $npCommunicationId): array
     {
-        $query = $this->database->prepare('SELECT group_id FROM trophy_group WHERE np_communication_id = :np_communication_id');
+        $query = $this->database->prepare(
+            'SELECT group_id FROM trophy_group WHERE np_communication_id = :np_communication_id'
+        );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
@@ -372,8 +375,12 @@ final readonly class MergeTrophyGroupCopier
     /**
      * @param array<string, mixed> $group
      */
-    private function upsertTrophyGroup(PDOStatement $statement, string $parentNpCommunicationId, string $groupId, array $group): void
-    {
+    private function upsertTrophyGroup(
+        PDOStatement $statement,
+        string $parentNpCommunicationId,
+        string $groupId,
+        array $group
+    ): void {
         $statement->execute([
             ':np_communication_id' => $parentNpCommunicationId,
             ':group_id' => $groupId,

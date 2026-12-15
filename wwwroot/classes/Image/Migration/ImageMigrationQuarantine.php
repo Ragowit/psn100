@@ -114,7 +114,12 @@ final readonly class ImageMigrationQuarantine
             $source = rtrim($quarantineRoot, '/') . '/' . $typeValue . '/' . $filename;
             $destination = ($directories[$typeValue] ?? '') . $filename;
 
-            if ($filename === '' || basename($filename) !== $filename || !isset($directories[$typeValue]) || !is_file($source)) {
+            if (
+                $filename === ''
+                || basename($filename) !== $filename
+                || !isset($directories[$typeValue])
+                || !is_file($source)
+            ) {
                 continue;
             }
 
@@ -142,13 +147,21 @@ final readonly class ImageMigrationQuarantine
         $restored = 0;
 
         foreach ($moved as $entry) {
-            if (isset($referenced[$entry]) && !is_file($directory . $entry) && @rename($target . $entry, $directory . $entry)) {
+            if (
+                isset($referenced[$entry])
+                && !is_file($directory . $entry)
+                && @rename($target . $entry, $directory . $entry)
+            ) {
                 $restored++;
             }
         }
 
         if ($restored > 0) {
-            ($this->output)(sprintf('  %s: put back %d files that became referenced during the move', $type->value, $restored));
+            ($this->output)(sprintf(
+                '  %s: put back %d files that became referenced during the move',
+                $type->value,
+                $restored
+            ));
         }
     }
 

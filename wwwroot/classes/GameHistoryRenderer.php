@@ -49,7 +49,9 @@ final readonly class GameHistoryRenderer
             return '';
         }
 
-        $previous = $this->formatNumber(isset($diff['previous']) && is_int($diff['previous']) ? $diff['previous'] : null);
+        $previous = $this->formatNumber(
+            isset($diff['previous']) && is_int($diff['previous']) ? $diff['previous'] : null
+        );
         $current = $this->formatNumber(isset($diff['current']) && is_int($diff['current']) ? $diff['current'] : null);
 
         return $this->renderDiffBlocks($previous, $current, $hidePrevious);
@@ -112,8 +114,9 @@ final readonly class GameHistoryRenderer
         ['objectFit' => $objectFit, 'directory' => $directory, 'height' => $height] = $type->display();
 
         return '<div class="text-center">'
-            . '<img class="' . $objectFit . ' rounded" style="height: ' . $height . 'rem;" src="/img/' . $directory . '/'
-            . Html::escape($resolvedPath) . '" alt="' . Html::escape($name ?? '') . '">'
+            . '<img class="' . $objectFit . ' rounded" style="height: ' . $height . 'rem;"'
+            . ' src="/img/' . $directory . '/' . Html::escape($resolvedPath) . '"'
+            . ' alt="' . Html::escape($name ?? '') . '">'
             . '</div>';
     }
 
@@ -185,7 +188,10 @@ final readonly class GameHistoryRenderer
     /**
      * @param list<string> $previousTokens
      * @param list<string> $currentTokens
-     * @return array{previous: list<array{value: string, state: HistoryDiffTokenState}>, current: list<array{value: string, state: HistoryDiffTokenState}>}
+     * @return array{
+     *     previous: list<array{value: string, state: HistoryDiffTokenState}>,
+     *     current: list<array{value: string, state: HistoryDiffTokenState}>,
+     * }
      */
     private function buildTokenDiff(array $previousTokens, array $currentTokens): array
     {
@@ -355,8 +361,8 @@ final readonly class GameHistoryRenderer
         ['objectFit' => $objectFit, 'directory' => $directory, 'height' => $height] = $type->display();
 
         return '<div class="text-center">'
-            . '<img class="' . $objectFit . ' border border-2 ' . $borderClass . ' rounded" style="height: ' . $height . 'rem;" src="/img/'
-            . $directory . '/' . Html::escape($resolvedPath)
+            . '<img class="' . $objectFit . ' border border-2 ' . $borderClass . ' rounded"'
+            . ' style="height: ' . $height . 'rem;" src="/img/' . $directory . '/' . Html::escape($resolvedPath)
             . '" alt="' . Html::escape($name ?? '') . '">'
             . '</div>';
     }

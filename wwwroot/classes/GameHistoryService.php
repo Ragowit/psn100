@@ -23,7 +23,15 @@ final readonly class GameHistoryService
      *     discoveredAt: DateTimeImmutable,
      *     title: ?array{detail: ?string, icon_url: ?string, set_version: ?string},
      *     groups: array<int, array{group_id: string, name: ?string, detail: ?string, icon_url: ?string}>,
-     *     trophies: array<int, array{group_id: string, order_id: int, name: ?string, detail: ?string, icon_url: ?string, progress_target_value: ?int, is_unobtainable: bool}>
+     *     trophies: array<int, array{
+     *         group_id: string,
+     *         order_id: int,
+     *         name: ?string,
+     *         detail: ?string,
+     *         icon_url: ?string,
+     *         progress_target_value: ?int,
+     *         is_unobtainable: bool,
+     *     }>
      * }>
      */
     public function getHistoryForGame(int $gameId): array
@@ -145,7 +153,15 @@ final readonly class GameHistoryService
 
     /**
      * @param array<int, int> $historyIds
-     * @return array<int, array<int, array{group_id: string, order_id: int, name: ?string, detail: ?string, icon_url: ?string, progress_target_value: ?int, is_unobtainable: bool}>>
+     * @return array<int, array<int, array{
+     *     group_id: string,
+     *     order_id: int,
+     *     name: ?string,
+     *     detail: ?string,
+     *     icon_url: ?string,
+     *     progress_target_value: ?int,
+     *     is_unobtainable: bool,
+     * }>>
     */
     private function fetchTrophyChanges(array $historyIds): array
     {

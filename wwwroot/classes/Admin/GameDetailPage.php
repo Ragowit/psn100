@@ -71,7 +71,9 @@ final readonly class GameDetailPage
                 if ($gameId !== null) {
                     $gameDetail = $this->gameDetailService->getGameDetail($gameId);
                 } else {
-                    $npCommunicationId = $this->formParser->parseNpCommunicationId($queryParameters['np_communication_id'] ?? null);
+                    $npCommunicationId = $this->formParser->parseNpCommunicationId(
+                        $queryParameters['np_communication_id'] ?? null
+                    );
 
                     if ($npCommunicationId !== null) {
                         $gameDetail = $this->gameDetailService->getGameDetailByNpCommunicationId($npCommunicationId);
@@ -192,7 +194,8 @@ final readonly class GameDetailPage
         $escapedStatus = Html::escape($statusText);
 
         return sprintf(
-            '<p>Game %d is now set as %s. All affected players will be updated soon, and ranks updated the next whole hour.</p>',
+            '<p>Game %d is now set as %s. All affected players will be updated soon, and ranks updated the next whole '
+            . 'hour.</p>',
             $gameId,
             $escapedStatus
         );

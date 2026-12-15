@@ -33,7 +33,9 @@ final readonly class CheaterRequestHandler
 
             return CheaterRequestResult::error('<p class="text-danger">' . $message . '</p>');
         } catch (Throwable $exception) {
-            return CheaterRequestResult::error('<p class="text-danger">An unexpected error occurred while updating the player.</p>');
+            return CheaterRequestResult::error(
+                '<p class="text-danger">An unexpected error occurred while updating the player.</p>'
+            );
         }
 
         $player = $this->escapeHtml($onlineId);

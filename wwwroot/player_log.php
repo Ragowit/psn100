@@ -52,7 +52,9 @@ require_once("header.php");
     <div class="p-3">
         <div class="row">
             <div class="col-12 col-lg-3">
-                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger" href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report Player</a>
+                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
+                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report
+                    Player</a>
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
@@ -66,9 +68,15 @@ require_once("header.php");
 
                         <select class="form-select" name="sort" onChange="this.form.submit()">
                             <option disabled>Sort by...</option>
-                            <option value="<?= PlayerLogSort::Date->value; ?>"<?= $playerLogFilter->isSort(PlayerLogSort::Date) ? ' selected' : ''; ?>>Date</option>
-                            <option value="<?= PlayerLogSort::Difficulty->value; ?>"<?= $playerLogFilter->isSort(PlayerLogSort::Difficulty) ? ' selected' : ''; ?>>Difficulty</option>
-                            <option value="<?= PlayerLogSort::Rarity->value; ?>"<?= $playerLogFilter->isSort(PlayerLogSort::Rarity) ? ' selected' : ''; ?>>Rarity</option>
+                            <option value="<?= PlayerLogSort::Date->value; ?>"<?=
+                                $playerLogFilter->isSort(PlayerLogSort::Date) ? ' selected' : '';
+                            ?>>Date</option>
+                            <option value="<?= PlayerLogSort::Difficulty->value; ?>"<?=
+                                $playerLogFilter->isSort(PlayerLogSort::Difficulty) ? ' selected' : '';
+                            ?>>Difficulty</option>
+                            <option value="<?= PlayerLogSort::Rarity->value; ?>"<?=
+                                $playerLogFilter->isSort(PlayerLogSort::Rarity) ? ' selected' : '';
+                            ?>>Rarity</option>
                         </select>
                     </div>
                 </form>
@@ -97,7 +105,8 @@ require_once("header.php");
                             if ($playerStatusNotice !== null && !$pageContext->shouldDisplayLog()) {
                                 ?>
                                 <tr>
-                                    <td colspan="6" class="text-center"><h3><?= $playerStatusNotice->getMessage(); ?></h3></td>
+                                    <td colspan="6"
+                                        class="text-center"><h3><?= $playerStatusNotice->getMessage(); ?></h3></td>
                                 </tr>
                                 <?php
                             } elseif ($pageContext->shouldDisplayLog()) {
@@ -115,41 +124,58 @@ require_once("header.php");
                                     <tr<?= $rowClassAttribute; ?>>
                                         <td scope="row" class="text-center align-middle">
                                             <a href="<?= Html::escape($gameUrl); ?>">
-                                                <img src="/img/title/<?= Html::escape($trophy->getGameIconRelativePath()); ?>" alt="<?= Html::escape($trophy->getGameName()); ?>" title="<?= Html::escape($trophy->getGameName()); ?>" style="width: 10rem;" />
+                                                <img src="/img/title/<?=
+                                                    Html::escape($trophy->getGameIconRelativePath());
+                                                ?>"
+                                                    alt="<?= Html::escape($trophy->getGameName()); ?>"
+                                                    title="<?= Html::escape($trophy->getGameName()); ?>"
+                                                    style="width: 10rem;" />
                                             </a>
                                         </td>
                                         <td class="align-middle">
                                             <div class="hstack gap-3">
                                                 <div class="d-flex align-items-center justify-content-center">
                                                     <a href="<?= Html::escape($trophyUrl); ?>">
-                                                        <img src="/img/trophy/<?= Html::escape($trophy->getTrophyIconRelativePath()); ?>" alt="<?= Html::escape($trophy->getTrophyName()); ?>" title="<?= Html::escape($trophy->getTrophyName()); ?>" style="width: 5rem;" />
+                                                        <img src="/img/trophy/<?=
+                                                            Html::escape($trophy->getTrophyIconRelativePath());
+                                                        ?>"
+                                                            alt="<?= Html::escape($trophy->getTrophyName()); ?>"
+                                                            title="<?= Html::escape($trophy->getTrophyName()); ?>"
+                                                            style="width: 5rem;" />
                                                     </a>
                                                 </div>
 
                                                 <div>
                                                     <div class="vstack">
                                                         <span>
-                                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= Html::escape($trophyUrl); ?>">
+                                                            <a class="link-underline link-underline-opacity-0
+                                                                link-underline-opacity-100-hover"
+                                                                href="<?= Html::escape($trophyUrl); ?>">
                                                                 <b><?= Html::escape($trophy->getTrophyName()); ?></b>
                                                             </a>
                                                         </span>
-                                                        <?= $trophy->getTrophyDetail() |> Html::escape(...) |> nl2br(...); ?>
+                                                        <?= $trophy->getTrophyDetail() |> Html::escape(...)
+                                                            |> nl2br(...); ?>
                                                         <?php
                                                         if ($progressDisplay !== null) {
                                                             echo '<br><b>' . Html::escape($progressDisplay) . '</b>';
                                                         }
 
                                                         if ($rewardName !== null && $rewardImageUrl !== null) {
-                                                            echo "<br>Reward: <a href='/img/reward/" . Html::escape($rewardImageUrl) . "'>"
+                                                            echo "<br>Reward: <a href='/img/reward/"
+                                                                . Html::escape($rewardImageUrl) . "'>"
                                                                 . Html::escape($rewardName)
                                                                 . '</a>';
                                                         }
                                                         ?>
                                                         <div>
                                                             <span
-                                                                class="badge rounded-pill text-bg-success js-localized-date"
+                                                                class="badge rounded-pill text-bg-success
+                                                                    js-localized-date"
                                                                 data-prefix="Earned "
-                                                                data-timestamp="<?= Html::escape($trophy->getEarnedDate()); ?>"
+                                                                data-timestamp="<?=
+                                                                    Html::escape($trophy->getEarnedDate());
+                                                                ?>"
                                                             ></span>
                                                         </div>
                                                     </div>
@@ -160,19 +186,24 @@ require_once("header.php");
                                             <div class="vstack gap-1">
                                                 <?php
                                                 foreach ($trophy->getPlatforms() as $platform) {
-                                                    echo "<span class=\"badge rounded-pill text-bg-primary p-2\">" . Html::escape($platform) . '</span> ';
+                                                    echo "<span class=\"badge rounded-pill text-bg-primary p-2\">"
+                                                        . Html::escape($platform) . '</span> ';
                                                 }
                                                 ?>
                                             </div>
                                         </td>
                                         <td class="text-center align-middle">
                                             <?php
-                                            $trophyRarity = $trophyRarityFormatter->format($trophy->getRarityPercent(), $trophy->getTrophyStatus());
+                                            $trophyRarity = $trophyRarityFormatter->format(
+                                                $trophy->getRarityPercent(),
+                                                $trophy->getTrophyStatus()
+                                            );
                                             ?>
                                             <div>
                                                 <?php
                                                 if ($trophyRarity->isUnobtainable()) {
-                                                    echo "<span class='badge rounded-pill text-bg-warning p-2'>" . $trophyRarity->getLabel() . '</span>';
+                                                    echo "<span class='badge rounded-pill text-bg-warning p-2'>"
+                                                        . $trophyRarity->getLabel() . '</span>';
                                                 } else {
                                                     echo $trophyRarity->renderSpan();
                                                 }
@@ -181,12 +212,16 @@ require_once("header.php");
                                         </td>
                                         <td class="text-center align-middle">
                                             <?php
-                                            $inGameRarity = $trophyRarityFormatter->formatInGame($trophy->getInGameRarityPercent(), $trophy->getTrophyStatus());
+                                            $inGameRarity = $trophyRarityFormatter->formatInGame(
+                                                $trophy->getInGameRarityPercent(),
+                                                $trophy->getTrophyStatus()
+                                            );
                                             ?>
                                             <div>
                                                 <?php
                                                 if ($inGameRarity->isUnobtainable()) {
-                                                    echo "<span class='badge rounded-pill text-bg-warning p-2'>" . $inGameRarity->getLabel() . '</span>';
+                                                    echo "<span class='badge rounded-pill text-bg-warning p-2'>"
+                                                        . $inGameRarity->getLabel() . '</span>';
                                                 } else {
                                                     echo $inGameRarity->renderSpan();
                                                 }
@@ -194,7 +229,10 @@ require_once("header.php");
                                             </div>
                                         </td>
                                         <td class="text-center align-middle">
-                                            <img src="<?= Html::escape($trophy->getTrophyType()->iconPath()); ?>" alt="<?= Html::escape($trophy->getTrophyType()->label()); ?>" title="<?= Html::escape($trophy->getTrophyType()->label()); ?>" height="50" />
+                                            <img src="<?= Html::escape($trophy->getTrophyType()->iconPath()); ?>"
+                                                alt="<?= Html::escape($trophy->getTrophyType()->label()); ?>"
+                                                title="<?= Html::escape($trophy->getTrophyType()->label()); ?>"
+                                                height="50" />
                                         </td>
                                     </tr>
                                     <?php
@@ -211,7 +249,9 @@ require_once("header.php");
     <div class="row">
         <div class="col-12">
             <p class="text-center">
-                Showing <?= number_format(count($trophiesLog)); ?> of <?= number_format($playerLogPage->getTotalTrophies()); ?> trophies (up to <?= number_format(PlayerLogService::PAGE_SIZE); ?> based on your sort and filters).
+                Showing <?= number_format(count($trophiesLog)); ?> of
+                    <?= number_format($playerLogPage->getTotalTrophies()); ?> trophies (up to
+                    <?= number_format(PlayerLogService::PAGE_SIZE); ?> based on your sort and filters).
             </p>
         </div>
     </div>

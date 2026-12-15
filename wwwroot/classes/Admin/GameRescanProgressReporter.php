@@ -85,7 +85,10 @@ final class GameRescanProgressReporter
             return $detail;
         }
 
-        return sprintf('Group %s', $this->normalizeProgressLabel((string) $trophyGroup->id()) ?: (string) $trophyGroup->id());
+        return sprintf(
+            'Group %s',
+            $this->normalizeProgressLabel((string) $trophyGroup->id()) ?: (string) $trophyGroup->id()
+        );
     }
 
     public function describeTrophy(object $trophy): string

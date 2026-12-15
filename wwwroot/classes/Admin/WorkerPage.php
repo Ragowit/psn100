@@ -28,7 +28,11 @@ final readonly class WorkerPage
 
         $sortLinks = [
             WorkerSortField::Id->value => $this->createSortLink(WorkerSortField::Id, $sortField, $sortDirection),
-            WorkerSortField::ScanStart->value => $this->createSortLink(WorkerSortField::ScanStart, $sortField, $sortDirection),
+            WorkerSortField::ScanStart->value => $this->createSortLink(
+                WorkerSortField::ScanStart,
+                $sortField,
+                $sortDirection
+            ),
         ];
 
         return new WorkerPageResult(

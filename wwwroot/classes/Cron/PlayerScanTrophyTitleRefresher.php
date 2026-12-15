@@ -102,7 +102,8 @@ final readonly class PlayerScanTrophyTitleRefresher
         $this->workerScanCoordinator->setWaitingScanProgress(
             $workerId,
             sprintf(
-                'Encountered an invalid response from the PlayStation API while scanning %s. Waiting 1 minute before retrying.',
+                'Encountered an invalid response from the PlayStation API while scanning %s. Waiting 1 minute before '
+                . 'retrying.',
                 $onlineId
             )
         );

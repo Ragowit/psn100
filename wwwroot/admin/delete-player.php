@@ -69,12 +69,14 @@ $encodedConfirmationDisplayName = Html::escape($confirmationDisplayName);
                     <?php AdminBootstrap::renderCsrfField(); ?>
                 <div class="mb-3">
                     <label for="account-id" class="form-label">Account ID</label>
-                    <input type="text" id="account-id" name="account_id" class="form-control" value="<?= $encodedAccountIdValue; ?>">
+                    <input type="text" id="account-id" name="account_id" class="form-control"
+                        value="<?= $encodedAccountIdValue; ?>">
                     <div class="form-text">Provide the numeric account ID for the player.</div>
                 </div>
                 <div class="mb-3">
                     <label for="online-id" class="form-label">Online ID</label>
-                    <input type="text" id="online-id" name="online_id" class="form-control" value="<?= $encodedOnlineIdValue; ?>">
+                    <input type="text" id="online-id" name="online_id" class="form-control"
+                        value="<?= $encodedOnlineIdValue; ?>">
                     <div class="form-text">If the account ID is unknown, provide the online ID instead.</div>
                 </div>
                 <p class="text-muted">Enter either an account ID or an online ID. Only one is required.</p>

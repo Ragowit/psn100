@@ -33,8 +33,16 @@ class Router
             RouteName::Changelog->value => new SimpleRouteHandler('changelog.php', '/changelog/'),
             RouteName::Game->value => new GameRouteHandler($gameRepository, 'game.php', '/game/', 'games.php'),
             RouteName::GameHistory->value => new GameRouteHandler($gameRepository, 'game_history.php', '/game/'),
-            RouteName::GameLeaderboard->value => new GameRouteHandler($gameRepository, 'game_leaderboard.php', '/game/'),
-            RouteName::GameRecentPlayers->value => new GameRouteHandler($gameRepository, 'game_recent_players.php', '/game/'),
+            RouteName::GameLeaderboard->value => new GameRouteHandler(
+                $gameRepository,
+                'game_leaderboard.php',
+                '/game/'
+            ),
+            RouteName::GameRecentPlayers->value => new GameRouteHandler(
+                $gameRepository,
+                'game_recent_players.php',
+                '/game/'
+            ),
             RouteName::Leaderboard->value => new LeaderboardRouteHandler(),
             RouteName::Player->value => new PlayerRouteHandler($playerRepository),
             RouteName::Trophy->value => new TrophyRouteHandler($trophyRepository),

@@ -124,7 +124,10 @@ final readonly class CheatDetectionDryRunService
     {
         usort(
             $results,
-            static fn(CheatDetectionPlayerResult $a, CheatDetectionPlayerResult $b): int => strcasecmp($a->onlineId, $b->onlineId)
+            static fn(
+                CheatDetectionPlayerResult $a,
+                CheatDetectionPlayerResult $b
+            ): int => strcasecmp($a->onlineId, $b->onlineId)
         );
 
         return $results;

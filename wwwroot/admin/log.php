@@ -68,7 +68,8 @@ if ($pageResult->getTotalPages() > 1) {
                 <form method="post" id="log-entries-form">
                     <?php AdminBootstrap::renderCsrfField(); ?>
                     <div class="d-flex justify-content-end align-items-center mb-2 gap-2">
-                        <button type="submit" name="delete_selected" value="1" class="btn btn-sm btn-danger" id="delete-selected-button" disabled>
+                        <button type="submit" name="delete_selected" value="1" class="btn btn-sm btn-danger"
+                            id="delete-selected-button" disabled>
                             Delete selected
                         </button>
                     </div>
@@ -95,13 +96,16 @@ if ($pageResult->getTotalPages() > 1) {
                                                 class="form-check-input js-log-checkbox"
                                                 name="delete_ids[]"
                                                 value="<?= Html::escape((string) $entry->getId()); ?>"
-                                                aria-label="Select log entry #<?= Html::escape((string) $entry->getId()); ?>"
+                                                aria-label="Select log entry #<?=
+                                                    Html::escape((string) $entry->getId());
+                                                ?>"
                                             >
                                         </td>
                                         <td class="text-nowrap">#<?= Html::escape((string) $entry->getId()); ?></td>
                                         <td>
                                             <?php $time = $entry->getTime(); ?>
-                                            <time class="small text-body-secondary js-localized-datetime" datetime="<?= Html::escape($time->format(DATE_ATOM)); ?>">
+                                            <time class="small text-body-secondary js-localized-datetime"
+                                                datetime="<?= Html::escape($time->format(DATE_ATOM)); ?>">
                                                 <?= Html::escape($time->format('Y-m-d H:i:s')); ?>
                                             </time>
                                         </td>

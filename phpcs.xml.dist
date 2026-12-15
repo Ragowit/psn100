@@ -9,10 +9,7 @@
     <arg name="extensions" value="php"/>
     <arg value="sp"/>
 
-    <rule ref="PSR12">
-        <!-- Long SQL strings and templates; handled as a separate follow-up. -->
-        <exclude name="Generic.Files.LineLength.TooLong"/>
-    </rule>
+    <rule ref="PSR12"/>
 
     <!-- Test files are loaded by tests/run.php and keep their helper classes
          (fake databases, stubs) next to the test that uses them. -->
@@ -23,6 +20,10 @@
         <exclude-pattern>tests/*</exclude-pattern>
     </rule>
     <rule ref="PSR1.Files.SideEffects.FoundWithSymbols">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <!-- Tests keep SQL fixtures and expected values on one line. -->
+    <rule ref="Generic.Files.LineLength">
         <exclude-pattern>tests/*</exclude-pattern>
     </rule>
 </ruleset>

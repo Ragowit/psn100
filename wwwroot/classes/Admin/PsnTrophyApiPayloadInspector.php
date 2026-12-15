@@ -103,7 +103,8 @@ final readonly class PsnTrophyApiPayloadInspector
             }
 
             throw new PsnGameLookupException(sprintf(
-                'PSN response integrity check failed for endpoint "%s": requested npCommunicationId "%s" but received "%s".',
+                'PSN response integrity check failed for endpoint "%s": requested npCommunicationId "%s" but received '
+                . '"%s".',
                 $endpointLabel,
                 $normalizedRequested,
                 $normalizedDetected

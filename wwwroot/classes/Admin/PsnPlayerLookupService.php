@@ -42,8 +42,11 @@ final readonly class PsnPlayerLookupService
      * @param callable(): iterable<Worker> $workerFetcher
      * @param callable(): object|null $clientFactory
      */
-    public function __construct(callable $workerFetcher, ?callable $clientFactory = null, ?callable $refreshTokenSaver = null)
-    {
+    public function __construct(
+        callable $workerFetcher,
+        ?callable $clientFactory = null,
+        ?callable $refreshTokenSaver = null
+    ) {
         $this->workerFetcher = $workerFetcher(...);
         $this->clientFactory = ($clientFactory ?? self::DEFAULT_CLIENT_FACTORY)(...);
         $this->refreshTokenSaver = ($refreshTokenSaver ?? self::DEFAULT_REFRESH_TOKEN_SAVER)(...);
@@ -57,7 +60,10 @@ final readonly class PsnPlayerLookupService
         return new self(
             static fn (): array => $workerService->fetchWorkers(),
             null,
-            static fn (int $workerId, #[\SensitiveParameter] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken)
+            static fn (
+                int $workerId,
+                #[\SensitiveParameter
+            ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken)
         );
     }
 

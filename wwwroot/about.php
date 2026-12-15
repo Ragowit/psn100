@@ -36,9 +36,15 @@ require_once("header.php");
                 <div class="bg-body-tertiary p-3 rounded">
                     <h2>What is PSN 100%?</h2>
                     <p>
-                        PSN 100% is a trophy tracking platform dedicated to creating the ultimate 'clean' trophy list. By merging game stacks and filtering out unobtainable trophies, we provide a unified list of unique, earnable trophies. This ensures every user competes on a level playing field, without the need to replay titles or miss out due to technical issues or retired services.<br>
+                        PSN 100% is a trophy tracking platform dedicated to creating the ultimate 'clean' trophy list.
+                            By merging game stacks and filtering out unobtainable trophies, we provide a unified list of
+                            unique, earnable trophies. This ensures every user competes on a level playing field,
+                            without the need to replay titles or miss out due to technical issues or retired
+                            services.<br>
                         <br>
-                        To maintain a competitive edge, PSN 100% calculates statistics exclusively from the top 10,000 players, offering more accurate benchmarks for dedicated hunters. Built by trophy hunters, for trophy hunters.
+                        To maintain a competitive edge, PSN 100% calculates statistics exclusively from the top 10,000
+                            players, offering more accurate benchmarks for dedicated hunters. Built by trophy hunters,
+                            for trophy hunters.
                     </p>
                 </div>
 
@@ -46,15 +52,22 @@ require_once("header.php");
                 <div class="bg-body-tertiary p-3 rounded">
                     <h2>What isn't PSN 100%?</h2>
                     <p>
-                        PSN 100% is not a community for discussion (forum), gaming/boosting sessions or trophy guides. Other sites already handle this with greatness, please use them.
+                        PSN 100% is not a community for discussion (forum), gaming/boosting sessions or trophy guides.
+                            Other sites already handle this with greatness, please use them.
                     </p>
                     <ul>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://psnprofiles.com/">PSNProfiles</a></li>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://www.playstationtrophies.org/">PlayStation Trophies</a></li>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://psntrophyleaders.com/">PSN Trophy Leaders</a></li>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://www.truetrophies.com/">TrueTrophies</a></li>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://www.exophase.com/">Exophase</a></li>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://pocketpsn.com/">Pocket PSN</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://psnprofiles.com/">PSNProfiles</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://www.playstationtrophies.org/">PlayStation Trophies</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://psntrophyleaders.com/">PSN Trophy Leaders</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://www.truetrophies.com/">TrueTrophies</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://www.exophase.com/">Exophase</a></li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://pocketpsn.com/">Pocket PSN</a></li>
                     </ul>
                 </div>
 
@@ -81,7 +94,10 @@ require_once("header.php");
                 <div class="bg-body-tertiary p-3 rounded">
                     <h2>Scan Log</h2>
                     <p id="scanSummaryText">
-                        <span id="scanSummaryScanned"><?= number_format($scanSummary->getScannedPlayers()); ?></span> players were scanned in the last 24 hours, and <span id="scanSummaryNew"><?= number_format($scanSummary->getNewPlayers()); ?></span> new players added to the leaderboards this week!
+                        <span id="scanSummaryScanned"><?= number_format($scanSummary->getScannedPlayers()); ?></span>
+                            players were scanned in the last 24 hours, and
+                            <span id="scanSummaryNew"><?= number_format($scanSummary->getNewPlayers()); ?></span> new
+                            players added to the leaderboards this week!
                     </p>
 
                     <div class="table-responsive-xxl">
@@ -110,7 +126,11 @@ require_once("header.php");
                                         $encodedOnlineId = rawurlencode($onlineId);
                                         $escapedOnlineId = Html::escape($onlineId);
                                         $escapedAvatarUrl = Html::escape($player->getAvatarUrl());
-                                        $lastUpdateElementId = 'lastUpdate' . preg_replace('/[^a-zA-Z0-9_-]/', '', $onlineId);
+                                        $lastUpdateElementId = 'lastUpdate' . preg_replace(
+                                            '/[^a-zA-Z0-9_-]/',
+                                            '',
+                                            $onlineId
+                                        );
                                     ?>
                                         <tr>
                                             <th scope="row" class="align-middle text-center">
@@ -134,7 +154,8 @@ require_once("header.php");
                                                 } elseif ($player->isNew()) {
                                                     echo '(New!)';
                                                 } elseif ($rankDeltaLabel !== null && $rankDeltaColor !== null) {
-                                                    echo "<span style=\"color: " . $rankDeltaColor . ";\">" . $rankDeltaLabel . '</span>';
+                                                    echo "<span style=\"color: " . $rankDeltaColor . ";\">"
+                                                        . $rankDeltaLabel . '</span>';
                                                 }
                                                 ?>
                                             </th>
@@ -148,17 +169,27 @@ require_once("header.php");
                                             <td class="align-middle">
                                                 <div class="hstack gap-3">
                                                     <div>
-                                                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="/player/<?= $encodedOnlineId; ?>">
-                                                            <img src="/img/avatar/<?= $escapedAvatarUrl; ?>" alt="" height="50" width="50" />
+                                                        <a class="link-underline link-underline-opacity-0
+                                                            link-underline-opacity-100-hover"
+                                                            href="/player/<?= $encodedOnlineId; ?>">
+                                                            <img src="/img/avatar/<?= $escapedAvatarUrl; ?>" alt=""
+                                                                height="50" width="50" />
                                                         </a>
                                                     </div>
 
                                                     <div>
-                                                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" style="white-space: nowrap;" href="/player/<?= $encodedOnlineId; ?>"><?= $escapedOnlineId; ?></a>
+                                                        <a class="link-underline link-underline-opacity-0
+                                                            link-underline-opacity-100-hover"
+                                                            style="white-space: nowrap;"
+                                                            href="/player/<?= $encodedOnlineId; ?>"><?=
+                                                                $escapedOnlineId;
+                                                            ?></a>
                                                     </div>
 
                                                     <div class="ms-auto">
-                                                        <img src="/img/country/<?= Html::escape($countryCode); ?>.svg" alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50" style="border-radius: 50%;" />
+                                                        <img src="/img/country/<?= Html::escape($countryCode); ?>.svg"
+                                                            alt="<?= $countryName; ?>" title="<?= $countryName; ?>"
+                                                            height="50" width="50" style="border-radius: 50%;" />
                                                     </div>
                                                 </div>
                                             </td>
@@ -167,11 +198,15 @@ require_once("header.php");
                                                 if ($player->getStatus()->isRestricted()) {
                                                     echo 'N/A';
                                                 } else {
-                                                    echo '<img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18"/> ' . $level;
+                                                    echo '<img src="/img/star.svg" class="mb-1" alt="Level" '
+                                                        . 'title="Level" height="18"/> ' . $level;
 
                                                     if ($progress !== null) {
                                                         echo '<div class="progress" title="' . $progress . '%">';
-                                                        echo '<div class="progress-bar bg-primary" role="progressbar" style="width: ' . $progress . '%" aria-valuenow="' . $progress . '" aria-valuemin="0" aria-valuemax="100"></div>';
+                                                        echo '<div class="progress-bar bg-primary" role="progressbar"'
+                                                            . ' style="width: ' . $progress . '%"'
+                                                            . ' aria-valuenow="' . $progress . '"'
+                                                            . ' aria-valuemin="0" aria-valuemax="100"></div>';
                                                         echo '</div>';
                                                     }
                                                 }
@@ -196,8 +231,13 @@ require_once("header.php");
                         'baseNewPlayers' => (int) $scanSummary->getNewPlayers(),
                         'pollIntervalMs' => 5000,
                     ];
+                    $scanLogConfigJson = json_encode(
+                        $scanLogConfig,
+                        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+                            | JSON_HEX_APOS | JSON_HEX_QUOT
+                    );
                     ?>
-                    <script type="application/json" id="scan-log-config"><?= json_encode($scanLogConfig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+                    <script type="application/json" id="scan-log-config"><?= $scanLogConfigJson; ?></script>
                     <script src="<?= Html::escape(StaticAsset::url('/js/scan-log-renderer.js')); ?>" defer></script>
                 <?php } ?>
             </div>
@@ -213,10 +253,14 @@ require_once("header.php");
                     The trophy leaderboard uses the official point system:
                 </p>
                 <ul>
-                    <li><img src="/img/trophy-platinum.svg" alt="Platinum" height="18" /><span class="trophy-platinum"> ~ 300 points</span></li>
-                    <li><img src="/img/trophy-gold.svg" alt="Gold" height="18" /><span class="trophy-gold"> ~ 90 points</span></li>
-                    <li><img src="/img/trophy-silver.svg" alt="Silver" height="18" /><span class="trophy-silver"> ~ 30 points</span></li>
-                    <li><img src="/img/trophy-bronze.svg" alt="Bronze" height="18" /><span class="trophy-bronze"> ~ 15 points</span></li>
+                    <li><img src="/img/trophy-platinum.svg" alt="Platinum" height="18" /><span class="trophy-platinum">
+                        ~ 300 points</span></li>
+                    <li><img src="/img/trophy-gold.svg" alt="Gold" height="18" /><span class="trophy-gold"> ~ 90
+                        points</span></li>
+                    <li><img src="/img/trophy-silver.svg" alt="Silver" height="18" /><span class="trophy-silver"> ~ 30
+                        points</span></li>
+                    <li><img src="/img/trophy-bronze.svg" alt="Bronze" height="18" /><span class="trophy-bronze"> ~ 15
+                        points</span></li>
                 </ul>
                 <p>
                     These are the requirements for each level:
@@ -250,14 +294,25 @@ require_once("header.php");
                     <div class="col-md-12">
                         <strong>Examples:</strong><br>
                         <ul class="list-unstyled mb-2">
-                            <li>• <strong>50% (0.5):</strong> 1 person has it, 1 doesn't = <strong>1 point</strong></li>
-                            <li>• <strong>10% (0.1):</strong> 1 person has it, 9 don't = <strong>9 points</strong></li>
-                            <li>• <strong>1% (0.01):</strong> 1 person has it, 99 don't = <strong>99 points</strong></li>
-                            <li>• <strong>0.1% (0.001):</strong> 1 person has it, 999 don't = <strong>999 points</strong></li>
+                            <li>• <strong>50% (0.5):</strong> 1 person has it, 1 doesn't = <strong>1
+                                point</strong></li>
+                            <li>• <strong>10% (0.1):</strong> 1 person has it, 9 don't = <strong>9
+                                points</strong></li>
+                            <li>• <strong>1% (0.01):</strong> 1 person has it, 99 don't = <strong>99
+                                points</strong></li>
+                            <li>• <strong>0.1% (0.001):</strong> 1 person has it, 999 don't = <strong>999
+                                points</strong></li>
                         </ul>
                         <small class="text-muted">
-                            Thanks to <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="/player/dmland12">dmland12</a> 
-                            for this formula (<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://forum.psnprofiles.com/topic/46506-rarity-leaderboard/?page=8#comment-1852921" target="_blank">source</a>).
+                            Thanks to <a class="link-underline link-underline-opacity-0
+                                link-underline-opacity-100-hover" href="/player/dmland12">dmland12</a>
+                            for this formula (<a class="link-underline link-underline-opacity-0
+                                link-underline-opacity-100-hover"
+                                href="<?=
+                                    'https://forum.psnprofiles.com/topic/46506-rarity-leaderboard/'
+                                    . '?page=8#comment-1852921'
+                                ?>"
+                                target="_blank">source</a>).
                         </small>
                     </div>
                 </div>
@@ -284,7 +339,8 @@ require_once("header.php");
                     <!-- Difficulty % -->
                     <div class="col-md-6">
                         <h4 class="h5 text-decoration-underline">Difficulty %</h4>
-                        <p class="small text-muted">Calculated against owners of the specific game within the top 10,000.</p>
+                        <p class="small text-muted">Calculated against owners of the specific game within the top
+                            10,000.</p>
                         <ul class="list-unstyled">
                             <li><span class="trophy-legendary">0.00 - 1.00% ~ Legendary</span></li>
                             <li><span class="trophy-epic">1.01 - 5.00% ~ Epic</span></li>
@@ -305,7 +361,11 @@ require_once("header.php");
                 <h2>Thanks</h2>
                 <p>
                     <ul>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://psnp-plus.huskycode.dev/">PSNP+</a> (<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="https://forum.psnprofiles.com/profile/229685-husky/">HusKy</a>) for allowing PSN100 to use the "Unobtainable Trophies Master List" data.</li>
+                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://psnp-plus.huskycode.dev/">PSNP+</a> (<a class="link-underline
+                            link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://forum.psnprofiles.com/profile/229685-husky/">HusKy</a>) for allowing PSN100 to
+                            use the "Unobtainable Trophies Master List" data.</li>
                     </ul>
                 </p>
             </div>

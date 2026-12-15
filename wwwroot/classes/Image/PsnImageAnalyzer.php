@@ -331,7 +331,11 @@ final readonly class PsnImageAnalyzer
         for ($y = 0; $y < self::DHASH_HEIGHT; $y++) {
             $nibble = 0;
             for ($x = 0; $x < self::DHASH_WIDTH - 1; $x++) {
-                $bit = $this->luminance(imagecolorat($sample, $x, $y)) > $this->luminance(imagecolorat($sample, $x + 1, $y))
+                $bit = $this->luminance(imagecolorat(
+                    $sample,
+                    $x,
+                    $y
+                )) > $this->luminance(imagecolorat($sample, $x + 1, $y))
                     ? 1
                     : 0;
                 $nibble = ($nibble << 1) | $bit;

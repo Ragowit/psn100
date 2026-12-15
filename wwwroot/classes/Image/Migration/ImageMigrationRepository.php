@@ -38,7 +38,8 @@ final readonly class ImageMigrationRepository
         $this->database->exec(
             "CREATE TABLE IF NOT EXISTS `psn100_image_migration` (
               `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
-              `image_type` enum('title','group','trophy','reward') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+              `image_type` enum('title','group','trophy','reward')
+                  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
               `filename` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
               `decoded` tinyint(1) NOT NULL,
               `width` smallint UNSIGNED NOT NULL DEFAULT '0',
@@ -160,14 +161,16 @@ final readonly class ImageMigrationRepository
                 UNION ALL
                 SELECT tt.np_communication_id, \'\', 0, th.icon_url
                 FROM trophy_title_history th JOIN trophy_title tt ON tt.id = th.trophy_title_id',
-            PsnImageType::Group => 'SELECT tg.np_communication_id AS np, tg.group_id AS grp, 0 AS ord, tg.icon_url AS filename
+            PsnImageType::Group => 'SELECT tg.np_communication_id AS np, tg.group_id AS grp, 0 AS ord,
+                    tg.icon_url AS filename
                 FROM trophy_group tg
                 UNION ALL
                 SELECT tt.np_communication_id, gh.group_id, 0, gh.icon_url
                 FROM trophy_group_history gh
                 JOIN trophy_title_history th ON th.id = gh.title_history_id
                 JOIN trophy_title tt ON tt.id = th.trophy_title_id',
-            PsnImageType::Trophy => 'SELECT t.np_communication_id AS np, t.group_id AS grp, t.order_id AS ord, t.icon_url AS filename
+            PsnImageType::Trophy => 'SELECT t.np_communication_id AS np, t.group_id AS grp, t.order_id AS ord,
+                    t.icon_url AS filename
                 FROM trophy t
                 UNION ALL
                 SELECT tt.np_communication_id, h.group_id, h.order_id, h.icon_url

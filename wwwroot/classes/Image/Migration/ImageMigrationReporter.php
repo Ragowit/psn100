@@ -70,7 +70,8 @@ final readonly class ImageMigrationReporter
             ($this->output)('          variants by format: ' . ($parts === [] ? '-' : implode(' ', $parts)));
 
             $detached = $database->prepare(
-                'SELECT COUNT(*) FROM psn100_image_migration WHERE image_type = :type AND cluster_root IS NULL AND comparison IS NOT NULL'
+                'SELECT COUNT(*) FROM psn100_image_migration WHERE image_type = :type AND cluster_root IS NULL AND '
+                . 'comparison IS NOT NULL'
             );
             $detached->bindValue(':type', $type->value, PDO::PARAM_STR);
             $detached->execute();
@@ -120,7 +121,8 @@ final readonly class ImageMigrationReporter
         $html = '<table><tr><th>Kept (canonical)</th><th>Merged variant</th><th>Details</th></tr>';
         foreach ($variants as $variant) {
             $html .= sprintf(
-                '<tr><td><img src="%1$s%2$s/%3$s" loading="lazy"><br>%3$s</td><td><img src="%1$s%2$s/%4$s" loading="lazy"><br>%4$s</td><td>%5$s %6$d B %7$dx%8$d<br>%9$s</td></tr>',
+                '<tr><td><img src="%1$s%2$s/%3$s" loading="lazy"><br>%3$s</td><td><img src="%1$s%2$s/%4$s" '
+                . 'loading="lazy"><br>%4$s</td><td>%5$s %6$d B %7$dx%8$d<br>%9$s</td></tr>',
                 htmlspecialchars($this->publicBaseUrl),
                 htmlspecialchars($type->value),
                 htmlspecialchars((string) $variant['canonical_filename']),
@@ -142,8 +144,10 @@ final readonly class ImageMigrationReporter
     private function htmlPage(array $sections): string
     {
         return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PSN100 image merge check</title>'
-            . '<style>body{font-family:sans-serif;background:#222;color:#ddd}td{padding:6px;vertical-align:top;font-size:12px}'
-            . 'img{max-width:240px;background:repeating-conic-gradient(#555 0 25%,#777 0 50%) 0 0/16px 16px}</style></head><body>'
+            . '<style>body{font-family:sans-serif;background:#222;color:#ddd}'
+            . 'td{padding:6px;vertical-align:top;font-size:12px}'
+            . 'img{max-width:240px;background:repeating-conic-gradient(#555 0 25%,#777 0 50%) 0 0/16px 16px}'
+            . '</style></head><body>'
             . '<h1>PSN100 image merge check</h1>' . implode('', $sections) . '</body></html>';
     }
 

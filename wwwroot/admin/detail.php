@@ -45,7 +45,8 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                 Game ID:<br>
                 <input type="number" name="game" value="<?= Html::escape($requestedGameId); ?>"><br>
                 NP Communication ID:<br>
-                <input type="text" name="np_communication_id" style="width: 300px;" value="<?= Html::escape($requestedNpCommunicationId); ?>"><br>
+                <input type="text" name="np_communication_id" style="width: 300px;"
+                    value="<?= Html::escape($requestedNpCommunicationId); ?>"><br>
                 <small>Examples: NPWR10853_00, MERGE_048500</small><br>
                 <input type="submit" value="Fetch">
             </form>
@@ -63,15 +64,22 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                 </p>
                 <form method="post" autocomplete="off">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="action" value="<?= Html::escape(GameDetailAction::UpdateDetail->value); ?>">
+                    <input type="hidden" name="action"
+                        value="<?= Html::escape(GameDetailAction::UpdateDetail->value); ?>">
                     <input type="hidden" name="game" value="<?= $gameDetail->getId(); ?>"><br>
                     Name:<br>
-                    <input type="text" name="name" style="width: 859px;" value="<?= Html::escape($gameDetail->getName()); ?>"><br>
+                    <input type="text" name="name" style="width: 859px;"
+                        value="<?= Html::escape($gameDetail->getName()); ?>"><br>
                     Icon URL:<br>
-                    <input type="text" name="icon_url" style="width: 859px;" value="<?= Html::escape($gameDetail->getIconUrl()); ?>"><br>
+                    <input type="text" name="icon_url" style="width: 859px;"
+                        value="<?= Html::escape($gameDetail->getIconUrl()); ?>"><br>
                     <?php
                     $selectedPlatforms = [];
-                    foreach (CommaSeparatedValues::parseUppercaseTrimmed($gameDetail->getPlatform()) as $normalizedPlatform) {
+                    foreach (
+                        CommaSeparatedValues::parseUppercaseTrimmed(
+                            $gameDetail->getPlatform()
+                        ) as $normalizedPlatform
+                    ) {
                         $selectedPlatforms[$normalizedPlatform] = true;
                     }
                     ?>
@@ -98,18 +106,26 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                         <?php } ?>
                     </fieldset>
                     Set Version:<br>
-                    <input type="text" name="set_version" style="width: 859px;" value="<?= Html::escape($gameDetail->getSetVersion()); ?>"><br>
+                    <input type="text" name="set_version" style="width: 859px;"
+                        value="<?= Html::escape($gameDetail->getSetVersion()); ?>"><br>
                     Region:<br>
-                    <input type="text" name="region" style="width: 859px;" value="<?= Html::escape((string) ($gameDetail->getRegion() ?? '')); ?>"><br>
+                    <input type="text" name="region" style="width: 859px;"
+                        value="<?= Html::escape((string) ($gameDetail->getRegion() ?? '')); ?>"><br>
                     NP Communication ID:<br>
-                    <input type="text" name="np_communication_id" style="width: 859px;" value="<?= Html::escape((string) ($gameDetail->getNpCommunicationId() ?? '')); ?>" readonly><br>
+                    <input type="text" name="np_communication_id" style="width: 859px;"
+                        value="<?= Html::escape((string) ($gameDetail->getNpCommunicationId() ?? '')); ?>" readonly><br>
                     PSNProfiles ID:<br>
-                    <input type="text" name="psnprofiles_id" style="width: 859px;" value="<?= Html::escape((string) ($gameDetail->getPsnprofilesId() ?? '')); ?>"><br>
+                    <input type="text" name="psnprofiles_id" style="width: 859px;"
+                        value="<?= Html::escape((string) ($gameDetail->getPsnprofilesId() ?? '')); ?>"><br>
                     Obsolete Game IDs:<br>
-                    <input type="text" name="obsolete_ids" style="width: 859px;" value="<?= Html::escape((string) ($gameDetail->getObsoleteIds() ?? '')); ?>"><br>
+                    <input type="text" name="obsolete_ids" style="width: 859px;"
+                        value="<?= Html::escape((string) ($gameDetail->getObsoleteIds() ?? '')); ?>"><br>
                     <small>Comma separated trophy_title.id values.</small><br>
                     Message:<br>
-                    <textarea name="message" rows="6" cols="120"><?= GameMessageSanitizer::escapeTextareaContent($gameDetail->getMessage()); ?></textarea><br><br>
+                    <textarea name="message" rows="6"
+                        cols="120"><?=
+                            GameMessageSanitizer::escapeTextareaContent($gameDetail->getMessage());
+                        ?></textarea><br><br>
                     <label for="status">Status:</label><br>
                     <select id="status" name="status" class="form-select" style="max-width: 300px;">
                         <?php foreach ($statusOptions as $value => $label) { ?>

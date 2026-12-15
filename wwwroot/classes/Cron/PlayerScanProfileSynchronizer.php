@@ -311,7 +311,8 @@ final readonly class PlayerScanProfileSynchronizer
      */
     private function handleInvalidApiResponse(array $player, int $workerId, Throwable $exception): void
     {
-        // This logging is disabled because it can be very noisy and is not actionable. The worker will automatically defer the player scan for later retry.
+        // This logging is disabled because it can be very noisy and is not actionable. The worker will
+        // automatically defer the player scan for later retry.
         // $this->logger->log(
         //     sprintf(
         //         'Failed to scan %s because the PlayStation API returned an invalid response: %s',
@@ -345,7 +346,8 @@ final readonly class PlayerScanProfileSynchronizer
 
                 $unavailableStatus = PlayerStatus::UNAVAILABLE->value;
                 $query = $this->database->prepare(
-                    "UPDATE player SET `status` = {$unavailableStatus}, last_updated_date = NOW() WHERE account_id = :account_id"
+                    "UPDATE player SET `status` = {$unavailableStatus}, last_updated_date = NOW()"
+                    . ' WHERE account_id = :account_id'
                 );
                 $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
                 $query->execute();
@@ -358,7 +360,8 @@ final readonly class PlayerScanProfileSynchronizer
         $this->workerScanCoordinator->setWaitingScanProgress(
             $workerId,
             sprintf(
-                'Encountered an invalid response from the PlayStation API while scanning %s. Waiting 1 minute before retrying.',
+                'Encountered an invalid response from the PlayStation API while scanning %s. Waiting 1 minute before '
+                . 'retrying.',
                 $onlineId
             )
         );

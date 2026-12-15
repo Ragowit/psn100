@@ -13,7 +13,7 @@ final readonly class TrophyStatusPage
     public function __construct(
         private TrophyStatusInputParser $trophyStatusInputParser,
         private TrophyStatusService $trophyStatusService,
-        private TrophyStatusUpdateResultPresenter $trophyStatusUpdateResultPresenter = new TrophyStatusUpdateResultPresenter(),
+        private TrophyStatusUpdateResultPresenter $resultPresenter = new TrophyStatusUpdateResultPresenter(),
     ) {
     }
 
@@ -52,7 +52,7 @@ final readonly class TrophyStatusPage
                 }
 
                 $result = $this->trophyStatusService->updateTrophies($trophyIds, $status);
-                $message = $this->trophyStatusUpdateResultPresenter->renderToHtml($result);
+                $message = $this->resultPresenter->renderToHtml($result);
             } catch (\Throwable $exception) {
                 $message = '<p>' . Html::escape($exception->getMessage()) . '</p>';
             }

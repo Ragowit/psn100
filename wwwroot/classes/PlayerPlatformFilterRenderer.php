@@ -42,7 +42,8 @@ HTML;
         $optionItems = $this->renderOptionItems($options);
 
         return <<<HTML
-        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <button class="btn btn-outline-secondary dropdown-toggle"
+            type="button" data-bs-toggle="dropdown" aria-expanded="false">
             {$buttonLabel}
         </button>
         <ul class="dropdown-menu p-2">

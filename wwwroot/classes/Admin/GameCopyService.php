@@ -168,7 +168,11 @@ class GameCopyService
                 );
                 $this->groupCopier->copyTrophyGroups($childNpCommunicationId, $parentNpCommunicationId);
                 $this->copyNewTrophies($childNpCommunicationId, $parentNpCommunicationId);
-                $this->trophyCopier->copyConflictingTrophies($childNpCommunicationId, $parentNpCommunicationId, $groupIdMapping);
+                $this->trophyCopier->copyConflictingTrophies(
+                    $childNpCommunicationId,
+                    $parentNpCommunicationId,
+                    $groupIdMapping
+                );
                 $this->copyTrophies($childNpCommunicationId, $parentNpCommunicationId);
             } else {
                 $numericGroupIds = $this->getNumericGroupIds($childNpCommunicationId);
@@ -177,7 +181,11 @@ class GameCopyService
                     $parentNpCommunicationId,
                     $numericGroupIds
                 );
-                $this->trophyCopier->copyConflictingTrophies($childNpCommunicationId, $parentNpCommunicationId, $groupIdMapping);
+                $this->trophyCopier->copyConflictingTrophies(
+                    $childNpCommunicationId,
+                    $parentNpCommunicationId,
+                    $groupIdMapping
+                );
             }
 
             $this->updateTrophyTitleCounts($parentNpCommunicationId);
@@ -404,7 +412,8 @@ class GameCopyService
     private function recordCopyAction(int $childId, int $parentId): void
     {
         $query = $this->database->prepare(
-            'INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, :param_2)'
+            'INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, '
+            . ':param_2)'
         );
         $query->bindValue(':change_type', ChangelogEntryType::GAME_COPY->value, PDO::PARAM_STR);
         $query->bindValue(':param_1', $childId, PDO::PARAM_INT);

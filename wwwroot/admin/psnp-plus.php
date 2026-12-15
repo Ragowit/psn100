@@ -74,7 +74,10 @@ try {
                     <div class="mb-3">
                         <?php foreach ($psnpPlusReport->getMissingGames() as $missingGame) { ?>
                             <p>
-                                PSNProfiles ID <a href="<?= Html::escape($missingGame->getPsnprofilesUrl()); ?>" target="_blank" rel="noopener"><?= Html::escape((string) $missingGame->getPsnprofilesId()); ?></a> not in our database.
+                                PSNProfiles ID <a href="<?= Html::escape($missingGame->getPsnprofilesUrl()); ?>"
+                                    target="_blank"
+                                    rel="noopener"><?= Html::escape((string) $missingGame->getPsnprofilesId()); ?></a>
+                                    not in our database.
                             </p>
                         <?php } ?>
                     </div>
@@ -89,11 +92,17 @@ try {
                         </strong><br>
 
                         <?php if ($difference->hasUnobtainable()) { ?>
-                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Unobtainable->value ?>&amp;trophy=<?= $difference->getUnobtainableTrophyIdQuery(); ?>">Unobtainable</a>: <?= Html::escape($difference->getUnobtainableOrderList()); ?><br>
+                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Unobtainable->value ?>&amp;trophy=<?=
+                                $difference->getUnobtainableTrophyIdQuery();
+                            ?>">Unobtainable</a>:
+                                <?= Html::escape($difference->getUnobtainableOrderList()); ?><br>
                         <?php } ?>
 
                         <?php if ($difference->hasObtainable()) { ?>
-                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Obtainable->value ?>&amp;trophy=<?= $difference->getObtainableTrophyIdQuery(); ?>">Obtainable</a>: <?= Html::escape($difference->getObtainableOrderList()); ?><br>
+                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Obtainable->value ?>&amp;trophy=<?=
+                                $difference->getObtainableTrophyIdQuery();
+                            ?>">Obtainable</a>:
+                                <?= Html::escape($difference->getObtainableOrderList()); ?><br>
                         <?php } ?>
                     </div>
                 <?php } ?>
@@ -109,7 +118,10 @@ try {
                         </strong><br>
 
                         <?php if ($fixedGame->hasTrophies()) { ?>
-                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Obtainable->value ?>&amp;trophy=<?= $fixedGame->getTrophyIdQuery(); ?>">Obtainable</a>: <?= Html::escape($fixedGame->getTrophyIdList()); ?><br>
+                            <a href="unobtainable.php?status=<?= TrophyMetaStatus::Obtainable->value ?>&amp;trophy=<?=
+                                $fixedGame->getTrophyIdQuery();
+                            ?>">Obtainable</a>:
+                                <?= Html::escape($fixedGame->getTrophyIdList()); ?><br>
                         <?php } ?>
                     </div>
                 <?php } ?>

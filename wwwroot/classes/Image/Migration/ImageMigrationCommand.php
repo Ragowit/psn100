@@ -169,7 +169,10 @@ final class ImageMigrationCommand
                 break;
 
             case 'restore-quarantine':
-                (new ImageMigrationQuarantine($repository, $this->output))->restore($quarantineDir, $directories, $apply);
+                (new ImageMigrationQuarantine(
+                    $repository,
+                    $this->output
+                ))->restore($quarantineDir, $directories, $apply);
                 break;
 
             case 'prune-history':
@@ -219,7 +222,11 @@ final class ImageMigrationCommand
             return [0, 1];
         }
 
-        if (preg_match('/^(\d+)\/(\d+)$/', $option, $matches) !== 1 || (int) $matches[2] < 1 || (int) $matches[1] >= (int) $matches[2]) {
+        if (
+            preg_match('/^(\d+)\/(\d+)$/', $option, $matches) !== 1
+            || (int) $matches[2] < 1
+            || (int) $matches[1] >= (int) $matches[2]
+        ) {
             throw new InvalidArgumentException(sprintf('Invalid --shard "%s"; expected I/N with 0 <= I < N.', $option));
         }
 

@@ -49,29 +49,41 @@ require_once('header.php');
                                 <tr>
                                     <td scope="row" class="text-center align-middle">
                                         <a href="<?= $gameUrl; ?>">
-                                            <img src="/img/title/<?= Html::escape($trophy->getGameIconPath()); ?>" alt="<?= Html::escape($trophy->getGameName()); ?>" title="<?= Html::escape($trophy->getGameName()); ?>" style="width: 10rem;" />
+                                            <img src="/img/title/<?= Html::escape($trophy->getGameIconPath()); ?>"
+                                                alt="<?= Html::escape($trophy->getGameName()); ?>"
+                                                title="<?= Html::escape($trophy->getGameName()); ?>"
+                                                style="width: 10rem;" />
                                         </a>
                                     </td>
                                     <td class="align-middle">
                                         <div class="hstack gap-3">
                                             <div class="d-flex align-items-center justify-content-center">
                                                 <a href="<?= $trophyUrl; ?>">
-                                                    <img src="/img/trophy/<?= Html::escape($trophy->getTrophyIconPath()); ?>" alt="<?= Html::escape($trophy->getTrophyName()); ?>" title="<?= Html::escape($trophy->getTrophyName()); ?>" style="width: 5rem;" />
+                                                    <img src="/img/trophy/<?=
+                                                        Html::escape($trophy->getTrophyIconPath());
+                                                    ?>"
+                                                        alt="<?= Html::escape($trophy->getTrophyName()); ?>"
+                                                        title="<?= Html::escape($trophy->getTrophyName()); ?>"
+                                                        style="width: 5rem;" />
                                                 </a>
                                             </div>
 
                                             <div>
                                                 <div class="vstack">
                                                     <span>
-                                                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= $trophyUrl; ?>">
+                                                        <a class="link-underline link-underline-opacity-0
+                                                            link-underline-opacity-100-hover" href="<?= $trophyUrl; ?>">
                                                             <b><?= Html::escape($trophy->getTrophyName()); ?></b>
                                                         </a>
                                                     </span>
-                                                    <?= $trophy->getTrophyDetail() |> Html::escape(...) |> nl2br(...); ?>
+                                                    <?= $trophy->getTrophyDetail() |> Html::escape(...)
+                                                        |> nl2br(...); ?>
                                                     <?php
                                                     $progressTargetValue = $trophy->getProgressTargetValue();
                                                     if ($progressTargetValue !== null) {
-                                                        echo '<br><b>0/' . Html::escape((string) $progressTargetValue) . '</b>';
+                                                        echo '<br><b>0/' . Html::escape(
+                                                            (string) $progressTargetValue
+                                                        ) . '</b>';
                                                     }
 
                                                     $rewardName = $trophy->getRewardName();
@@ -104,12 +116,17 @@ require_once('header.php');
                                     </td>
                                     <td class="text-center align-middle">
                                         <?php
-                                        $inGameRarity = $trophyRarityFormatter->formatInGame($trophy->getInGameRarityPercent());
+                                        $inGameRarity = $trophyRarityFormatter->formatInGame(
+                                            $trophy->getInGameRarityPercent()
+                                        );
                                         ?>
                                         <div><?= $inGameRarity->renderSpan(); ?></div>
                                     </td>
                                     <td class="text-center align-middle">
-                                        <img src="<?= Html::escape($trophy->getTrophyType()->iconPath()); ?>" alt="<?= Html::escape($trophy->getTrophyType()->label()); ?>" title="<?= Html::escape($trophy->getTrophyType()->label()); ?>" height="50" />
+                                        <img src="<?= Html::escape($trophy->getTrophyType()->iconPath()); ?>"
+                                            alt="<?= Html::escape($trophy->getTrophyType()->label()); ?>"
+                                            title="<?= Html::escape($trophy->getTrophyType()->label()); ?>"
+                                            height="50" />
                                     </td>
                                 </tr>
                                 <?php
@@ -125,7 +142,8 @@ require_once('header.php');
     <div class="row mt-3">
         <div class="col-12">
             <p class="text-center">
-                <?= $trophyListPage->getRangeStart(); ?>-<?= $trophyListPage->getRangeEnd(); ?> of <?= number_format($trophyListPage->getTotalCount()); ?>
+                <?= $trophyListPage->getRangeStart(); ?>-<?= $trophyListPage->getRangeEnd(); ?> of
+                    <?= number_format($trophyListPage->getTotalCount()); ?>
             </p>
         </div>
         <div class="col-12">

@@ -62,7 +62,9 @@ final class CronJobBootstrapper
     public function getDatabase(): \PDO
     {
         if (!$this->database instanceof \PDO) {
-            throw new \RuntimeException('CronJobBootstrapper::bootstrap() must be called before accessing the database.');
+            throw new \RuntimeException(
+                'CronJobBootstrapper::bootstrap() must be called before accessing the database.'
+            );
         }
 
         return $this->database;

@@ -55,7 +55,13 @@ final readonly class TrophyImageDownloader
             return self::PLACEHOLDER_FILENAME;
         }
 
-        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents, $existingFilename);
+        $storedFilename = $this->storeImageContentsForScan(
+            $url,
+            $directory,
+            $description,
+            $contents,
+            $existingFilename
+        );
 
         return $storedFilename ?? self::PLACEHOLDER_FILENAME;
     }
@@ -83,7 +89,13 @@ final readonly class TrophyImageDownloader
             return self::PLACEHOLDER_FILENAME;
         }
 
-        $storedFilename = $this->storeImageContentsForScan($url, $directory, $description, $contents, $existingFilename);
+        $storedFilename = $this->storeImageContentsForScan(
+            $url,
+            $directory,
+            $description,
+            $contents,
+            $existingFilename
+        );
 
         return $storedFilename ?? self::PLACEHOLDER_FILENAME;
     }

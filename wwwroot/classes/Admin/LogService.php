@@ -31,7 +31,8 @@ final class LogService
 
         $table = $this->getLogTable();
         $queryString = sprintf(
-            'SELECT id, time, message, COUNT(*) OVER() AS total_rows FROM %s ORDER BY id ASC LIMIT :limit OFFSET :offset',
+            'SELECT id, time, message, COUNT(*) OVER() AS total_rows FROM %s ORDER BY id ASC LIMIT :limit OFFSET '
+            . ':offset',
             $this->quoteIdentifier($table)
         );
 

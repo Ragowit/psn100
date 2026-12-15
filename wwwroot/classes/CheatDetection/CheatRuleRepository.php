@@ -122,7 +122,9 @@ final readonly class CheatRuleRepository
     #[\NoDiscard]
     public function lockAllAndFind(int $id): ?CheatRule
     {
-        $statement = $this->database->prepare('SELECT id FROM cheat_rule ORDER BY id' . $this->lockClause('FOR UPDATE'));
+        $statement = $this->database->prepare('SELECT id FROM cheat_rule ORDER BY id' . $this->lockClause(
+            'FOR UPDATE'
+        ));
         $statement->execute();
         $statement->fetchAll();
 

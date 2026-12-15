@@ -54,7 +54,8 @@ $findingCounts = $findingRepository->countByRule();
             <h1 class="h3 mt-3">Cheat rules</h1>
             <p>
                 Active <strong>auto</strong> rules flag matching players automatically, both here and after every scan.
-                <strong>Review</strong> rules only record matches (see <a href="/admin/cheat-detection.php">Cheat Detection</a>).
+                <strong>Review</strong> rules only record matches (see <a href="/admin/cheat-detection.php">Cheat
+                    Detection</a>).
                 Turning a rule off or setting it to review unflags players that only this rule had flagged,
                 unless they were flagged by hand.
             </p>
@@ -81,7 +82,9 @@ $findingCounts = $findingRepository->countByRule();
                     <p><?= count($previewPlayers); ?> player(s) will be unflagged and queued for a rescan:</p>
                     <p>
                         <?php foreach ($previewPlayers as $player) : ?>
-                            <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>"><?= Html::escape($player['online_id']); ?></a>
+                            <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>"><?=
+                                Html::escape($player['online_id']);
+                            ?></a>
                         <?php endforeach; ?>
                     </p>
                     <form method="post" action="/admin/cheat-rules.php" class="d-inline">
@@ -120,7 +123,8 @@ $findingCounts = $findingRepository->countByRule();
                     </select>
 
                     <label class="form-label">Game ID (np_communication_id, e.g. NPWR00481_00)</label>
-                    <input type="text" name="np_communication_id" maxlength="12" class="form-control form-control-sm mb-2" required>
+                    <input type="text" name="np_communication_id" maxlength="12" class="form-control form-control-sm
+                        mb-2" required>
 
                     <label class="form-label">Label (game, and trophies for pair rules)</label>
                     <input type="text" name="label" maxlength="255" class="form-control form-control-sm mb-2" required>
@@ -141,12 +145,15 @@ $findingCounts = $findingRepository->countByRule();
                         <label class="form-label">Second trophy order id</label>
                         <input type="number" name="second_order_id" min="0" class="form-control form-control-sm mb-2">
                         <div class="form-check mb-2">
-                            <input type="checkbox" name="absolute_difference" value="1" id="absolute_difference" class="form-check-input">
-                            <label for="absolute_difference" class="form-check-label">Use absolute difference (order does not matter)</label>
+                            <input type="checkbox" name="absolute_difference" value="1" id="absolute_difference"
+                                class="form-check-input">
+                            <label for="absolute_difference" class="form-check-label">Use absolute difference (order
+                                does not matter)</label>
                         </div>
                         <label class="form-label">Min seconds (matches when diff ≥ min)</label>
                         <input type="number" name="min_seconds" class="form-control form-control-sm mb-2">
-                        <label class="form-label">Max seconds (matches when diff ≤ max; 0 = wrong order or same second)</label>
+                        <label class="form-label">Max seconds (matches when diff ≤ max; 0 = wrong order or same
+                            second)</label>
                         <input type="number" name="max_seconds" class="form-control form-control-sm">
                     </fieldset>
 
@@ -192,14 +199,16 @@ $findingCounts = $findingRepository->countByRule();
                             <td class="text-nowrap">
                                 <?php if ($rule->isActive) : ?>
                                     <?php if ($rule->mode === CheatRuleMode::AUTO) : ?>
-                                        <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=review" class="btn btn-outline-secondary btn-sm">Set to review…</a>
+                                        <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=review"
+                                            class="btn btn-outline-secondary btn-sm">Set to review…</a>
                                     <?php else : ?>
                                         <form method="post" action="/admin/cheat-rules.php" class="d-inline">
                                             <?php AdminBootstrap::renderCsrfField(); ?>
                                             <input type="hidden" name="action" value="set_mode">
                                             <input type="hidden" name="mode" value="auto">
                                             <input type="hidden" name="rule_id" value="<?= $rule->id; ?>">
-                                            <button type="submit" class="btn btn-outline-danger btn-sm">Set to auto</button>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Set to
+                                                auto</button>
                                         </form>
                                     <?php endif; ?>
                                     <form method="post" action="/admin/cheat-rules.php" class="d-inline">
@@ -208,7 +217,8 @@ $findingCounts = $findingRepository->countByRule();
                                         <input type="hidden" name="rule_id" value="<?= $rule->id; ?>">
                                         <button type="submit" class="btn btn-outline-secondary btn-sm">Re-run</button>
                                     </form>
-                                    <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=deactivate" class="btn btn-outline-warning btn-sm">Turn off…</a>
+                                    <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=deactivate"
+                                        class="btn btn-outline-warning btn-sm">Turn off…</a>
                                 <?php else : ?>
                                     <form method="post" action="/admin/cheat-rules.php" class="d-inline">
                                         <?php AdminBootstrap::renderCsrfField(); ?>

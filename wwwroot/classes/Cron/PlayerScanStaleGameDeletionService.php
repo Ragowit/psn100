@@ -92,7 +92,8 @@ final readonly class PlayerScanStaleGameDeletionService
 
         $query = $this->database->prepare("SELECT ttm.np_communication_id
             FROM   trophy_title_meta ttm
-            WHERE  ttm.parent_np_communication_id = :parent_np_communication_id AND ttm.np_communication_id != :np_communication_id");
+            WHERE  ttm.parent_np_communication_id = :parent_np_communication_id
+                   AND ttm.np_communication_id != :np_communication_id");
         $query->bindValue(':parent_np_communication_id', $mergedGame, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $game, PDO::PARAM_STR);
         $query->execute();
@@ -118,17 +119,26 @@ final readonly class PlayerScanStaleGameDeletionService
 
     private function deletePlayerGameProgress(string $accountId, string $npCommunicationId): void
     {
-        $query = $this->database->prepare("DELETE FROM trophy_group_player tgp WHERE tgp.account_id = :account_id AND tgp.np_communication_id = :np_communication_id");
+        $query = $this->database->prepare(
+            "DELETE FROM trophy_group_player tgp WHERE tgp.account_id = :account_id AND tgp.np_communication_id = "
+            . ":np_communication_id"
+        );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
-        $query = $this->database->prepare("DELETE FROM trophy_title_player ttp WHERE ttp.account_id = :account_id AND ttp.np_communication_id = :np_communication_id");
+        $query = $this->database->prepare(
+            "DELETE FROM trophy_title_player ttp WHERE ttp.account_id = :account_id AND ttp.np_communication_id = "
+            . ":np_communication_id"
+        );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
-        $query = $this->database->prepare("DELETE FROM trophy_earned te WHERE te.account_id = :account_id AND te.np_communication_id = :np_communication_id");
+        $query = $this->database->prepare(
+            "DELETE FROM trophy_earned te WHERE te.account_id = :account_id AND te.np_communication_id = "
+            . ":np_communication_id"
+        );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();

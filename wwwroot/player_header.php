@@ -27,7 +27,8 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
         <div class="hstack gap-3 bg-body-tertiary p-3 rounded">
             <!-- Avatar -->
             <div>
-                <img src="/img/avatar/<?= Html::escape((string) $player['avatar_url']); ?>" alt="" height="100" width="100" />
+                <img src="/img/avatar/<?= Html::escape((string) $player['avatar_url']); ?>" alt="" height="100"
+                    width="100" />
             </div>
 
             <!-- Online ID and About Me -->
@@ -52,7 +53,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
             <!-- Country -->
             <div class="ms-auto">
                 <?php $countryName = Html::escape($playerHeaderViewModel->getCountryName()); ?>
-                <img src="/img/country/<?= Html::escape($playerHeaderViewModel->getCountryCode()); ?>.svg" alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50" style="border-radius: 50%;" />
+                <img src="/img/country/<?= Html::escape($playerHeaderViewModel->getCountryCode()); ?>.svg"
+                    alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50"
+                    style="border-radius: 50%;" />
             </div>
         </div>
     </div>
@@ -69,13 +72,16 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                     ?>
                     <div class="text-center">
                     <!--  Level -->
-                        <img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18" /> <?= $player["level"]; ?>
+                        <img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18" />
+                            <?= $player["level"]; ?>
                     </div>
 
                     <div>
                         <!-- Progress -->
                         <div class="progress" title="<?= $player["progress"]; ?>%">
-                            <div class="progress-bar bg-primary" role="progressbar" style="width: <?= $player["progress"]; ?>%" aria-valuenow="<?= $player["progress"]; ?>" aria-valuemin="0" aria-valuemax="100"></div>
+                            <div class="progress-bar bg-primary" role="progressbar"
+                                style="width: <?= $player["progress"]; ?>%" aria-valuenow="<?= $player["progress"]; ?>"
+                                aria-valuemin="0" aria-valuemax="100"></div>
                         </div>
                     </div>
 
@@ -181,7 +187,14 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                             echo "N/A";
                         } else {
                             ?>
-                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= number_format($player["platinum"]); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= number_format($player["gold"]); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= number_format($player["silver"]); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= number_format($player["bronze"]); ?></span>
+                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                                <span class="trophy-platinum"><?= number_format($player["platinum"]); ?></span> &bull;
+                                <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                <span class="trophy-gold"><?= number_format($player["gold"]); ?></span> &bull;
+                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                <span class="trophy-silver"><?= number_format($player["silver"]); ?></span> &bull;
+                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                <span class="trophy-bronze"><?= number_format($player["bronze"]); ?></span>
                             <?php
                         }
                         ?>
@@ -203,7 +216,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                     <h3>
                                         <?php $rankUrl = $rank->getUrl(); ?>
                                         <?php if ($rankUrl !== null) { ?>
-                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
                                         <?php } else { ?>
                                             <?= $rank->getRank(); ?>
                                         <?php } ?>
@@ -248,7 +263,15 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                             echo "N/A";
                         } else {
                             ?>
-                            <span class="trophy-legendary" title="Legendary"><?= number_format($player["legendary"]); ?></span> &bull; <span class="trophy-epic" title="Epic"><?= number_format($player["epic"]); ?></span> &bull; <span class="trophy-rare" title="Rare"><?= number_format($player["rare"]); ?></span> &bull; <span class="trophy-uncommon" title="Uncommon"><?= number_format($player["uncommon"]); ?></span> &bull; <span class="trophy-common" title="Common"><?= number_format($player["common"]); ?></span>
+                            <span class="trophy-legendary"
+                                title="Legendary"><?= number_format($player["legendary"]); ?></span> &bull;
+                                <span class="trophy-epic" title="Epic"><?= number_format($player["epic"]); ?></span>
+                                &bull; <span class="trophy-rare"
+                                title="Rare"><?= number_format($player["rare"]); ?></span> &bull;
+                                <span class="trophy-uncommon"
+                                title="Uncommon"><?= number_format($player["uncommon"]); ?></span> &bull;
+                                <span class="trophy-common"
+                                title="Common"><?= number_format($player["common"]); ?></span>
                             <?php
                         }
                         ?>
@@ -270,7 +293,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                     <h3>
                                         <?php $rankUrl = $rank->getUrl(); ?>
                                         <?php if ($rankUrl !== null) { ?>
-                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
                                         <?php } else { ?>
                                             <?= $rank->getRank(); ?>
                                         <?php } ?>
@@ -315,7 +340,16 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                             echo "N/A";
                         } else {
                             ?>
-                            <span class="trophy-legendary" title="Legendary"><?= number_format($player["in_game_legendary"] ?? 0); ?></span> &bull; <span class="trophy-epic" title="Epic"><?= number_format($player["in_game_epic"] ?? 0); ?></span> &bull; <span class="trophy-rare" title="Rare"><?= number_format($player["in_game_rare"] ?? 0); ?></span> &bull; <span class="trophy-uncommon" title="Uncommon"><?= number_format($player["in_game_uncommon"] ?? 0); ?></span> &bull; <span class="trophy-common" title="Common"><?= number_format($player["in_game_common"] ?? 0); ?></span>
+                            <span class="trophy-legendary"
+                                title="Legendary"><?= number_format($player["in_game_legendary"] ?? 0); ?></span> &bull;
+                                <span class="trophy-epic"
+                                title="Epic"><?= number_format($player["in_game_epic"] ?? 0); ?></span> &bull;
+                                <span class="trophy-rare"
+                                title="Rare"><?= number_format($player["in_game_rare"] ?? 0); ?></span> &bull;
+                                <span class="trophy-uncommon"
+                                title="Uncommon"><?= number_format($player["in_game_uncommon"] ?? 0); ?></span> &bull;
+                                <span class="trophy-common"
+                                title="Common"><?= number_format($player["in_game_common"] ?? 0); ?></span>
                             <?php
                         }
                         ?>
@@ -337,7 +371,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                     <h3>
                                         <?php $rankUrl = $rank->getUrl(); ?>
                                         <?php if ($rankUrl !== null) { ?>
-                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($rankUrl); ?>"><?= $rank->getRank(); ?></a>
                                         <?php } else { ?>
                                             <?= $rank->getRank(); ?>
                                         <?php } ?>

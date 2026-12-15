@@ -14,7 +14,13 @@ namespace PSN100\Admin;
 final readonly class PsnTrophyGroupAssembler
 {
     /**
-     * @return array<int, array{trophyGroupId: string, trophyGroupName: string, trophyGroupDetail: string, trophyGroupIconUrl: string, trophies: array<int, array<string, mixed>>}>
+     * @return array<int, array{
+     *     trophyGroupId: string,
+     *     trophyGroupName: string,
+     *     trophyGroupDetail: string,
+     *     trophyGroupIconUrl: string,
+     *     trophies: array<int, array<string, mixed>>,
+     * }>
      */
     public function assemble(
         mixed $flatTrophies,
@@ -31,8 +37,20 @@ final readonly class PsnTrophyGroupAssembler
 
     /**
      * @param mixed $rawGroups
-     * @param array<int, array{trophyGroupId: string, trophyGroupName: string, trophyGroupDetail: string, trophyGroupIconUrl: string, trophies: array<int, array<string, mixed>>}> $groupedTrophies
-     * @return array<int, array{trophyGroupId: string, trophyGroupName: string, trophyGroupDetail: string, trophyGroupIconUrl: string, trophies: array<int, array<string, mixed>>}>
+     * @param array<int, array{
+     *     trophyGroupId: string,
+     *     trophyGroupName: string,
+     *     trophyGroupDetail: string,
+     *     trophyGroupIconUrl: string,
+     *     trophies: array<int, array<string, mixed>>,
+     * }> $groupedTrophies
+     * @return array<int, array{
+     *     trophyGroupId: string,
+     *     trophyGroupName: string,
+     *     trophyGroupDetail: string,
+     *     trophyGroupIconUrl: string,
+     *     trophies: array<int, array<string, mixed>>,
+     * }>
      */
     #[\NoDiscard]
     public function buildTrophyGroups(mixed $rawGroups, array $groupedTrophies): array
@@ -80,7 +98,13 @@ final readonly class PsnTrophyGroupAssembler
     }
 
     /**
-     * @return array<int, array{trophyGroupId: string, trophyGroupName: string, trophyGroupDetail: string, trophyGroupIconUrl: string, trophies: array<int, array<string, mixed>>}>
+     * @return array<int, array{
+     *     trophyGroupId: string,
+     *     trophyGroupName: string,
+     *     trophyGroupDetail: string,
+     *     trophyGroupIconUrl: string,
+     *     trophies: array<int, array<string, mixed>>,
+     * }>
      */
     public function groupTrophiesByGroupId(mixed $rawTrophies): array
     {
@@ -117,7 +141,13 @@ final readonly class PsnTrophyGroupAssembler
     }
 
     /**
-     * @return array<int, array{trophyGroupId: string, trophyGroupName: string, trophyGroupDetail: string, trophyGroupIconUrl: string, trophies: array<int, array<string, mixed>>}>
+     * @return array<int, array{
+     *     trophyGroupId: string,
+     *     trophyGroupName: string,
+     *     trophyGroupDetail: string,
+     *     trophyGroupIconUrl: string,
+     *     trophies: array<int, array<string, mixed>>,
+     * }>
      */
     public function groupNestedTrophiesFromGroups(mixed $rawGroups): array
     {

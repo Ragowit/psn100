@@ -18,8 +18,13 @@ final class GameRescanDifferenceTracker
         $this->addDifference('Trophy Title', $field, $previous, $current);
     }
 
-    public function recordGroupChange(string $groupId, string $groupLabel, string $field, mixed $previous, mixed $current): void
-    {
+    public function recordGroupChange(
+        string $groupId,
+        string $groupLabel,
+        string $field,
+        mixed $previous,
+        mixed $current
+    ): void {
         $displayLabel = $groupLabel !== '' ? $groupLabel : $groupId;
         $context = $groupLabel !== ''
             ? sprintf('Group "%s" (%s)', $displayLabel, $groupId)

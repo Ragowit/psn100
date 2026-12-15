@@ -107,8 +107,11 @@ readonly class GameService
         return $groups;
     }
 
-    public function getTrophyGroupPlayer(string $npCommunicationId, string $groupId, int|string $accountId): ?GameTrophyGroupPlayer
-    {
+    public function getTrophyGroupPlayer(
+        string $npCommunicationId,
+        string $groupId,
+        int|string $accountId
+    ): ?GameTrophyGroupPlayer {
         $accountIdParameter = $this->getAccountIdParameter();
         $query = $this->database->prepare(
             <<<SQL
@@ -146,8 +149,12 @@ readonly class GameService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function getTrophies(string $npCommunicationId, string $groupId, int|string|null $accountId, GameTrophySort $sort): array
-    {
+    public function getTrophies(
+        string $npCommunicationId,
+        string $groupId,
+        int|string|null $accountId,
+        GameTrophySort $sort
+    ): array {
         if ($accountId !== null) {
             $accountIdParameter = $this->getAccountIdParameter();
             $sql = <<<SQL

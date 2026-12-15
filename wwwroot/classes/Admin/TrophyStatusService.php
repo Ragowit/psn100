@@ -65,7 +65,11 @@ final readonly class TrophyStatusService
             }
 
             foreach ($trophyTitles as $npCommunicationId => $titleTrophyIds) {
-                $this->progressRecalculator->recalculateTitle((string) $npCommunicationId, $metaStatus, $titleTrophyIds);
+                $this->progressRecalculator->recalculateTitle(
+                    (string) $npCommunicationId,
+                    $metaStatus,
+                    $titleTrophyIds
+                );
             }
 
             $this->database->commit();
@@ -81,7 +85,14 @@ final readonly class TrophyStatusService
     }
 
     /**
-     * @return array{id: int, name: string, np_communication_id: string, group_id: string, label: string, groupKey: string}
+     * @return array{
+     *     id: int,
+     *     name: string,
+     *     np_communication_id: string,
+     *     group_id: string,
+     *     label: string,
+     *     groupKey: string,
+     * }
      */
     private function updateTrophyStatus(int $trophyId, TrophyMetaStatus $status): array
     {
@@ -90,7 +101,9 @@ final readonly class TrophyStatusService
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
 
-        $query = $this->database->prepare('SELECT np_communication_id, group_id, name FROM trophy WHERE id = :trophy_id');
+        $query = $this->database->prepare(
+            'SELECT np_communication_id, group_id, name FROM trophy WHERE id = :trophy_id'
+        );
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
         $trophy = $query->fetch(PDO::FETCH_ASSOC);

@@ -22,16 +22,24 @@ $npCountry = $handledRequest->getNpCountry();
 $trophySummary = is_array($result) && isset($result['trophySummary']) && is_array($result['trophySummary'])
     ? $result['trophySummary']
     : null;
-$earnedTrophies = is_array($trophySummary) && isset($trophySummary['earnedTrophies']) && is_array($trophySummary['earnedTrophies'])
+$earnedTrophies = is_array($trophySummary) && isset(
+    $trophySummary['earnedTrophies']
+) && is_array($trophySummary['earnedTrophies'])
     ? $trophySummary['earnedTrophies']
     : null;
 $totalTrophies = null;
 
 if (is_array($earnedTrophies)) {
-    $bronze = isset($earnedTrophies['bronze']) && is_numeric($earnedTrophies['bronze']) ? (int) $earnedTrophies['bronze'] : 0;
-    $silver = isset($earnedTrophies['silver']) && is_numeric($earnedTrophies['silver']) ? (int) $earnedTrophies['silver'] : 0;
+    $bronze = isset(
+        $earnedTrophies['bronze']
+    ) && is_numeric($earnedTrophies['bronze']) ? (int) $earnedTrophies['bronze'] : 0;
+    $silver = isset(
+        $earnedTrophies['silver']
+    ) && is_numeric($earnedTrophies['silver']) ? (int) $earnedTrophies['silver'] : 0;
     $gold = isset($earnedTrophies['gold']) && is_numeric($earnedTrophies['gold']) ? (int) $earnedTrophies['gold'] : 0;
-    $platinum = isset($earnedTrophies['platinum']) && is_numeric($earnedTrophies['platinum']) ? (int) $earnedTrophies['platinum'] : 0;
+    $platinum = isset(
+        $earnedTrophies['platinum']
+    ) && is_numeric($earnedTrophies['platinum']) ? (int) $earnedTrophies['platinum'] : 0;
     $totalTrophies = $bronze + $silver + $gold + $platinum;
 }
 ?>
@@ -53,7 +61,9 @@ if (is_array($earnedTrophies)) {
                 <div class="mb-2">
                     <label for="onlineId" class="form-label">Online ID</label>
                     <div class="input-group">
-                        <input type="text" class="form-control" id="onlineId" name="onlineId" value="<?= Html::escape($onlineId); ?>" maxlength="16" placeholder="PSN online ID" autocomplete="off">
+                        <input type="text" class="form-control" id="onlineId" name="onlineId"
+                            value="<?= Html::escape($onlineId); ?>" maxlength="16" placeholder="PSN online ID"
+                            autocomplete="off">
                         <button class="btn btn-primary" type="submit">Lookup</button>
                     </div>
                 </div>
@@ -92,7 +102,10 @@ if (is_array($earnedTrophies)) {
                                 <dt class="col-sm-3">Total Trophies</dt>
                                 <dd class="col-sm-9"><?= number_format($totalTrophies); ?></dd>
                             <?php } ?>
-                            <?php if (isset($trophySummary['trophyLevel']) && is_numeric($trophySummary['trophyLevel'])) { ?>
+                            <?php if (
+                                isset($trophySummary['trophyLevel'])
+                                && is_numeric($trophySummary['trophyLevel'])
+) { ?>
                                 <dt class="col-sm-3">Trophy Level</dt>
                                 <dd class="col-sm-9"><?= number_format((int) $trophySummary['trophyLevel']); ?></dd>
                             <?php } ?>

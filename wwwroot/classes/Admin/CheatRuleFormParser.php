@@ -58,7 +58,9 @@ final readonly class CheatRuleFormParser
             absoluteDifference: $isPair && $request->getPostString('absolute_difference') === '1',
             minSeconds: $isPair ? $this->optionalInt($request, 'min_seconds', 'Min seconds') : null,
             maxSeconds: $isPair ? $this->optionalInt($request, 'max_seconds', 'Max seconds') : null,
-            minCount: $type === CheatRuleType::AFTER_MARKER ? $this->optionalInt($request, 'min_count', 'Min count') : null,
+            minCount: $type === CheatRuleType::AFTER_MARKER
+                ? $this->optionalInt($request, 'min_count', 'Min count')
+                : null,
             note: $request->getPostString('note'),
         );
     }

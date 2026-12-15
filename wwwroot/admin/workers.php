@@ -55,7 +55,8 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
             <div class="mb-4 d-flex justify-content-end">
                 <form method="post" onsubmit="return confirm('Restart all workers?');">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="action" value="<?= Html::escape(WorkerAction::RestartAllWorkers->value); ?>">
+                    <input type="hidden" name="action"
+                        value="<?= Html::escape(WorkerAction::RestartAllWorkers->value); ?>">
                     <button type="submit" class="btn btn-sm btn-outline-danger">
                         Restart All Workers
                     </button>
@@ -85,17 +86,22 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                     <a class="text-decoration-none text-reset" href="<?= Html::escape($idSortUrl); ?>">
                                         ID
                                         <?php if ($idSortIndicator !== '') { ?>
-                                            <span class="ms-1"><?= $idSortIndicator |> trim(...) |> Html::escape(...); ?></span>
+                                            <span class="ms-1"><?=
+                                                $idSortIndicator |> trim(...) |> Html::escape(...);
+                                            ?></span>
                                         <?php } ?>
                                     </a>
                                 </th>
                                 <th scope="col" style="width: 24rem;">Credentials</th>
                                 <th scope="col" style="width: 16rem;">Scanning</th>
                                 <th scope="col" style="width: 16rem;">
-                                    <a class="text-decoration-none text-reset" href="<?= Html::escape($scanStartSortUrl); ?>">
+                                    <a class="text-decoration-none text-reset"
+                                        href="<?= Html::escape($scanStartSortUrl); ?>">
                                         Scan Start
                                         <?php if ($scanStartSortIndicator !== '') { ?>
-                                            <span class="ms-1"><?= $scanStartSortIndicator |> trim(...) |> Html::escape(...); ?></span>
+                                            <span class="ms-1"><?=
+                                                $scanStartSortIndicator |> trim(...) |> Html::escape(...);
+                                            ?></span>
                                         <?php } ?>
                                     </a>
                                 </th>
@@ -105,6 +111,10 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                         </thead>
                         <tbody>
                             <?php foreach ($workers as $worker) { ?>
+                                <?php
+                                $maskedRefreshToken = WorkerCredentialMasker::mask($worker->getRefreshToken());
+                                $maskedNpsso = WorkerCredentialMasker::mask($worker->getNpsso());
+                                ?>
                                 <?php
                                 $scanStart = $worker->getScanStart();
                                 $scanning = $worker->getScanning();
@@ -116,24 +126,36 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                     <td class="text-nowrap">#<?= Html::escape((string) $worker->getId()); ?></td>
                                     <td>
                                         <div class="vstack gap-2">
-                                            <form method="post" class="d-flex gap-2 align-items-center" autocomplete="off">
+                                            <form method="post" class="d-flex gap-2 align-items-center"
+                                                autocomplete="off">
                                                 <?php AdminBootstrap::renderCsrfField(); ?>
-                                                <input type="hidden" name="action" value="<?= Html::escape(WorkerAction::UpdateRefreshToken->value); ?>">
-                                                <input type="hidden" name="worker_id" value="<?= Html::escape((string) $worker->getId()); ?>">
-                                                <label class="form-label small text-body-secondary mb-0 text-nowrap" for="refresh-token-<?= Html::escape((string) $worker->getId()); ?>">
+                                                <input type="hidden" name="action"
+                                                    value="<?=
+                                                        Html::escape(WorkerAction::UpdateRefreshToken->value);
+                                                    ?>">
+                                                <input type="hidden" name="worker_id"
+                                                    value="<?= Html::escape((string) $worker->getId()); ?>">
+                                                <label class="form-label small text-body-secondary mb-0 text-nowrap"
+                                                    for="refresh-token-<?= Html::escape((string) $worker->getId()); ?>">
                                                     Refresh Token
                                                 </label>
                                                 <div class="d-flex gap-2 flex-grow-1" data-worker-credential-field>
                                                     <input
-                                                        id="refresh-token-<?= Html::escape((string) $worker->getId()); ?>"
+                                                        id="refresh-token-<?=
+                                                            Html::escape((string) $worker->getId());
+                                                        ?>"
                                                         type="password"
-                                                        name="<?= Html::escape(WorkerCredentialField::RefreshToken->value); ?>"
+                                                        name="<?=
+                                                            Html::escape(WorkerCredentialField::RefreshToken->value);
+                                                        ?>"
                                                         class="form-control form-control-sm"
-                                                        placeholder="<?= Html::escape(WorkerCredentialMasker::mask($worker->getRefreshToken())); ?>"
+                                                        placeholder="<?= Html::escape($maskedRefreshToken); ?>"
                                                         maxlength="36"
                                                         autocomplete="off"
                                                         data-worker-credential-input
-                                                        data-worker-credential="<?= Html::escape(WorkerCredentialField::RefreshToken->value); ?>"
+                                                        data-worker-credential="<?=
+                                                            Html::escape(WorkerCredentialField::RefreshToken->value);
+                                                        ?>"
                                                         data-worker-id="<?= Html::escape((string) $worker->getId()); ?>"
                                                     >
                                                     <button
@@ -147,11 +169,15 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                                 </div>
                                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                             </form>
-                                            <form method="post" class="d-flex gap-2 align-items-center" autocomplete="off">
+                                            <form method="post" class="d-flex gap-2 align-items-center"
+                                                autocomplete="off">
                                                 <?php AdminBootstrap::renderCsrfField(); ?>
-                                                <input type="hidden" name="action" value="<?= Html::escape(WorkerAction::UpdateNpsso->value); ?>">
-                                                <input type="hidden" name="worker_id" value="<?= Html::escape((string) $worker->getId()); ?>">
-                                                <label class="form-label small text-body-secondary mb-0 text-nowrap" for="npsso-<?= Html::escape((string) $worker->getId()); ?>">
+                                                <input type="hidden" name="action"
+                                                    value="<?= Html::escape(WorkerAction::UpdateNpsso->value); ?>">
+                                                <input type="hidden" name="worker_id"
+                                                    value="<?= Html::escape((string) $worker->getId()); ?>">
+                                                <label class="form-label small text-body-secondary mb-0 text-nowrap"
+                                                    for="npsso-<?= Html::escape((string) $worker->getId()); ?>">
                                                     NPSSO
                                                 </label>
                                                 <div class="d-flex gap-2 flex-grow-1" data-worker-credential-field>
@@ -160,11 +186,13 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                                         type="password"
                                                         name="<?= Html::escape(WorkerCredentialField::Npsso->value); ?>"
                                                         class="form-control form-control-sm"
-                                                        placeholder="<?= Html::escape(WorkerCredentialMasker::mask($worker->getNpsso())); ?>"
+                                                        placeholder="<?= Html::escape($maskedNpsso); ?>"
                                                         maxlength="64"
                                                         autocomplete="off"
                                                         data-worker-credential-input
-                                                        data-worker-credential="<?= Html::escape(WorkerCredentialField::Npsso->value); ?>"
+                                                        data-worker-credential="<?=
+                                                            Html::escape(WorkerCredentialField::Npsso->value);
+                                                        ?>"
                                                         data-worker-id="<?= Html::escape((string) $worker->getId()); ?>"
                                                     >
                                                     <button
@@ -237,11 +265,15 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                     <td>
                                         <form
                                             method="post"
-                                            onsubmit="return confirm('Restart worker #<?= Html::escape((string) $worker->getId()); ?>?');"
+                                            onsubmit="return confirm('Restart worker #<?=
+                                                Html::escape((string) $worker->getId());
+                                            ?>?');"
                                         >
                                             <?php AdminBootstrap::renderCsrfField(); ?>
-                                            <input type="hidden" name="action" value="<?= Html::escape(WorkerAction::RestartWorker->value); ?>">
-                                            <input type="hidden" name="worker_id" value="<?= Html::escape((string) $worker->getId()); ?>">
+                                            <input type="hidden" name="action"
+                                                value="<?= Html::escape(WorkerAction::RestartWorker->value); ?>">
+                                            <input type="hidden" name="worker_id"
+                                                value="<?= Html::escape((string) $worker->getId()); ?>">
                                             <button type="submit" class="btn btn-sm btn-outline-warning">
                                                 Restart
                                             </button>

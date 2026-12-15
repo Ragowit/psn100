@@ -17,8 +17,12 @@ final readonly class MaintenancePageStylesheet
     }
 
     #[\NoDiscard]
-    public static function create(string $href, string $rel = 'stylesheet', ?string $integrity = null, ?string $crossorigin = null): self
-    {
+    public static function create(
+        string $href,
+        string $rel = 'stylesheet',
+        ?string $integrity = null,
+        ?string $crossorigin = null
+    ): self {
         return new self($href, $rel, $integrity, $crossorigin);
     }
 

@@ -51,10 +51,15 @@ require_once("header.php");
 
             <div class="col-6 text-center">
                 <div class="btn-group">
-                    <a class="btn btn-outline-primary" href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-primary active" href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-outline-primary" href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent Players</a>
-                    <a class="btn btn-outline-primary" href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
+                    <a class="btn btn-primary active"
+                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
+                        Players</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
                 </div>
             </div>
 
@@ -94,12 +99,14 @@ require_once("header.php");
                                         <div class="hstack gap-3">
                                             <div>
                                                 <a href="?<?= http_build_query($paramsAvatar); ?>">
-                                                    <img src="/img/avatar/<?= Html::escape($row->getAvatarUrl()); ?>" alt="" height="50" width="50" />
+                                                    <img src="/img/avatar/<?= Html::escape($row->getAvatarUrl()); ?>"
+                                                        alt="" height="50" width="50" />
                                                 </a>
                                             </div>
 
                                             <div>
-                                                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= $playerUrl; ?>">
+                                                <a class="link-underline link-underline-opacity-0
+                                                    link-underline-opacity-100-hover" href="<?= $playerUrl; ?>">
                                                     <?= Html::escape($playerName); ?>
                                                 </a>
                                                 <?php if ($row->hasHiddenTrophies()) { ?>
@@ -109,7 +116,11 @@ require_once("header.php");
 
                                             <div class="ms-auto">
                                                 <a href="?<?= http_build_query($paramsCountry); ?>">
-                                                    <img src="/img/country/<?= Html::escape($row->getCountryCode()); ?>.svg" alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50" style="border-radius: 50%;" />
+                                                    <img src="/img/country/<?=
+                                                        Html::escape($row->getCountryCode());
+                                                    ?>.svg"
+                                                        alt="<?= $countryName; ?>" title="<?= $countryName; ?>"
+                                                        height="50" width="50" style="border-radius: 50%;" />
                                                 </a>
                                             </div>
                                         </div>
@@ -126,12 +137,25 @@ require_once("header.php");
                                     <td class="align-middle text-center" style="white-space: nowrap; width: 10rem;">
                                         <div class="vstack gap-1">
                                             <div>
-                                                <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $row->getPlatinumCount(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $row->getGoldCount(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $row->getSilverCount(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $row->getBronzeCount(); ?></span>
+                                                <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                                                    <span class="trophy-platinum"><?=
+                                                        $row->getPlatinumCount();
+                                                    ?></span>
+                                                    &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                                    <span class="trophy-gold"><?= $row->getGoldCount(); ?></span> &bull;
+                                                    <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                                    <span class="trophy-silver"><?= $row->getSilverCount(); ?></span>
+                                                    &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                                    <span class="trophy-bronze"><?= $row->getBronzeCount(); ?></span>
                                             </div>
 
                                             <div>
-                                                <div class="progress" role="progressbar" aria-label="Player game progress" aria-valuenow="<?= $row->getProgress(); ?>" aria-valuemin="0" aria-valuemax="100">
-                                                    <div class="progress-bar" style="width: <?= $row->getProgress(); ?>%">
+                                                <div class="progress" role="progressbar"
+                                                    aria-label="Player game progress"
+                                                    aria-valuenow="<?= $row->getProgress(); ?>" aria-valuemin="0"
+                                                    aria-valuemax="100">
+                                                    <div class="progress-bar"
+                                                        style="width: <?= $row->getProgress(); ?>%">
                                                         <?= $row->getProgress(); ?>%
                                                     </div>
                                                 </div>
@@ -152,7 +176,8 @@ require_once("header.php");
     <div class="row">
         <div class="col-12">
             <p class="text-center">
-                <?= ($totalPlayers === 0 ? "0" : $offset + 1); ?>-<?= min($offset + $limit, $totalPlayers); ?> of <?= number_format($totalPlayers) ?>
+                <?= ($totalPlayers === 0 ? "0" : $offset + 1); ?>-<?= min($offset + $limit, $totalPlayers); ?> of
+                    <?= number_format($totalPlayers) ?>
             </p>
         </div>
         <div class="col-12">
