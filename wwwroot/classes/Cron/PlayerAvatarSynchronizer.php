@@ -158,7 +158,12 @@ final readonly class PlayerAvatarSynchronizer
             return null;
         }
 
-        $statusLine = array_first(http_get_last_response_headers() ?? []) ?? '';
+        // Redirects add one status line per response; only the final one counts.
+        $statusLines = array_filter(
+            http_get_last_response_headers() ?? [],
+            static fn (string $header): bool => str_starts_with($header, 'HTTP/'),
+        );
+        $statusLine = array_last($statusLines) ?? '';
         if ($statusLine !== '' && preg_match('/^HTTP\/\S+\s+2\d\d\b/', $statusLine) !== 1) {
             return null;
         }
