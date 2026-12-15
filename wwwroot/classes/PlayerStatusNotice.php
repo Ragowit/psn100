@@ -20,7 +20,7 @@ final readonly class PlayerStatusNotice
     {
         $disputeUrl = self::createDisputeUrl($onlineId, $accountId);
         $message = sprintf(
-            "This player has some funny looking trophy data. This doesn't necessarily mean cheating, but all data from this player will be excluded from site statistics and leaderboards. <a href=\"%s\">Dispute</a>?",
+            "This player has some funny looking trophy data. All data from this player will be excluded from site statistics and leaderboards. <a href=\"%s\">Dispute</a>?",
             Html::escape($disputeUrl)
         );
 
