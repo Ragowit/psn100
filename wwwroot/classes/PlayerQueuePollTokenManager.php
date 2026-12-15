@@ -60,7 +60,7 @@ final readonly class PlayerQueuePollTokenManager
     {
         $tokens = $_SESSION[self::SESSION_KEY] ?? [];
 
-        return $tokens;
+        return is_array($tokens) ? $tokens : [];
     }
 
     /**

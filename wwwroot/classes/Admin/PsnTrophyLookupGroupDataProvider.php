@@ -38,6 +38,10 @@ final readonly class PsnTrophyLookupGroupDataProvider implements GameRescanGroup
     {
         $rawGroups = $trophyData['trophyGroups'] ?? [];
 
+        if (!is_array($rawGroups)) {
+            return [];
+        }
+
         $groupData = [];
 
         foreach ($rawGroups as $rawGroup) {

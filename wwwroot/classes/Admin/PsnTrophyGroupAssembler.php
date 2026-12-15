@@ -82,6 +82,9 @@ final readonly class PsnTrophyGroupAssembler
      */
     public function groupTrophiesByGroupId(mixed $rawTrophies): array
     {
+        if (!is_array($rawTrophies)) {
+            return [];
+        }
 
         $groups = [];
 
@@ -116,6 +119,9 @@ final readonly class PsnTrophyGroupAssembler
      */
     public function groupNestedTrophiesFromGroups(mixed $rawGroups): array
     {
+        if (!is_array($rawGroups)) {
+            return [];
+        }
 
         $groups = [];
 

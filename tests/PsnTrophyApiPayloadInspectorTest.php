@@ -36,6 +36,30 @@ final class PsnTrophyApiPayloadInspectorTest extends TestCase
         $this->assertSame([['trophyId' => 1]], $normalized['trophies']);
     }
 
+    public function testExtractNpCommunicationIdsIgnoresMissingTrophyArraysWithoutWarnings(): void
+    {
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            $detected = $this->inspector->extractNpCommunicationIds([
+                'npCommunicationId' => 'NPWR12345_00',
+                'trophyGroups' => [
+                    ['trophyGroupId' => 'default', 'trophyGroupName' => 'Base game'],
+                ],
+            ]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(['NPWR12345_00'], $detected);
+        $this->assertSame([], $warnings);
+    }
+
     public function testExtractNpCommunicationIdsFromTrophyIconUrl(): void
     {
         $detected = $this->inspector->extractNpCommunicationIds([
