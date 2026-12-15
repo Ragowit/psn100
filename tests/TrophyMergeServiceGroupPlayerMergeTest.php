@@ -6,13 +6,14 @@ use PSN100\TrophyMergePlayerProgressUpdater;
 
 final class TrophyMergeServiceGroupPlayerMergeTest extends TestCase
 {
-    public function testUpdateTrophyGroupPlayerUsesAllChildPlayersForMergeTitle(): void
+    public function testUpdateTrophyGroupPlayerOnlyRecalculatesMergedChildPlayers(): void
     {
         $pdo = new RecordingGroupPlayerPDO(
             'NP_CHILD_2',
             'MERGE_000010',
             ['NP_CHILD_1', 'NP_CHILD_2'],
-            [['parent_group_id' => 'default']]
+            [['parent_group_id' => 'default']],
+            ['101', '102']
         );
         $updater = new TrophyMergePlayerProgressUpdater($pdo);
 
@@ -24,18 +25,20 @@ final class TrophyMergeServiceGroupPlayerMergeTest extends TestCase
             'Expected group query to use the merge parent id.'
         );
         $this->assertSame(
-            ['NP_CHILD_1', 'NP_CHILD_2'],
+            ['NP_CHILD_2'],
             $pdo->zeroProgressChildIds,
-            'Expected zero-progress insert to use all child players.'
+            'Expected zero-progress insert to only use the merged child.'
         );
+        $this->assertSame(101, $pdo->zeroProgressParameters[':account_from'] ?? null);
+        $this->assertSame(102, $pdo->zeroProgressParameters[':account_to'] ?? null);
         $this->assertSame(
             'MERGE_000010',
             $pdo->zeroProgressParameters[':np_communication_id'] ?? null,
             'Expected zero-progress insert to target the merge title.'
         );
         $this->assertTrue(
-            str_contains($pdo->zeroProgressSql ?? '', 'IN (:child_np_0, :child_np_1)'),
-            'Expected zero-progress insert to use all child placeholders.'
+            str_contains($pdo->zeroProgressSql ?? '', 'IN (:child_np_0)'),
+            'Expected zero-progress insert to use the merged child placeholder.'
         );
         $this->assertTrue(
             str_contains($pdo->groupPlayerMergeSql ?? '', 'tg.max_score = 0'),
@@ -52,8 +55,11 @@ final class TrophyMergeServiceGroupPlayerMergeTest extends TestCase
             'Expected merge progress SQL to drive trophy_earned by account_id for partition pruning.'
         );
         $this->assertTrue(
-            str_contains($pdo->groupPlayerMergeSql ?? '', 'IN (:child_np_0, :child_np_1)'),
-            'Expected merge progress SQL to scope accounts to all child titles.'
+            str_contains(
+                $pdo->groupPlayerMergeSql ?? '',
+                'IN (:child_np_0) AND account_id BETWEEN :account_from AND :account_to'
+            ),
+            'Expected merge progress SQL to scope accounts to a batch of the merged child players.'
         );
     }
 }
@@ -73,7 +79,8 @@ final class RecordingGroupPlayerPDO extends PDO
         private string $childNpCommunicationId,
         private string $parentNpCommunicationId,
         private array $childNpCommunicationIds,
-        private array $groupRows
+        private array $groupRows,
+        private array $childAccountIds = []
     ) {
     }
 
@@ -92,6 +99,10 @@ final class RecordingGroupPlayerPDO extends PDO
 
         if (str_starts_with($normalized, 'SELECT DISTINCT child_np_communication_id FROM trophy_merge')) {
             return new RecordingColumnStatement($this->childNpCommunicationIds);
+        }
+
+        if (str_starts_with($normalized, 'SELECT account_id FROM trophy_title_player')) {
+            return new RecordingColumnStatement($this->childAccountIds);
         }
 
         if (str_starts_with($normalized, 'SELECT DISTINCT parent_group_id FROM trophy_merge')) {

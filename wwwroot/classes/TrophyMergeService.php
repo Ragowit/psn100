@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use Closure;
 use InvalidArgumentException;
 use PDO;
 use PSN100\Admin\GameCopyService;
@@ -181,10 +182,16 @@ class TrophyMergeService
             $this->earnedCopier()->copyMergedTrophies($childNpCommunicationId, $progressListener);
             $this->notifyProgress($progressListener, 75, 'Merged trophies copied.');
             $this->notifyProgress($progressListener, 80, 'Updating player trophy groups…');
-            $this->updateTrophyGroupPlayer($childGameId);
+            $this->playerProgressUpdater()->updateTrophyGroupPlayer(
+                $childGameId,
+                $this->batchProgressReporter($progressListener, 80, 85, 'Updating player trophy groups…')
+            );
             $this->notifyProgress($progressListener, 85, 'Player trophy groups updated.');
             $this->notifyProgress($progressListener, 88, 'Updating player trophy titles…');
-            $this->updateTrophyTitlePlayer($childGameId);
+            $this->playerProgressUpdater()->updateTrophyTitlePlayer(
+                $childGameId,
+                $this->batchProgressReporter($progressListener, 88, 92, 'Updating player trophy titles…')
+            );
             $this->notifyProgress($progressListener, 92, 'Player trophy titles updated.');
             $this->notifyProgress($progressListener, 94, 'Updating parent relationship…');
             $this->metadataRepository()->updateParentRelationship($childNpCommunicationId, $parentNpCommunicationId);
@@ -397,6 +404,28 @@ SQL
         }
 
         return (int) $gameId;
+    }
+
+    /**
+     * Reports progress after each player batch so the streamed response never goes quiet for long
+     * enough to hit the web server's read timeout.
+     *
+     * @return (Closure(int, int): void)|null
+     */
+    private function batchProgressReporter(
+        ?TrophyMergeProgressListener $listener,
+        int $fromPercent,
+        int $toPercent,
+        string $message
+    ): ?Closure {
+        if ($listener === null) {
+            return null;
+        }
+
+        return function (int $completed, int $total) use ($listener, $fromPercent, $toPercent, $message): void {
+            $percent = $fromPercent + intdiv(($toPercent - $fromPercent) * $completed, max($total, 1));
+            $listener->onProgress(min($percent, $toPercent), sprintf('%s (%d/%d)', $message, $completed, $total));
+        };
     }
 
     private function notifyProgress(?TrophyMergeProgressListener $listener, int $percent, string $message): void

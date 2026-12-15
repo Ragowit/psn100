@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyMergeAccountRange;
 use PSN100\TrophyMergePlayerProgressRecalculator;
 use PSN100\TrophyMergePlayerProgressUpdater;
 
@@ -96,7 +97,7 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
         );
     }
 
-    public function testUpdaterDelegatesGroupRecalculation(): void
+    public function testUpdaterRecalculatesGroupsOnlyForMergedChildPlayersInBatches(): void
     {
         $recalculator = new RecordingTrophyMergePlayerProgressRecalculator();
         $updater = new TrophyMergePlayerProgressUpdater(
@@ -104,20 +105,30 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
                 childNpCommunicationId: 'NP_CHILD_2',
                 parentNpCommunicationId: 'MERGE_000010',
                 childNpCommunicationIds: ['NP_CHILD_1', 'NP_CHILD_2'],
+                childAccountIds: ['11', '12', '13', '14', '15'],
             ),
             progressRecalculator: $recalculator,
+            accountBatchSize: 2,
         );
+        $batches = [];
 
-        $updater->updateTrophyGroupPlayer(42);
+        $updater->updateTrophyGroupPlayer(42, function (int $completed, int $total) use (&$batches): void {
+            $batches[] = [$completed, $total];
+        });
 
         $this->assertSame(
-            [['MERGE_000010', ['NP_CHILD_1', 'NP_CHILD_2']]],
+            [
+                ['MERGE_000010', ['NP_CHILD_2'], [11, 12]],
+                ['MERGE_000010', ['NP_CHILD_2'], [13, 14]],
+                ['MERGE_000010', ['NP_CHILD_2'], [15, 15]],
+            ],
             $recalculator->groupCalls,
         );
+        $this->assertSame([[1, 3], [2, 3], [3, 3]], $batches);
         $this->assertSame([], $recalculator->titleCalls);
     }
 
-    public function testUpdaterDelegatesTitleRecalculation(): void
+    public function testUpdaterRecalculatesTitlesOnlyForMergedChildPlayersInBatches(): void
     {
         $recalculator = new RecordingTrophyMergePlayerProgressRecalculator();
         $updater = new TrophyMergePlayerProgressUpdater(
@@ -125,16 +136,112 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
                 childNpCommunicationId: 'NP_CHILD_2',
                 parentNpCommunicationId: 'MERGE_000010',
                 childNpCommunicationIds: ['NP_CHILD_1', 'NP_CHILD_2'],
+                childAccountIds: ['21', '22', '23'],
             ),
             progressRecalculator: $recalculator,
+            accountBatchSize: 2,
         );
 
         $updater->updateTrophyTitlePlayer(42);
 
         $this->assertSame([], $recalculator->groupCalls);
         $this->assertSame(
-            [['MERGE_000010', ['NP_CHILD_1', 'NP_CHILD_2']]],
+            [
+                ['MERGE_000010', ['NP_CHILD_2'], [21, 22]],
+                ['MERGE_000010', ['NP_CHILD_2'], [23, 23]],
+            ],
             $recalculator->titleCalls,
+        );
+    }
+
+    public function testUpdaterSkipsRecalculationWhenMergedChildHasNoPlayers(): void
+    {
+        $recalculator = new RecordingTrophyMergePlayerProgressRecalculator();
+        $updater = new TrophyMergePlayerProgressUpdater(
+            new RelationshipLookupPDO(
+                childNpCommunicationId: 'NP_CHILD_2',
+                parentNpCommunicationId: 'MERGE_000010',
+                childNpCommunicationIds: ['NP_CHILD_1', 'NP_CHILD_2'],
+            ),
+            progressRecalculator: $recalculator,
+        );
+        $batches = [];
+
+        $updater->updateTrophyGroupPlayer(42, function (int $completed, int $total) use (&$batches): void {
+            $batches[] = [$completed, $total];
+        });
+        $updater->updateTrophyTitlePlayer(42);
+
+        $this->assertSame([], $recalculator->groupCalls);
+        $this->assertSame([], $recalculator->titleCalls);
+        $this->assertSame([], $batches);
+    }
+
+    public function testRecalculateGroupPlayerLimitsGroupsToGivenChildrenAndAccountRange(): void
+    {
+        $database = new RecordingMergeProgressPDO(
+            groupRows: [['parent_group_id' => 'default']],
+        );
+        $recalculator = new TrophyMergePlayerProgressRecalculator($database);
+
+        $recalculator->recalculateGroupPlayer('MERGE_000010', ['NP_CHILD_2'], new TrophyMergeAccountRange(100, 200));
+
+        $this->assertSame('NP_CHILD_2', $database->groupQueryParameters[':child_np_0'] ?? null);
+        $this->assertTrue(
+            str_contains($database->groupQuerySql ?? '', 'AND child_np_communication_id IN (:child_np_0)'),
+            'Expected group query to only return parent groups mapped from the given children.'
+        );
+        $this->assertTrue(
+            str_contains(
+                $database->groupPlayerMergeSql ?? '',
+                'np_communication_id IN (:child_np_0) AND account_id BETWEEN :account_from AND :account_to'
+            ),
+            'Expected group progress SQL to limit accounts to the batch range.'
+        );
+        $this->assertTrue(
+            str_contains($database->zeroProgressSql ?? '', 'AND tgp.account_id BETWEEN :account_from AND :account_to'),
+            'Expected zero-progress insert to limit accounts to the batch range.'
+        );
+        $this->assertSame(100, $database->zeroProgressParameters[':account_from'] ?? null);
+        $this->assertSame(200, $database->zeroProgressParameters[':account_to'] ?? null);
+    }
+
+    public function testRecalculateGroupPlayerWithoutRangeHasNoAccountFilter(): void
+    {
+        $database = new RecordingMergeProgressPDO(
+            groupRows: [['parent_group_id' => 'default']],
+        );
+        $recalculator = new TrophyMergePlayerProgressRecalculator($database);
+
+        $recalculator->recalculateGroupPlayer('MERGE_000010', ['NP_CHILD_1', 'NP_CHILD_2']);
+
+        $this->assertFalse(str_contains($database->groupPlayerMergeSql ?? '', ':account_from'));
+        $this->assertFalse(str_contains($database->zeroProgressSql ?? '', ':account_from'));
+        $this->assertFalse(array_key_exists(':account_from', $database->zeroProgressParameters));
+    }
+
+    public function testRecalculateTitlePlayerLimitsAccountsToRange(): void
+    {
+        $database = new RecordingMergeProgressPDO(
+            trophyTitle: ['platinum' => 1, 'max_score' => 300],
+        );
+        $recalculator = new TrophyMergePlayerProgressRecalculator($database);
+
+        $recalculator->recalculateTitlePlayer('MERGE_000010', ['NP_CHILD_2'], new TrophyMergeAccountRange(5, 9));
+
+        $this->assertTrue(
+            str_contains(
+                $database->titlePlayerMergeSql ?? '',
+                'ttp.np_communication_id IN (:child_np_0) AND ttp.account_id BETWEEN :account_from AND :account_to'
+            ),
+            'Expected title progress SQL to limit accounts to the batch range.'
+        );
+        $this->assertTrue(
+            str_contains(
+                $database->titleZeroProgressSql ?? '',
+                'ttp.np_communication_id IN (:child_np_0) AND ttp.account_id BETWEEN :account_from AND :account_to'
+            ),
+            'Expected title zero-progress insert to limit accounts to the batch range.'
         );
     }
 
@@ -165,10 +272,10 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
 
 final class RecordingTrophyMergePlayerProgressRecalculator extends TrophyMergePlayerProgressRecalculator
 {
-    /** @var list<array{0:string,1:list<string>}> */
+    /** @var list<array<int, mixed>> */
     public array $groupCalls = [];
 
-    /** @var list<array{0:string,1:list<string>}> */
+    /** @var list<array<int, mixed>> */
     public array $titleCalls = [];
 
     public function __construct()
@@ -177,14 +284,24 @@ final class RecordingTrophyMergePlayerProgressRecalculator extends TrophyMergePl
         parent::__construct(new RelationshipLookupPDO('unused', 'unused', []));
     }
 
-    public function recalculateGroupPlayer(string $parentNpCommunicationId, array $childNpCommunicationIds): void
-    {
-        $this->groupCalls[] = [$parentNpCommunicationId, $childNpCommunicationIds];
+    public function recalculateGroupPlayer(
+        string $parentNpCommunicationId,
+        array $childNpCommunicationIds,
+        ?TrophyMergeAccountRange $accountRange = null,
+    ): void {
+        $this->groupCalls[] = $accountRange === null
+            ? [$parentNpCommunicationId, $childNpCommunicationIds]
+            : [$parentNpCommunicationId, $childNpCommunicationIds, [$accountRange->firstAccountId, $accountRange->lastAccountId]];
     }
 
-    public function recalculateTitlePlayer(string $parentNpCommunicationId, array $childNpCommunicationIds): void
-    {
-        $this->titleCalls[] = [$parentNpCommunicationId, $childNpCommunicationIds];
+    public function recalculateTitlePlayer(
+        string $parentNpCommunicationId,
+        array $childNpCommunicationIds,
+        ?TrophyMergeAccountRange $accountRange = null,
+    ): void {
+        $this->titleCalls[] = $accountRange === null
+            ? [$parentNpCommunicationId, $childNpCommunicationIds]
+            : [$parentNpCommunicationId, $childNpCommunicationIds, [$accountRange->firstAccountId, $accountRange->lastAccountId]];
     }
 }
 
@@ -197,12 +314,17 @@ final class RelationshipLookupPDO extends PDO
         private string $childNpCommunicationId,
         private string $parentNpCommunicationId,
         private array $childNpCommunicationIds,
+        private array $childAccountIds = [],
     ) {
     }
 
     public function prepare(string $statement, array $options = []): PDOStatement
     {
         $normalized = preg_replace('/\s+/', ' ', trim($statement)) ?? '';
+
+        if (str_starts_with($normalized, 'SELECT account_id FROM trophy_title_player')) {
+            return new RelationshipLookupColumnStatement($this->childAccountIds);
+        }
 
         if (str_starts_with($normalized, 'SELECT np_communication_id FROM trophy_title')) {
             return new RelationshipLookupScalarStatement($this->childNpCommunicationId);
@@ -278,6 +400,8 @@ final class RecordingMergeProgressPDO extends PDO
 
     public ?string $zeroProgressSql = null;
 
+    public ?string $groupQuerySql = null;
+
     public ?string $groupPlayerMergeSql = null;
 
     public ?string $titlePlayerMergeSql = null;
@@ -300,6 +424,8 @@ final class RecordingMergeProgressPDO extends PDO
         $normalized = preg_replace('/\s+/', ' ', $trimmed) ?? '';
 
         if (str_starts_with($normalized, 'SELECT DISTINCT parent_group_id FROM trophy_merge')) {
+            $this->groupQuerySql = $normalized;
+
             return new RecordingMergeGroupStatement($this, $this->groupRows);
         }
 

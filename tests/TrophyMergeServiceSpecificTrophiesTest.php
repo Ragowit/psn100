@@ -252,6 +252,13 @@ final class TrophyMergeServiceSpecificTrophiesTest extends TestCase
             )'
         );
         $this->database->exec(
+            'CREATE TABLE trophy_title_player (
+                np_communication_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                PRIMARY KEY (np_communication_id, account_id)
+            )'
+        );
+        $this->database->exec(
             'CREATE TABLE trophy_merge (
                 child_np_communication_id TEXT NOT NULL,
                 child_group_id TEXT NOT NULL,
