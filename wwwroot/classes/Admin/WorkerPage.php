@@ -201,8 +201,7 @@ final readonly class WorkerPage
         WorkerSortField $field,
         WorkerSortField $currentField,
         WorkerSortDirection $currentDirection
-    ): WorkerPageSortLink
-    {
+    ): WorkerPageSortLink {
         $isActive = $field === $currentField;
         $indicator = $isActive ? $currentDirection->indicator() : '';
         $nextDirection = $isActive ? $currentDirection->toggled() : WorkerSortDirection::Asc;

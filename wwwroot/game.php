@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/classes/Html.php';
@@ -343,7 +344,7 @@ require_once("header.php");
                             </tbody>
                         </table>
                     </div>
-                <?php
+                    <?php
                 }
                 ?>
             </div>

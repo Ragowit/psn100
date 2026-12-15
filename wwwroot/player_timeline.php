@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/classes/Html.php';
@@ -145,10 +146,9 @@ require_once("header.php");
                                 <?php
                                 $period = new DatePeriod($start, new DateInterval('P1M'), $end);
 
-                                foreach ($period as $dt)
-                                {
+                                foreach ($period as $dt) {
                                     // Each day is 5px
-                                    echo "<li style='width: ". cal_days_in_month(CAL_GREGORIAN, (int) $dt->format("n"), (int) $dt->format("Y")) * 5 ."px;'><span>". $dt->format("F Y") ."</span></li>";
+                                    echo "<li style='width: " . cal_days_in_month(CAL_GREGORIAN, (int) $dt->format("n"), (int) $dt->format("Y")) * 5 . "px;'><span>" . $dt->format("F Y") . "</span></li>";
                                 }
                                 ?>
                             </ul>
@@ -171,8 +171,8 @@ require_once("header.php");
                                     $marginLeft = $item->getOffsetDays() * 5;
                                     $width = $item->getDurationDays() * 5;
 
-                                    echo "<li style='margin-left: ". $marginLeft ."px; width: ". $width ."px;'>";
-                                    echo "<a class='". Html::escape($class) ."' href='". Html::escape($gamePath) ."' title=\"". Html::escape($title) ."\">". Html::escape($entry->getName()) ."</a>";
+                                    echo "<li style='margin-left: " . $marginLeft . "px; width: " . $width . "px;'>";
+                                    echo "<a class='" . Html::escape($class) . "' href='" . Html::escape($gamePath) . "' title=\"" . Html::escape($title) . "\">" . Html::escape($entry->getName()) . "</a>";
                                     echo "</li>";
                                 }
                                 echo "</ul>";

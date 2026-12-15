@@ -10,7 +10,7 @@ abstract class TestCase
     /**
      * @return list<TestResult>
      */
-    public final function runTests(): array
+    final public function runTests(): array
     {
         $results = [];
         $className = $this::class;

@@ -62,4 +62,3 @@ final readonly class RouteResultResponder
         $this->templateRenderer->render($template, $variables);
     }
 }
-

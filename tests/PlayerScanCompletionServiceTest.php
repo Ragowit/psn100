@@ -175,7 +175,7 @@ final class PlayerScanCompletionServiceTest extends TestCase
 
     private function seedActiveTitle(string $npCommunicationId): void
     {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id) VALUES (1, '{$npCommunicationId}')");
-        $this->database->exec("INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('{$npCommunicationId}', 0)");
+        $this->database->prepare('INSERT INTO trophy_title (id, np_communication_id) VALUES (1, ?)')->execute([$npCommunicationId]);
+        $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id, status) VALUES (?, 0)')->execute([$npCommunicationId]);
     }
 }

@@ -112,7 +112,8 @@ final readonly class PsnImageResolver
 
     private function currentFile(string $directory, ?string $currentFilename): ?string
     {
-        if ($currentFilename === null
+        if (
+            $currentFilename === null
             || $currentFilename === ''
             || $currentFilename === self::PLACEHOLDER_FILENAME
             || basename($currentFilename) !== $currentFilename

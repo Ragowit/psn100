@@ -266,7 +266,7 @@ final class GameRescanPsnAccessorTestClient
     {
         $users = $this->users;
 
-        return new class($users) {
+        return new class ($users) {
             /**
              * @param array<int|string, GameRescanPsnAccessorTestUser> $users
              */

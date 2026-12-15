@@ -16,7 +16,8 @@ final readonly class PlayerQueueResponse implements \JsonSerializable
         #[\SensitiveParameter]
         final private ?string $pollToken = null,
         final private int $httpStatusCode = 200,
-    ) {}
+    ) {
+    }
 
     /**
      * @param list<array<string, mixed>>|null $messageParts

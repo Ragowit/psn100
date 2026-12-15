@@ -114,8 +114,7 @@ class TrophyMergeService
         int $parentGameId,
         TrophyMergeMethod|string $method,
         ?TrophyMergeProgressListener $progressListener = null
-    ): string
-    {
+    ): string {
         $method = TrophyMergeMethod::fromMixed($method);
         $childNpCommunicationId = $this->getGameNpCommunicationId($childGameId);
 

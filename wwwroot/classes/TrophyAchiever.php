@@ -10,7 +10,8 @@ final readonly class TrophyAchiever
         final private int $trophyCountNpwr,
         final private int $trophyCountSony,
         final private string $earnedDate
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $data

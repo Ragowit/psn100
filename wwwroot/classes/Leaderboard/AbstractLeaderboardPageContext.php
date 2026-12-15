@@ -139,4 +139,3 @@ abstract class AbstractLeaderboardPageContext
         return $highlightedPlayer !== '' ? $highlightedPlayer : null;
     }
 }
-

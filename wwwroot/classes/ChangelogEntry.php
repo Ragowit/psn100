@@ -43,7 +43,8 @@ final readonly class ChangelogEntry
         final private array $param2Platforms,
         final private ?string $param2Region,
         final private ?string $extra
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $row

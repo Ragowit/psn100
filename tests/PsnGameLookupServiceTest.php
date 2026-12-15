@@ -538,8 +538,10 @@ final class PsnGameLookupServiceTest extends TestCase
                             }
                         }
 
-                        if (str_ends_with($path, '/trophyGroups')
-                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']) {
+                        if (
+                            str_ends_with($path, '/trophyGroups')
+                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']
+                        ) {
                             return (object) ['trophyGroups' => [(object) ['trophyGroupId' => 'all']]];
                         }
 
@@ -580,13 +582,17 @@ final class PsnGameLookupServiceTest extends TestCase
                             throw new GameLookupHttpException(404);
                         }
 
-                        if (str_ends_with($path, '/all/trophies')
-                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']) {
+                        if (
+                            str_ends_with($path, '/all/trophies')
+                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']
+                        ) {
                             return (object) ['trophies' => [(object) ['trophyGroupId' => 'all', 'trophyId' => 52]]];
                         }
 
-                        if (str_ends_with($path, '/trophyGroups')
-                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']) {
+                        if (
+                            str_ends_with($path, '/trophyGroups')
+                            && $query === ['npLanguage' => 'en-US', 'npServiceName' => 'trophy']
+                        ) {
                             return (object) ['trophyGroups' => [(object) ['trophyGroupId' => 'all']]];
                         }
 

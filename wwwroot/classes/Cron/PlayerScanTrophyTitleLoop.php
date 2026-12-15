@@ -329,11 +329,13 @@ final readonly class PlayerScanTrophyTitleLoop
 
         $gameCountDelta = $psnGameCount - $ourGameCount;
 
-        if ($this->staleGameDeletionService->shouldSuppressDeletionForIncompleteScan(
-            $shouldDeleteMissingGames,
-            $gameCountDelta,
-            $scanCompletedCleanly,
-        )) {
+        if (
+            $this->staleGameDeletionService->shouldSuppressDeletionForIncompleteScan(
+                $shouldDeleteMissingGames,
+                $gameCountDelta,
+                $scanCompletedCleanly,
+            )
+        ) {
             $shouldDeleteMissingGames = false;
         }
 

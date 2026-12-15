@@ -188,7 +188,7 @@ final readonly class ImageHashCalculator
     /**
      * Converts a binary string to a hexadecimal string.
      */
-    private function binToHex(string $bin): string 
+    private function binToHex(string $bin): string
     {
         $hex = '';
         foreach (str_split($bin, 4) as $chunk) {
@@ -203,26 +203,30 @@ final readonly class ImageHashCalculator
      */
     public function getHammingDistance(string $h1, string $h2): int
     {
-        if (strlen($h1) !== strlen($h2)) return 152;
+        if (strlen($h1) !== strlen($h2)) {
+            return 152;
+        }
 
         $dist = 0;
         $len = strlen($h1);
 
         for ($i = 0; $i < $len; $i++) {
             $xor = hexdec($h1[$i]) ^ hexdec($h2[$i]);
-            
+
             $charDist = 0;
             while ($xor > 0) {
-                if ($xor & 1) $charDist++;
+                if ($xor & 1) {
+                    $charDist++;
+                }
                 $xor >>= 1;
             }
 
             // The last 6 characters (index 32-37) are the RGB color signature.
-            // We double the weight of color differences to ensure that 
+            // We double the weight of color differences to ensure that
             // color-swapped but structurally identical images
             // are recognized as different.
             if ($i >= 32) {
-                $dist += ($charDist * 2); 
+                $dist += ($charDist * 2);
             } else {
                 $dist += $charDist;
             }

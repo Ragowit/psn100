@@ -164,4 +164,3 @@ final class GameDetailServiceTest extends TestCase
         ]);
     }
 }
-

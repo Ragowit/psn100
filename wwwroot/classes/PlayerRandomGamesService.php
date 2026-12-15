@@ -183,8 +183,7 @@ readonly class PlayerRandomGamesService
         PlayerRandomGamesFilter $filter,
         array $ids,
         array $excludeIds = []
-    ): array
-    {
+    ): array {
         if ($ids === []) {
             return [];
         }

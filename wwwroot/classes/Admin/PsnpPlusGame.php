@@ -8,7 +8,8 @@ final readonly class PsnpPlusGame
         final private int $id,
         final private string $npCommunicationId,
         final private string $name
-    ) {}
+    ) {
+    }
 
     #[\NoDiscard]
     public static function fromArray(array $row): self

@@ -117,6 +117,10 @@ updating if a cron run gives up.
   opening a PR.
 - CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 for every push
   and pull request to `master`.
+- Coding standard: PSR-12, configured in `phpcs.xml.dist` (namespace, side-effect,
+  multiple-class and line-length sniffs are excluded until PSR-4 autoloading lands).
+  Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
+  root. CI runs `phpcs` in the `coding-standard` job.
 - Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
   `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
 

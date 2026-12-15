@@ -54,8 +54,7 @@ final class GameRescanService
         ?GameRescanPsnAccessor $psnAccessor = null,
         ?TrophyCatalogSynchronizer $trophyCatalogSynchronizer = null,
         ?GameRescanCatalogUpdater $catalogUpdater = null,
-    )
-    {
+    ) {
         $this->historyRecorder = $historyRecorder ?? new TrophyHistoryRecorder($database);
         $this->imageHashCalculator = $imageHashCalculator ?? new ImageHashCalculator();
         $this->psnGameLookupService = $psnGameLookupService ?? PsnGameLookupService::fromDatabase($database);

@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<ruleset name="PSN100">
+    <description>PSR-12 coding standard for PSN 100%.</description>
+
+    <file>wwwroot</file>
+    <file>tests</file>
+    <exclude-pattern>wwwroot/vendor/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg value="sp"/>
+
+    <rule ref="PSR12">
+        <!-- Classes have no namespaces yet; re-enable once PSR-4 autoloading is in place. -->
+        <exclude name="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
+        <exclude name="PSR1.Classes.ClassDeclaration.MultipleClasses"/>
+        <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+        <!-- Long SQL strings and templates; handled as a separate follow-up. -->
+        <exclude name="Generic.Files.LineLength.TooLong"/>
+    </rule>
+</ruleset>

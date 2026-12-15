@@ -92,12 +92,17 @@ final class TrophyTitleCloneServiceTest extends TestCase
         $historyId = (int) $this->database
             ->query('SELECT id FROM trophy_title_history WHERE trophy_title_id = 2')
             ->fetchColumn();
-        $this->assertSame(1, (int) $this->database
-            ->query("SELECT COUNT(*) FROM trophy_group_history WHERE title_history_id = {$historyId}")
-            ->fetchColumn());
-        $this->assertSame(1, (int) $this->database
-            ->query("SELECT COUNT(*) FROM trophy_history WHERE title_history_id = {$historyId}")
-            ->fetchColumn());
+        $groupHistoryCount = $this->database->prepare(
+            'SELECT COUNT(*) FROM trophy_group_history WHERE title_history_id = :history_id'
+        );
+        $groupHistoryCount->execute([':history_id' => $historyId]);
+        $this->assertSame(1, (int) $groupHistoryCount->fetchColumn());
+
+        $trophyHistoryCount = $this->database->prepare(
+            'SELECT COUNT(*) FROM trophy_history WHERE title_history_id = :history_id'
+        );
+        $trophyHistoryCount->execute([':history_id' => $historyId]);
+        $this->assertSame(1, (int) $trophyHistoryCount->fetchColumn());
 
         $change = $this->database
             ->query("SELECT change_type, param_1, param_2 FROM psn100_change WHERE change_type = 'GAME_CLONE'")

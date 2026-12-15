@@ -45,12 +45,14 @@ final class ImageMigrationTest extends TestCase
         $this->other = $calculator->calculate($otherContents) . '.png';
         $this->large = $calculator->calculate($largeContents) . '.png';
 
-        foreach ([
+        foreach (
+            [
             $this->png => $pngContents,
             $this->jpeg => $jpegContents,
             $this->other => $otherContents,
             $this->large => $largeContents,
-        ] as $filename => $contents) {
+            ] as $filename => $contents
+        ) {
             file_put_contents($this->root . 'img/trophy/' . $filename, $contents);
             touch($this->root . 'img/trophy/' . $filename, time() - 7 * 86_400);
         }
@@ -58,16 +60,16 @@ final class ImageMigrationTest extends TestCase
         file_put_contents($this->root . 'img/title/' . $this->png, $pngContents);
         file_put_contents($this->root . 'img/title/' . $this->jpeg, $jpegContents);
 
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, detail, icon_url, set_version) VALUES (1, 'NPWR1', 'd', '{$this->jpeg}', '01.00')");
-        $this->database->exec("INSERT INTO trophy_title_history (id, trophy_title_id, detail, icon_url, set_version, discovered_at) VALUES (10, 1, 'd', '{$this->png}', '01.00', '2026-01-01 10:00:00')");
-        $this->database->exec("INSERT INTO trophy_title_history (id, trophy_title_id, detail, icon_url, set_version, discovered_at) VALUES (11, 1, 'd', '{$this->jpeg}', '01.00', '2026-02-01 10:00:00')");
+        $this->database->prepare("INSERT INTO trophy_title (id, np_communication_id, detail, icon_url, set_version) VALUES (1, 'NPWR1', 'd', ?, '01.00')")->execute([$this->jpeg]);
+        $this->database->prepare("INSERT INTO trophy_title_history (id, trophy_title_id, detail, icon_url, set_version, discovered_at) VALUES (10, 1, 'd', ?, '01.00', '2026-01-01 10:00:00')")->execute([$this->png]);
+        $this->database->prepare("INSERT INTO trophy_title_history (id, trophy_title_id, detail, icon_url, set_version, discovered_at) VALUES (11, 1, 'd', ?, '01.00', '2026-02-01 10:00:00')")->execute([$this->jpeg]);
         $this->database->exec("INSERT INTO psn100_change (id, time, change_type, param_1) VALUES (100, '2026-01-01 10:00:01', 'GAME_HISTORY_SNAPSHOT', 1)");
         $this->database->exec("INSERT INTO psn100_change (id, time, change_type, param_1) VALUES (101, '2026-02-01 10:00:00', 'GAME_HISTORY_SNAPSHOT', 1)");
-        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (1, 'NPWR1', 'default', 0, '{$this->jpeg}', NULL)");
-        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (2, 'NPWR1', 'default', 1, '{$this->other}', NULL)");
-        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (3, 'NPWR2', 'default', 0, '{$this->large}', NULL)");
-        $this->database->exec("INSERT INTO trophy_history (title_history_id, group_id, order_id, icon_url) VALUES (10, 'default', 0, '{$this->png}')");
-        $this->database->exec("INSERT INTO trophy_history (title_history_id, group_id, order_id, icon_url) VALUES (11, 'default', 0, '{$this->jpeg}')");
+        $this->database->prepare("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (1, 'NPWR1', 'default', 0, ?, NULL)")->execute([$this->jpeg]);
+        $this->database->prepare("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (2, 'NPWR1', 'default', 1, ?, NULL)")->execute([$this->other]);
+        $this->database->prepare("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (3, 'NPWR2', 'default', 0, ?, NULL)")->execute([$this->large]);
+        $this->database->prepare("INSERT INTO trophy_history (title_history_id, group_id, order_id, icon_url) VALUES (10, 'default', 0, ?)")->execute([$this->png]);
+        $this->database->prepare("INSERT INTO trophy_history (title_history_id, group_id, order_id, icon_url) VALUES (11, 'default', 0, ?)")->execute([$this->jpeg]);
     }
 
     protected function tearDown(): void
@@ -99,7 +101,7 @@ final class ImageMigrationTest extends TestCase
         $contents = PsnImageTestArtwork::jpeg($artwork, 90);
         $filename = (new ImageHashCalculator())->calculate($contents) . '.png';
         file_put_contents($this->root . 'img/trophy/' . $filename, $contents);
-        $this->database->exec("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (4, 'NPWR3', 'default', 0, '{$filename}', NULL)");
+        $this->database->prepare("INSERT INTO trophy (id, np_communication_id, group_id, order_id, icon_url, reward_image_url) VALUES (4, 'NPWR3', 'default', 0, ?, NULL)")->execute([$filename]);
 
         $this->run('index', '--type=trophy');
         $this->run('cluster', '--type=trophy');

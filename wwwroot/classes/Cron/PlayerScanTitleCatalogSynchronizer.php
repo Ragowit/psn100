@@ -49,8 +49,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         object $trophyTitle,
         object $client,
         object $verificationClient,
-    ): PlayerScanTitleCatalogSyncResult
-    {
+    ): PlayerScanTitleCatalogSyncResult {
         $npid = (string) $trophyTitle->npCommunicationId();
         $newTrophies = false;
         $groupDataChanged = false;

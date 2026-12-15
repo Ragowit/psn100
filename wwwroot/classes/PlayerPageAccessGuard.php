@@ -10,7 +10,8 @@ final readonly class PlayerPageAccessGuard
     private function __construct(
         final private ?int $accountId,
         final private string $redirectUrl
-    ) {}
+    ) {
+    }
 
     #[\NoDiscard]
     public static function fromAccountId(int|string|null $accountId, string $redirectUrl = self::DEFAULT_REDIRECT_URL): self

@@ -56,4 +56,3 @@ final readonly class PlayerReportPage
         return $this->reportResult;
     }
 }
-

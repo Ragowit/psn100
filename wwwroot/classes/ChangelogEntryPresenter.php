@@ -11,7 +11,8 @@ final readonly class ChangelogEntryPresenter
     public function __construct(
         final private ChangelogEntry $entry,
         final private Utility $utility
-    ) {}
+    ) {
+    }
 
     public function getDateLabel(): string
     {

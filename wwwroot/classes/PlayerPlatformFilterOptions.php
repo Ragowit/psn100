@@ -10,7 +10,8 @@ readonly final class PlayerPlatformFilterOption
         final private string $key,
         final private string $label,
         final private bool $selected
-    ) {}
+    ) {
+    }
 
     public function getInputName(): string
     {

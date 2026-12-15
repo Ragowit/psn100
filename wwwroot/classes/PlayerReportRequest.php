@@ -13,7 +13,8 @@ final readonly class PlayerReportRequest
         final private string $ipAddress,
         #[\SensitiveParameter]
         final private string $csrfToken,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $postParameters
