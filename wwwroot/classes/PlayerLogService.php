@@ -44,8 +44,12 @@ readonly class PlayerLogService
     /**
      * @return PlayerLogEntry[]
      */
-    public function getTrophies(int $accountId, PlayerLogFilter $filter, int $offset, int $limit = self::PAGE_SIZE): array
-    {
+    public function getTrophies(
+        int $accountId,
+        PlayerLogFilter $filter,
+        int $offset,
+        int $limit = self::PAGE_SIZE
+    ): array {
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
         $unobtainableStatus = TrophyMetaStatus::Unobtainable->value;
 

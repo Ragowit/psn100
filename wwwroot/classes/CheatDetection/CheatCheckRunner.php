@@ -77,7 +77,10 @@ final readonly class CheatCheckRunner
     private static function isTransient(Throwable $exception): bool
     {
         for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
-            if ($current instanceof PDOException && in_array((int) ($current->errorInfo[1] ?? 0), self::TRANSIENT_ERROR_CODES, true)) {
+            if (
+                $current instanceof PDOException
+                && in_array((int) ($current->errorInfo[1] ?? 0), self::TRANSIENT_ERROR_CODES, true)
+            ) {
                 return true;
             }
         }

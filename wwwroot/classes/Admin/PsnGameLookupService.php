@@ -46,7 +46,10 @@ final readonly class PsnGameLookupService
             $database,
             static fn (): array => $workerService->fetchWorkers(),
             null,
-            static fn (int $workerId, #[\SensitiveParameter] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken),
+            static fn (
+                int $workerId,
+                #[\SensitiveParameter
+            ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken),
             PlayStationWorkerAuthenticator::fromWorkerService($workerService),
         );
     }
@@ -81,8 +84,10 @@ final readonly class PsnGameLookupService
     /**
      * @return array<string, mixed>
      */
-    public function fetchTrophyDataForNpCommunicationId(string $npCommunicationId, ?object $authenticatedClient = null): array
-    {
+    public function fetchTrophyDataForNpCommunicationId(
+        string $npCommunicationId,
+        ?object $authenticatedClient = null
+    ): array {
         $normalizedNpCommunicationId = trim($npCommunicationId);
         if ($normalizedNpCommunicationId === '') {
             throw new InvalidArgumentException('NP communication ID must be provided.');
@@ -271,7 +276,10 @@ final readonly class PsnGameLookupService
             } catch (Throwable $exception) {
                 $lastException = $exception;
 
-                if ($pinnedQuery !== null || !PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName($exception)) {
+                if (
+                    $pinnedQuery !== null
+                    || !PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName($exception)
+                ) {
                     throw $exception;
                 }
             }

@@ -44,10 +44,15 @@ require_once("header.php");
 
             <div class="col-6 text-center">
                 <div class="btn-group">
-                    <a class="btn btn-outline-primary" href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-outline-primary" href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-primary active" href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent Players</a>
-                    <a class="btn btn-outline-primary" href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
+                    <a class="btn btn-primary active"
+                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
+                        Players</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
                 </div>
             </div>
 
@@ -85,12 +90,19 @@ require_once("header.php");
                                         <div class="hstack gap-3">
                                             <div>
                                                 <a href="?<?= http_build_query($paramsAvatar); ?>">
-                                                    <img src="/img/avatar/<?= Html::escape($recentPlayer->getAvatarUrl()); ?>" alt="" height="50" width="50" />
+                                                    <img src="/img/avatar/<?=
+                                                        Html::escape($recentPlayer->getAvatarUrl());
+                                                    ?>"
+                                                        alt="" height="50" width="50" />
                                                 </a>
                                             </div>
 
                                             <div>
-                                                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="/game/<?= $gameSlug; ?>/<?= rawurlencode($recentPlayer->getOnlineId()); ?>"><?= Html::escape($recentPlayer->getOnlineId()); ?></a>
+                                                <a class="link-underline link-underline-opacity-0
+                                                    link-underline-opacity-100-hover"
+                                                    href="/game/<?= $gameSlug; ?>/<?=
+                                                        rawurlencode($recentPlayer->getOnlineId());
+                                                    ?>"><?= Html::escape($recentPlayer->getOnlineId()); ?></a>
                                                 <?php if ($recentPlayer->hasHiddenTrophies()) { ?>
                                                     <span style='color: #9d9d9d; font-weight: bold;'>(H)</span>
                                                 <?php } ?>
@@ -98,7 +110,11 @@ require_once("header.php");
 
                                             <div class="ms-auto">
                                                 <a href="?<?= http_build_query($paramsCountry); ?>">
-                                                    <img src="/img/country/<?= Html::escape($recentPlayer->getCountryCode()); ?>.svg" alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50" style="border-radius: 50%;" />
+                                                    <img src="/img/country/<?=
+                                                        Html::escape($recentPlayer->getCountryCode());
+                                                    ?>.svg"
+                                                        alt="<?= $countryName; ?>" title="<?= $countryName; ?>"
+                                                        height="50" width="50" style="border-radius: 50%;" />
                                                 </a>
                                             </div>
                                         </div>
@@ -115,12 +131,33 @@ require_once("header.php");
                                     <td class="align-middle text-center" style="white-space: nowrap; width: 10rem;">
                                         <div class="vstack gap-1">
                                             <div>
-                                                <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $recentPlayer->getPlatinumCount(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $recentPlayer->getGoldCount(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $recentPlayer->getSilverCount(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $recentPlayer->getBronzeCount(); ?></span>
+                                                <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                                                    <span class="trophy-platinum"><?=
+                                                        $recentPlayer->getPlatinumCount();
+                                                    ?></span>
+                                                    &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                                    <span class="trophy-gold"><?=
+                                                        $recentPlayer->getGoldCount();
+                                                    ?></span>
+                                                    &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                                    <span class="trophy-silver"><?=
+                                                        $recentPlayer->getSilverCount();
+                                                    ?></span>
+                                                    &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                                    <span class="trophy-bronze"><?=
+                                                        $recentPlayer->getBronzeCount();
+                                                    ?></span>
                                             </div>
 
                                             <div>
-                                                <div class="progress" role="progressbar" aria-label="Player game progress" aria-valuenow="<?= $recentPlayer->getProgress(); ?>" aria-valuemin="0" aria-valuemax="100">
-                                                    <div class="progress-bar" style="width: <?= $recentPlayer->getProgress(); ?>%"><?= $recentPlayer->getProgress(); ?>%</div>
+                                                <div class="progress" role="progressbar"
+                                                    aria-label="Player game progress"
+                                                    aria-valuenow="<?= $recentPlayer->getProgress(); ?>"
+                                                    aria-valuemin="0" aria-valuemax="100">
+                                                    <div class="progress-bar"
+                                                        style="width: <?= $recentPlayer->getProgress(); ?>%"><?=
+                                                            $recentPlayer->getProgress();
+                                                        ?>%</div>
                                                 </div>
                                             </div>
                                         </div>

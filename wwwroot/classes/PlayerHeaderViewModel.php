@@ -80,16 +80,20 @@ final readonly class PlayerHeaderViewModel
             ],
             PlayerStatus::PRIVATE_PROFILE => [
                 PlayerStatusNotice::privateProfile()->getMessage()
-                . ' Make sure this player is no longer private, and then issue a new scan of the profile on the front page.',
+                . ' Make sure this player is no longer private, and then issue a new scan of the profile on the front '
+                . 'page.',
             ],
             PlayerStatus::INACTIVE => [
-                'This player has not played a game in over a year and is considered inactive by this site. All data from this player will be excluded from site statistics and leaderboards.',
+                'This player has not played a game in over a year and is considered inactive by this site. All data '
+                . 'from this player will be excluded from site statistics and leaderboards.',
             ],
             PlayerStatus::UNAVAILABLE => [
-                'This player seems to no longer be available from Sony, maybe removed for some reason. We will recheck after 24h and if this player is still not available it will be removed from here as well.',
+                'This player seems to no longer be available from Sony, maybe removed for some reason. We will recheck '
+                . 'after 24h and if this player is still not available it will be removed from here as well.',
             ],
             PlayerStatus::NEW_PLAYER => [
-                'This is a new player currently being scanned for the first time. Rank and stats will be done once the scan is complete.',
+                'This is a new player currently being scanned for the first time. Rank and stats will be done once the '
+                . 'scan is complete.',
             ],
             PlayerStatus::NORMAL => [],
         };
@@ -100,7 +104,9 @@ final readonly class PlayerHeaderViewModel
 
         if ($this->hasHiddenTrophies()) {
             $alerts[] = sprintf(
-                'This player has <a href="https://www.playstation.com/en-us/support/games/hide-games-playstation-library/">hidden %s of their trophies</a>.',
+                'This player has <a '
+                . 'href="https://www.playstation.com/en-us/support/games/hide-games-playstation-library/">hidden %s '
+                . 'of their trophies</a>.',
                 number_format($this->getHiddenTrophyCount())
             );
         }
@@ -110,7 +116,8 @@ final readonly class PlayerHeaderViewModel
         }
 
         if ($this->isUnranked()) {
-            $alerts[] = "This player isn't ranked within the top 10000 and will not have their trophies contributed to the site statistics.";
+            $alerts[] = "This player isn't ranked within the top 10000 and will not have their trophies contributed to "
+                . "the site statistics.";
         }
 
         return $alerts;

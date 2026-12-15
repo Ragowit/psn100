@@ -18,12 +18,19 @@ final readonly class TrophyCatalogSynchronizer
     }
 
     /**
-     * @return array{detail: ?string, icon: ?string, platform: string, platforms: array<int, string>, set_version: ?string}
+     * @return array{
+     *     detail: ?string,
+     *     icon: ?string,
+     *     platform: string,
+     *     platforms: array<int, string>,
+     *     set_version: ?string,
+     * }
      */
     public function fetchExistingTrophyTitleInfo(string $npCommunicationId): array
     {
         $query = $this->database->prepare(
-            'SELECT detail, icon_url, platform, set_version FROM trophy_title WHERE np_communication_id = :np_communication_id'
+            'SELECT detail, icon_url, platform, set_version FROM trophy_title WHERE np_communication_id = '
+            . ':np_communication_id'
         );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
@@ -119,7 +126,8 @@ final readonly class TrophyCatalogSynchronizer
     public function fetchExistingTrophyData(string $npCommunicationId): array
     {
         $query = $this->database->prepare(
-            'SELECT group_id, order_id, hidden, type, name, detail, icon_url, progress_target_value, reward_name, reward_image_url'
+            'SELECT group_id, order_id, hidden, type, name, detail, icon_url, progress_target_value, reward_name, '
+            . 'reward_image_url'
             . ' FROM trophy WHERE np_communication_id = :np_communication_id'
         );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
@@ -205,7 +213,8 @@ final readonly class TrophyCatalogSynchronizer
                     WHEN CAST(SUBSTRING_INDEX(TRIM(new.set_version), '.', 1) AS UNSIGNED)
                         = CAST(SUBSTRING_INDEX(TRIM(trophy_title.set_version), '.', 1) AS UNSIGNED)
                         AND CAST(SUBSTRING_INDEX(TRIM(new.set_version), '.', -1) AS UNSIGNED)
-                            >= CAST(SUBSTRING_INDEX(TRIM(trophy_title.set_version), '.', -1) AS UNSIGNED) THEN new.set_version
+                            >= CAST(SUBSTRING_INDEX(TRIM(trophy_title.set_version), '.', -1) AS UNSIGNED)
+                        THEN new.set_version
                     ELSE trophy_title.set_version
                 END");
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);

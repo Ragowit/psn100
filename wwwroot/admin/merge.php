@@ -65,7 +65,8 @@ $message = $requestHandler->handle($_POST ?? []);
                 <div class="row">
                     <div class="col-12 col-md-6 col-xl-4">
                         <label class="form-label" for="merge-trophy-parent">Trophy Parent ID</label>
-                        <input type="number" class="form-control" id="merge-trophy-parent" name="trophyparent" inputmode="numeric">
+                        <input type="number" class="form-control" id="merge-trophy-parent" name="trophyparent"
+                            inputmode="numeric">
                     </div>
                     <div class="col-12 col-md-6 col-xl-4">
                         <label class="form-label" for="merge-trophy-child">Trophy Child ID</label>
@@ -89,7 +90,9 @@ $message = $requestHandler->handle($_POST ?? []);
 
             <div id="merge-progress-wrapper" class="mt-4 d-none">
                 <div class="progress">
-                    <div id="merge-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div>
+                    <div id="merge-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated"
+                        role="progressbar" style="width: 0%;" aria-valuemin="0" aria-valuemax="100"
+                        aria-valuenow="0">0%</div>
                 </div>
                 <p id="merge-progress-message" class="text-body-secondary small mt-2">Preparing game merge…</p>
             </div>

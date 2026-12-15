@@ -34,7 +34,9 @@ final readonly class NavigationBarRenderer
         <a class="navbar-brand" href="/">
             <img src="/img/logo-via-logohub.png" alt="PSN 100%" height="24">
         </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
+        <button class="navbar-toggler"
+            type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse"
+            aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
 
@@ -43,7 +45,8 @@ final readonly class NavigationBarRenderer
                 <input type="hidden" name="sort" value="{$sort}">
                 <input type="hidden" name="player" value="{$player}">
                 <input type="hidden" name="filter" value="{$filter}">
-                <input class="form-control me-2" name="search" type="search" placeholder="Search game..." aria-label="Search" value="{$search}">
+                <input class="form-control me-2"
+                    name="search" type="search" placeholder="Search game..." aria-label="Search" value="{$search}">
                 <button class="btn btn-outline-primary" type="submit">Search</button>
             </form>
 

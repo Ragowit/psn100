@@ -106,7 +106,8 @@ final class PlayerQueueMessageBuilder
             $type = PlayerQueueMessagePartType::tryFromMixed($part['type'] ?? null);
 
             $text .= match ($type) {
-                PlayerQueueMessagePartType::Text, PlayerQueueMessagePartType::Emphasis => (string) ($part['value'] ?? ''),
+                PlayerQueueMessagePartType::Text,
+                PlayerQueueMessagePartType::Emphasis => (string) ($part['value'] ?? ''),
                 PlayerQueueMessagePartType::Link => (string) ($part['label'] ?? ''),
                 // Progress bars are rendered separately in the client.
                 PlayerQueueMessagePartType::Progress, PlayerQueueMessagePartType::Spinner, null => '',

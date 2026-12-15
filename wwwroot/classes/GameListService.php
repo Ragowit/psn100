@@ -201,7 +201,8 @@ final readonly class GameListService
 
         $conditions = [
             match ($filter->getSort()) {
-                GameListSort::Completion => "ttm.status = {$normalStatus} AND (tt.bronze + tt.silver + tt.gold + tt.platinum) != 0",
+                GameListSort::Completion => "ttm.status = {$normalStatus}"
+                    . ' AND (tt.bronze + tt.silver + tt.gold + tt.platinum) != 0',
                 GameListSort::Rarity, GameListSort::Difficulty => "ttm.status = {$normalStatus}",
                 default => "ttm.status != {$mergedStatus}",
             },

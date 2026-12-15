@@ -26,7 +26,9 @@ require_once("header.php");
         <div class="row row-cols">
             <div class="col">
                 <div class="input-group mb-1">
-                    <input type="text" class="form-control" placeholder="PSN name..." id="player" minlength="3" maxlength="16" pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>" aria-label="PSN name..." aria-describedby="player-button">
+                    <input type="text" class="form-control" placeholder="PSN name..." id="player" minlength="3"
+                        maxlength="16" pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
+                        aria-label="PSN name..." aria-describedby="player-button">
                     <button class="btn btn-primary" type="button" id="player-button">Update</button>
                 </div>
             </div>
@@ -56,13 +58,18 @@ require_once("header.php");
                                         <!-- image, platforms and status -->
                                         <div>
                                             <div class="card">
-                                                <div class="d-flex justify-content-center align-items-center" style="min-height: 11.5rem;">
+                                                <div class="d-flex justify-content-center align-items-center"
+                                                    style="min-height: 11.5rem;">
                                                     <a href="<?= $gameUrl; ?>">
-                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;" src="<?= $game->getIconPath(); ?>" alt="<?= Html::escape($game->getName()); ?>">
+                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
+                                                            src="<?= $game->getIconPath(); ?>"
+                                                            alt="<?= Html::escape($game->getName()); ?>">
                                                         <div class="card-img-overlay d-flex align-items-end p-2">
                                                             <?php
                                                             foreach ($game->getPlatforms() as $platform) {
-                                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">" . Html::escape($platform) . "</span> ";
+                                                                echo '<span class="badge rounded-pill '
+                                                                    . 'text-bg-primary p-2 me-1">'
+                                                                    . Html::escape($platform) . '</span> ';
                                                             }
                                                             ?>
                                                         </div>
@@ -73,12 +80,20 @@ require_once("header.php");
 
                                         <!-- trophies -->
                                         <div>
-                                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
+                                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                                                <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
+                                                <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                                <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
+                                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                                <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
+                                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                                <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
                                         </div>
 
                                         <!-- name -->
                                         <div class="text-center">
-                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
                                                 <?= Html::escape($game->getName()); ?>
                                             </a>
                                         </div>
@@ -107,13 +122,18 @@ require_once("header.php");
                                     <div class="vstack gap-1">
                                         <div>
                                             <div class="card">
-                                                <div class="d-flex justify-content-center align-items-center" style="min-height: 11.5rem;">
+                                                <div class="d-flex justify-content-center align-items-center"
+                                                    style="min-height: 11.5rem;">
                                                     <a href="<?= $dlcUrl; ?>">
-                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;" src="<?= $dlc->getIconPath(); ?>" alt="<?= Html::escape($dlc->getGroupName()); ?>">
+                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
+                                                            src="<?= $dlc->getIconPath(); ?>"
+                                                            alt="<?= Html::escape($dlc->getGroupName()); ?>">
                                                         <div class="card-img-overlay d-flex align-items-end p-2">
                                                             <?php
                                                             foreach ($dlc->getPlatforms() as $platform) {
-                                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">" . Html::escape($platform) . "</span> ";
+                                                                echo '<span class="badge rounded-pill '
+                                                                    . 'text-bg-primary p-2 me-1">'
+                                                                    . Html::escape($platform) . '</span> ';
                                                             }
                                                             ?>
                                                         </div>
@@ -124,13 +144,21 @@ require_once("header.php");
 
                                         <!-- trophies -->
                                         <div>
-                                            <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $dlc->getGold(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $dlc->getSilver(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $dlc->getBronze(); ?></span>
+                                            <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                                <span class="trophy-gold"><?= $dlc->getGold(); ?></span> &bull;
+                                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                                <span class="trophy-silver"><?= $dlc->getSilver(); ?></span> &bull;
+                                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                                <span class="trophy-bronze"><?= $dlc->getBronze(); ?></span>
                                         </div>
 
                                         <!-- name -->
                                         <div class="text-center">
-                                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= $dlcUrl; ?>">
-                                                <small><?= Html::escape($dlc->getName()); ?></small><br><?= Html::escape($dlc->getGroupName()); ?>
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover" href="<?= $dlcUrl; ?>">
+                                                <small><?= Html::escape($dlc->getName()); ?></small><br><?=
+                                                    Html::escape($dlc->getGroupName());
+                                                ?>
                                             </a>
                                         </div>
                                     </div>
@@ -154,9 +182,15 @@ require_once("header.php");
                             <div class="form-floating">
                                 <select class="form-select form-select-sm" name="platform" id="popular-platform">
                                     <?php
-                                    foreach (HomepagePopularGamesFilter::getPlatformOptions() as $platformValue => $platformLabel) {
+                                    $platformOptions = HomepagePopularGamesFilter::getPlatformOptions();
+                                    foreach ($platformOptions as $platformValue => $platformLabel) {
                                         ?>
-                                        <option value="<?= Html::escape($platformValue); ?>"<?= ($popularGamesFilter->isPlatformSelected($platformValue) ? ' selected' : ''); ?>>
+                                        <option value="<?= Html::escape($platformValue); ?>"<?=
+                                            (
+                                                $popularGamesFilter->isPlatformSelected($platformValue) ? ' selected'
+                                                    : ''
+                                                       );
+                                                        ?>>
                                             <?= Html::escape($platformLabel); ?>
                                         </option>
                                         <?php
@@ -168,7 +202,11 @@ require_once("header.php");
                         </div>
                         <div class="col-4 d-flex align-items-center">
                             <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch" name="exclusive" value="true" id="popular-exclusive"<?= ($popularGamesFilter->isExclusiveOnly() ? ' checked' : ''); ?>>
+                                <input class="form-check-input" type="checkbox" role="switch" name="exclusive"
+                                    value="true"
+                                    id="popular-exclusive"<?=
+                                        ($popularGamesFilter->isExclusiveOnly() ? ' checked' : '');
+                                    ?>>
                                 <label class="form-check-label" for="popular-exclusive">Exclusive</label>
                             </div>
                         </div>
@@ -184,7 +222,9 @@ require_once("header.php");
                             <div class="card">
                                 <div class="d-flex justify-content-center align-items-center" style="height: 7rem;">
                                     <a href="<?= $gameUrl; ?>">
-                                        <img class="card-img object-fit-cover" style="height: 7rem;" src="<?= $game->getIconPath(); ?>" alt="<?= Html::escape($game->getName()); ?>">
+                                        <img class="card-img object-fit-cover" style="height: 7rem;"
+                                            src="<?= $game->getIconPath(); ?>"
+                                            alt="<?= Html::escape($game->getName()); ?>">
                                     </a>
                                 </div>
                             </div>
@@ -195,7 +235,8 @@ require_once("header.php");
                             <div>
                                 <div class="row">
                                     <div class="col">
-                                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
+                                        <a class="link-underline link-underline-opacity-0
+                                            link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
                                             <?= Html::escape($game->getName()); ?>
                                         </a>
                                     </div>
@@ -204,7 +245,8 @@ require_once("header.php");
                                     <div class="col">
                                         <?php
                                         foreach ($game->getPlatforms() as $platform) {
-                                            echo "<span class=\"badge rounded-pill text-bg-primary p-2 mt-2\">" . Html::escape($platform) . "</span> ";
+                                            echo "<span class=\"badge rounded-pill text-bg-primary p-2 mt-2\">"
+                                                . Html::escape($platform) . "</span> ";
                                         }
                                         ?>
                                     </div>

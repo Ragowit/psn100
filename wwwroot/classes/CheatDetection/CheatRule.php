@@ -104,7 +104,11 @@ final readonly class CheatRule
     {
         $difference = $this->absoluteDifference ? '|#%2$d − #%1$d|' : '#%2$d − #%1$d';
         $range = match (true) {
-            $this->minSeconds !== null && $this->maxSeconds !== null => sprintf('between %d and %d s', $this->minSeconds, $this->maxSeconds),
+            $this->minSeconds !== null && $this->maxSeconds !== null => sprintf(
+                'between %d and %d s',
+                $this->minSeconds,
+                $this->maxSeconds
+            ),
             $this->minSeconds !== null => sprintf('≥ %d s', $this->minSeconds),
             default => sprintf('≤ %d s', (int) $this->maxSeconds),
         };

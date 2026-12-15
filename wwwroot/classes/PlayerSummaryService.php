@@ -25,7 +25,12 @@ readonly class PlayerSummaryService
     }
 
     /**
-     * @return array{number_of_games: int, number_of_completed_games: int, average_progress: ?float, unearned_trophies: int}
+     * @return array{
+     *     number_of_games: int,
+     *     number_of_completed_games: int,
+     *     average_progress: ?float,
+     *     unearned_trophies: int,
+     * }
      */
     private function fetchSummaryRow(int $accountId): array
     {

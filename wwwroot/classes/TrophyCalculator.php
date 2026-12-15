@@ -201,8 +201,13 @@ final readonly class TrophyCalculator
         $query->execute();
     }
 
-    public function recalculateTrophyTitle(string $npCommunicationId, string $lastUpdateDate, bool $newTrophies, string $accountId, bool $merge): void
-    {
+    public function recalculateTrophyTitle(
+        string $npCommunicationId,
+        string $lastUpdateDate,
+        bool $newTrophies,
+        string $accountId,
+        bool $merge
+    ): void {
         $query = $this->database->prepare(
             'SELECT SUM(bronze) AS bronze,
                 SUM(silver) AS silver,
@@ -299,7 +304,10 @@ final readonly class TrophyCalculator
             true => 'GREATEST(trophy_title_player.last_updated_date, new.last_updated_date)',
             false => 'new.last_updated_date',
         };
-        $query = $this->database->prepare(sprintf(self::TROPHY_TITLE_PLAYER_UPSERT_TEMPLATE, $lastUpdatedDateExpression));
+        $query = $this->database->prepare(sprintf(
+            self::TROPHY_TITLE_PLAYER_UPSERT_TEMPLATE,
+            $lastUpdatedDateExpression
+        ));
 
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);

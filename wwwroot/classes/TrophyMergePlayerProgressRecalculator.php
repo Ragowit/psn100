@@ -92,7 +92,9 @@ SQL
                         SUM(t.type = '{$silver}') AS silver,
                         SUM(t.type = '{$gold}') AS gold,
                         SUM(t.type = '{$platinum}') AS platinum,
-                        SUM(t.type = '{$bronze}') * 15 + SUM(t.type = '{$silver}') * 30 + SUM(t.type = '{$gold}') * 90 AS score
+                        SUM(t.type = '{$bronze}') * 15
+                            + SUM(t.type = '{$silver}') * 30
+                            + SUM(t.type = '{$gold}') * 90 AS score
                     FROM
                         accounts a
                     JOIN trophy_earned te ON
@@ -128,7 +130,9 @@ SQL
                                     GREATEST(
                                         FLOOR(
                                             IF(
-                                                (player.score / tg.max_score) * 100 = 100 AND tg.platinum = 1 AND player.platinum = 0,
+                                                (player.score / tg.max_score) * 100 = 100
+                                                    AND tg.platinum = 1
+                                                    AND player.platinum = 0,
                                                 99,
                                                 (player.score / tg.max_score) * 100
                                             )
@@ -306,7 +310,9 @@ SQL
                             GREATEST(
                                 FLOOR(
                                     IF(
-                                        (player.score / :max_score) * 100 = 100 AND :platinum = 1 AND player.platinum = 0,
+                                        (player.score / :max_score) * 100 = 100
+                                            AND :platinum = 1
+                                            AND player.platinum = 0,
                                         99,
                                         (player.score / :max_score) * 100
                                     )

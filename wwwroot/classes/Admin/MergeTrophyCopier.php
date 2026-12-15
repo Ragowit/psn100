@@ -168,7 +168,14 @@ final class MergeTrophyCopier
                 $parentOrderId = $existingMapping['parent_order_id'];
 
                 if ($this->trophyExists($exists, $parentNpCommunicationId, $parentGroupId, $parentOrderId)) {
-                    $this->updateParentTrophy($update, $metaUpsert, $parentNpCommunicationId, $parentGroupId, $parentOrderId, $trophy);
+                    $this->updateParentTrophy(
+                        $update,
+                        $metaUpsert,
+                        $parentNpCommunicationId,
+                        $parentGroupId,
+                        $parentOrderId,
+                        $trophy
+                    );
                     $this->upsertTrophyMergeMapping(
                         $merge,
                         $childNpCommunicationId,
@@ -191,7 +198,14 @@ final class MergeTrophyCopier
             );
 
             if ($parentOrderId !== null) {
-                $this->updateParentTrophy($update, $metaUpsert, $parentNpCommunicationId, $parentGroupId, $parentOrderId, $trophy);
+                $this->updateParentTrophy(
+                    $update,
+                    $metaUpsert,
+                    $parentNpCommunicationId,
+                    $parentGroupId,
+                    $parentOrderId,
+                    $trophy
+                );
                 $this->upsertTrophyMergeMapping(
                     $merge,
                     $childNpCommunicationId,
@@ -207,7 +221,14 @@ final class MergeTrophyCopier
 
             $parentOrderId = ++$nextOrderId;
 
-            $this->insertParentTrophy($insert, $metaUpsert, $parentNpCommunicationId, $parentGroupId, $parentOrderId, $trophy);
+            $this->insertParentTrophy(
+                $insert,
+                $metaUpsert,
+                $parentNpCommunicationId,
+                $parentGroupId,
+                $parentOrderId,
+                $trophy
+            );
             $this->upsertTrophyMergeMapping(
                 $merge,
                 $childNpCommunicationId,
@@ -257,8 +278,12 @@ final class MergeTrophyCopier
         return $mappings;
     }
 
-    private function trophyExists(PDOStatement $statement, string $parentNpCommunicationId, string $parentGroupId, int $parentOrderId): bool
-    {
+    private function trophyExists(
+        PDOStatement $statement,
+        string $parentNpCommunicationId,
+        string $parentGroupId,
+        int $parentOrderId
+    ): bool {
         $statement->execute([
             ':np_communication_id' => $parentNpCommunicationId,
             ':group_id' => $parentGroupId,
@@ -271,8 +296,12 @@ final class MergeTrophyCopier
         return $exists;
     }
 
-    private function findExistingParentTrophyOrderId(PDOStatement $statement, string $parentNpCommunicationId, string $parentGroupId, string $trophyName): ?int
-    {
+    private function findExistingParentTrophyOrderId(
+        PDOStatement $statement,
+        string $parentNpCommunicationId,
+        string $parentGroupId,
+        string $trophyName
+    ): ?int {
         $statement->execute([
             ':np_communication_id' => $parentNpCommunicationId,
             ':group_id' => $parentGroupId,
@@ -306,7 +335,9 @@ final class MergeTrophyCopier
             ':name' => (string) $trophy['name'],
             ':detail' => (string) $trophy['detail'],
             ':icon_url' => (string) $trophy['icon_url'],
-            ':progress_target_value' => isset($trophy['progress_target_value']) ? (int) $trophy['progress_target_value'] : null,
+            ':progress_target_value' => isset($trophy['progress_target_value'])
+                ? (int) $trophy['progress_target_value']
+                : null,
             ':reward_name' => isset($trophy['reward_name']) ? (string) $trophy['reward_name'] : null,
             ':reward_image_url' => isset($trophy['reward_image_url']) ? (string) $trophy['reward_image_url'] : null,
             ':np_communication_id' => $parentNpCommunicationId,
@@ -341,7 +372,9 @@ final class MergeTrophyCopier
             ':name' => (string) $trophy['name'],
             ':detail' => (string) $trophy['detail'],
             ':icon_url' => (string) $trophy['icon_url'],
-            ':progress_target_value' => isset($trophy['progress_target_value']) ? (int) $trophy['progress_target_value'] : null,
+            ':progress_target_value' => isset($trophy['progress_target_value'])
+                ? (int) $trophy['progress_target_value']
+                : null,
             ':reward_name' => isset($trophy['reward_name']) ? (string) $trophy['reward_name'] : null,
             ':reward_image_url' => isset($trophy['reward_image_url']) ? (string) $trophy['reward_image_url'] : null,
         ]);
@@ -373,7 +406,8 @@ final class MergeTrophyCopier
     {
         if ($this->findTrophyIdStatement === null) {
             $this->findTrophyIdStatement = $this->database->prepare(
-                'SELECT id FROM trophy WHERE np_communication_id = :np_communication_id AND group_id = :group_id AND order_id = :order_id'
+                'SELECT id FROM trophy WHERE np_communication_id = :np_communication_id AND group_id = :group_id AND '
+                . 'order_id = :order_id'
             );
         }
 
@@ -416,7 +450,9 @@ final class MergeTrophyCopier
 
     private function getNextOrderId(string $npCommunicationId): int
     {
-        $query = $this->database->prepare('SELECT MAX(order_id) FROM trophy WHERE np_communication_id = :np_communication_id');
+        $query = $this->database->prepare(
+            'SELECT MAX(order_id) FROM trophy WHERE np_communication_id = :np_communication_id'
+        );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 

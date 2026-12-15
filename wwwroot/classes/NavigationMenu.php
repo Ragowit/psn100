@@ -18,7 +18,11 @@ final readonly class NavigationMenu
     {
         $items = [
             new NavigationMenuItem('Home', '/', $state->isSectionActive(NavigationSection::Home)),
-            new NavigationMenuItem('Leaderboards', '/leaderboard/trophy', $state->isSectionActive(NavigationSection::Leaderboard)),
+            new NavigationMenuItem(
+                'Leaderboards',
+                '/leaderboard/trophy',
+                $state->isSectionActive(NavigationSection::Leaderboard)
+            ),
             new NavigationMenuItem('Games', '/game', $state->isSectionActive(NavigationSection::Game)),
             new NavigationMenuItem('Trophies', '/trophy', $state->isSectionActive(NavigationSection::Trophy)),
             new NavigationMenuItem('Avatars', '/avatar', $state->isSectionActive(NavigationSection::Avatar)),

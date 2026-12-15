@@ -81,7 +81,10 @@ final readonly class PlayerScanCompletionService
             // trophy_earned triggers, and documents that MERGE titles are excluded.
             // On (account_id, np_communication_id, …) both are prefix ranges with no
             // meaningful speed difference when every N* value is NPWR*.
-            $query = $this->database->prepare("UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` WHERE account_id = :account_id AND earned = 1 AND np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id");
+            $query = $this->database->prepare(
+                "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` WHERE account_id = "
+                . ":account_id AND earned = 1 AND np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
+            );
             $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
             $query->execute();
 

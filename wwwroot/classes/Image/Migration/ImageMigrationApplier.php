@@ -61,7 +61,8 @@ final readonly class ImageMigrationApplier
         $this->requireClustered($type);
         $database = $this->repository->database();
         $query = $database->prepare(
-            'SELECT m.pixel_md5, m.canonical_filename, c.width, c.height, c.dhash, c.encoding, c.byte_size, c.pixel_md5 AS canonical_md5
+            'SELECT m.pixel_md5, m.canonical_filename, c.width, c.height, c.dhash, c.encoding, c.byte_size,
+                c.pixel_md5 AS canonical_md5
             FROM psn100_image_migration m
             JOIN psn100_image_migration c ON c.image_type = m.image_type AND c.filename = m.canonical_filename
             WHERE m.image_type = :type AND m.decoded = 1

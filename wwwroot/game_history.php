@@ -109,10 +109,15 @@ require_once 'header.php';
 
             <div class="col-12 col-lg-6 mb-3 text-center">
                 <div class="btn-group">
-                    <a class="btn btn-outline-primary" href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-outline-primary" href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-outline-primary" href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent Players</a>
-                    <a class="btn btn-primary active" href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
+                    <a class="btn btn-outline-primary"
+                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
+                        Players</a>
+                    <a class="btn btn-primary active"
+                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
                 </div>
             </div>
 
@@ -132,7 +137,11 @@ require_once 'header.php';
                             <div>
                                 <?php
                                 $titleChange = $entry['title'] ?? null;
-                                $titleHighlights = $entry['titleHighlights'] ?? ['detail' => false, 'icon_url' => false, 'set_version' => false];
+                                $titleHighlights = $entry['titleHighlights'] ?? [
+                                    'detail' => false,
+                                    'icon_url' => false,
+                                    'set_version' => false
+                                ];
                                 $hasTitleChanges = $entry['hasTitleChanges'] ?? false;
                                 $titleIsNewRow = $entry['isTitleNewRow'] ?? false;
                                 $setVersion = $titleChange['set_version'] ?? null;
@@ -146,21 +155,39 @@ require_once 'header.php';
                                 </span>
                             </div>
                             <?php $discoveredAt = $entry['discoveredAt']; ?>
-                            <time class="text-body-secondary small js-localized-datetime" datetime="<?= Html::escape($discoveredAt->format(DATE_ATOM)); ?>" data-show-timezone="1">
+                            <time class="text-body-secondary small js-localized-datetime"
+                                datetime="<?= Html::escape($discoveredAt->format(DATE_ATOM)); ?>"
+                                data-show-timezone="1">
                                 <?= Html::escape($discoveredAt->format('Y-m-d H:i:s')); ?> UTC
                             </time>
                         </div>
                         <div class="card-body">
-                            <?php if ($titleChange !== null && $hasTitleChanges && (($titleHighlights['detail'] ?? false) || ($titleHighlights['icon_url'] ?? false))) { ?>
+                            <?php if (
+                                $titleChange !== null
+                                && $hasTitleChanges
+                                && (($titleHighlights['detail'] ?? false) || ($titleHighlights['icon_url'] ?? false))
+) { ?>
                                 <div class="row g-3 align-items-start mb-3">
                                     <?php if ($titleHighlights['icon_url'] ?? false) { ?>
                                         <div class="col-12 col-md-4 col-lg-3">
-                                            <?= $historyRenderer->renderIconDiff($titleFieldDiffs['icon_url'] ?? null, $game, HistoryIconType::Title, $game->getName(), $titleIsNewRow); ?>
+                                            <?= $historyRenderer->renderIconDiff(
+                                                $titleFieldDiffs['icon_url'] ?? null,
+                                                $game,
+                                                HistoryIconType::Title,
+                                                $game->getName(),
+                                                $titleIsNewRow
+                                            ); ?>
                                         </div>
                                     <?php } ?>
                                     <?php if ($titleHighlights['detail'] ?? false) { ?>
-                                        <div class="col-12 <?= ($titleHighlights['icon_url'] ?? false) ? 'col-md-8 col-lg-9' : 'col-md-12'; ?>">
-                                            <?= $historyRenderer->renderTextDiff($titleFieldDiffs['detail'] ?? null, true, $titleIsNewRow); ?>
+                                        <div class="col-12
+                                            <?= ($titleHighlights['icon_url'] ?? false) ? 'col-md-8 col-lg-9'
+                                                : 'col-md-12'; ?>">
+                                            <?= $historyRenderer->renderTextDiff(
+                                                $titleFieldDiffs['detail'] ?? null,
+                                                true,
+                                                $titleIsNewRow
+                                            ); ?>
                                         </div>
                                     <?php } ?>
                                 </div>
@@ -183,39 +210,78 @@ require_once 'header.php';
                                             <tbody>
                                                 <?php foreach ($groupChanges as $groupChange) { ?>
                                                     <?php
-                                                    $groupChangedFields = $groupChange['changedFields'] ?? ['name' => false, 'detail' => false, 'icon_url' => false];
+                                                    $groupChangedFields = $groupChange['changedFields'] ?? [
+                                                        'name' => false,
+                                                        'detail' => false,
+                                                        'icon_url' => false
+                                                    ];
                                                     $groupFieldDiffs = $groupChange['fieldDiffs'] ?? [];
                                                     $groupIsNewRow = $groupChange['isNewRow'] ?? false;
                                                     ?>
                                                     <tr class="<?= $groupIsNewRow ? 'table-success' : ''; ?>">
                                                         <td>
-                                                            <span class="badge text-bg-secondary"><?= Html::escape($groupChange['group_id']); ?></span>
+                                                            <span class="badge
+                                                                text-bg-secondary"><?=
+                                                                    Html::escape($groupChange['group_id']);
+                                                                ?></span>
                                                         </td>
                                                         <td>
                                                             <?php if ($groupIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleText($groupChange['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $groupChange['name'] ?? null
+                                                                ); ?>
                                                             <?php } elseif ($groupChangedFields['name'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderTextDiff($groupFieldDiffs['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderTextDiff(
+                                                                    $groupFieldDiffs['name'] ?? null
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleText($groupChange['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $groupChange['name'] ?? null
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
                                                         <td>
                                                             <?php if ($groupIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleText($groupChange['detail'] ?? null, true); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $groupChange['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
                                                             <?php } elseif ($groupChangedFields['detail'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderTextDiff($groupFieldDiffs['detail'] ?? null, true); ?>
+                                                                <?= $historyRenderer->renderTextDiff(
+                                                                    $groupFieldDiffs['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleText($groupChange['detail'] ?? null, true); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $groupChange['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
                                                         <td class="text-center">
                                                             <?php if ($groupIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleIcon($groupChange['icon_url'] ?? null, $game, HistoryIconType::Group, $groupChange['name'] ?? ''); ?>
-                                                            <?php } elseif ($groupChangedFields['icon_url'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderIconDiff($groupFieldDiffs['icon_url'] ?? null, $game, HistoryIconType::Group, $groupChange['name'] ?? ''); ?>
+                                                                <?= $historyRenderer->renderSingleIcon(
+                                                                    $groupChange['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Group,
+                                                                    $groupChange['name'] ?? ''
+                                                                ); ?>
+                                                            <?php } elseif (
+                                                                $groupChangedFields['icon_url'] ?? false
+) { ?>
+                                                                <?= $historyRenderer->renderIconDiff(
+                                                                    $groupFieldDiffs['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Group,
+                                                                    $groupChange['name'] ?? ''
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleIcon($groupChange['icon_url'] ?? null, $game, HistoryIconType::Group, $groupChange['name'] ?? ''); ?>
+                                                                <?= $historyRenderer->renderSingleIcon(
+                                                                    $groupChange['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Group,
+                                                                    $groupChange['name'] ?? ''
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
                                                     </tr>
@@ -245,55 +311,131 @@ require_once 'header.php';
                                             <tbody>
                                                 <?php foreach ($trophyChanges as $trophyChange) { ?>
                                                     <?php
-                                                    $trophyChangedFields = $trophyChange['changedFields'] ?? ['name' => false, 'detail' => false, 'icon_url' => false, 'progress_target_value' => false];
+                                                    $trophyChangedFields = $trophyChange['changedFields'] ?? [
+                                                        'name' => false,
+                                                        'detail' => false,
+                                                        'icon_url' => false,
+                                                        'progress_target_value' => false
+                                                    ];
                                                     $trophyFieldDiffs = $trophyChange['fieldDiffs'] ?? [];
                                                     $trophyIsNewRow = $trophyChange['isNewRow'] ?? false;
                                                     ?>
                                                     <tr class="<?= $trophyIsNewRow ? 'table-success' : ''; ?>">
-                                                        <td class="<?= ($trophyChange['isNewRow'] ?? false) ? 'table-success' : ''; ?>">
-                                                            <span class="badge text-bg-secondary"><?= Html::escape($trophyChange['group_id']); ?></span>
+                                                        <td class="<?=
+                                                            ($trophyChange['isNewRow'] ?? false) ? 'table-success' : '';
+                                                        ?>">
+                                                            <span class="badge
+                                                                text-bg-secondary"><?=
+                                                                    Html::escape($trophyChange['group_id']);
+                                                                ?></span>
                                                         </td>
-                                                        <td class="<?= ($trophyChange['isNewRow'] ?? false) ? 'table-success' : ''; ?>">
+                                                        <td class="<?=
+                                                            ($trophyChange['isNewRow'] ?? false) ? 'table-success' : '';
+                                                        ?>">
                                                             <?php if ($trophyChange['is_unobtainable'] ?? false) { ?>
-                                                                <span class="badge text-bg-warning" title="This trophy is unobtainable and not accounted for on any leaderboard."><?= (int) $trophyChange['order_id']; ?></span>
+                                                                <span class="badge text-bg-warning"
+                                                                    title="<?=
+                                                                    'This trophy is unobtainable and not accounted for '
+                                                                    . 'on any leaderboard.'
+                                                                    ?>"><?= (int) $trophyChange['order_id']; ?></span>
                                                             <?php } else { ?>
                                                                 <?= (int) $trophyChange['order_id']; ?>
                                                             <?php } ?>
                                                         </td>
-                                                        <td class="<?= (($trophyChange['isNewRow'] ?? false) || ($trophyChangedFields['name'] ?? false)) ? 'table-success' : ''; ?>">
+                                                        <td class="<?=
+                                                            (
+                                                                ($trophyChange['isNewRow'] ?? false)
+                                                                || ($trophyChangedFields['name'] ?? false)
+                                                                   ) ? 'table-success' : '';
+                                                                    ?>">
                                                             <?php if ($trophyIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleText($trophyChange['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $trophyChange['name'] ?? null
+                                                                ); ?>
                                                             <?php } elseif ($trophyChangedFields['name'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderTextDiff($trophyFieldDiffs['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderTextDiff(
+                                                                    $trophyFieldDiffs['name'] ?? null
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleText($trophyChange['name'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $trophyChange['name'] ?? null
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
-                                                        <td class="<?= (($trophyChange['isNewRow'] ?? false) || ($trophyChangedFields['detail'] ?? false)) ? 'table-success' : ''; ?>">
+                                                        <td class="<?=
+                                                            (
+                                                                ($trophyChange['isNewRow'] ?? false)
+                                                                || ($trophyChangedFields['detail'] ?? false)
+                                                                   ) ? 'table-success' : '';
+                                                                    ?>">
                                                             <?php if ($trophyIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleText($trophyChange['detail'] ?? null, true); ?>
-                                                            <?php } elseif ($trophyChangedFields['detail'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderTextDiff($trophyFieldDiffs['detail'] ?? null, true); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $trophyChange['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
+                                                            <?php } elseif (
+                                                                $trophyChangedFields['detail'] ?? false
+) { ?>
+                                                                <?= $historyRenderer->renderTextDiff(
+                                                                    $trophyFieldDiffs['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleText($trophyChange['detail'] ?? null, true); ?>
+                                                                <?= $historyRenderer->renderSingleText(
+                                                                    $trophyChange['detail'] ?? null,
+                                                                    true
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
-                                                        <td class="<?= (($trophyChange['isNewRow'] ?? false) || ($trophyChangedFields['progress_target_value'] ?? false)) ? 'table-success' : ''; ?>">
+                                                        <td class="<?=
+                                                            (
+                                                                ($trophyChange['isNewRow'] ?? false)
+                                                                || (
+                                                                    $trophyChangedFields['progress_target_value']
+                                                                        ?? false
+                                                                )
+                                                                   ) ? 'table-success' : '';
+                                                                    ?>">
                                                             <?php if ($trophyIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleNumber($trophyChange['progress_target_value'] ?? null); ?>
-                                                            <?php } elseif ($trophyChangedFields['progress_target_value'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderNumberDiff($trophyFieldDiffs['progress_target_value'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleNumber(
+                                                                    $trophyChange['progress_target_value'] ?? null
+                                                                ); ?>
+                                                            <?php } elseif (
+                                                                $trophyChangedFields['progress_target_value'] ?? false
+) { ?>
+                                                                <?= $historyRenderer->renderNumberDiff(
+                                                                    $trophyFieldDiffs['progress_target_value'] ?? null
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleNumber($trophyChange['progress_target_value'] ?? null); ?>
+                                                                <?= $historyRenderer->renderSingleNumber(
+                                                                    $trophyChange['progress_target_value'] ?? null
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
                                                         <td class="text-center">
                                                             <?php if ($trophyIsNewRow) { ?>
-                                                                <?= $historyRenderer->renderSingleIcon($trophyChange['icon_url'] ?? null, $game, HistoryIconType::Trophy, $trophyChange['name'] ?? ''); ?>
-                                                            <?php } elseif ($trophyChangedFields['icon_url'] ?? false) { ?>
-                                                                <?= $historyRenderer->renderIconDiff($trophyFieldDiffs['icon_url'] ?? null, $game, HistoryIconType::Trophy, $trophyChange['name'] ?? ''); ?>
+                                                                <?= $historyRenderer->renderSingleIcon(
+                                                                    $trophyChange['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Trophy,
+                                                                    $trophyChange['name'] ?? ''
+                                                                ); ?>
+                                                            <?php } elseif (
+                                                                $trophyChangedFields['icon_url'] ?? false
+) { ?>
+                                                                <?= $historyRenderer->renderIconDiff(
+                                                                    $trophyFieldDiffs['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Trophy,
+                                                                    $trophyChange['name'] ?? ''
+                                                                ); ?>
                                                             <?php } else { ?>
-                                                                <?= $historyRenderer->renderSingleIcon($trophyChange['icon_url'] ?? null, $game, HistoryIconType::Trophy, $trophyChange['name'] ?? ''); ?>
+                                                                <?= $historyRenderer->renderSingleIcon(
+                                                                    $trophyChange['icon_url'] ?? null,
+                                                                    $game,
+                                                                    HistoryIconType::Trophy,
+                                                                    $trophyChange['name'] ?? ''
+                                                                ); ?>
                                                             <?php } ?>
                                                         </td>
                                                     </tr>

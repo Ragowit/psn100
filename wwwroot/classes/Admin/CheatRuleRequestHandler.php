@@ -129,7 +129,9 @@ final readonly class CheatRuleRequestHandler
 
     private function gameExists(string $npCommunicationId): bool
     {
-        $statement = $this->database->prepare('SELECT 1 FROM trophy_title WHERE np_communication_id = :np_communication_id');
+        $statement = $this->database->prepare(
+            'SELECT 1 FROM trophy_title WHERE np_communication_id = :np_communication_id'
+        );
         $statement->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $statement->execute();
 

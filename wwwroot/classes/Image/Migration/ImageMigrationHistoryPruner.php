@@ -37,7 +37,8 @@ final readonly class ImageMigrationHistoryPruner
     public function prune(bool $apply, ?int $limitTitles = null): array
     {
         $titleIds = $this->database->query(
-            'SELECT trophy_title_id FROM trophy_title_history GROUP BY trophy_title_id HAVING COUNT(*) > 1 ORDER BY trophy_title_id'
+            'SELECT trophy_title_id FROM trophy_title_history GROUP BY trophy_title_id HAVING COUNT(*) > 1 ORDER BY '
+            . 'trophy_title_id'
         )->fetchAll(PDO::FETCH_COLUMN);
 
         $titles = 0;
@@ -102,11 +103,13 @@ final readonly class ImageMigrationHistoryPruner
 
         $ids = array_map(static fn (array $row): int => (int) $row['id'], $rows);
         $groups = $this->childSignatures(
-            'SELECT title_history_id, group_id, name, detail, icon_url FROM trophy_group_history WHERE title_history_id IN (%s) ORDER BY title_history_id, group_id',
+            'SELECT title_history_id, group_id, name, detail, icon_url FROM trophy_group_history WHERE '
+            . 'title_history_id IN (%s) ORDER BY title_history_id, group_id',
             $ids,
         );
         $trophies = $this->childSignatures(
-            'SELECT title_history_id, group_id, order_id, name, detail, icon_url, progress_target_value FROM trophy_history WHERE title_history_id IN (%s) ORDER BY title_history_id, group_id, order_id',
+            'SELECT title_history_id, group_id, order_id, name, detail, icon_url, progress_target_value FROM '
+            . 'trophy_history WHERE title_history_id IN (%s) ORDER BY title_history_id, group_id, order_id',
             $ids,
         );
 

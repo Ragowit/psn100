@@ -45,9 +45,13 @@ require_once("header.php");
                 <div class="input-group d-flex justify-content-end">
                     <input type="hidden" name="page" value="<?= $gameListPage->getCurrentPage(); ?>">
                     <input type="hidden" name="search" value="<?= Html::escape($filter->getSearch()); ?>">
-                    <input type="text" name="player" class="form-control rounded-start" minlength="3" maxlength="16" pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>" placeholder="View as player..." value="<?= Html::escape($filter->getPlayer() ?? ''); ?>" aria-label="Text input to show completed games for specified player">
+                    <input type="text" name="player" class="form-control rounded-start" minlength="3" maxlength="16"
+                        pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
+                        placeholder="View as player..." value="<?= Html::escape($filter->getPlayer() ?? ''); ?>"
+                        aria-label="Text input to show completed games for specified player">
 
-                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Filter</button>
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                        aria-expanded="false">Filter</button>
                     <ul class="dropdown-menu p-2">
                         <?= $platformFilterRenderer->renderOptionItems($platformFilterOptions); ?>
                         <?php
@@ -55,7 +59,10 @@ require_once("header.php");
                             ?>
                             <li>
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox"<?= ($filter->shouldFilterUncompleted() ? ' checked' : ''); ?> value="true" onChange="this.form.submit()" id="filterCompletedGames" name="filter">
+                                    <input class="form-check-input"
+                                        type="checkbox"<?= ($filter->shouldFilterUncompleted() ? ' checked' : ''); ?>
+                                        value="true" onChange="this.form.submit()" id="filterCompletedGames"
+                                        name="filter">
                                     <label class="form-check-label" for="filterCompletedGames">
                                         Uncompleted Games
                                     </label>
@@ -68,18 +75,35 @@ require_once("header.php");
 
                     <select class="form-select" name="sort" onChange="this.form.submit()">
                         <option disabled>Sort by...</option>
-                        <option value="<?= GameListSort::Added->value; ?>"<?= ($filter->isSort(GameListSort::Added) ? ' selected' : ''); ?>>Added to Site</option>
+                        <option value="<?= GameListSort::Added->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Added) ? ' selected' : '');
+                        ?>>Added
+                            to Site</option>
                         <?php
                         if ($filter->hasSearch() || $filter->isSort(GameListSort::Search)) {
                             ?>
-                            <option value="<?= GameListSort::Search->value; ?>"<?= ($filter->isSort(GameListSort::Search) ? ' selected' : ''); ?>>Best Match</option>
+                            <option value="<?= GameListSort::Search->value; ?>"<?=
+                                ($filter->isSort(GameListSort::Search) ? ' selected' : '');
+                            ?>>Best
+                                Match</option>
                             <?php
                         }
                         ?>
-                        <option value="<?= GameListSort::Completion->value; ?>"<?= ($filter->isSort(GameListSort::Completion) ? ' selected' : ''); ?>>Completion Rate</option>
-                        <option value="<?= GameListSort::Difficulty->value; ?>"<?= ($filter->isSort(GameListSort::Difficulty) ? ' selected' : ''); ?>>Difficulty Points</option>
-                        <option value="<?= GameListSort::Owners->value; ?>"<?= ($filter->isSort(GameListSort::Owners) ? ' selected' : ''); ?>>Owners</option>
-                        <option value="<?= GameListSort::Rarity->value; ?>"<?= ($filter->isSort(GameListSort::Rarity) ? ' selected' : ''); ?>>Rarity Points</option>
+                        <option value="<?= GameListSort::Completion->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Completion) ? ' selected' : '');
+                        ?>>Completion
+                            Rate</option>
+                        <option value="<?= GameListSort::Difficulty->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Difficulty) ? ' selected' : '');
+                        ?>>Difficulty
+                            Points</option>
+                        <option value="<?= GameListSort::Owners->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Owners) ? ' selected' : '');
+                        ?>>Owners</option>
+                        <option value="<?= GameListSort::Rarity->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Rarity) ? ' selected' : '');
+                        ?>>Rarity
+                            Points</option>
                     </select>
                 </div>
             </form>
@@ -106,13 +130,17 @@ require_once("header.php");
                         <!-- image, platforms and status -->
                         <div>
                             <div class="card">
-                                <div class="d-flex justify-content-center align-items-center" style="min-height: 11.5rem;">
+                                <div class="d-flex justify-content-center align-items-center"
+                                    style="min-height: 11.5rem;">
                                     <a href="/game/<?= $gameLink; ?>">
-                                        <img class="card-img object-fit-scale" style="height: 11.5rem;" src="/img/title/<?= Html::escape($iconPath); ?>" alt="<?= Html::escape($game->getName()); ?>">
+                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
+                                            src="/img/title/<?= Html::escape($iconPath); ?>"
+                                            alt="<?= Html::escape($game->getName()); ?>">
                                         <div class="card-img-overlay d-flex align-items-end p-2">
                                             <?php
                                             foreach ($platforms as $platform) {
-                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">" . Html::escape($platform) . "</span> ";
+                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">"
+                                                    . Html::escape($platform) . "</span> ";
                                             }
                                             ?>
                                         </div>
@@ -128,7 +156,8 @@ require_once("header.php");
 
                         <!-- name -->
                         <div class="text-center">
-                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="/game/<?= $gameLink; ?>">
+                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                                href="/game/<?= $gameLink; ?>">
                                 <?= Html::escape($game->getName()); ?>
                             </a>
                         </div>
@@ -139,7 +168,14 @@ require_once("header.php");
 
                         <!-- trophies -->
                         <div>
-                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
+                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                                <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
+                                <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                                <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
+                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                                <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
+                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                                <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
                         </div>
 
                         <!-- rarity points / status -->
@@ -151,13 +187,15 @@ require_once("header.php");
                                 echo number_format($inGameRarityPoints) . ' Difficulty Points';
                             } elseif ($statusBadge !== null) {
                                 ?>
-                                <span class="<?= $statusBadge->getCssClass(); ?>" title="<?= $statusBadge->getTooltip(); ?>"><?= $statusBadge->getLabel(); ?></span>
+                                <span class="<?= $statusBadge->getCssClass(); ?>"
+                                    title="<?= $statusBadge->getTooltip(); ?>"><?= $statusBadge->getLabel(); ?></span>
                                 <?php
                             }
 
                             if ($game->isCompleted()) {
                                 ?>
-                                <span class="badge rounded-pill text-bg-success" title="Player have completed this game to 100%!">Completed!</span>
+                                <span class="badge rounded-pill text-bg-success"
+                                    title="Player have completed this game to 100%!">Completed!</span>
                                 <?php
                             }
                             ?>

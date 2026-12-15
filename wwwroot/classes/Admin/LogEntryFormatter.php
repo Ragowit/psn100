@@ -50,7 +50,13 @@ final class LogEntryFormatter
 
     private function formatTrophyHistoryMessage(string $message): ?string
     {
-        if (preg_match('/^(Recorded new trophy_title_history entry \d+ for trophy_title\\.id )(\d+)(.*)$/', $message, $matches) !== 1) {
+        if (
+            preg_match(
+                '/^(Recorded new trophy_title_history entry \d+ for trophy_title\\.id )(\d+)(.*)$/',
+                $message,
+                $matches
+            ) !== 1
+        ) {
             return null;
         }
 
@@ -72,7 +78,14 @@ final class LogEntryFormatter
 
     private function formatSetVersionMessage(string $message): ?string
     {
-        if (preg_match('/^SET VERSION for (.+)\s*\.\s*([A-Z0-9_]+),\s*([^,]+),\s*(.+)$/', $message, $matches, PREG_OFFSET_CAPTURE) !== 1) {
+        if (
+            preg_match(
+                '/^SET VERSION for (.+)\s*\.\s*([A-Z0-9_]+),\s*([^,]+),\s*(.+)$/',
+                $message,
+                $matches,
+                PREG_OFFSET_CAPTURE
+            ) !== 1
+        ) {
             return null;
         }
 
@@ -82,7 +95,11 @@ final class LogEntryFormatter
         $groupPosition = $matches[3][1];
 
         $prefix = substr($message, 0, $npPosition);
-        $between = substr($message, $npPosition + strlen($npCommunicationId), $groupPosition - ($npPosition + strlen($npCommunicationId)));
+        $between = substr(
+            $message,
+            $npPosition + strlen($npCommunicationId),
+            $groupPosition - ($npPosition + strlen($npCommunicationId))
+        );
         $suffix = substr($message, $groupPosition + strlen($groupId));
 
         $game = $this->fetchGameByNpCommunicationId($npCommunicationId);
@@ -99,7 +116,14 @@ final class LogEntryFormatter
 
     private function formatNewTrophiesAddedMessage(string $message): ?string
     {
-        if (preg_match('/^New trophies added for (.+)\s*\.\s*([A-Z0-9_]+),\s*([^,]+),\s*(.+)$/', $message, $matches, PREG_OFFSET_CAPTURE) !== 1) {
+        if (
+            preg_match(
+                '/^New trophies added for (.+)\s*\.\s*([A-Z0-9_]+),\s*([^,]+),\s*(.+)$/',
+                $message,
+                $matches,
+                PREG_OFFSET_CAPTURE
+            ) !== 1
+        ) {
             return null;
         }
 
@@ -109,7 +133,11 @@ final class LogEntryFormatter
         $groupPosition = $matches[3][1];
 
         $prefix = substr($message, 0, $npPosition);
-        $between = substr($message, $npPosition + strlen($npCommunicationId), $groupPosition - ($npPosition + strlen($npCommunicationId)));
+        $between = substr(
+            $message,
+            $npPosition + strlen($npCommunicationId),
+            $groupPosition - ($npPosition + strlen($npCommunicationId))
+        );
         $suffix = substr($message, $groupPosition + strlen($groupId));
 
         $game = $this->fetchGameByNpCommunicationId($npCommunicationId);
@@ -264,7 +292,9 @@ final class LogEntryFormatter
         }
 
         try {
-            $statement = $this->database->prepare('SELECT id, name FROM trophy_title WHERE np_communication_id = :np LIMIT 1');
+            $statement = $this->database->prepare(
+                'SELECT id, name FROM trophy_title WHERE np_communication_id = :np LIMIT 1'
+            );
         } catch (PDOException $exception) {
             $this->gameCacheByNpId[$npCommunicationId] = null;
 

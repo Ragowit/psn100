@@ -16,8 +16,10 @@ final readonly class PlayerPageAccessGuard
     }
 
     #[\NoDiscard]
-    public static function fromAccountId(int|string|null $accountId, string $redirectUrl = self::DEFAULT_REDIRECT_URL): self
-    {
+    public static function fromAccountId(
+        int|string|null $accountId,
+        string $redirectUrl = self::DEFAULT_REDIRECT_URL
+    ): self {
         if ($accountId === null) {
             return new self(null, $redirectUrl);
         }

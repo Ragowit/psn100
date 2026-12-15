@@ -38,18 +38,34 @@ $errorMessage = $handledRequest->getErrorMessage();
                 <div class="mb-2">
                     <label for="accountId" class="form-label">Account ID</label>
                     <div class="input-group">
-                        <input type="text" class="form-control" id="accountId" name="accountId" value="<?= Html::escape($accountId); ?>" placeholder="e.g. 1234567890123456789" autocomplete="off" inputmode="numeric">
+                        <input type="text" class="form-control" id="accountId" name="accountId"
+                            value="<?= Html::escape($accountId); ?>" placeholder="e.g. 1234567890123456789"
+                            autocomplete="off" inputmode="numeric">
                         <button class="btn btn-primary" type="submit">Fetch</button>
                     </div>
                 </div>
                 <div class="mb-2">
                     <span class="form-label d-block">Source</span>
                     <div class="btn-group" role="group" aria-label="Source toggle">
-                        <input type="radio" class="btn-check" name="source" id="source-direct" value="<?= Html::escape(PsnTrophyTitleComparisonSource::Direct->value); ?>" autocomplete="off" <?= $normalizedSource === PsnTrophyTitleComparisonSource::Direct->value ? 'checked' : ''; ?>>
-                        <label class="btn btn-outline-secondary" for="source-direct"><?= Html::escape(PsnTrophyTitleComparisonSource::Direct->label()); ?></label>
+                        <input type="radio" class="btn-check" name="source" id="source-direct"
+                            value="<?= Html::escape(PsnTrophyTitleComparisonSource::Direct->value); ?>"
+                            autocomplete="off" <?=
+                                $normalizedSource === PsnTrophyTitleComparisonSource::Direct->value ? 'checked' : '';
+                            ?>>
+                        <label class="btn btn-outline-secondary"
+                            for="source-direct"><?=
+                                Html::escape(PsnTrophyTitleComparisonSource::Direct->label());
+                            ?></label>
 
-                        <input type="radio" class="btn-check" name="source" id="source-tustin" value="<?= Html::escape(PsnTrophyTitleComparisonSource::Tustin->value); ?>" autocomplete="off" <?= $normalizedSource === PsnTrophyTitleComparisonSource::Tustin->value ? 'checked' : ''; ?>>
-                        <label class="btn btn-outline-secondary" for="source-tustin"><?= Html::escape(PsnTrophyTitleComparisonSource::Tustin->label()); ?></label>
+                        <input type="radio" class="btn-check" name="source" id="source-tustin"
+                            value="<?= Html::escape(PsnTrophyTitleComparisonSource::Tustin->value); ?>"
+                            autocomplete="off" <?=
+                                $normalizedSource === PsnTrophyTitleComparisonSource::Tustin->value ? 'checked' : '';
+                            ?>>
+                        <label class="btn btn-outline-secondary"
+                            for="source-tustin"><?=
+                                Html::escape(PsnTrophyTitleComparisonSource::Tustin->label());
+                            ?></label>
                     </div>
                 </div>
             </form>
@@ -67,18 +83,30 @@ $errorMessage = $handledRequest->getErrorMessage();
                     <div class="col-md-6">
                         <div class="card h-100">
                             <div class="card-body">
-                                <h2 class="h5"><?= Html::escape((PsnTrophyTitleComparisonSource::tryFrom($normalizedSource) ?? PsnTrophyTitleComparisonSource::Direct)->label()); ?></h2>
+                                <?php
+                                $selectedSource = PsnTrophyTitleComparisonSource::tryFrom($normalizedSource)
+                                    ?? PsnTrophyTitleComparisonSource::Direct;
+                                ?>
+                                <h2 class="h5"><?= Html::escape($selectedSource->label()); ?></h2>
                                 <dl class="row mb-0">
                                     <dt class="col-sm-5">Titles fetched</dt>
-                                    <dd class="col-sm-7"><?= Html::escape((string) ($result['result']['count'] ?? 0)); ?></dd>
+                                    <dd class="col-sm-7"><?=
+                                        Html::escape((string) ($result['result']['count'] ?? 0));
+                                    ?></dd>
                                     <?php if ($normalizedSource === PsnTrophyTitleComparisonSource::Direct->value) { ?>
                                         <dt class="col-sm-5">Pages fetched</dt>
-                                        <dd class="col-sm-7"><?= Html::escape((string) ($result['result']['pagesFetched'] ?? 0)); ?></dd>
+                                        <dd class="col-sm-7"><?=
+                                            Html::escape((string) ($result['result']['pagesFetched'] ?? 0));
+                                        ?></dd>
                                         <dt class="col-sm-5">Total item count</dt>
-                                        <dd class="col-sm-7"><?= Html::escape((string) ($result['result']['totalItemCount'] ?? 'n/a')); ?></dd>
+                                        <dd class="col-sm-7"><?=
+                                            Html::escape((string) ($result['result']['totalItemCount'] ?? 'n/a'));
+                                        ?></dd>
                                     <?php } ?>
                                     <dt class="col-sm-5">Duration (ms)</dt>
-                                    <dd class="col-sm-7"><?= Html::escape((string) ($result['result']['durationMs'] ?? 0)); ?></dd>
+                                    <dd class="col-sm-7"><?=
+                                        Html::escape((string) ($result['result']['durationMs'] ?? 0));
+                                    ?></dd>
                                 </dl>
                             </div>
                         </div>

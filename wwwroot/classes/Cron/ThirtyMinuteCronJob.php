@@ -98,7 +98,8 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $database,
             $this->titleMetadataHelper,
         );
-        $this->staleGameDeletionService = $staleGameDeletionService ?? new PlayerScanStaleGameDeletionService($database);
+        $this->staleGameDeletionService = $staleGameDeletionService
+            ?? new PlayerScanStaleGameDeletionService($database);
         $this->titleCatalogSynchronizer = $titleCatalogSynchronizer ?? new PlayerScanTitleCatalogSynchronizer(
             $database,
             $logger,
@@ -135,7 +136,10 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $this->scanCompletionService,
             $this->trophyTitleRefresher,
         );
-        $this->cheatCheckRunner = $cheatCheckRunner ?? CheatCheckRunner::forService(new CheatFlagService($database, $logger), $logger);
+        $this->cheatCheckRunner = $cheatCheckRunner ?? CheatCheckRunner::forService(
+            new CheatFlagService($database, $logger),
+            $logger
+        );
     }
 
     /**
@@ -165,7 +169,8 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 $player = $this->playerScanQueueSelector->selectNextCandidate((int) $worker['id']);
                 $player = $this->workerScanCoordinator->reservePlayerForScanning((int) $worker['id'], $player);
             } catch (Exception $e) {
-                // Probably just an exception for "Integrity constraint violation: 1062 Duplicate entry 'online_id' for key 'setting.scanning'" because another thread was faster then this one
+                // Probably just an exception for "Integrity constraint violation: 1062 Duplicate entry
+                // 'online_id' for key 'setting.scanning'" because another thread was faster then this one
                 // Continue and try again!
                 continue;
             }
@@ -263,7 +268,10 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                     unset($missingGameDeletionCheck[$onlineId]);
                     unset($missingTrophyTitleRetry[$onlineId]);
                     unset($trophyTitleCountRetry[$onlineId]);
-                    $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);
+                    $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer(
+                        $invalidTitleDateRetry,
+                        $onlineId
+                    );
                 }
             } catch (NotFoundHttpException $exception) {
                 sleep(2);
@@ -295,7 +303,8 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 $waitSeconds = $isQuickDbRetry ? 5 : 60;
                 $waitDescription = $isQuickDbRetry ? '5 seconds' : '1 minute';
 
-                // An error occurs every so often, so it will spam the logs if we log every single one. Instead, we will just log the error to the worker scan progress so that it is visible in the UI.
+                // An error occurs every so often, so it will spam the logs if we log every single one. Instead,
+                // we will just log the error to the worker scan progress so that it is visible in the UI.
                 // $this->logger->log(sprintf(
                 //     'Encountered a problem while scanning %s: %s. Waiting %s before retrying.',
                 //     $onlineId,

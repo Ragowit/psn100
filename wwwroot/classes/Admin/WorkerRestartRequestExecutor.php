@@ -47,7 +47,10 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
         $lockHandle = $this->acquireLock();
 
         if ($lockHandle === null) {
-            return new CommandExecutionResult(2, 'Another worker restart request is in progress. Try again in a moment.');
+            return new CommandExecutionResult(
+                2,
+                'Another worker restart request is in progress. Try again in a moment.'
+            );
         }
 
         try {
@@ -128,7 +131,10 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
 
         return new CommandExecutionResult(
             2,
-            sprintf('The restart request was queued but not confirmed within %d seconds.', (int) ceil($this->timeoutSeconds))
+            sprintf(
+                'The restart request was queued but not confirmed within %d seconds.',
+                (int) ceil($this->timeoutSeconds)
+            )
         );
     }
 

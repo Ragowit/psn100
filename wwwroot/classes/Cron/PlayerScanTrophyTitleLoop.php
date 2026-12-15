@@ -199,11 +199,22 @@ final readonly class PlayerScanTrophyTitleLoop
             );
 
             if ($trophyTitle === null) {
-                if ($this->titleMetadataHelper->shouldRetryInvalidTitleLastUpdatedDate($invalidTitleDateRetry, $onlineId, $npid)) {
-                    $this->titleMetadataHelper->markInvalidTitleLastUpdatedDateRetried($invalidTitleDateRetry, $onlineId, $npid);
+                if (
+                    $this->titleMetadataHelper->shouldRetryInvalidTitleLastUpdatedDate(
+                        $invalidTitleDateRetry,
+                        $onlineId,
+                        $npid
+                    )
+                ) {
+                    $this->titleMetadataHelper->markInvalidTitleLastUpdatedDateRetried(
+                        $invalidTitleDateRetry,
+                        $onlineId,
+                        $npid
+                    );
 
                     $this->logger->log(sprintf(
-                        'Unable to fetch a valid last updated date for %s on title %s. Waiting 1 minute before retrying.',
+                        'Unable to fetch a valid last updated date for %s on title %s. Waiting 1 minute before '
+                        . 'retrying.',
                         (string) $player['online_id'],
                         $npid
                     ));
@@ -355,7 +366,12 @@ final readonly class PlayerScanTrophyTitleLoop
                 (string) $user->accountId(),
                 $scannedGames,
             );
-        } elseif ($this->staleGameDeletionService->shouldRetryWhenSonyReturnsNoGames((int) $psnGameCount, $ourGameCount)) {
+        } elseif (
+            $this->staleGameDeletionService->shouldRetryWhenSonyReturnsNoGames(
+                (int) $psnGameCount,
+                $ourGameCount
+            )
+        ) {
             if (!($missingTrophyTitleRetry[$onlineId] ?? false)) {
                 $missingTrophyTitleRetry[$onlineId] = true;
 

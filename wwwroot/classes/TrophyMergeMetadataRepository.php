@@ -108,7 +108,8 @@ final readonly class TrophyMergeMetadataRepository
     public function updateParentRelationship(string $childNpCommunicationId, string $parentNpCommunicationId): void
     {
         $query = $this->database->prepare(
-            'UPDATE trophy_title_meta SET parent_np_communication_id = :parent_np_communication_id WHERE np_communication_id = :np_communication_id'
+            'UPDATE trophy_title_meta SET parent_np_communication_id = :parent_np_communication_id WHERE '
+            . 'np_communication_id = :np_communication_id'
         );
         $query->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
@@ -149,7 +150,8 @@ SQL
     public function logChange(ChangelogEntryType $changeType, int $param1, int $param2): void
     {
         $query = $this->database->prepare(
-            'INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, :param_2)'
+            'INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, '
+            . ':param_2)'
         );
         $query->bindValue(':change_type', $changeType->value, PDO::PARAM_STR);
         $query->bindValue(':param_1', $param1, PDO::PARAM_INT);

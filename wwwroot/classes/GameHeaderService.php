@@ -29,7 +29,11 @@ readonly class GameHeaderService
         $parentNpCommunicationId = $game->getParentNpCommunicationId();
 
         $parentGame = null;
-        if ($status === GameAvailabilityStatus::MERGED && $parentNpCommunicationId !== null && $parentNpCommunicationId !== '') {
+        if (
+            $status === GameAvailabilityStatus::MERGED
+            && $parentNpCommunicationId !== null
+            && $parentNpCommunicationId !== ''
+        ) {
             $parentGame = $this->fetchParentGame($parentNpCommunicationId);
         }
 
@@ -52,7 +56,14 @@ readonly class GameHeaderService
 
         $replacedTitles = $this->fetchReplacedTitles($game->getId());
 
-        return new GameHeaderData($parentGame, $stacks, $unobtainableTrophyCount, $obsoleteReplacements, $psnpPlusNote, $replacedTitles);
+        return new GameHeaderData(
+            $parentGame,
+            $stacks,
+            $unobtainableTrophyCount,
+            $obsoleteReplacements,
+            $psnpPlusNote,
+            $replacedTitles
+        );
     }
 
     private function fetchParentGame(string $npCommunicationId): ?GameHeaderParent

@@ -47,7 +47,13 @@ final readonly class ImageReferenceColumn
             new self(PsnImageType::Group, 'trophy_group', 'icon_url', ['id'], false),
             new self(PsnImageType::Group, 'trophy_group_history', 'icon_url', ['title_history_id', 'group_id'], true),
             new self(PsnImageType::Trophy, 'trophy', 'icon_url', ['id'], false),
-            new self(PsnImageType::Trophy, 'trophy_history', 'icon_url', ['title_history_id', 'group_id', 'order_id'], true),
+            new self(
+                PsnImageType::Trophy,
+                'trophy_history',
+                'icon_url',
+                ['title_history_id', 'group_id', 'order_id'],
+                true
+            ),
             new self(PsnImageType::Reward, 'trophy', 'reward_image_url', ['id'], false),
         ];
     }

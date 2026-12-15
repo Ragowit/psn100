@@ -58,7 +58,8 @@ final readonly class GameResetService
                 [':np_communication_id' => $npCommunicationId]
             );
             $this->executeStatement(
-                'UPDATE trophy_title_meta SET owners = 0, owners_completed = 0 WHERE np_communication_id = :np_communication_id',
+                'UPDATE trophy_title_meta SET owners = 0, owners_completed = 0 WHERE np_communication_id = '
+                . ':np_communication_id',
                 [':np_communication_id' => $npCommunicationId]
             );
         });
@@ -118,7 +119,8 @@ final readonly class GameResetService
         );
 
         $this->executeStatement(
-            'UPDATE trophy_title_meta SET parent_np_communication_id = NULL WHERE parent_np_communication_id = :np_communication_id',
+            'UPDATE trophy_title_meta SET parent_np_communication_id = NULL WHERE parent_np_communication_id = '
+            . ':np_communication_id',
             [':np_communication_id' => $npCommunicationId]
         );
 
@@ -247,11 +249,16 @@ final readonly class GameResetService
     private function logChange(ChangelogEntryType $changeType, int $gameId, ?string $extra = null): void
     {
         if ($extra === null) {
-            $query = $this->database->prepare('INSERT INTO `psn100_change` (`change_type`, `param_1`) VALUES (:change_type, :param_1)');
+            $query = $this->database->prepare(
+                'INSERT INTO `psn100_change` (`change_type`, `param_1`) VALUES (:change_type, :param_1)'
+            );
             $query->bindValue(':change_type', $changeType->value, PDO::PARAM_STR);
             $query->bindValue(':param_1', $gameId, PDO::PARAM_INT);
         } else {
-            $query = $this->database->prepare('INSERT INTO `psn100_change` (`change_type`, `param_1`, `extra`) VALUES (:change_type, :param_1, :extra)');
+            $query = $this->database->prepare(
+                'INSERT INTO `psn100_change` (`change_type`, `param_1`, `extra`) VALUES (:change_type, :param_1, '
+                . ':extra)'
+            );
             $query->bindValue(':change_type', $changeType->value, PDO::PARAM_STR);
             $query->bindValue(':param_1', $gameId, PDO::PARAM_INT);
             $query->bindValue(':extra', $extra, PDO::PARAM_STR);

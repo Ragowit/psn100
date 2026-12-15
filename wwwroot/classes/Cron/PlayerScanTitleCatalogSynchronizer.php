@@ -61,7 +61,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             $trophyData = $this->fetchTrophyData($npid, $client);
             $verificationTrophyData = $this->fetchTrophyData($npid, $verificationClient);
         } catch (Throwable $exception) {
-            // TODO: Log this error in a way that doesn't spam the logs, but still allows us to see it if it happens frequently.
+            // TODO: Log this error in a way that doesn't spam the logs, but still allows us to see it if it
+            // happens frequently.
             // $this->logger->log(sprintf(
             //     'Unable to fetch trophy data for %s (%s): %s',
             //     $trophyTitle->name(),
@@ -256,7 +257,13 @@ final readonly class PlayerScanTitleCatalogSynchronizer
 
                 $previousIconFilename = $existingIconFilename;
 
-                if ($existingTrophy === null || $trophyNeedsUpdate || $iconMissing || $groupNeedsUpdate || $titleNeedsUpdate) {
+                if (
+                    $existingTrophy === null
+                    || $trophyNeedsUpdate
+                    || $iconMissing
+                    || $groupNeedsUpdate
+                    || $titleNeedsUpdate
+                ) {
                     $trophyIconFilename = $this->downloader()->downloadMandatoryForScan(
                         $trophyIconUrl,
                         $directories->trophy,
@@ -281,7 +288,13 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                     $rewardImageMissing = $existingRewardImageFilename === null
                         || !file_exists($directories->reward . $existingRewardImageFilename);
 
-                    if ($existingTrophy === null || $trophyNeedsUpdate || $rewardImageMissing || $groupNeedsUpdate || $titleNeedsUpdate) {
+                    if (
+                        $existingTrophy === null
+                        || $trophyNeedsUpdate
+                        || $rewardImageMissing
+                        || $groupNeedsUpdate
+                        || $titleNeedsUpdate
+                    ) {
                         $rewardImageFilename = $this->downloader()->downloadOptionalForScan(
                             $rewardImageUrl === null ? '' : (string) $rewardImageUrl,
                             $directories->reward,
@@ -340,9 +353,21 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                 $query->execute();
                 $status = $query->fetchColumn();
                 if (GameAvailabilityStatus::fromInt((int) $status) === GameAvailabilityStatus::MERGED) {
-                    $this->logger->log('New trophies added for ' . $trophyTitle->name() . '. ' . $npid . ', ' . $trophyGroupId . ', ' . $trophyGroupName);
+                    $this->logger->log(sprintf(
+                        'New trophies added for %s. %s, %s, %s',
+                        $trophyTitle->name(),
+                        $npid,
+                        $trophyGroupId,
+                        $trophyGroupName
+                    ));
                 } else {
-                    $this->logger->log('SET VERSION for ' . $trophyTitle->name() . '. ' . $npid . ', ' . $trophyGroupId . ', ' . $trophyGroupName);
+                    $this->logger->log(sprintf(
+                        'SET VERSION for %s. %s, %s, %s',
+                        $trophyTitle->name(),
+                        $npid,
+                        $trophyGroupId,
+                        $trophyGroupName
+                    ));
                 }
             }
         }

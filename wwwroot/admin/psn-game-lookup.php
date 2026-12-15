@@ -35,7 +35,9 @@ $errorMessage = $handledRequest->getErrorMessage();
                 <div class="mb-2">
                     <label for="gameId" class="form-label">PSN100 Game ID</label>
                     <div class="input-group">
-                        <input type="text" class="form-control" id="gameId" name="gameId" value="<?= Html::escape($gameId); ?>" placeholder="e.g. 12345" autocomplete="off" inputmode="numeric">
+                        <input type="text" class="form-control" id="gameId" name="gameId"
+                            value="<?= Html::escape($gameId); ?>" placeholder="e.g. 12345" autocomplete="off"
+                            inputmode="numeric">
                         <button class="btn btn-primary" type="submit">Lookup</button>
                     </div>
                 </div>

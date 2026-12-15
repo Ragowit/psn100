@@ -117,9 +117,12 @@ updating if a cron run gives up.
   opening a PR.
 - CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 for every push
   and pull request to `master`.
-- Coding standard: PSR-12, configured in `phpcs.xml.dist`. The line-length sniff is
-  excluded everywhere; the namespace, side-effect and multiple-class sniffs are
-  excluded only for `tests/`, whose files keep their helper classes next to the test.
+- Coding standard: PSR-12, configured in `phpcs.xml.dist`, including the 120-character
+  line limit. The line-length, namespace, side-effect and multiple-class sniffs are
+  excluded only for `tests/`, whose files keep SQL fixtures on one line and their helper
+  classes next to the test. In page templates, break long lines only where the rendered
+  HTML stays the same: between attributes, between class names, at existing whitespace
+  in text, or inside `<?= ... ?>` blocks. Never inside other attribute values.
   Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
   root. CI runs `phpcs` in the `coding-standard` job.
 - Static analysis: PHPStan level 6 on `wwwroot/classes`, configured in

@@ -390,7 +390,8 @@ SQL
     private function logClone(int $childGameId, int $cloneGameId): void
     {
         $query = $this->database->prepare(
-            "INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, :param_2)"
+            "INSERT INTO `psn100_change` (`change_type`, `param_1`, `param_2`) VALUES (:change_type, :param_1, "
+            . ":param_2)"
         );
         $query->bindValue(':change_type', ChangelogEntryType::GAME_CLONE->value, PDO::PARAM_STR);
         $query->bindValue(':param_1', $childGameId, PDO::PARAM_INT);

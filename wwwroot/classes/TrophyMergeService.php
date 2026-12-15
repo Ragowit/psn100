@@ -69,7 +69,12 @@ class TrophyMergeService
             ];
         }
 
-        $this->transactionRunner->execute(function () use ($parentTrophy, $parentTrophyId, $parentNpCommunicationId, $childTrophies): void {
+        $this->transactionRunner->execute(function () use (
+            $parentTrophy,
+            $parentTrophyId,
+            $parentNpCommunicationId,
+            $childTrophies
+        ): void {
             $this->parentOwnershipGuard()->lockAndAssertChildrenCanUseParent(
                 array_map(
                     static fn (array $childData): string => $childData['trophy']['np_communication_id'],

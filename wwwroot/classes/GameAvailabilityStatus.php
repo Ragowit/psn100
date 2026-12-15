@@ -72,7 +72,8 @@ enum GameAvailabilityStatus: int
         return match ($this) {
             self::DELISTED => 'This game is delisted, no trophies will be accounted for on any leaderboard.',
             self::OBSOLETE => 'This game is obsolete, no trophies will be accounted for on any leaderboard.',
-            self::DELISTED_AND_OBSOLETE => 'This game is delisted &amp; obsolete, no trophies will be accounted for on any leaderboard.',
+            self::DELISTED_AND_OBSOLETE => 'This game is delisted &amp; obsolete, no trophies will be accounted for on '
+                . 'any leaderboard.',
             self::NORMAL,
             self::MERGED => null,
         };

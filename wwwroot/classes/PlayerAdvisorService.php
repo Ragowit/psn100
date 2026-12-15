@@ -50,8 +50,12 @@ final readonly class PlayerAdvisorService
     /**
      * @return PlayerAdvisableTrophy[]
      */
-    public function getAdvisableTrophies(int $accountId, PlayerAdvisorFilter $filter, int $offset, int $limit = self::PAGE_SIZE): array
-    {
+    public function getAdvisableTrophies(
+        int $accountId,
+        PlayerAdvisorFilter $filter,
+        int $offset,
+        int $limit = self::PAGE_SIZE
+    ): array {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
 

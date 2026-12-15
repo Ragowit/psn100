@@ -41,7 +41,8 @@ class TrophyHistoryRecorder
             }
 
             $titleHistoryStatement = $this->database->prepare(
-                'INSERT INTO trophy_title_history (trophy_title_id, detail, icon_url, set_version) VALUES (:title_id, :detail, :icon_url, :set_version)'
+                'INSERT INTO trophy_title_history (trophy_title_id, detail, icon_url, set_version) VALUES (:title_id, '
+                . ':detail, :icon_url, :set_version)'
             );
             $titleHistoryStatement->bindValue(':title_id', $titleId, PDO::PARAM_INT);
             $titleHistoryStatement->bindValue(':detail', $titleRow['detail'], PDO::PARAM_STR);
@@ -62,13 +63,15 @@ class TrophyHistoryRecorder
             $this->recordHistorySnapshotChange($titleId);
 
             $groupSelect = $this->database->prepare(
-                'SELECT group_id, name, detail, icon_url FROM trophy_group WHERE np_communication_id = :np_communication_id'
+                'SELECT group_id, name, detail, icon_url FROM trophy_group WHERE np_communication_id = '
+                . ':np_communication_id'
             );
             $groupSelect->bindValue(':np_communication_id', $titleRow['np_communication_id'], PDO::PARAM_STR);
             $groupSelect->execute();
 
             $groupInsert = $this->database->prepare(
-                'INSERT INTO trophy_group_history (title_history_id, group_id, name, detail, icon_url) VALUES (:title_history_id, :group_id, :name, :detail, :icon_url)'
+                'INSERT INTO trophy_group_history (title_history_id, group_id, name, detail, icon_url) VALUES '
+                . '(:title_history_id, :group_id, :name, :detail, :icon_url)'
             );
 
             while ($groupRow = $groupSelect->fetch(PDO::FETCH_ASSOC)) {
@@ -81,13 +84,16 @@ class TrophyHistoryRecorder
             }
 
             $trophySelect = $this->database->prepare(
-                'SELECT group_id, order_id, name, detail, icon_url, progress_target_value FROM trophy WHERE np_communication_id = :np_communication_id'
+                'SELECT group_id, order_id, name, detail, icon_url, progress_target_value FROM trophy WHERE '
+                . 'np_communication_id = :np_communication_id'
             );
             $trophySelect->bindValue(':np_communication_id', $titleRow['np_communication_id'], PDO::PARAM_STR);
             $trophySelect->execute();
 
             $trophyInsert = $this->database->prepare(
-                'INSERT INTO trophy_history (title_history_id, group_id, order_id, name, detail, icon_url, progress_target_value) VALUES (:title_history_id, :group_id, :order_id, :name, :detail, :icon_url, :progress_target_value)'
+                'INSERT INTO trophy_history (title_history_id, group_id, order_id, name, detail, icon_url, '
+                . 'progress_target_value) VALUES (:title_history_id, :group_id, :order_id, :name, :detail, :icon_url, '
+                . ':progress_target_value)'
             );
 
             while ($trophyRow = $trophySelect->fetch(PDO::FETCH_ASSOC)) {
@@ -101,7 +107,11 @@ class TrophyHistoryRecorder
                 if ($trophyRow['progress_target_value'] === null) {
                     $trophyInsert->bindValue(':progress_target_value', null, PDO::PARAM_NULL);
                 } else {
-                    $trophyInsert->bindValue(':progress_target_value', (int) $trophyRow['progress_target_value'], PDO::PARAM_INT);
+                    $trophyInsert->bindValue(
+                        ':progress_target_value',
+                        (int) $trophyRow['progress_target_value'],
+                        PDO::PARAM_INT
+                    );
                 }
 
                 $trophyInsert->execute();

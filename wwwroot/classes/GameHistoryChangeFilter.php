@@ -18,7 +18,15 @@ final readonly class GameHistoryChangeFilter
      *     discoveredAt: DateTimeImmutable,
      *     title: ?array{detail: ?string, icon_url: ?string, set_version: ?string},
      *     groups: array<int, array{group_id: string, name: ?string, detail: ?string, icon_url: ?string}>,
-     *     trophies: array<int, array{group_id: string, order_id: int, name: ?string, detail: ?string, icon_url: ?string, progress_target_value: ?int, is_unobtainable: bool}>
+     *     trophies: array<int, array{
+     *         group_id: string,
+     *         order_id: int,
+     *         name: ?string,
+     *         detail: ?string,
+     *         icon_url: ?string,
+     *         progress_target_value: ?int,
+     *         is_unobtainable: bool,
+     *     }>
      * }> $entries
      * @return array<int, array{
      *     historyId: int,
@@ -89,9 +97,18 @@ final readonly class GameHistoryChangeFilter
                 && $previousTitle['set_version'] === null;
 
             if ($titleChange !== null) {
-                $titleHighlights['detail'] = $this->isNewNonEmptyString($titleChange['detail'] ?? null, $previousTitle['detail']);
-                $titleHighlights['icon_url'] = $this->isNewNonEmptyString($titleChange['icon_url'] ?? null, $previousTitle['icon_url']);
-                $titleHighlights['set_version'] = $this->isNewNonEmptyString($titleChange['set_version'] ?? null, $previousTitle['set_version']);
+                $titleHighlights['detail'] = $this->isNewNonEmptyString(
+                    $titleChange['detail'] ?? null,
+                    $previousTitle['detail']
+                );
+                $titleHighlights['icon_url'] = $this->isNewNonEmptyString(
+                    $titleChange['icon_url'] ?? null,
+                    $previousTitle['icon_url']
+                );
+                $titleHighlights['set_version'] = $this->isNewNonEmptyString(
+                    $titleChange['set_version'] ?? null,
+                    $previousTitle['set_version']
+                );
 
                 $hasTitleChanges = array_any(
                     $titleHighlights,
@@ -117,7 +134,10 @@ final readonly class GameHistoryChangeFilter
                 $changedFields = [
                     'name' => $this->isNewNonEmptyString($groupChange['name'] ?? null, $previousGroup['name']),
                     'detail' => $this->isNewNonEmptyString($groupChange['detail'] ?? null, $previousGroup['detail']),
-                    'icon_url' => $this->isNewNonEmptyString($groupChange['icon_url'] ?? null, $previousGroup['icon_url']),
+                    'icon_url' => $this->isNewNonEmptyString(
+                        $groupChange['icon_url'] ?? null,
+                        $previousGroup['icon_url']
+                    ),
                 ];
 
                 $isNewRow = !array_key_exists($groupId, $previousGroups);
@@ -176,8 +196,14 @@ final readonly class GameHistoryChangeFilter
                 $changedFields = [
                     'name' => $this->isNewNonEmptyString($trophyChange['name'] ?? null, $previousTrophy['name']),
                     'detail' => $this->isNewNonEmptyString($trophyChange['detail'] ?? null, $previousTrophy['detail']),
-                    'icon_url' => $this->isNewNonEmptyString($trophyChange['icon_url'] ?? null, $previousTrophy['icon_url']),
-                    'progress_target_value' => $this->isNewInt($trophyChange['progress_target_value'] ?? null, $previousTrophy['progress_target_value']),
+                    'icon_url' => $this->isNewNonEmptyString(
+                        $trophyChange['icon_url'] ?? null,
+                        $previousTrophy['icon_url']
+                    ),
+                    'progress_target_value' => $this->isNewInt(
+                        $trophyChange['progress_target_value'] ?? null,
+                        $previousTrophy['progress_target_value']
+                    ),
                 ];
 
                 $isNewRow = !array_key_exists($trophyKey, $previousTrophies);

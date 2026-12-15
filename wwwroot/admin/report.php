@@ -14,7 +14,11 @@ require_once __DIR__ . '/bootstrap.php';
 
 $playerReportAdminService = new PlayerReportAdminService($database);
 $playerReportAdminPage = new PlayerReportAdminPage($playerReportAdminService);
-$pageResult = $playerReportAdminPage->handle($_GET ?? [], $_POST ?? [], $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value);
+$pageResult = $playerReportAdminPage->handle(
+    $_GET ?? [],
+    $_POST ?? [],
+    $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value
+);
 
 $reportedPlayers = $pageResult->getReportedPlayers();
 $successMessage = $pageResult->getSuccessMessage();

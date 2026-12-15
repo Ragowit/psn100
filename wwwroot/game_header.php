@@ -30,7 +30,9 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
             ?>
             <div class="col-12">
                 <div class="alert alert-warning" role="alert">
-                    This game has been merged into <a href="/game/<?= $parentLink; ?>"><?= Html::escape($parentGame->getName()); ?></a>. Earned trophies in this entry will not be accounted for on any leaderboard.
+                    This game has been merged into
+                        <a href="/game/<?= $parentLink; ?>"><?= Html::escape($parentGame->getName()); ?></a>. Earned
+                        trophies in this entry will not be accounted for on any leaderboard.
                 </div>
             </div>
             <?php
@@ -42,7 +44,8 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
         ?>
         <div class="col-12">
             <div class="alert alert-warning" role="alert">
-                This game has <?= $unobtainableTrophies; ?> unobtainable <?= ($unobtainableTrophies === 1) ? 'trophy' : 'trophies'; ?>.
+                This game has <?= $unobtainableTrophies; ?> unobtainable
+                    <?= ($unobtainableTrophies === 1) ? 'trophy' : 'trophies'; ?>.
             </div>
         </div>
         <?php
@@ -113,7 +116,8 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
         ?>
         <div class="col-12">
             <div class="alert alert-warning" role="alert">
-                This game is obsolete, no trophies will be accounted for on any leaderboard. Please play <?= $replacementText; ?> instead.
+                This game is obsolete, no trophies will be accounted for on any leaderboard. Please play
+                    <?= $replacementText; ?> instead.
             </div>
         </div>
         <?php
@@ -143,7 +147,8 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                     : '../missing-ps4-game.png')
                 : $gameIconUrl;
             ?>
-            <img class="card-img object-fit-scale" style="height: 11.5rem;" src="/img/title/<?= Html::escape($iconPath); ?>" alt="<?= Html::escape($game->getName()); ?>">
+            <img class="card-img object-fit-scale" style="height: 11.5rem;"
+                src="/img/title/<?= Html::escape($iconPath); ?>" alt="<?= Html::escape($game->getName()); ?>">
         </div>
 
         <div class="col-12 col-lg-6">
@@ -163,7 +168,8 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                             ?>
                             <!-- Stacks -->
                             <div class="dropdown">
-                            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                                aria-expanded="false">
                                 Stacks (<?= count($stacks); ?>)
                             </button>
                             <ul class="dropdown-menu">
@@ -179,11 +185,13 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                                     <li class="dropdown-item">
                                         <a class="dropdown-item" href="/game/<?= $stackLink; ?>">
                                             <?= Html::escape($stack->getName()); ?>
-                                            <span class="badge rounded-pill text-bg-primary"><?= Html::escape($stack->getPlatform()); ?></span>
+                                            <span class="badge rounded-pill
+                                                text-bg-primary"><?= Html::escape($stack->getPlatform()); ?></span>
                                             <?php
                                             if ($region !== null) {
                                                 ?>
-                                                <span class="badge rounded-pill text-bg-primary"><?= Html::escape($region); ?></span>
+                                                <span class="badge rounded-pill
+                                                    text-bg-primary"><?= Html::escape($region); ?></span>
                                                 <?php
                                             }
                                             ?>
@@ -202,13 +210,16 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                             ?>
                             <!-- Replaced games -->
                             <div class="dropdown">
-                                <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false">
                                     Replaces (<?= count($replacedTitles); ?>)
                                 </button>
                                 <ul class="dropdown-menu">
                                     <?php
                                     foreach ($replacedTitles as $replacedTitle) {
-                                        $replacedTitleLink = $replacedTitle->getId() . '-' . $utility->slugify($replacedTitle->getName());
+                                        $replacedTitleLink = $replacedTitle->getId() . '-' . $utility->slugify(
+                                            $replacedTitle->getName()
+                                        );
                                         if ($encodedPlayer !== null) {
                                             $replacedTitleLink .= '/' . $encodedPlayer;
                                         }
@@ -218,11 +229,15 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                                         <li>
                                             <a class="dropdown-item" href="/game/<?= $replacedTitleLink; ?>">
                                                 <?= Html::escape($replacedTitle->getName()); ?>
-                                                <span class="badge rounded-pill text-bg-primary"><?= Html::escape($replacedTitle->getPlatform()); ?></span>
+                                                <span class="badge rounded-pill
+                                                    text-bg-primary"><?=
+                                                        Html::escape($replacedTitle->getPlatform());
+                                                    ?></span>
                                                 <?php
                                                 if ($region !== null) {
                                                     ?>
-                                                    <span class="badge rounded-pill text-bg-primary"><?= Html::escape($region); ?></span>
+                                                    <span class="badge rounded-pill
+                                                        text-bg-primary"><?= Html::escape($region); ?></span>
                                                     <?php
                                                 }
                                                 ?>
@@ -245,7 +260,8 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                 <div>
                     <?php
                     foreach (CommaSeparatedValues::parseTrimmed($gamePlatform) as $platform) {
-                        echo '<span class="badge rounded-pill text-bg-primary p-2 me-1">' . Html::escape($platform) . '</span> ';
+                        echo '<span class="badge rounded-pill text-bg-primary p-2 me-1">' . Html::escape($platform)
+                            . '</span> ';
                     }
                     ?>
                 </div>
@@ -255,14 +271,19 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                     $region = $game->getRegion();
                     ?>
                     Version: <?= Html::escape($game->getSetVersion()); ?>
-                    <?= ($region === null ? '' : " <span class=\"badge rounded-pill text-bg-primary\">" . Html::escape($region) . '</span>') ?>
+                    <?= (
+                        $region === null ? '' : " <span class=\"badge rounded-pill text-bg-primary\">"
+                            . Html::escape($region) . '</span>'
+                    ) ?>
                 </div>
 
                 <div>
                     <?php
                     if ($escapedPlayer !== null && $encodedPlayer !== null) {
                         ?>
-                        <small>Viewing as <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="/player/<?= $encodedPlayer; ?>"><?= $escapedPlayer; ?></a></small>
+                        <small>Viewing as <a class="link-underline link-underline-opacity-0
+                            link-underline-opacity-100-hover"
+                            href="/player/<?= $encodedPlayer; ?>"><?= $escapedPlayer; ?></a></small>
                         <?php
                     }
                     ?>
@@ -276,11 +297,33 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                     <?php
                     if (isset($gamePlayer) && $gamePlayer instanceof GamePlayerProgress) {
                         ?>
-                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $gamePlayer->getPlatinumCount(); ?>/<?= $game->getPlatinum(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $gamePlayer->getGoldCount(); ?>/<?= $game->getGold(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $gamePlayer->getSilverCount(); ?>/<?= $game->getSilver(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $gamePlayer->getBronzeCount(); ?>/<?= $game->getBronze(); ?></span>
+                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                            <span class="trophy-platinum"><?= $gamePlayer->getPlatinumCount(); ?>/<?=
+                                $game->getPlatinum();
+                            ?></span>
+                            &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                            <span class="trophy-gold"><?= $gamePlayer->getGoldCount(); ?>/<?=
+                                $game->getGold();
+                            ?></span>
+                            &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                            <span class="trophy-silver"><?= $gamePlayer->getSilverCount(); ?>/<?=
+                                $game->getSilver();
+                            ?></span>
+                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                            <span class="trophy-bronze"><?= $gamePlayer->getBronzeCount(); ?>/<?=
+                                $game->getBronze();
+                            ?></span>
                         <?php
                     } else {
                         ?>
-                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18"> <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18"> <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18"> <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18"> <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
+                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
+                            <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
+                            <img src="/img/trophy-gold.svg" alt="Gold" height="18">
+                            <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
+                            <img src="/img/trophy-silver.svg" alt="Silver" height="18">
+                            <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
+                            <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
+                            <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
                         <?php
                     }
                     ?>
@@ -290,15 +333,24 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                 if (isset($gamePlayer) && $gamePlayer instanceof GamePlayerProgress) {
                     ?>
                     <div>
-                        <div class="progress" role="progressbar" aria-label="Player trophy progress" aria-valuenow="<?= $gamePlayer->getProgress(); ?>" aria-valuemin="0" aria-valuemax="100">
-                            <div class="progress-bar" style="width: <?= $gamePlayer->getProgress(); ?>%"><?= $gamePlayer->getProgress(); ?>%</div>
+                        <div class="progress" role="progressbar" aria-label="Player trophy progress"
+                            aria-valuenow="<?= $gamePlayer->getProgress(); ?>" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar"
+                                style="width: <?= $gamePlayer->getProgress(); ?>%"><?=
+                                    $gamePlayer->getProgress();
+                                ?>%</div>
                         </div>
 
                         <?php
-                        if (isset($gamePlayer) && $gamePlayer instanceof GamePlayerProgress && $gamePlayer->isCompleted()) {
+                        if (
+                            isset($gamePlayer)
+                            && $gamePlayer instanceof GamePlayerProgress
+                            && $gamePlayer->isCompleted()
+                        ) {
                             ?>
                             <div class="text-center mt-2">
-                                <span class='badge rounded-pill text-bg-success' title='Player has completed this game to 100%!'>Completed!</span>
+                                <span class='badge rounded-pill text-bg-success'
+                                    title='Player has completed this game to 100%!'>Completed!</span>
                             </div>
                             <?php
                         }
@@ -309,7 +361,9 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                 ?>
 
                 <div class="text-center">
-                    <?= number_format($game->getOwnersCompleted()); ?> of <?= number_format($game->getOwners()); ?> players (<?= $game->getDifficulty(); ?>%) have 100% this game.
+                    <?= number_format($game->getOwnersCompleted()); ?> of
+                        <?= number_format($game->getOwners()); ?> players (<?= $game->getDifficulty(); ?>%) have 100%
+                        this game.
                 </div>
 
                 <div class="text-center">

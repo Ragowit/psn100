@@ -145,7 +145,14 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @return array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int}|null
+     * @return array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * }|null
      */
     private function getTitleByNpCommunicationId(string $npCommunicationId): ?array
     {
@@ -179,8 +186,23 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int} $newTitle
-     * @return list<array{id:int, np_communication_id:string, platform:?string, platforms:string[], is_clone:bool, matches_by_order:bool, status:int}>
+     * @param array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * } $newTitle
+     * @return list<array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     is_clone: bool,
+     *     matches_by_order: bool,
+     *     status: int,
+     * }>
      */
     private function findMatchingTitles(array $newTitle): array
     {
@@ -191,7 +213,9 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
             "SELECT tt.id, tt.np_communication_id, tt.platform, COALESCE(ttm.status, {$normalStatus}) AS status
             FROM trophy_title tt
             LEFT JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-            WHERE tt.name = :name AND tt.np_communication_id != :np_communication_id AND COALESCE(ttm.status, {$normalStatus}) != {$mergedStatus}"
+            WHERE tt.name = :name
+                AND tt.np_communication_id != :np_communication_id
+                AND COALESCE(ttm.status, {$normalStatus}) != {$mergedStatus}"
         );
         $query->bindValue(':name', $newTitle['name'], PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $newTitle['np_communication_id'], PDO::PARAM_STR);
@@ -227,8 +251,24 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param list<array{id:int, np_communication_id:string, platform:?string, platforms:string[], is_clone:bool, matches_by_order:bool, status:int}> $matches
-     * @return array{id:int, np_communication_id:string, platform:?string, platforms:string[], is_clone:bool, matches_by_order:bool, status:int}|null
+     * @param list<array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     is_clone: bool,
+     *     matches_by_order: bool,
+     *     status: int,
+     * }> $matches
+     * @return array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     is_clone: bool,
+     *     matches_by_order: bool,
+     *     status: int,
+     * }|null
      */
     private function selectCloneCandidate(array $matches): ?array
     {
@@ -242,9 +282,31 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int} $newTitle
-     * @param list<array{id:int, np_communication_id:string, platform:?string, platforms:string[], is_clone:bool, matches_by_order:bool, status:int}> $matches
-     * @return list<array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int}>
+     * @param array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * } $newTitle
+     * @param list<array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     is_clone: bool,
+     *     matches_by_order: bool,
+     *     status: int,
+     * }> $matches
+     * @return list<array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * }>
      */
     private function createUniqueGameList(array $newTitle, array $matches): array
     {
@@ -275,8 +337,22 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param list<array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int}> $games
-     * @return array{id:int, np_communication_id:string, name:string, platform:?string, platforms:string[], status:int}|null
+     * @param list<array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * }> $games
+     * @return array{
+     *     id: int,
+     *     np_communication_id: string,
+     *     name: string,
+     *     platform: ?string,
+     *     platforms: string[],
+     *     status: int,
+     * }|null
      */
     private function selectGameToClone(array $games): ?array
     {

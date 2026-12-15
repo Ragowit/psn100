@@ -76,7 +76,10 @@ final readonly class PsnTrophyTitleComparisonService
             static fn (): array => $workerService->fetchWorkers(),
             null,
             null,
-            static fn (int $workerId, #[\SensitiveParameter] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken)
+            static fn (
+                int $workerId,
+                #[\SensitiveParameter
+            ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken)
         );
     }
 

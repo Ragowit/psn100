@@ -162,7 +162,11 @@ final readonly class PlayerEarnedTrophyPersister
             ) AS new
             ON DUPLICATE KEY
             UPDATE
-                earned_date = IF(trophy_earned.earned_date < new.earned_date, trophy_earned.earned_date, new.earned_date),
+                earned_date = IF(
+                    trophy_earned.earned_date < new.earned_date,
+                    trophy_earned.earned_date,
+                    new.earned_date
+                ),
                 progress = IF(trophy_earned.progress IS NULL, new.progress,
                     IF(new.progress IS NULL, trophy_earned.progress,
                         IF(trophy_earned.progress > new.progress, trophy_earned.progress, new.progress)

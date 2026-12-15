@@ -120,8 +120,11 @@ SQL,
     /**
      * @param int[] $affectedTrophyIds
      */
-    public function recalculateTitle(string $npCommunicationId, int|TrophyMetaStatus $status, array $affectedTrophyIds): void
-    {
+    public function recalculateTitle(
+        string $npCommunicationId,
+        int|TrophyMetaStatus $status,
+        array $affectedTrophyIds
+    ): void {
         $statement = $this->database->prepare(
             <<<'SQL'
 WITH trophy_group_count AS (
@@ -270,7 +273,8 @@ UPDATE
             COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = '{$bronze}' THEN 1 ELSE 0 END), 0) AS bronze,
             COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = '{$silver}' THEN 1 ELSE 0 END), 0) AS silver,
             COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = '{$gold}' THEN 1 ELSE 0 END), 0) AS gold,
-            COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = '{$platinum}' THEN 1 ELSE 0 END), 0) AS platinum
+            COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = '{$platinum}' THEN 1 ELSE 0 END), 0)
+                AS platinum
         FROM
             temp_impacted_accounts tia
             LEFT JOIN trophy_earned te ON te.account_id = tia.account_id
@@ -300,8 +304,11 @@ SQL;
     /**
      * @param int[] $affectedTrophyIds
      */
-    private function createImpactedAccountsTempTable(string $npCommunicationId, ?string $groupId, array $affectedTrophyIds): void
-    {
+    private function createImpactedAccountsTempTable(
+        string $npCommunicationId,
+        ?string $groupId,
+        array $affectedTrophyIds
+    ): void {
         $this->database->exec('DROP TEMPORARY TABLE IF EXISTS temp_impacted_accounts');
         $this->database->exec('CREATE TEMPORARY TABLE temp_impacted_accounts (account_id BIGINT UNSIGNED PRIMARY KEY)');
 
@@ -369,7 +376,9 @@ SQL;
 
     private function findGameId(string $npCommunicationId): ?int
     {
-        $statement = $this->database->prepare('SELECT id FROM trophy_title WHERE np_communication_id = :np_communication_id');
+        $statement = $this->database->prepare(
+            'SELECT id FROM trophy_title WHERE np_communication_id = :np_communication_id'
+        );
         $statement->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $statement->execute();
         $gameId = $statement->fetchColumn();

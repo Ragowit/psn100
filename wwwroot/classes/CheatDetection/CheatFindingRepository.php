@@ -183,9 +183,21 @@ final readonly class CheatFindingRepository
             $statement->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
             $statement->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
             $statement->bindValue(':np_communication_id', $finding->rule->npCommunicationId, PDO::PARAM_STR);
-            $statement->bindValue(':first_earned_date', $finding->firstEarnedDate, $finding->firstEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-            $statement->bindValue(':second_earned_date', $finding->secondEarnedDate, $finding->secondEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
-            $statement->bindValue(':trophy_count', $finding->trophyCount, $finding->trophyCount === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $statement->bindValue(
+                ':first_earned_date',
+                $finding->firstEarnedDate,
+                $finding->firstEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+            );
+            $statement->bindValue(
+                ':second_earned_date',
+                $finding->secondEarnedDate,
+                $finding->secondEarnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+            );
+            $statement->bindValue(
+                ':trophy_count',
+                $finding->trophyCount,
+                $finding->trophyCount === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+            );
             $statement->execute();
         }
     }

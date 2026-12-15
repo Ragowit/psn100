@@ -9,8 +9,11 @@ use Throwable;
 final readonly class PsnTrophyTitleComparisonRequestHandler
 {
     #[\NoDiscard]
-    public static function handle(PsnTrophyTitleComparisonService $service, string $accountId, string $source): PsnTrophyTitleComparisonRequestResult
-    {
+    public static function handle(
+        PsnTrophyTitleComparisonService $service,
+        string $accountId,
+        string $source
+    ): PsnTrophyTitleComparisonRequestResult {
         $normalizedAccountId = trim($accountId);
         $normalizedSource = PsnTrophyTitleComparisonService::normalizeSource($source)
             ?? PsnTrophyTitleComparisonSource::Direct;
@@ -25,7 +28,8 @@ final readonly class PsnTrophyTitleComparisonRequestHandler
             } catch (Throwable $exception) {
                 $message = trim($exception->getMessage());
                 if ($message === '') {
-                    $message = 'An unexpected error occurred while comparing trophy title lookups. Please try again later.';
+                    $message = 'An unexpected error occurred while comparing trophy title lookups. Please try again '
+                        . 'later.';
                 }
 
                 $errorMessage = $message;
