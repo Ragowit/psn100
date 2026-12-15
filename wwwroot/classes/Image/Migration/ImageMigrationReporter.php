@@ -15,9 +15,9 @@ final readonly class ImageMigrationReporter
      * @param \Closure(string): void $output
      */
     public function __construct(
-        final private ImageMigrationRepository $repository,
-        final private \Closure $output,
-        final private string $publicBaseUrl = 'https://psn100.net/img/',
+        private ImageMigrationRepository $repository,
+        private \Closure $output,
+        private string $publicBaseUrl = 'https://psn100.net/img/',
     ) {
     }
 

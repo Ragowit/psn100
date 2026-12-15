@@ -5,8 +5,8 @@ declare(strict_types=1);
 final readonly class GameHeaderParent
 {
     private function __construct(
-        final private int $id,
-        final private string $name,
+        private int $id,
+        private string $name,
     ) {
     }
 

@@ -58,11 +58,11 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly CheatCheckRunner $cheatCheckRunner;
 
     public function __construct(
-        final private PDO $database,
-        final private TrophyCalculator $trophyCalculator,
-        final private Psn100Logger $logger,
-        final private TrophyHistoryRecorder $historyRecorder,
-        final private int $workerId,
+        private PDO $database,
+        private TrophyCalculator $trophyCalculator,
+        private Psn100Logger $logger,
+        private TrophyHistoryRecorder $historyRecorder,
+        private int $workerId,
         ?AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService = null,
         ?ImageHashCalculator $imageHashCalculator = null,
         ?WorkerScanCoordinator $workerScanCoordinator = null,

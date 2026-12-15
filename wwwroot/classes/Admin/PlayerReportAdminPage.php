@@ -10,7 +10,7 @@ require_once __DIR__ . '/../HttpMethod.php';
 final readonly class PlayerReportAdminPage
 {
     public function __construct(
-        final private PlayerReportAdminService $playerReportAdminService,
+        private PlayerReportAdminService $playerReportAdminService,
     ) {
     }
 

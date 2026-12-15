@@ -7,14 +7,14 @@ require_once __DIR__ . '/WorkerScanProgress.php';
 final readonly class Worker
 {
     public function __construct(
-        final private int $id,
+        private int $id,
         #[\SensitiveParameter]
-        final private string $refreshToken,
+        private string $refreshToken,
         #[\SensitiveParameter]
-        final private string $npsso,
-        final private string $scanning,
-        final private DateTimeImmutable $scanStart,
-        final private ?WorkerScanProgress $scanProgress,
+        private string $npsso,
+        private string $scanning,
+        private DateTimeImmutable $scanStart,
+        private ?WorkerScanProgress $scanProgress,
     ) {
     }
 

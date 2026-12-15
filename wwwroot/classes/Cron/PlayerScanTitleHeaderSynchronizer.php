@@ -19,12 +19,12 @@ require_once __DIR__ . '/PlayerScanTitleMetadataHelper.php';
 final readonly class PlayerScanTitleHeaderSynchronizer
 {
     public function __construct(
-        final private PDO $database,
-        final private TrophyCatalogSynchronizer $catalogSynchronizer,
-        final private TrophyImageDirectories $imageDirectories,
-        final private TrophyImageDownloader $imageDownloader,
-        final private ?TrophyTitleNameFormatter $trophyTitleNameFormatter = null,
-        final private ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
+        private PDO $database,
+        private TrophyCatalogSynchronizer $catalogSynchronizer,
+        private TrophyImageDirectories $imageDirectories,
+        private TrophyImageDownloader $imageDownloader,
+        private ?TrophyTitleNameFormatter $trophyTitleNameFormatter = null,
+        private ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
     ) {
     }
 

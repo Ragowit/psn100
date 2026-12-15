@@ -15,7 +15,7 @@ final readonly class PlayerEarnedTrophyPersister
     private PlayerScanTitleMetadataHelper $titleMetadataHelper;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
     ) {
         $this->titleMetadataHelper = $titleMetadataHelper ?? new PlayerScanTitleMetadataHelper();

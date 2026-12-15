@@ -5,12 +5,15 @@ declare(strict_types=1);
 final readonly class PsnpPlusGame
 {
     public function __construct(
-        final private int $id,
-        final private string $npCommunicationId,
-        final private string $name
+        private int $id,
+        private string $npCommunicationId,
+        private string $name
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $row
+     */
     #[\NoDiscard]
     public static function fromArray(array $row): self
     {

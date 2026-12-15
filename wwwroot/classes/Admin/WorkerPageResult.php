@@ -20,11 +20,11 @@ final readonly class WorkerPageResult
      */
     public function __construct(
         array $workers,
-        final private ?string $successMessage,
-        final private ?string $errorMessage,
-        final private array $sortLinks,
-        final private WorkerSortField $sortField,
-        final private WorkerSortDirection $sortDirection,
+        private ?string $successMessage,
+        private ?string $errorMessage,
+        private array $sortLinks,
+        private WorkerSortField $sortField,
+        private WorkerSortDirection $sortDirection,
     ) {
         $this->workers = array_values($workers);
     }

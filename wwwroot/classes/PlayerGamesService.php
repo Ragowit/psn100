@@ -14,8 +14,8 @@ require_once __DIR__ . '/TrophyGroupId.php';
 final readonly class PlayerGamesService
 {
     public function __construct(
-        final private PDO $database,
-        final private SearchQueryHelper $searchQueryHelper
+        private PDO $database,
+        private SearchQueryHelper $searchQueryHelper
     ) {
     }
 
@@ -98,9 +98,6 @@ final readonly class PlayerGamesService
         $statement->execute();
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-        if (!is_array($rows)) {
-            return [];
-        }
 
         $completionLabels = $this->fetchCompletionLabels($accountId, $rows);
 
@@ -225,9 +222,6 @@ final readonly class PlayerGamesService
 
         $statement->execute();
         $completionRows = $statement->fetchAll(PDO::FETCH_ASSOC);
-        if (!is_array($completionRows)) {
-            return [];
-        }
 
         $labels = [];
         foreach ($completionRows as $completionRow) {

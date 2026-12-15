@@ -5,9 +5,9 @@ declare(strict_types=1);
 final readonly class NotFoundPage
 {
     private function __construct(
-        final private string $title,
-        final private string $heading,
-        final private string $message,
+        private string $title,
+        private string $heading,
+        private string $message,
     ) {
     }
 

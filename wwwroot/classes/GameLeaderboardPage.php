@@ -18,15 +18,15 @@ final readonly class GameLeaderboardPage
      * @param GameLeaderboardRow[] $rows
      */
     private function __construct(
-        final private GameDetails $game,
-        final private GameHeaderData $gameHeaderData,
-        final private GameLeaderboardFilter $filter,
-        final private int $totalPlayers,
-        final private int $limit,
-        final private int $offset,
-        final private int $totalPagesCount,
-        final private array $rows,
-        final private ?string $playerAccountId,
+        private GameDetails $game,
+        private GameHeaderData $gameHeaderData,
+        private GameLeaderboardFilter $filter,
+        private int $totalPlayers,
+        private int $limit,
+        private int $offset,
+        private int $totalPagesCount,
+        private array $rows,
+        private ?string $playerAccountId,
     ) {
     }
 
@@ -68,7 +68,7 @@ final readonly class GameLeaderboardPage
             $npCommunicationId,
             $filter
         );
-        $totalPagesCount = $limit > 0 ? (int) ceil($totalPlayers / $limit) : 0;
+        $totalPagesCount = (int) ceil($totalPlayers / $limit);
 
         $clampedPage = self::normalizePageNumber($filter->getPage(), $totalPagesCount);
         $filter = $filter->withPageNumber($clampedPage);

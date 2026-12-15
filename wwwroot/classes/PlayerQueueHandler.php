@@ -20,7 +20,7 @@ class PlayerQueueHandler
         ?PlayerQueueResponseFactory $responseFactory = null,
         ?PlayerQueuePollTokenManager $pollTokenManager = null,
     ) {
-        $this->responseFactory = $responseFactory ?? new PlayerQueueResponseFactory($service);
+        $this->responseFactory = $responseFactory ?? new PlayerQueueResponseFactory();
         $this->pollTokenManager = $pollTokenManager ?? new PlayerQueuePollTokenManager();
     }
 

@@ -28,7 +28,7 @@ final readonly class GameListPage
     private array $paginationParameters;
 
     public function __construct(
-        final private GameListService $gameListService,
+        private GameListService $gameListService,
         GameListFilter $filter,
     ) {
         $resolvedFilter = $filter->withPlayer($gameListService->resolvePlayer($filter->getPlayer()));
@@ -181,11 +181,17 @@ final readonly class GameListPage
         return 1;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getPaginationParameters(): array
     {
         return $this->paginationParameters;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getPageQueryParameters(int $page): array
     {
         $parameters = $this->paginationParameters;
@@ -194,11 +200,17 @@ final readonly class GameListPage
         return $parameters;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getCurrentPageParameters(): array
     {
         return $this->getPageQueryParameters($this->getCurrentPage());
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getLastPageParameters(): array
     {
         return $this->getPageQueryParameters($this->getLastPage());

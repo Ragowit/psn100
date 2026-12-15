@@ -10,7 +10,7 @@ readonly class IpSubmissionLockExecutor
 
     private const int MYSQL_LOCK_NAME_MAX_LENGTH = 64;
 
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

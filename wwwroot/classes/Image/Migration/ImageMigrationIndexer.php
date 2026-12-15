@@ -17,9 +17,9 @@ final readonly class ImageMigrationIndexer
      * @param \Closure(string): void $output
      */
     public function __construct(
-        final private ImageMigrationRepository $repository,
-        final private PsnImageAnalyzer $analyzer,
-        final private \Closure $output,
+        private ImageMigrationRepository $repository,
+        private PsnImageAnalyzer $analyzer,
+        private \Closure $output,
     ) {
     }
 

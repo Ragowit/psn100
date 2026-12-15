@@ -5,9 +5,9 @@ declare(strict_types=1);
 final readonly class PlayerTrophyProgress
 {
     public function __construct(
-        final private ?string $earnedDate,
-        final private ?string $progress,
-        final private bool $earned
+        private ?string $earnedDate,
+        private ?string $progress,
+        private bool $earned
     ) {
     }
 

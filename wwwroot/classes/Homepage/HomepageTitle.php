@@ -7,8 +7,8 @@ require_once __DIR__ . '/../HistoryIconType.php';
 readonly class HomepageTitle extends HomepageItem
 {
     protected function __construct(
-        final private int $id,
-        final private string $name,
+        private int $id,
+        private string $name,
         string $iconUrl,
         string $platform,
         HistoryIconType $iconType,

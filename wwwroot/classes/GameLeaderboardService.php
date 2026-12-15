@@ -10,7 +10,7 @@ final readonly class GameLeaderboardService
 {
     public const int PAGE_SIZE = 50;
 
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
@@ -170,10 +170,6 @@ final readonly class GameLeaderboardService
         $query->execute();
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        if (!is_array($rows)) {
-            return [];
-        }
 
         return array_map(GameLeaderboardRow::fromArray(...), $rows);
     }

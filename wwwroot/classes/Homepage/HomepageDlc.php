@@ -9,13 +9,13 @@ final readonly class HomepageDlc extends HomepageTitle
     private function __construct(
         int $id,
         string $gameName,
-        final private string $groupId,
-        final private string $groupName,
+        private string $groupId,
+        private string $groupName,
         string $iconUrl,
         string $platform,
-        final private int $gold,
-        final private int $silver,
-        final private int $bronze,
+        private int $gold,
+        private int $silver,
+        private int $bronze,
     ) {
         parent::__construct($id, $gameName, $iconUrl, $platform, HistoryIconType::Group);
     }

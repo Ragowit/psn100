@@ -13,7 +13,7 @@ final readonly class GameRescanResult
      * @param array<int, array<string, mixed>> $differences
      */
     public function __construct(
-        final private string $message,
+        private string $message,
         array $differences
     ) {
         $this->differences = array_values($differences);

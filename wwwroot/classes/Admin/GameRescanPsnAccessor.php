@@ -17,8 +17,8 @@ final readonly class GameRescanPsnAccessor
     private const int ACCESSIBLE_PLAYER_PROBE_BATCH_SIZE = 100;
 
     public function __construct(
-        final private PDO $database,
-        final private PlayStationWorkerAuthenticator $workerAuthenticator,
+        private PDO $database,
+        private PlayStationWorkerAuthenticator $workerAuthenticator,
     ) {
     }
 

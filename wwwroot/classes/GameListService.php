@@ -16,8 +16,8 @@ final readonly class GameListService
     private const int PAGE_LIMIT = 40;
 
     public function __construct(
-        final private PDO $database,
-        final private SearchQueryHelper $searchQueryHelper
+        private PDO $database,
+        private SearchQueryHelper $searchQueryHelper
     ) {
     }
 

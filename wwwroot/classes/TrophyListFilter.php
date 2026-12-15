@@ -5,7 +5,7 @@ declare(strict_types=1);
 final readonly class TrophyListFilter
 {
     private function __construct(
-        final private int $page,
+        private int $page,
     ) {
     }
 

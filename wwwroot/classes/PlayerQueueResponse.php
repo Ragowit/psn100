@@ -10,12 +10,12 @@ final readonly class PlayerQueueResponse implements \JsonSerializable
      * @param list<array<string, mixed>>|null $messageParts
      */
     private function __construct(
-        final private PlayerQueueStatus $status,
-        final private string $message,
-        final private ?array $messageParts = null,
+        private PlayerQueueStatus $status,
+        private string $message,
+        private ?array $messageParts = null,
         #[\SensitiveParameter]
-        final private ?string $pollToken = null,
-        final private int $httpStatusCode = 200,
+        private ?string $pollToken = null,
+        private int $httpStatusCode = 200,
     ) {
     }
 
@@ -37,6 +37,9 @@ final readonly class PlayerQueueResponse implements \JsonSerializable
         return new self(PlayerQueueStatus::COMPLETE, $message, $messageParts);
     }
 
+    /**
+     * @param list<array<string, mixed>>|null $messageParts
+     */
     #[\NoDiscard]
     public static function error(string $message, ?array $messageParts = null): self
     {

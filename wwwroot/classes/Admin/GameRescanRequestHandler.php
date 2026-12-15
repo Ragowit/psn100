@@ -10,7 +10,7 @@ require_once __DIR__ . '/CallableGameRescanProgressListener.php';
 
 final readonly class GameRescanRequestHandler
 {
-    public function __construct(final private GameRescanService $gameRescanService)
+    public function __construct(private GameRescanService $gameRescanService)
     {
     }
 
@@ -151,6 +151,9 @@ final readonly class GameRescanRequestHandler
         ob_implicit_flush(true);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function sendJsonResponse(int $statusCode, array $payload): void
     {
         header('Content-Type: application/json; charset=utf-8');

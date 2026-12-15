@@ -24,6 +24,7 @@ final class RarityLeaderboardPageContext extends AbstractLeaderboardPageContext
 
     /**
      * @param array<string, mixed> $player
+     * @param array<string, string> $filterParameters
      */
     #[\Override]
     protected function createRow(

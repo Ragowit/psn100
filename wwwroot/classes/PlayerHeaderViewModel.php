@@ -17,9 +17,9 @@ final readonly class PlayerHeaderViewModel
      * @param array<string, mixed> $player
      */
     public function __construct(
-        final private array $player,
-        final private PlayerSummary $playerSummary,
-        final private Utility $utility
+        private array $player,
+        private PlayerSummary $playerSummary,
+        private Utility $utility
     ) {
     }
 

@@ -109,6 +109,9 @@ final readonly class PsnTrophyApiPayloadInspector
         }
     }
 
+    /**
+     * @return list<string>
+     */
     private function extractNpCommunicationIdFromTrophies(mixed $trophies): array
     {
         if (!is_array($trophies) || $trophies === []) {

@@ -11,7 +11,7 @@ require_once __DIR__ . '/TrophyType.php';
 
 readonly class GameService
 {
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
@@ -104,7 +104,7 @@ readonly class GameService
 
         $groups = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return is_array($groups) ? $groups : [];
+        return $groups;
     }
 
     public function getTrophyGroupPlayer(string $npCommunicationId, string $groupId, int|string $accountId): ?GameTrophyGroupPlayer
@@ -229,7 +229,7 @@ readonly class GameService
 
         $trophies = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return is_array($trophies) ? $trophies : [];
+        return $trophies;
     }
 
     private function getAccountIdParameter(): string

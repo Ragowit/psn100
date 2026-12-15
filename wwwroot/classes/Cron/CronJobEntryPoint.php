@@ -14,7 +14,7 @@ require_once __DIR__ . '/CronJobInterface.php';
  */
 final readonly class CronJobEntryPoint
 {
-    private function __construct(final private CronJobBootstrapper $bootstrapper)
+    private function __construct(private CronJobBootstrapper $bootstrapper)
     {
     }
 

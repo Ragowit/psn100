@@ -9,7 +9,7 @@ require_once __DIR__ . '/RouteHandlerInterface.php';
 final readonly class TrophyRouteHandler implements RouteHandlerInterface
 {
     public function __construct(
-        final private TrophyRepository $trophyRepository,
+        private TrophyRepository $trophyRepository,
     ) {
     }
 

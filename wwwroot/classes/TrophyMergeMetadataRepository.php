@@ -13,8 +13,8 @@ require_once __DIR__ . '/GameAvailabilityStatus.php';
 final readonly class TrophyMergeMetadataRepository
 {
     public function __construct(
-        final private PDO $database,
-        final private NestedDatabaseTransactionRunner $transactionRunner
+        private PDO $database,
+        private NestedDatabaseTransactionRunner $transactionRunner
     ) {
     }
 

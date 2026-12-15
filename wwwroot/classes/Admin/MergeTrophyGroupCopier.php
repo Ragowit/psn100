@@ -72,8 +72,8 @@ final readonly class MergeTrophyGroupCopier
         SQL;
 
     public function __construct(
-        final private PDO $database,
-        final private TrophyGroupConflictResolver $groupConflictResolver = new TrophyGroupConflictResolver()
+        private PDO $database,
+        private TrophyGroupConflictResolver $groupConflictResolver = new TrophyGroupConflictResolver()
     ) {
     }
 
@@ -366,6 +366,9 @@ final readonly class MergeTrophyGroupCopier
         return $names;
     }
 
+    /**
+     * @param array<string, mixed> $group
+     */
     private function upsertTrophyGroup(PDOStatement $statement, string $parentNpCommunicationId, string $groupId, array $group): void
     {
         $statement->execute([

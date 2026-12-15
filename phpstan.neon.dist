@@ -1,0 +1,76 @@
+parameters:
+    level: 6
+    phpVersion: 80600
+    paths:
+        - wwwroot/classes
+    scanDirectories:
+        - wwwroot
+    excludePaths:
+        analyseAndScan:
+            - wwwroot/vendor (?)
+    bootstrapFiles:
+        - wwwroot/vendor/autoload.php
+    tmpDir: .phpstan-cache
+
+    # PHPDoc types are not enforced at runtime, so keep runtime guards on values
+    # that are only typed through PHPDoc (request input, PSN payloads, closures).
+    treatPhpDocTypesAsCertain: false
+
+    # PDO::inTransaction() and similar calls can change between two calls.
+    rememberPossiblyImpureFunctionValues: false
+
+    ignoreErrors:
+        # Bounded retry loops whose body always returns or breaks on the last
+        # attempt. The loop condition documents the attempt limit.
+        -
+            identifier: smallerOrEqual.alwaysTrue
+            path: wwwroot/classes/Cron/PlayerScanTrophyTitleRefresher.php
+            count: 2
+        -
+            identifier: smallerOrEqual.alwaysTrue
+            path: wwwroot/classes/Cron/PlayerScanProfileSynchronizer.php
+            count: 1
+        -
+            identifier: deadCode.unreachable
+            path: wwwroot/classes/Cron/PlayerScanProfileSynchronizer.php
+            count: 1
+        # Deliberate safety guard before deleting a player's missing games: the
+        # clean-scan condition is spelled out even where it is already implied.
+        -
+            identifier: booleanAnd.leftAlwaysTrue
+            path: wwwroot/classes/Cron/PlayerScanTrophyTitleLoop.php
+            count: 1
+        -
+            identifier: booleanNot.alwaysTrue
+            path: wwwroot/classes/Cron/PlayerScanTrophyTitleLoop.php
+            count: 1
+        # The closure's by-reference state is updated after it is defined, which
+        # PHPStan does not track.
+        -
+            identifier: closure.unusedUse
+            path: wwwroot/classes/GameHistoryRenderer.php
+            count: 2
+        -
+            identifier: identical.alwaysTrue
+            path: wwwroot/classes/GameHistoryRenderer.php
+            count: 1
+        -
+            identifier: deadCode.unreachable
+            path: wwwroot/classes/GameHistoryRenderer.php
+            count: 1
+        # TrophyGroupId currently has one named case; isDefault() stays correct
+        # if more named groups are added.
+        -
+            identifier: identical.alwaysTrue
+            path: wwwroot/classes/TrophyGroupId.php
+            count: 1
+        # The constant names the "top 10000" literal in the snapshot SQL and is
+        # asserted by HourlyCronJobTest.
+        -
+            identifier: classConstant.unused
+            path: wwwroot/classes/Cron/HourlyCronJob.php
+            count: 1
+        -
+            identifier: classConstant.unused
+            path: wwwroot/classes/Cron/DailyCronJob.php
+            count: 1

@@ -27,7 +27,7 @@ final readonly class PsnpPlusService
     private PsnpPlusClient $psnpPlusClient;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?PsnpPlusClient $psnpPlusClient = null,
     ) {
         $this->psnpPlusClient = $psnpPlusClient ?? new PsnpPlusClient();
@@ -134,7 +134,7 @@ final readonly class PsnpPlusService
 
         $rows = $statement->fetchAll(PDO::FETCH_COLUMN);
 
-        return ($rows === false ? [] : $rows)
+        return $rows
             |> (fn (array $values): array => array_map(intval(...), $values));
     }
 
@@ -195,7 +195,7 @@ final readonly class PsnpPlusService
 
         $rows = $statement->fetchAll(PDO::FETCH_COLUMN);
 
-        return ($rows === false ? [] : $rows)
+        return $rows
             |> (fn (array $values): array => array_map(strval(...), $values));
     }
 
@@ -286,7 +286,7 @@ final readonly class PsnpPlusService
 
         $rows = $statement->fetchAll(PDO::FETCH_COLUMN);
 
-        return ($rows === false ? [] : $rows)
+        return $rows
             |> (fn (array $values): array => array_map(intval(...), $values));
     }
 }

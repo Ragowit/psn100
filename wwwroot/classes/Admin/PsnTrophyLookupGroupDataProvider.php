@@ -15,7 +15,7 @@ use Tustin\PlayStation\Client;
 final readonly class PsnTrophyLookupGroupDataProvider implements GameRescanGroupDataFetcher
 {
     public function __construct(
-        final private PsnGameLookupService $psnGameLookupService,
+        private PsnGameLookupService $psnGameLookupService,
     ) {
     }
 

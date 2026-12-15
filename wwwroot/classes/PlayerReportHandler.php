@@ -11,8 +11,8 @@ require_once __DIR__ . '/IpRateLimitBucket.php';
 final readonly class PlayerReportHandler
 {
     public function __construct(
-        final private PlayerReportService $playerReportService,
-        final private ?IpRateLimitService $rateLimitService = null,
+        private PlayerReportService $playerReportService,
+        private ?IpRateLimitService $rateLimitService = null,
     ) {
     }
 

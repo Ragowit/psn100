@@ -9,8 +9,8 @@ require_once __DIR__ . '/Html.php';
 final readonly class ChangelogEntryPresenter
 {
     public function __construct(
-        final private ChangelogEntry $entry,
-        final private Utility $utility
+        private ChangelogEntry $entry,
+        private Utility $utility
     ) {
     }
 

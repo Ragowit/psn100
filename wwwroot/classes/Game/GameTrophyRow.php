@@ -18,7 +18,7 @@ final readonly class GameTrophyRow
     private string $detail;
     private string $iconUrl;
     private float $rarityPercent;
-    private ?float $inGameRarityPercent;
+    private float $inGameRarityPercent;
     private TrophyMetaStatus $status;
     private ?int $progressTargetValue;
     private ?int $progress;
@@ -43,8 +43,8 @@ final readonly class GameTrophyRow
      */
     private function __construct(
         array $data,
-        final private Utility $utility,
-        final private bool $usesPlayStation5Assets,
+        private Utility $utility,
+        private bool $usesPlayStation5Assets,
     ) {
         $this->id = (int) ($data['id'] ?? 0);
         $this->orderId = (int) ($data['order_id'] ?? 0);
@@ -176,7 +176,7 @@ final readonly class GameTrophyRow
         return $this->rarityPercent;
     }
 
-    public function getInGameRarityPercent(): ?float
+    public function getInGameRarityPercent(): float
     {
         return $this->inGameRarityPercent;
     }

@@ -7,9 +7,9 @@ require_once __DIR__ . '/WorkerSortField.php';
 final readonly class WorkerPageSortLink
 {
     public function __construct(
-        final private WorkerSortField $field,
-        final private string $url,
-        final private string $indicator,
+        private WorkerSortField $field,
+        private string $url,
+        private string $indicator,
     ) {
     }
 

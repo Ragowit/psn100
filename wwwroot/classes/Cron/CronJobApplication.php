@@ -13,7 +13,7 @@ require_once __DIR__ . '/CronJobRunner.php';
  */
 final readonly class CronJobApplication
 {
-    private function __construct(final private CronJobRunner $runner)
+    private function __construct(private CronJobRunner $runner)
     {
     }
 

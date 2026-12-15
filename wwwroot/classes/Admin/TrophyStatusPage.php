@@ -12,9 +12,9 @@ require_once __DIR__ . '/../HttpMethod.php';
 final readonly class TrophyStatusPageResult
 {
     public function __construct(
-        final private string $trophyInput,
-        final private string $statusInput,
-        final private ?string $message,
+        private string $trophyInput,
+        private string $statusInput,
+        private ?string $message,
     ) {
     }
 
@@ -42,9 +42,9 @@ final readonly class TrophyStatusPageResult
 final readonly class TrophyStatusPage
 {
     public function __construct(
-        final private TrophyStatusInputParser $trophyStatusInputParser,
-        final private TrophyStatusService $trophyStatusService,
-        final private TrophyStatusUpdateResultPresenter $trophyStatusUpdateResultPresenter = new TrophyStatusUpdateResultPresenter(),
+        private TrophyStatusInputParser $trophyStatusInputParser,
+        private TrophyStatusService $trophyStatusService,
+        private TrophyStatusUpdateResultPresenter $trophyStatusUpdateResultPresenter = new TrophyStatusUpdateResultPresenter(),
     ) {
     }
 

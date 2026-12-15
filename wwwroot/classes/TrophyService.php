@@ -10,7 +10,7 @@ final readonly class TrophyService
 {
     private const int FIRST_ACHIEVER_LIMIT = 50;
 
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 

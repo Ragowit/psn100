@@ -15,20 +15,20 @@ final readonly class GameListItem
     private const string MISSING_PS4_ICON = '../missing-ps4-game.png';
 
     private function __construct(
-        final private int $id,
-        final private string $name,
-        final private GameAvailabilityStatus $status,
-        final private string $iconUrl,
-        final private string $platformValue,
-        final private int $owners,
-        final private int $rarityPoints,
-        final private int $inGameRarityPoints,
-        final private string $difficulty,
-        final private int $platinum,
-        final private int $gold,
-        final private int $silver,
-        final private int $bronze,
-        final private int $progress,
+        private int $id,
+        private string $name,
+        private GameAvailabilityStatus $status,
+        private string $iconUrl,
+        private string $platformValue,
+        private int $owners,
+        private int $rarityPoints,
+        private int $inGameRarityPoints,
+        private string $difficulty,
+        private int $platinum,
+        private int $gold,
+        private int $silver,
+        private int $bronze,
+        private int $progress,
     ) {
     }
 

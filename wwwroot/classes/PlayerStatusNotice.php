@@ -11,8 +11,8 @@ final readonly class PlayerStatusNotice
     private const string PRIVATE_PROFILE_URL = 'https://www.playstation.com/en-us/support/account/privacy-settings-psn/';
 
     private function __construct(
-        final private PlayerStatusNoticeType $type,
-        final private string $message,
+        private PlayerStatusNoticeType $type,
+        private string $message,
     ) {
     }
 

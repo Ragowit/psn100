@@ -7,8 +7,8 @@ final readonly class PlayerLeaderboardRankChange
     private const int NEW_RANK_SENTINEL = 16777215;
 
     private function __construct(
-        final private ?int $delta,
-        final private bool $isNew,
+        private ?int $delta,
+        private bool $isNew,
     ) {
     }
 

@@ -17,7 +17,7 @@ final readonly class ImageMigrationRepository
     public const string TABLE = 'psn100_image_migration';
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 
@@ -96,13 +96,13 @@ final readonly class ImageMigrationRepository
         $query->bindValue(':type', $type->value, PDO::PARAM_STR);
         $query->bindValue(':filename', $filename, PDO::PARAM_STR);
         $query->bindValue(':decoded', $analysis === null ? 0 : 1, PDO::PARAM_INT);
-        $query->bindValue(':width', $fingerprint?->width ?? 0, PDO::PARAM_INT);
-        $query->bindValue(':height', $fingerprint?->height ?? 0, PDO::PARAM_INT);
-        $query->bindValue(':dhash', $fingerprint?->dHash ?? '', PDO::PARAM_STR);
-        $query->bindValue(':thumbnail', $analysis?->thumbnail ?? '', PDO::PARAM_STR);
+        $query->bindValue(':width', $fingerprint->width ?? 0, PDO::PARAM_INT);
+        $query->bindValue(':height', $fingerprint->height ?? 0, PDO::PARAM_INT);
+        $query->bindValue(':dhash', $fingerprint->dHash ?? '', PDO::PARAM_STR);
+        $query->bindValue(':thumbnail', $analysis->thumbnail ?? '', PDO::PARAM_STR);
         $query->bindValue(':encoding', $fingerprint?->encoding->value ?? '', PDO::PARAM_STR);
-        $query->bindValue(':byte_size', $fingerprint?->byteSize ?? 0, PDO::PARAM_INT);
-        $query->bindValue(':pixel_md5', $fingerprint?->pixelMd5 ?? '', PDO::PARAM_STR);
+        $query->bindValue(':byte_size', $fingerprint->byteSize ?? 0, PDO::PARAM_INT);
+        $query->bindValue(':pixel_md5', $fingerprint->pixelMd5 ?? '', PDO::PARAM_STR);
         $query->execute();
     }
 

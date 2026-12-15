@@ -10,8 +10,8 @@ final readonly class HomepagePopularGamesFilter
     public const string PLATFORM_ALL = '';
 
     private function __construct(
-        final private string $platform,
-        final private bool $exclusiveOnly,
+        private string $platform,
+        private bool $exclusiveOnly,
     ) {
     }
 
@@ -87,6 +87,6 @@ final readonly class HomepagePopularGamesFilter
 
         $platform = ((string) $value) |> trim(...) |> strtolower(...);
 
-        return Platform::tryFrom($platform)?->value ?? self::PLATFORM_ALL;
+        return Platform::tryFrom($platform)->value ?? self::PLATFORM_ALL;
     }
 }

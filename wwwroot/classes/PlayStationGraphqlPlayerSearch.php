@@ -35,7 +35,7 @@ final readonly class PlayStationGraphqlPlayerSearch
     private int $resultLimit;
 
     public function __construct(
-        final private object $client,
+        private object $client,
         int $resultLimit = 50,
     ) {
         $this->resultLimit = max(1, $resultLimit);
@@ -195,6 +195,9 @@ final readonly class PlayStationGraphqlPlayerSearch
         return $domainSearch;
     }
 
+    /**
+     * @param array<string, mixed> $variables
+     */
     private function executeGraphqlRequest(string $operation, array $variables): ?object
     {
         $hash = self::GRAPHQL_PERSISTED_QUERY_HASHES[$operation] ?? null;
@@ -236,6 +239,9 @@ final readonly class PlayStationGraphqlPlayerSearch
         return $response;
     }
 
+    /**
+     * @param array<string, mixed> $value
+     */
     private function encodeJson(array $value): string
     {
         try {

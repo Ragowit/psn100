@@ -9,7 +9,7 @@ final class MergeTrophyCopier
 {
     private ?PDOStatement $findTrophyIdStatement = null;
 
-    public function __construct(final private readonly PDO $database)
+    public function __construct(private readonly PDO $database)
     {
     }
 
@@ -154,7 +154,6 @@ final class MergeTrophyCopier
             $childOrderId = (int) $trophy['order_id'];
             $targetGroupId = $groupIdMapping[$childGroupId] ?? $childGroupId;
             $parentGroupId = $targetGroupId;
-            $parentOrderId = null;
 
             $existingMapping = $existingTrophyMappings[$childGroupId][$childOrderId] ?? null;
 
@@ -176,32 +175,28 @@ final class MergeTrophyCopier
 
                     continue;
                 }
-
-                $parentOrderId = null;
             }
 
-            if ($parentOrderId === null) {
-                $parentOrderId = $this->findExistingParentTrophyOrderId(
-                    $findExisting,
+            $parentOrderId = $this->findExistingParentTrophyOrderId(
+                $findExisting,
+                $parentNpCommunicationId,
+                $parentGroupId,
+                (string) $trophy['name']
+            );
+
+            if ($parentOrderId !== null) {
+                $this->updateParentTrophy($update, $metaUpsert, $parentNpCommunicationId, $parentGroupId, $parentOrderId, $trophy);
+                $this->upsertTrophyMergeMapping(
+                    $merge,
+                    $childNpCommunicationId,
+                    $childGroupId,
+                    $childOrderId,
                     $parentNpCommunicationId,
                     $parentGroupId,
-                    (string) $trophy['name']
+                    $parentOrderId
                 );
 
-                if ($parentOrderId !== null) {
-                    $this->updateParentTrophy($update, $metaUpsert, $parentNpCommunicationId, $parentGroupId, $parentOrderId, $trophy);
-                    $this->upsertTrophyMergeMapping(
-                        $merge,
-                        $childNpCommunicationId,
-                        $childGroupId,
-                        $childOrderId,
-                        $parentNpCommunicationId,
-                        $parentGroupId,
-                        $parentOrderId
-                    );
-
-                    continue;
-                }
+                continue;
             }
 
             $parentOrderId = ++$nextOrderId;
@@ -288,6 +283,9 @@ final class MergeTrophyCopier
         return (int) $orderId;
     }
 
+    /**
+     * @param array<string, mixed> $trophy
+     */
     private function updateParentTrophy(
         PDOStatement $trophyStatement,
         PDOStatement $metaStatement,
@@ -317,6 +315,9 @@ final class MergeTrophyCopier
         $this->upsertTrophyMeta($metaStatement, $trophyId, $trophy);
     }
 
+    /**
+     * @param array<string, mixed> $trophy
+     */
     private function insertParentTrophy(
         PDOStatement $trophyStatement,
         PDOStatement $metaStatement,
@@ -349,6 +350,9 @@ final class MergeTrophyCopier
         $this->upsertTrophyMeta($metaStatement, $trophyId, $trophy);
     }
 
+    /**
+     * @param array<string, mixed> $trophy
+     */
     private function upsertTrophyMeta(PDOStatement $statement, int $trophyId, array $trophy): void
     {
         $statement->execute([

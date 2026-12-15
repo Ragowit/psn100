@@ -18,7 +18,7 @@ final readonly class PlayerTimelinePage
         PlayerTimelineService $timelineService,
         PlayerSummaryService $summaryService,
         int $accountId,
-        final private PlayerStatus $playerStatus,
+        private PlayerStatus $playerStatus,
     ) {
         $this->playerSummary = $summaryService->getSummary($accountId);
         $this->timelineData = $this->shouldLoadTimeline()

@@ -38,7 +38,7 @@ final readonly class TrophyCalculator
             last_updated_date = %s';
 
     public function __construct(
-        final private PDO $database
+        private PDO $database
     ) {
     }
 

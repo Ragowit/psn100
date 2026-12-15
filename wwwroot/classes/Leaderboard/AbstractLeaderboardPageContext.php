@@ -30,10 +30,10 @@ abstract class AbstractLeaderboardPageContext
     /**
      * @param array<string, mixed> $queryParameters
      */
-    protected function __construct(
-        final private PlayerLeaderboardPage $leaderboardPage,
-        final private PlayerLeaderboardFilter $filter,
-        final private Utility $utility,
+    final protected function __construct(
+        private readonly PlayerLeaderboardPage $leaderboardPage,
+        private readonly PlayerLeaderboardFilter $filter,
+        private readonly Utility $utility,
         array $queryParameters,
     ) {
         $this->filterParameters = $leaderboardPage->getFilterParameters();
@@ -95,6 +95,7 @@ abstract class AbstractLeaderboardPageContext
 
     /**
      * @param array<string, mixed> $player
+     * @param array<string, string> $filterParameters
      */
     abstract protected function createRow(
         array $player,

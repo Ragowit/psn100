@@ -10,7 +10,7 @@ require_once __DIR__ . '/CommaSeparatedValues.php';
 final readonly class TrophyCatalogSynchronizer
 {
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
     ) {
     }
 

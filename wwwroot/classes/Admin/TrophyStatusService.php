@@ -11,7 +11,7 @@ final readonly class TrophyStatusService
     private TrophyStatusProgressRecalculator $progressRecalculator;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?TrophyStatusProgressRecalculator $progressRecalculator = null,
     ) {
         $this->progressRecalculator = $progressRecalculator ?? new TrophyStatusProgressRecalculator($database);

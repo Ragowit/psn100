@@ -18,11 +18,11 @@ use Tustin\Haste\Exception\NotFoundHttpException;
 final readonly class PlayerScanTrophyProgressSynchronizer
 {
     public function __construct(
-        final private PDO $database,
-        final private TrophyCalculator $trophyCalculator,
-        final private Psn100Logger $logger,
-        final private PlayerEarnedTrophyPersister $earnedTrophyPersister,
-        final private AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService,
+        private PDO $database,
+        private TrophyCalculator $trophyCalculator,
+        private Psn100Logger $logger,
+        private PlayerEarnedTrophyPersister $earnedTrophyPersister,
+        private AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService,
     ) {
     }
 
@@ -37,13 +37,13 @@ final readonly class PlayerScanTrophyProgressSynchronizer
         array $mergeParentsToRecompute,
     ): void {
         $trophyGroups = $this->retryNotFound(
-            fn () => $trophyTitle->trophyGroups(),
+            fn (): iterable => $trophyTitle->trophyGroups(),
             sprintf('Fetching trophy groups for %s (%s)', $trophyTitle->name(), $npCommunicationId)
         );
 
         foreach ($trophyGroups as $trophyGroup) {
             $groupTrophies = $this->retryNotFound(
-                fn () => $trophyGroup->trophies(),
+                fn (): iterable => $trophyGroup->trophies(),
                 sprintf(
                     'Fetching trophies for %s (%s/%s)',
                     $trophyTitle->name(),

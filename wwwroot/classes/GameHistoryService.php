@@ -9,7 +9,7 @@ final readonly class GameHistoryService
 {
     private const int INVALID_HISTORY_ID = 0;
 
-    public function __construct(final private PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
@@ -60,7 +60,7 @@ final readonly class GameHistoryService
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!is_array($rows) || $rows === []) {
+        if ($rows === []) {
             return [];
         }
 
@@ -228,7 +228,7 @@ final readonly class GameHistoryService
 
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return is_array($rows) ? $rows : [];
+        return $rows;
     }
 
     private function logDatabaseError(PDOException $exception, string $context): void

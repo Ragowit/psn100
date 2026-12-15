@@ -30,18 +30,18 @@ final readonly class PlayerScanTitleCatalogSynchronizer
      * @param null|\Closure(string, object): array<string, mixed> $trophyDataFetcher
      */
     public function __construct(
-        final private PDO $database,
-        final private Psn100Logger $logger,
-        final private ?PsnGameLookupService $psnGameLookupService = null,
-        final private ?TrophyImageDirectories $imageDirectories = null,
-        final private ?TrophyImageDownloader $imageDownloader = null,
-        final private ?TrophyTitleNameFormatter $trophyTitleNameFormatter = null,
-        final private ?TrophyCatalogSynchronizer $trophyCatalogSynchronizer = null,
-        final private ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
-        final private ?TrophyMetaRepository $trophyMetaRepository = null,
-        final private ?PlayerScanCatalogSideEffects $catalogSideEffects = null,
-        final private ?\Closure $trophyDataFetcher = null,
-        final private ?PlayerScanTitleHeaderSynchronizer $titleHeaderSynchronizer = null,
+        private PDO $database,
+        private Psn100Logger $logger,
+        private ?PsnGameLookupService $psnGameLookupService = null,
+        private ?TrophyImageDirectories $imageDirectories = null,
+        private ?TrophyImageDownloader $imageDownloader = null,
+        private ?TrophyTitleNameFormatter $trophyTitleNameFormatter = null,
+        private ?TrophyCatalogSynchronizer $trophyCatalogSynchronizer = null,
+        private ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
+        private ?TrophyMetaRepository $trophyMetaRepository = null,
+        private ?PlayerScanCatalogSideEffects $catalogSideEffects = null,
+        private ?\Closure $trophyDataFetcher = null,
+        private ?PlayerScanTitleHeaderSynchronizer $titleHeaderSynchronizer = null,
     ) {
     }
 
@@ -385,6 +385,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     /**
      * Ignore JSON object key order while retaining list order and scalar types.
      *
+     * @param array<string|int, mixed> $data
      * @return array<string|int, mixed>
      */
     private function canonicalizeApiData(array $data): array

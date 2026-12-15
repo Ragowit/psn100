@@ -20,7 +20,7 @@ final readonly class AvatarPage
     private array $avatars;
 
     public function __construct(
-        final private AvatarService $avatarService,
+        private AvatarService $avatarService,
         int $currentPage = 1,
         int $limit = 48,
     ) {

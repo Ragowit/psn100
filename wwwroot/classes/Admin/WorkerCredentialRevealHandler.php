@@ -9,7 +9,7 @@ require_once __DIR__ . '/WorkerService.php';
 
 final readonly class WorkerCredentialRevealHandler
 {
-    public function __construct(final private WorkerService $workerService)
+    public function __construct(private WorkerService $workerService)
     {
     }
 

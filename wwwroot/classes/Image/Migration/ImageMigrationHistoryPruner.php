@@ -20,8 +20,8 @@ final readonly class ImageMigrationHistoryPruner
      * @param \Closure(string): void $output
      */
     public function __construct(
-        final private PDO $database,
-        final private \Closure $output,
+        private PDO $database,
+        private \Closure $output,
     ) {
     }
 

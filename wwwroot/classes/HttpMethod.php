@@ -28,6 +28,9 @@ enum HttpMethod: string
         return self::tryFrom($normalized) ?? self::Get;
     }
 
+    /**
+     * @param array<string, mixed> $serverData
+     */
     #[\NoDiscard]
     public static function fromServer(array $serverData): self
     {

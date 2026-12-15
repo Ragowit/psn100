@@ -18,12 +18,12 @@ final readonly class AboutPageScanLogController
     private const int MAX_LIMIT = 100;
 
     public function __construct(
-        final private AboutPageDataProviderInterface $aboutPageService,
-        final private JsonResponseEmitter $jsonResponder,
-        final private ?IpRateLimitService $rateLimitService = null,
-        final private int $defaultLimit = self::DEFAULT_LIMIT,
-        final private int $minLimit = self::MIN_LIMIT,
-        final private int $maxLimit = self::MAX_LIMIT,
+        private AboutPageDataProviderInterface $aboutPageService,
+        private JsonResponseEmitter $jsonResponder,
+        private ?IpRateLimitService $rateLimitService = null,
+        private int $defaultLimit = self::DEFAULT_LIMIT,
+        private int $minLimit = self::MIN_LIMIT,
+        private int $maxLimit = self::MAX_LIMIT,
     ) {
     }
 

@@ -11,7 +11,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 {
     public function testCreateCheaterResponseIncludesStructuredMessageParts(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createCheaterResponse('Bad User', 'Account/123');
 
@@ -28,7 +28,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueuePositionResponseMarksQueuedWithStructuredParts(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createQueuePositionResponse('Queue <User>', '<script>');
 
@@ -45,7 +45,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueueLimitResponseReturnsErrorWithConfiguredLimitMessage(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createQueueLimitResponse();
 
@@ -60,7 +60,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueuedForAdditionResponseIncludesSpinnerPart(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createQueuedForAdditionResponse('Queue User');
 
@@ -74,7 +74,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreatePlayerNotFoundResponseReturnsStructuredLinkParts(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createPlayerNotFoundResponse('<Invalid>');
 
@@ -86,7 +86,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueueCompleteResponseReturnsCompleteStatusWithLinkPart(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createQueueCompleteResponse('Player One');
 
@@ -99,7 +99,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueuedForScanResponseIncludesProgressPart(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $progress = PlayerScanProgress::fromArray([
             'current' => 5,
@@ -123,7 +123,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueuedForScanResponseOmitsScanningPrefixForErrors(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $progress = PlayerScanProgress::fromArray([
             'current' => null,
@@ -141,7 +141,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateQueuedForScanResponseUsesActionVerbsForProgressTitle(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $progress = PlayerScanProgress::fromArray([
             'current' => null,
@@ -158,7 +158,7 @@ final class PlayerQueueResponseFactoryTest extends TestCase
 
     public function testCreateBusyResponseUsesHttpStatus503(): void
     {
-        $factory = new PlayerQueueResponseFactory(new PlayerQueueService());
+        $factory = new PlayerQueueResponseFactory();
 
         $response = $factory->createBusyResponse();
 

@@ -5,9 +5,9 @@ declare(strict_types=1);
 final readonly class LogEntry
 {
     public function __construct(
-        final private int $id,
-        final private DateTimeImmutable $time,
-        final private string $formattedMessage,
+        private int $id,
+        private DateTimeImmutable $time,
+        private string $formattedMessage,
     ) {
     }
 

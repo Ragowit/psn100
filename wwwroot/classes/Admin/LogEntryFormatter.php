@@ -19,8 +19,8 @@ final class LogEntryFormatter
     private array $gameCacheByNpId = [];
 
     public function __construct(
-        final private readonly PDO $database,
-        final private readonly Utility $utility,
+        private readonly PDO $database,
+        private readonly Utility $utility,
     ) {
     }
 
@@ -135,16 +135,25 @@ final class LogEntryFormatter
         return $this->escape($prefix) . $link . $this->escape($suffix);
     }
 
+    /**
+     * @param array<string, mixed> $game
+     */
     private function buildGameHistoryLink(array $game, string $displayText): string
     {
         return $this->buildAnchor($this->buildGamePath($game, '/game-history/'), $displayText);
     }
 
+    /**
+     * @param array<string, mixed> $game
+     */
     private function buildGameLink(array $game, string $displayText): string
     {
         return $this->buildAnchor($this->buildGamePath($game, '/game/'), $displayText);
     }
 
+    /**
+     * @param array<string, mixed> $game
+     */
     private function buildGroupLink(array $game, string $groupId): string
     {
         $path = $this->buildGamePath($game, '/game/');

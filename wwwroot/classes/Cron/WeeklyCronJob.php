@@ -39,9 +39,9 @@ final readonly class WeeklyCronJob implements CronJobInterface
         SQL . PlayerStatus::NORMAL->value;
 
     public function __construct(
-        final private PDO $database,
-        final private int $retryDelaySeconds = 3,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private int $retryDelaySeconds = 3,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 

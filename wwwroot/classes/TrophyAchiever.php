@@ -5,11 +5,11 @@ declare(strict_types=1);
 final readonly class TrophyAchiever
 {
     public function __construct(
-        final private string $avatarUrl,
-        final private string $onlineId,
-        final private int $trophyCountNpwr,
-        final private int $trophyCountSony,
-        final private string $earnedDate
+        private string $avatarUrl,
+        private string $onlineId,
+        private int $trophyCountNpwr,
+        private int $trophyCountSony,
+        private string $earnedDate
     ) {
     }
 

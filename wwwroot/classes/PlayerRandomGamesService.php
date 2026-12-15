@@ -12,8 +12,8 @@ readonly class PlayerRandomGamesService
     private Randomizer $randomizer;
 
     public function __construct(
-        final private PDO $database,
-        final private Utility $utility,
+        private PDO $database,
+        private Utility $utility,
         ?Randomizer $randomizer = null,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
@@ -110,7 +110,7 @@ readonly class PlayerRandomGamesService
         $statement->execute();
 
         $results = $statement->fetchAll(PDO::FETCH_COLUMN);
-        if (!is_array($results) || $results === []) {
+        if ($results === []) {
             return [];
         }
 
@@ -139,42 +139,6 @@ readonly class PlayerRandomGamesService
     }
 
     /**
-     * @return list<int>
-     */
-    private function generateRandomIds(int $minId, int $maxId, int $count): array
-    {
-        $available = $maxId - $minId + 1;
-
-        if ($available <= 0) {
-            return [];
-        }
-
-        $count = max(1, min($count, $available));
-
-        if ($available <= $count * 2) {
-            return range($minId, $maxId)
-                |> $this->randomizer->shuffleArray(...)
-                |> (fn(array $pool): array => array_slice($pool, 0, $count));
-        }
-
-        $ids = [];
-        $selected = [];
-
-        while (count($ids) < $count) {
-            $candidate = $this->randomizer->getInt($minId, $maxId);
-
-            if (isset($selected[$candidate])) {
-                continue;
-            }
-
-            $selected[$candidate] = true;
-            $ids[] = $candidate;
-        }
-
-        return $ids;
-    }
-
-    /**
      * @param list<int> $ids
      * @return array<int, array<string, mixed>>
      */
@@ -182,7 +146,6 @@ readonly class PlayerRandomGamesService
         int $accountId,
         PlayerRandomGamesFilter $filter,
         array $ids,
-        array $excludeIds = []
     ): array {
         if ($ids === []) {
             return [];
@@ -194,8 +157,7 @@ readonly class PlayerRandomGamesService
         }
 
         $sql = $this->buildSelectableQuery($filter)
-            . sprintf(' AND tt.id IN (%s)', implode(', ', $placeholders))
-            . $this->buildExcludeSeenIdsClause($excludeIds);
+            . sprintf(' AND tt.id IN (%s)', implode(', ', $placeholders));
 
         $statement = $this->database->prepare($sql);
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
@@ -203,13 +165,12 @@ readonly class PlayerRandomGamesService
         foreach ($ids as $index => $id) {
             $statement->bindValue(':id_' . $index, $id, PDO::PARAM_INT);
         }
-        $this->bindSeenIdParameters($statement, $excludeIds);
 
         $statement->execute();
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        if (!is_array($rows) || $rows === []) {
+        if ($rows === []) {
             return [];
         }
 
@@ -220,165 +181,5 @@ readonly class PlayerRandomGamesService
         $rows = $this->randomizer->shuffleArray($rows);
 
         return $rows;
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function fetchFallbackGames(int $accountId, PlayerRandomGamesFilter $filter, int $limit, array $seenIds = []): array
-    {
-        if ($limit <= 0) {
-            return [];
-        }
-
-        $seenIds = $seenIds
-            |> (fn(array $ids): array => array_map(intval(...), $ids))
-            |> array_unique(...)
-            |> array_values(...);
-
-        if ($limit <= 25) {
-            return $this->fetchFallbackRowsWithRandomOrder($accountId, $filter, $limit, $seenIds);
-        }
-
-        $rows = $this->fetchFallbackRowsByRandomIdSampling($accountId, $filter, $limit, $seenIds);
-
-        if (count($rows) >= $limit) {
-            return $rows;
-        }
-
-        $additionalRows = $this->fetchFallbackRowsWithRandomOrder(
-            $accountId,
-            $filter,
-            $limit - count($rows),
-            [...$seenIds, ...array_map(static fn(array $row): int => (int) ($row['id'] ?? 0), $rows)]
-        );
-
-        if ($additionalRows === []) {
-            return $rows;
-        }
-
-        return [...$rows, ...$additionalRows];
-    }
-
-    /**
-     * @param list<int> $seenIds
-     * @return array<int, array<string, mixed>>
-     */
-    private function fetchFallbackRowsWithRandomOrder(int $accountId, PlayerRandomGamesFilter $filter, int $limit, array $seenIds): array
-    {
-        $sql = $this->buildSelectableQuery($filter)
-            . $this->buildExcludeSeenIdsClause($seenIds)
-            . ' ORDER BY ' . $this->resolveRandomOrderExpression() . ' LIMIT :limit';
-
-        $statement = $this->database->prepare($sql);
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $this->bindSeenIdParameters($statement, $seenIds);
-        $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $statement->execute();
-
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        if (!is_array($rows) || $rows === []) {
-            return [];
-        }
-
-        return $rows
-            |> (fn(array $rows): array => array_filter($rows, is_array(...)))
-            |> array_values(...);
-    }
-
-    /**
-     * @param list<int> $seenIds
-     * @return array<int, array<string, mixed>>
-     */
-    private function fetchFallbackRowsByRandomIdSampling(int $accountId, PlayerRandomGamesFilter $filter, int $limit, array $seenIds): array
-    {
-        $bounds = $this->fetchIdBoundsWithExclusions($accountId, $filter, $seenIds);
-
-        if ($bounds === null) {
-            return [];
-        }
-
-        [$minId, $maxId] = $bounds;
-        $rangeSize = $maxId - $minId + 1;
-
-        if ($rangeSize <= 0) {
-            return [];
-        }
-
-        $sampleSize = (int) min(max($limit * 6, 60), $rangeSize);
-        $sampleIds = $this->generateRandomIds($minId, $maxId, $sampleSize);
-        if ($sampleIds === []) {
-            return [];
-        }
-
-        $rows = $this->fetchSampledGames($accountId, $filter, $sampleIds, $seenIds);
-
-        return array_slice($rows, 0, $limit);
-    }
-
-    /**
-     * @param list<int> $seenIds
-     * @return array{0: int, 1: int}|null
-     */
-    private function fetchIdBoundsWithExclusions(int $accountId, PlayerRandomGamesFilter $filter, array $seenIds): ?array
-    {
-        $sql = 'SELECT MIN(tt.id) AS min_id, MAX(tt.id) AS max_id'
-            . $this->buildBaseQuery($filter)
-            . $this->buildExcludeSeenIdsClause($seenIds);
-
-        $statement = $this->database->prepare($sql);
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $this->bindSeenIdParameters($statement, $seenIds);
-        $statement->execute();
-
-        $result = $statement->fetch(PDO::FETCH_ASSOC);
-
-        if (!is_array($result)) {
-            return null;
-        }
-
-        $minId = isset($result['min_id']) ? (int) $result['min_id'] : null;
-        $maxId = isset($result['max_id']) ? (int) $result['max_id'] : null;
-
-        if ($minId === null || $maxId === null) {
-            return null;
-        }
-
-        return [$minId, $maxId];
-    }
-
-    /**
-     * @param list<int> $seenIds
-     */
-    private function buildExcludeSeenIdsClause(array $seenIds): string
-    {
-        if ($seenIds === []) {
-            return '';
-        }
-
-        $placeholders = [];
-        foreach ($seenIds as $index => $_) {
-            $placeholders[] = ':seen_id_' . $index;
-        }
-
-        return ' AND tt.id NOT IN (' . implode(', ', $placeholders) . ')';
-    }
-
-    /**
-     * @param list<int> $seenIds
-     */
-    private function bindSeenIdParameters(PDOStatement $statement, array $seenIds): void
-    {
-        foreach ($seenIds as $index => $seenId) {
-            $statement->bindValue(':seen_id_' . $index, $seenId, PDO::PARAM_INT);
-        }
-    }
-
-    private function resolveRandomOrderExpression(): string
-    {
-        $driverName = strtolower((string) $this->database->getAttribute(PDO::ATTR_DRIVER_NAME));
-
-        return $driverName === 'mysql' ? 'RAND()' : 'RANDOM()';
     }
 }

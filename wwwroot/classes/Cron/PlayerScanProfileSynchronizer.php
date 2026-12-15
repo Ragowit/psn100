@@ -30,9 +30,9 @@ final readonly class PlayerScanProfileSynchronizer
     private PlayerRepository $playerRepository;
 
     public function __construct(
-        final private PDO $database,
-        final private Psn100Logger $logger,
-        final private WorkerScanCoordinator $workerScanCoordinator,
+        private PDO $database,
+        private Psn100Logger $logger,
+        private WorkerScanCoordinator $workerScanCoordinator,
         ?PlayerAvatarSynchronizer $avatarSynchronizer = null,
         ?PlayerCountryResolver $countryResolver = null,
         ?PlayerScanPrivacyService $privacyService = null,
@@ -138,12 +138,6 @@ final readonly class PlayerScanProfileSynchronizer
             $asString = sprintf('%.0f', $accountId);
 
             return ctype_digit($asString) ? $asString : null;
-        }
-
-        if (is_numeric($accountId)) {
-            $numeric = (string) $accountId;
-
-            return ctype_digit($numeric) ? $numeric : null;
         }
 
         return null;
@@ -264,6 +258,9 @@ final readonly class PlayerScanProfileSynchronizer
         return PlayerScanProfileSyncResult::skipPlayer();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
     private function lookupPlayerProfile(Client $client, string $onlineId): ?array
     {
         $path = sprintf(
@@ -285,9 +282,7 @@ final readonly class PlayerScanProfileSynchronizer
             throw $exception;
         }
 
-        $normalized = $this->normalizePlayerProfileResponse($profile);
-
-        return is_array($normalized) ? $normalized : null;
+        return $this->normalizePlayerProfileResponse($profile);
     }
 
     private function updateQueuedOnlineId(int $workerId, string $previousOnlineId, string $newOnlineId): void
@@ -367,6 +362,9 @@ final readonly class PlayerScanProfileSynchronizer
         sleep(60);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function normalizePlayerProfileResponse(mixed $profile): array
     {
         if (is_array($profile)) {

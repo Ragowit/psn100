@@ -7,10 +7,10 @@ require_once __DIR__ . '/../JsonResponseStatus.php';
 final readonly class WorkerCredentialRevealResult
 {
     private function __construct(
-        final private bool $success,
+        private bool $success,
         #[\SensitiveParameter]
-        final private ?string $credential,
-        final private ?string $errorMessage,
+        private ?string $credential,
+        private ?string $errorMessage,
     ) {
     }
 

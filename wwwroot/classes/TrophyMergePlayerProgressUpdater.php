@@ -18,7 +18,7 @@ final readonly class TrophyMergePlayerProgressUpdater
     private TrophyMergePlayerProgressRecalculator $progressRecalculator;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?TrophyMergeRelationshipResolver $relationshipResolver = null,
         ?TrophyMergePlayerProgressRecalculator $progressRecalculator = null,
     ) {

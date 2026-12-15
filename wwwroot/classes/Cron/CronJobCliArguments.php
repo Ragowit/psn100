@@ -7,7 +7,7 @@ final readonly class CronJobCliArguments
     /**
      * @param array<string, mixed> $arguments
      */
-    private function __construct(final private array $arguments)
+    private function __construct(private array $arguments)
     {
     }
 
@@ -24,10 +24,6 @@ final readonly class CronJobCliArguments
                 array_slice($argv, 1) |> (fn (array $args): string => implode('&', $args)),
                 $arguments
             );
-
-            if (!is_array($arguments)) {
-                $arguments = [];
-            }
         }
 
         return new self($arguments);

@@ -9,7 +9,7 @@ final readonly class CheaterService
     private PlayerCheatFlagRepository $flagRepository;
 
     public function __construct(
-        final private PDO $database,
+        private PDO $database,
         ?PlayerCheatFlagRepository $flagRepository = null,
     ) {
         $this->flagRepository = $flagRepository ?? new PlayerCheatFlagRepository($database);

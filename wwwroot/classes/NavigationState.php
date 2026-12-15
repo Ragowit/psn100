@@ -14,14 +14,18 @@ final readonly class NavigationState
      * @param array<string, NavigationSectionState> $sectionStates
      */
     private function __construct(
-        final private string $sort,
-        final private string $player,
-        final private string $filter,
-        final private string $search,
-        final private array $sectionStates,
+        private string $sort,
+        private string $player,
+        private string $filter,
+        private string $search,
+        private array $sectionStates,
     ) {
     }
 
+    /**
+     * @param array<string, mixed> $queryParameters
+     * @param array<string, mixed> $server
+     */
     #[\NoDiscard]
     public static function fromGlobals(array $server, array $queryParameters): self
     {

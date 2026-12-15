@@ -14,11 +14,11 @@ final readonly class LogPageResult
      * @param list<LogEntry> $entries
      */
     public function __construct(
-        final private array $entries,
+        private array $entries,
         int $currentPage,
         int $totalPages,
-        final private ?string $successMessage,
-        final private ?string $errorMessage,
+        private ?string $successMessage,
+        private ?string $errorMessage,
     ) {
         $this->currentPage = max(1, $currentPage);
         $this->totalPages = max(1, $totalPages);

@@ -16,9 +16,9 @@ final readonly class PlayerScanPrivacyService
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
     public function __construct(
-        final private PDO $database,
-        final private WorkerScanCoordinator $workerScanCoordinator,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private WorkerScanCoordinator $workerScanCoordinator,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 

@@ -22,16 +22,16 @@ final readonly class PlayerScanTrophyTitleLoop
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
     public function __construct(
-        final private PDO $database,
-        final private Psn100Logger $logger,
-        final private WorkerScanCoordinator $workerScanCoordinator,
-        final private PlayerScanTitleMetadataHelper $titleMetadataHelper,
-        final private PlayerScanTitleCatalogSynchronizer $titleCatalogSynchronizer,
-        final private PlayerScanTrophyProgressSynchronizer $trophyProgressSynchronizer,
-        final private PlayerScanStaleGameDeletionService $staleGameDeletionService,
-        final private PlayerScanCompletionService $scanCompletionService,
-        final private PlayerScanTrophyTitleRefresher $trophyTitleRefresher,
-        final private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private PDO $database,
+        private Psn100Logger $logger,
+        private WorkerScanCoordinator $workerScanCoordinator,
+        private PlayerScanTitleMetadataHelper $titleMetadataHelper,
+        private PlayerScanTitleCatalogSynchronizer $titleCatalogSynchronizer,
+        private PlayerScanTrophyProgressSynchronizer $trophyProgressSynchronizer,
+        private PlayerScanStaleGameDeletionService $staleGameDeletionService,
+        private PlayerScanCompletionService $scanCompletionService,
+        private PlayerScanTrophyTitleRefresher $trophyTitleRefresher,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 

@@ -42,8 +42,8 @@ final class GameRescanService
     private ?\Closure $logListener = null;
 
     public function __construct(
-        final private readonly PDO $database,
-        final private readonly TrophyCalculator $trophyCalculator,
+        private readonly PDO $database,
+        private readonly TrophyCalculator $trophyCalculator,
         ?TrophyHistoryRecorder $historyRecorder = null,
         ?ImageHashCalculator $imageHashCalculator = null,
         ?PsnGameLookupService $psnGameLookupService = null,
@@ -195,6 +195,9 @@ final class GameRescanService
         $query->execute();
     }
 
+    /**
+     * @param list<object> $trophyGroups
+     */
     private function recalculateTrophies(
         object $trophyTitle,
         string $npCommunicationId,

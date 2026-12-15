@@ -5,8 +5,8 @@ declare(strict_types=1);
 final readonly class PlayerReportDeletionRequest
 {
     private function __construct(
-        final private ?int $deleteId,
-        final private ?string $errorMessage,
+        private ?int $deleteId,
+        private ?string $errorMessage,
     ) {
     }
 

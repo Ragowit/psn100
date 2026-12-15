@@ -32,8 +32,8 @@ final readonly class PsnImageResolver
     private const string PLACEHOLDER_FILENAME = '.png';
 
     public function __construct(
-        final private PsnImageAnalyzer $analyzer,
-        final private PsnImageRegistry $registry,
+        private PsnImageAnalyzer $analyzer,
+        private PsnImageRegistry $registry,
     ) {
     }
 

@@ -229,7 +229,7 @@ final class PlayerQueueHandlerTest extends TestCase
     public function testHandleAddToQueueRequestReturnsErrorForEmptyName(): void
     {
         $service = new ConfigurablePlayerQueueServiceStub();
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => '   '], ['REMOTE_ADDR' => '127.0.0.1']);
 
         $response = $handler->handleAddToQueueRequest($request);
@@ -258,7 +258,7 @@ final class PlayerQueueHandlerTest extends TestCase
     {
         $service = new ConfigurablePlayerQueueServiceStub();
         $service->setCheaterAccountId('Cheater/123');
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => 'BadUser'], ['REMOTE_ADDR' => '10.0.0.1']);
 
         $response = $handler->handleAddToQueueRequest($request);
@@ -271,7 +271,7 @@ final class PlayerQueueHandlerTest extends TestCase
     {
         $service = new ConfigurablePlayerQueueServiceStub();
         $service->setHasReachedIpSubmissionLimit(true);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => 'ValidUser'], ['REMOTE_ADDR' => '10.0.0.2']);
 
         $response = $handler->handleAddToQueueRequest($request);
@@ -288,7 +288,7 @@ final class PlayerQueueHandlerTest extends TestCase
     {
         $service = new ConfigurablePlayerQueueServiceStub();
         $service->setIsValidPlayerName(false);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => 'invalid name'], ['REMOTE_ADDR' => '10.0.0.3']);
 
         $response = $handler->handleAddToQueueRequest($request);
@@ -300,7 +300,7 @@ final class PlayerQueueHandlerTest extends TestCase
     public function testHandleAddToQueueRequestQueuesPlayerWhenValidationPasses(): void
     {
         $service = new ConfigurablePlayerQueueServiceStub();
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => 'ValidUser'], ['REMOTE_ADDR' => '192.168.0.1']);
 
         $response = $handler->handleAddToQueueRequest($request);
@@ -320,7 +320,7 @@ final class PlayerQueueHandlerTest extends TestCase
     public function testHandleQueuePositionRequestReturnsErrorWhenPollTokenMissing(): void
     {
         $service = new ConfigurablePlayerQueueServiceStub();
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => 'QueueUser'], ['REMOTE_ADDR' => '10.0.0.7']);
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -335,7 +335,7 @@ final class PlayerQueueHandlerTest extends TestCase
     public function testHandleQueuePositionRequestReturnsErrorForEmptyName(): void
     {
         $service = new ConfigurablePlayerQueueServiceStub();
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = PlayerQueueRequest::fromArrays(['q' => ''], ['REMOTE_ADDR' => '127.0.0.1']);
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -348,7 +348,7 @@ final class PlayerQueueHandlerTest extends TestCase
     {
         $service = new ConfigurablePlayerQueueServiceStub();
         $service->setIsValidPlayerName(false);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('invalid name', '10.0.0.4');
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -364,7 +364,7 @@ final class PlayerQueueHandlerTest extends TestCase
             'account_id' => 'Cheater/123',
             'status' => PlayerQueueService::CHEATER_STATUS,
         ]);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('Cheater', '10.0.0.5');
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -399,7 +399,7 @@ final class PlayerQueueHandlerTest extends TestCase
             'total' => 10,
             'title' => 'Game <Title>',
         ]);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('ScanningUser', '10.0.0.6');
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -424,7 +424,7 @@ final class PlayerQueueHandlerTest extends TestCase
             'status' => null,
         ]);
         $service->setQueuePosition(5);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('QueueUser', '10.0.0.7');
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -437,7 +437,7 @@ final class PlayerQueueHandlerTest extends TestCase
     public function testHandleQueuePositionRequestReturnsPlayerNotFoundWhenNoDataExists(): void
     {
         $service = new ConfigurablePlayerQueueServiceStub();
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('UnknownUser', '10.0.0.8');
 
         $response = $handler->handleQueuePositionRequest($request);
@@ -453,7 +453,7 @@ final class PlayerQueueHandlerTest extends TestCase
             'account_id' => '12345',
             'status' => null,
         ]);
-        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory($service));
+        $handler = new PlayerQueueHandler($service, new PlayerQueueResponseFactory());
         $request = $this->createQueuePositionRequest('FinishedUser', '10.0.0.9');
 
         $response = $handler->handleQueuePositionRequest($request);

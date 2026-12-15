@@ -347,7 +347,7 @@ class PlayerQueueService
 
     /**
      * @param array<string, array{0: scalar|null, 1: int}> $bindings
-     * @return scalar|null|false
+     * @return string|int|null|false
      */
     private function fetchSingleValue(string $sql, array $bindings): mixed
     {

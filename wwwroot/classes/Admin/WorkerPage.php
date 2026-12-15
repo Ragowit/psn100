@@ -14,7 +14,7 @@ require_once __DIR__ . '/WorkerSortDirection.php';
 
 final readonly class WorkerPage
 {
-    public function __construct(final private WorkerService $workerService)
+    public function __construct(private WorkerService $workerService)
     {
     }
 
