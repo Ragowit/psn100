@@ -53,10 +53,6 @@ final readonly class PlayerGamesFilter
             }
         }
 
-        $page = isset($parameters['page']) && is_numeric($parameters['page'])
-            ? (int) $parameters['page']
-            : 1;
-
         return new self(
             $search,
             $sort,
@@ -64,7 +60,7 @@ final readonly class PlayerGamesFilter
             $uncompleted,
             RequestParameter::toBool($parameters['base'] ?? null),
             $platforms,
-            max($page, 1),
+            RequestParameter::toPage($parameters['page'] ?? null),
             self::DEFAULT_LIMIT,
             $sortProvided,
         );
@@ -208,6 +204,6 @@ final readonly class PlayerGamesFilter
     #[\NoDiscard]
     public function withPageNumber(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 }

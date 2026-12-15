@@ -14,7 +14,7 @@ final readonly class TrophyListFilter
     #[\NoDiscard]
     public static function fromPage(int $page): self
     {
-        return new self(max($page, 1));
+        return new self(RequestParameter::clampPage($page));
     }
 
     /**
@@ -23,13 +23,7 @@ final readonly class TrophyListFilter
     #[\NoDiscard]
     public static function fromArray(array $queryParameters): self
     {
-        $page = $queryParameters['page'] ?? 1;
-
-        if (!is_numeric($page)) {
-            $page = 1;
-        }
-
-        return self::fromPage((int) $page);
+        return self::fromPage(RequestParameter::toPage($queryParameters['page'] ?? null));
     }
 
     public function getPage(): int
@@ -76,6 +70,6 @@ final readonly class TrophyListFilter
     #[\NoDiscard]
     public function withPageNumber(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 }

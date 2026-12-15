@@ -44,13 +44,7 @@ final readonly class AvatarPage
         array $queryParameters,
         int $limit = 48
     ): self {
-        $page = 1;
-
-        if (isset($queryParameters['page']) && is_numeric($queryParameters['page'])) {
-            $page = (int) $queryParameters['page'];
-        }
-
-        return new self($avatarService, $page, $limit);
+        return new self($avatarService, RequestParameter::toPage($queryParameters['page'] ?? null), $limit);
     }
 
     public function getCurrentPage(): int

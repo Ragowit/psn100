@@ -20,11 +20,6 @@ final readonly class PlayerLogFilter
     #[\NoDiscard]
     public static function fromArray(array $parameters): self
     {
-        $page = 1;
-        if (isset($parameters['page']) && is_numeric((string) $parameters['page'])) {
-            $page = (int) $parameters['page'];
-        }
-
         $platforms = [];
         foreach (Platform::values() as $platform) {
             if (RequestParameter::toBool($parameters[$platform] ?? null)) {
@@ -34,7 +29,7 @@ final readonly class PlayerLogFilter
 
         return new self(
             PlayerLogSort::fromMixed($parameters['sort'] ?? null),
-            max($page, 1),
+            RequestParameter::toPage($parameters['page'] ?? null),
             $platforms |> array_unique(...) |> array_values(...),
         );
     }
@@ -119,6 +114,6 @@ final readonly class PlayerLogFilter
     #[\NoDiscard]
     public function withPageNumber(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 }
