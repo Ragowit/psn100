@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeMetadataRepository.php';
+use PSN100\ChangelogEntryType;
+use PSN100\NestedDatabaseTransactionRunner;
+use PSN100\TrophyMergeMetadataRepository;
 
 final class TrophyMergeMetadataRepositoryTest extends TestCase
 {

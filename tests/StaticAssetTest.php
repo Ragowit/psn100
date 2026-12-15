@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/StaticAsset.php';
+use PSN100\StaticAsset;
 
 final class StaticAssetTest extends TestCase
 {

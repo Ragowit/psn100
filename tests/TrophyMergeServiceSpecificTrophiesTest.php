@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
+use PSN100\GameAvailabilityStatus;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
 
 final class TrophyMergeServiceSpecificTrophiesTest extends TestCase
 {

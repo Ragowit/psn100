@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\AboutPageScanLogController;
+use PSN100\AboutPageService;
+use PSN100\IpRateLimitService;
+use PSN100\JsonResponseEmitter;
+
 require_once __DIR__ . '/init.php';
-require_once __DIR__ . '/classes/AboutPageService.php';
-require_once __DIR__ . '/classes/JsonResponseEmitter.php';
-require_once __DIR__ . '/classes/IpRateLimitService.php';
-require_once __DIR__ . '/classes/AboutPageScanLogController.php';
 
 $aboutPageService = new AboutPageService($database, $utility);
 $jsonResponder = new JsonResponseEmitter();

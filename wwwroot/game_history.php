@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/GameHistoryPage.php';
-require_once __DIR__ . '/classes/GameHistoryRenderer.php';
-require_once __DIR__ . '/classes/GamePlayerProgressService.php';
+use PSN100\GameHeaderService;
+use PSN100\GameHistoryPage;
+use PSN100\GameHistoryRenderer;
+use PSN100\GameHistoryService;
+use PSN100\GameNotFoundException;
+use PSN100\GamePlayerProgressService;
+use PSN100\GameService;
+use PSN100\HistoryIconType;
+use PSN100\Html;
 
 if (!isset($gameId)) {
     header('Location: /game/', true, 303);

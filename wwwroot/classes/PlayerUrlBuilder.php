@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerRouteView.php';
-require_once __DIR__ . '/RouteName.php';
-require_once __DIR__ . '/GameListSort.php';
+namespace PSN100;
 
 final readonly class PlayerUrlBuilder
 {
@@ -45,7 +43,7 @@ final readonly class PlayerUrlBuilder
             PHP_QUERY_RFC3986
         );
 
-        return Uri\Rfc3986\Uri::parse($path)
+        return \Uri\Rfc3986\Uri::parse($path)
             ?->withQuery($query)
             ->toRawString()
             ?? $path . '?' . $query;
@@ -71,6 +69,6 @@ final readonly class PlayerUrlBuilder
     {
         $path = '/' . implode('/', $segments);
 
-        return Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
     }
 }

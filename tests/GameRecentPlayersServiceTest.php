@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\GamePlayerFilter;
+use PSN100\GameRecentPlayersService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameRecentPlayersService.php';
-require_once __DIR__ . '/../wwwroot/classes/GamePlayerFilter.php';
 
 final class GameRecentPlayersServiceTest extends TestCase
 {

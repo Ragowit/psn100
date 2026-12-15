@@ -2,12 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerQueueRequest.php';
-require_once __DIR__ . '/PlayerQueueResponse.php';
-require_once __DIR__ . '/PlayerQueueResponseFactory.php';
-require_once __DIR__ . '/PlayerQueuePollTokenManager.php';
-require_once __DIR__ . '/IpRateLimitService.php';
-require_once __DIR__ . '/IpSubmissionLockUnavailableException.php';
+namespace PSN100;
 
 class PlayerQueueHandler
 {

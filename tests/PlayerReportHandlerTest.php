@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\CsrfTokenManager;
+use PSN100\IpRateLimitService;
+use PSN100\PlayerReportHandler;
+use PSN100\PlayerReportRequest;
+use PSN100\PlayerReportResult;
+use PSN100\PlayerReportService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportResult.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerReportService.php';
-require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
-require_once __DIR__ . '/../wwwroot/classes/CsrfTokenManager.php';
-require_once __DIR__ . '/../wwwroot/classes/IpRateLimitService.php';
 
 final class PlayerReportServiceStub extends PlayerReportService
 {

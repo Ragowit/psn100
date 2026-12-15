@@ -6,9 +6,10 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\AdminRequest;
 use PSN100\Admin\CheaterRequestHandler;
 use PSN100\Admin\CheaterService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/Admin/CheaterRequestHandler.php';
 
 $cheaterService = new CheaterService($database);
 $requestHandler = new CheaterRequestHandler($cheaterService);

@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerTimelineData.php';
-require_once __DIR__ . '/PlayerTimelineService.php';
-require_once __DIR__ . '/PlayerSummary.php';
-require_once __DIR__ . '/PlayerSummaryService.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
 
 final readonly class PlayerTimelinePage
 {

@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 use PSN100\Admin\GameDetailAction;
 use PSN100\Admin\GameDetailFormParser;
+use PSN100\GameAvailabilityStatus;
+use PSN100\Platform;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
 
 final class GameDetailFormParserTest extends TestCase
 {

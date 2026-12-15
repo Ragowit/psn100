@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\HttpMethod;
+use PSN100\PsnpPlusClient;
+
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/../classes/HttpMethod.php';
-require_once __DIR__ . '/../classes/PsnpPlusClient.php';
 
 if (!HttpMethod::fromServer($_SERVER)->isPost()) {
     header('Location: /admin/psnp-plus.php');

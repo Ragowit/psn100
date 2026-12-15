@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Sentinel and helpers for player country codes stored on the player table.
  *

@@ -5,11 +5,12 @@ declare(strict_types=1);
 use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\PlayerReportAdminPage;
 use PSN100\Admin\PlayerReportAdminService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
+use PSN100\HttpMethod;
+use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/StaticAsset.php';
-require_once '../classes/Admin/PlayerReportAdminService.php';
-require_once '../classes/Admin/PlayerReportAdminPage.php';
 
 $playerReportAdminService = new PlayerReportAdminService($database);
 $playerReportAdminPage = new PlayerReportAdminPage($playerReportAdminService);

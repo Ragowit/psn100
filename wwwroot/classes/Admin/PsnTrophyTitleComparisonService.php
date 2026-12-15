@@ -7,12 +7,9 @@ namespace PSN100\Admin;
 use InvalidArgumentException;
 use JsonException;
 use PDO;
-use PsnHttpExceptionClassifier;
+use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-
-require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
-
 use Tustin\PlayStation\Client;
 
 final readonly class PsnTrophyTitleComparisonService

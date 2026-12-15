@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/GameAvailabilityStatus.php';
+namespace PSN100;
+
+use InvalidArgumentException;
+use PDO;
+use Throwable;
 
 final readonly class GameStatusService
 {

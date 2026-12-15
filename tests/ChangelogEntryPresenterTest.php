@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\ChangelogEntry;
+use PSN100\ChangelogEntryPresenter;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
-require_once __DIR__ . '/../wwwroot/classes/ChangelogEntryPresenter.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class ChangelogEntryPresenterTest extends TestCase
 {

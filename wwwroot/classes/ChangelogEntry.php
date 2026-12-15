@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/ChangelogEntryType.php';
+namespace PSN100;
+
+use DateTimeImmutable;
+use Exception;
 
 final readonly class ChangelogEntry
 {

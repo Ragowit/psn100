@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/MaintenancePage.php';
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
 
 final readonly class MaintenancePageRenderer
 {

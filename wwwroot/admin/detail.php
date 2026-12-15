@@ -6,15 +6,13 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\GameDetailAction;
 use PSN100\Admin\GameDetailPage;
 use PSN100\Admin\GameDetailService;
+use PSN100\BootstrapAssets;
+use PSN100\CommaSeparatedValues;
+use PSN100\GameMessageSanitizer;
+use PSN100\GameStatusService;
+use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/Admin/GameDetail.php';
-require_once '../classes/Admin/GameDetailService.php';
-require_once '../classes/Admin/GameDetailPage.php';
-require_once '../classes/Admin/GameDetailPageResult.php';
-require_once '../classes/CommaSeparatedValues.php';
-require_once '../classes/GameStatusService.php';
-require_once '../classes/GameMessageSanitizer.php';
 
 $gameDetailService = new GameDetailService($database);
 $gameStatusService = new GameStatusService($database);

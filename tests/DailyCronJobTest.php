@@ -5,9 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\DailyCronJob;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
 
 final class DailyCronJobTest extends TestCase
 {

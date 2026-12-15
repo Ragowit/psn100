@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once 'classes/TrophyPage.php';
-require_once 'classes/TrophyRarityFormatter.php';
+use PSN100\Html;
+use PSN100\TrophyNotFoundException;
+use PSN100\TrophyPage;
+use PSN100\TrophyPlayerNotFoundException;
+use PSN100\TrophyRarityFormatter;
+use PSN100\TrophyService;
 
 if (!isset($trophyId)) {
     header("Location: /trophy/", true, 303);

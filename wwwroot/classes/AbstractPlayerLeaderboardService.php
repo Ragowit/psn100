@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerLeaderboardDataProvider.php';
-require_once __DIR__ . '/PlayerLeaderboardQueryResult.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
 
 abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeaderboardDataProvider
 {

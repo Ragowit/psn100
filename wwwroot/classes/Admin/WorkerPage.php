@@ -190,7 +190,6 @@ final readonly class WorkerPage
         return $message . ' ' . $output;
     }
 
-
     private function createSortLink(
         WorkerSortField $field,
         WorkerSortField $currentField,

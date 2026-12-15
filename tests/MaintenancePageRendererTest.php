@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/MaintenancePageRenderer.php';
+use PSN100\MaintenancePage;
+use PSN100\MaintenancePageRenderer;
 
 final class MaintenancePageRendererTest extends TestCase
 {

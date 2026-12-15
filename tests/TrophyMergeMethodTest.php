@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyMergeMethod;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeMethod.php';
 
 final class TrophyMergeMethodTest extends TestCase
 {

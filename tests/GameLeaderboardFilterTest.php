@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\GameLeaderboardFilter;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GamePlayerFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/GameLeaderboardFilter.php';
 
 final class GameLeaderboardFilterTest extends TestCase
 {

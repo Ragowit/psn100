@@ -5,10 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\PlayerScanCompletionService;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayStationTrophyLevelCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
 
 final class PlayerScanCompletionServiceTest extends TestCase
 {

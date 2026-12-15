@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanProgress.php';
-require_once __DIR__ . '/PlayerScanStatus.php';
-require_once __DIR__ . '/PlayerStatus.php';
-require_once __DIR__ . '/IpSubmissionLockExecutor.php';
-require_once __DIR__ . '/IpSubmissionLockUnavailableException.php';
-require_once __DIR__ . '/Html.php';
-require_once __DIR__ . '/PsnOnlineIdValidator.php';
+namespace PSN100;
+
+use LogicException;
+use PDO;
+use PDOStatement;
 
 class PlayerQueueService
 {

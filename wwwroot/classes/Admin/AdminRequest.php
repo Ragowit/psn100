@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use HttpMethod;
-
-require_once __DIR__ . '/../HttpMethod.php';
+use PSN100\HttpMethod;
 
 final readonly class AdminRequest
 {

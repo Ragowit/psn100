@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Html.php';
+namespace PSN100;
 
 final readonly class GameMessageSanitizer
 {
@@ -110,7 +110,7 @@ final readonly class GameMessageSanitizer
 
     private static function isSafeHttpUrl(string $url): bool
     {
-        $scheme = Uri\WhatWg\Url::parse($url)?->getScheme();
+        $scheme = \Uri\WhatWg\Url::parse($url)?->getScheme();
 
         return $scheme === 'http' || $scheme === 'https';
     }

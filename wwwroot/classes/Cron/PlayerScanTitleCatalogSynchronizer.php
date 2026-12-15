@@ -4,32 +4,19 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use GameAvailabilityStatus;
-use ImageHashCalculator;
 use PDO;
-use Psn100Logger;
-use Throwable;
-use TrophyCatalogSynchronizer;
-use TrophyImageDirectories;
-use TrophyImageDownloader;
-use TrophyMetaRepository;
-use TrophyTitleNameFormatter;
-use TrophyType;
 use PSN100\Admin\PsnGameLookupService;
+use PSN100\GameAvailabilityStatus;
 use PSN100\Image\PsnImageResolver;
-
-require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../CommaSeparatedValues.php';
-require_once __DIR__ . '/../NpServiceName.php';
-require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/../Psn100Logger.php';
-require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../TrophyImageDirectories.php';
-require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../TrophyMetaRepository.php';
-require_once __DIR__ . '/../TrophyTitleNameFormatter.php';
-require_once __DIR__ . '/../GameAvailabilityStatus.php';
-require_once __DIR__ . '/../TrophyType.php';
+use PSN100\ImageHashCalculator;
+use PSN100\Psn100Logger;
+use PSN100\TrophyCatalogSynchronizer;
+use PSN100\TrophyImageDirectories;
+use PSN100\TrophyImageDownloader;
+use PSN100\TrophyMetaRepository;
+use PSN100\TrophyTitleNameFormatter;
+use PSN100\TrophyType;
+use Throwable;
 
 /**
  * Persists trophy catalog rows for a single title during player scans.

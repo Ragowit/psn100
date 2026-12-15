@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use Html;
-
-require_once __DIR__ . '/../Html.php';
+use PSN100\Html;
 
 final readonly class TrophyStatusUpdateResultPresenter
 {

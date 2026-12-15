@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerScanProgress.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerScanStatus.php';
+use PSN100\PlayerQueueService;
+use PSN100\PlayerScanProgress;
+use PSN100\PlayerScanStatus;
 
 final class PlayerQueueServiceTest extends TestCase
 {

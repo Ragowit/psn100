@@ -2,16 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerLogFilter.php';
-require_once __DIR__ . '/PlayerLogPage.php';
-require_once __DIR__ . '/PlayerLogService.php';
-require_once __DIR__ . '/PlayerNavigation.php';
-require_once __DIR__ . '/PlayerNavigationSection.php';
-require_once __DIR__ . '/PlayerPlatformFilterOptions.php';
-require_once __DIR__ . '/PlayerSummary.php';
-require_once __DIR__ . '/PlayerSummaryService.php';
-require_once __DIR__ . '/TrophyRarityFormatter.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class PlayerLogPageContext
 {

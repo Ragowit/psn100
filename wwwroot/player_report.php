@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/PlayerPageAccessGuard.php';
-require_once __DIR__ . '/classes/PlayerReportHandler.php';
-require_once __DIR__ . '/classes/PlayerReportPage.php';
-require_once __DIR__ . '/classes/PlayerReportService.php';
-require_once __DIR__ . '/classes/IpRateLimitService.php';
-require_once __DIR__ . '/classes/PlayerSummary.php';
-require_once __DIR__ . '/classes/PlayerSummaryService.php';
-require_once __DIR__ . '/classes/PlayerNavigation.php';
-require_once __DIR__ . '/classes/CsrfTokenManager.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+use PSN100\CsrfTokenManager;
+use PSN100\Html;
+use PSN100\IpRateLimitService;
+use PSN100\PlayerNavigation;
+use PSN100\PlayerPageAccessGuard;
+use PSN100\PlayerReportHandler;
+use PSN100\PlayerReportPage;
+use PSN100\PlayerReportService;
+use PSN100\PlayerSummaryService;
+use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();

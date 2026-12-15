@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Platform.php';
+namespace PSN100;
 
 /**
  * Shared SQL fragments for filtering trophy_title.platform.

@@ -8,7 +8,6 @@ use PSN100\Admin\PsnPlayerLookupService;
 use PSN100\Admin\Worker;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
 
 final class PsnPlayerLookupServiceTest extends TestCase
 {

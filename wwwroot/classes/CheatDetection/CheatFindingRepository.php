@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace PSN100\CheatDetection;
 
 use PDO;
-use PlayerStatus;
-
-require_once __DIR__ . '/../PlayerStatus.php';
+use PSN100\PlayerStatus;
 
 /**
  * Stores which rules matched which players (player_cheat_finding).

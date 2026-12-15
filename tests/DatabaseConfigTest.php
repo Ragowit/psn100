@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/database.php';
+use PSN100\Database;
+use PSN100\DatabaseConfig;
+use PSN100\DatabaseConnectionException;
 
 final class DatabaseConfigTest extends TestCase
 {

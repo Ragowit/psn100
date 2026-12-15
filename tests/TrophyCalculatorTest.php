@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
+use PSN100\TrophyCalculator;
 
 final class TrophyCalculatorTest extends TestCase
 {

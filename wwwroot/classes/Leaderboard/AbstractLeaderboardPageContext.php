@@ -5,15 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Leaderboard;
 
 use PDO;
-use PlayerLeaderboardDataProvider;
-use PlayerLeaderboardFilter;
-use PlayerLeaderboardPage;
-use Utility;
-
-require_once __DIR__ . '/../PlayerLeaderboardFilter.php';
-require_once __DIR__ . '/../PlayerLeaderboardPage.php';
-require_once __DIR__ . '/../PlayerLeaderboardDataProvider.php';
-require_once __DIR__ . '/../Utility.php';
+use PSN100\PlayerLeaderboardDataProvider;
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\PlayerLeaderboardPage;
+use PSN100\Utility;
 
 abstract class AbstractLeaderboardPageContext
 {

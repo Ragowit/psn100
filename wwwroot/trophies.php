@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/TrophyListFilter.php';
-require_once __DIR__ . '/classes/TrophyListPage.php';
-require_once __DIR__ . '/classes/TrophyListService.php';
-require_once __DIR__ . '/classes/TrophyRarityFormatter.php';
+use PSN100\Html;
+use PSN100\TrophyListFilter;
+use PSN100\TrophyListPage;
+use PSN100\TrophyListService;
+use PSN100\TrophyRarityFormatter;
 
 $trophyListFilter = TrophyListFilter::fromArray($_GET ?? []);
 $trophyListService = new TrophyListService($database);

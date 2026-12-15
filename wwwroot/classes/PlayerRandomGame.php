@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/Platform.php';
+namespace PSN100;
 
 final readonly class PlayerRandomGame
 {

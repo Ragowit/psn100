@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerReportResult.php';
-require_once __DIR__ . '/PlayerReportSubmitOutcome.php';
-require_once __DIR__ . '/IpSubmissionLockExecutor.php';
-require_once __DIR__ . '/IpSubmissionLockUnavailableException.php';
+namespace PSN100;
+
+use PDO;
+use PDOException;
 
 class PlayerReportService
 {

@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/TrophyGroupId.php';
+namespace PSN100;
+
+use DateTimeImmutable;
+use Exception;
+use PDO;
+use PDOException;
 
 final readonly class GameHistoryService
 {

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Helpers for synthetic MERGE_* NP communication IDs used by cloned/merged titles.
  */

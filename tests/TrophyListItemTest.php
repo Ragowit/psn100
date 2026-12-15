@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyListItem;
+use PSN100\TrophyType;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyListItem.php';
 
 final class TrophyListItemTest extends TestCase
 {

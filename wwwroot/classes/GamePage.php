@@ -2,28 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Game\GamePlayerProgress;
 use PSN100\Game\GameTrophyGroup;
 use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\Game\GameTrophyRow;
-
-require_once __DIR__ . '/GameService.php';
-require_once __DIR__ . '/GameHeaderService.php';
-require_once __DIR__ . '/GameNotFoundException.php';
-require_once __DIR__ . '/GameLeaderboardPlayerNotFoundException.php';
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/TrophyGroupId.php';
-require_once __DIR__ . '/TrophyType.php';
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/Html.php';
-require_once __DIR__ . '/GameTrophySort.php';
-require_once __DIR__ . '/PageMetaData.php';
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/Utility.php';
 
 final class GamePage
 {

@@ -8,9 +8,10 @@ use PSN100\Image\PsnImageEncoding;
 use PSN100\Image\PsnImageFingerprint;
 use PSN100\Image\PsnImageResolver;
 use PSN100\Image\PsnImageType;
+use PSN100\ImageHashCalculator;
+use PSN100\TrophyImageDownloader;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
 
 final class PsnImageResolverTest extends TestCase
 {

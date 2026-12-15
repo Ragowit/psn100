@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameHistoryService.php';
+use PSN100\GameHistoryService;
 
 final class GameHistoryServiceTest extends TestCase
 {

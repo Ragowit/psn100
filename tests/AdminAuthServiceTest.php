@@ -6,8 +6,6 @@ use PSN100\Admin\AdminAuthService;
 use PSN100\Admin\AdminLoginThrottleService;
 use PSN100\Admin\AdminUserRepository;
 
-require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
-
 final class AdminAuthServiceTest extends TestCase
 {
     private PDO $pdo;

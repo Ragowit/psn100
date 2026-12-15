@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummaryService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummary.php';
+use PSN100\PlayerSummaryService;
 
 final class PlayerSummaryServiceTest extends TestCase
 {

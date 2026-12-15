@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Platform;
+use PSN100\PlatformSql;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
-require_once __DIR__ . '/../wwwroot/classes/PlatformSql.php';
 
 final class PlatformSqlTest extends TestCase
 {

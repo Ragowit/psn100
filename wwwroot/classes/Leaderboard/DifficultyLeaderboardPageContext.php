@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Leaderboard;
 
 use PDO;
-use PlayerDifficultyLeaderboardService;
-use PlayerLeaderboardDataProvider;
-use PlayerLeaderboardFilter;
-use Utility;
-
-require_once __DIR__ . '/../PlayerDifficultyLeaderboardService.php';
+use PSN100\PlayerDifficultyLeaderboardService;
+use PSN100\PlayerLeaderboardDataProvider;
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\Utility;
 
 final class DifficultyLeaderboardPageContext extends AbstractLeaderboardPageContext
 {

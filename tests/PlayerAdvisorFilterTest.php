@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorSort.php';
+use PSN100\PlayerAdvisorFilter;
+use PSN100\PlayerAdvisorSort;
+
 require_once __DIR__ . '/TestCase.php';
 
 final class PlayerAdvisorFilterTest extends TestCase

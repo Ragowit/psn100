@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/NavigationSection.php';
-require_once __DIR__ . '/../wwwroot/classes/NavigationSectionState.php';
+use PSN100\NavigationSection;
+use PSN100\NavigationSectionState;
+
 require_once __DIR__ . '/TestCase.php';
 
 final class NavigationSectionStateTest extends TestCase

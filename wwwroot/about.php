@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
+use PSN100\AboutPageContext;
+use PSN100\AboutPageService;
+use PSN100\Html;
+use PSN100\StaticAsset;
 
 require_once __DIR__ . '/init.php';
-require_once __DIR__ . '/classes/AboutPageService.php';
-require_once __DIR__ . '/classes/AboutPageContext.php';
 
 $aboutPageService = new AboutPageService($database, $utility);
 $aboutPageContext = AboutPageContext::create($aboutPageService);

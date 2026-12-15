@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Formats a date interval into its most significant non-zero duration parts.
  */

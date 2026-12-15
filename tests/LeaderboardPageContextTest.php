@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Leaderboard\AbstractLeaderboardPageContext;
 use PSN100\Leaderboard\AbstractLeaderboardRow;
+use PSN100\PlayerLeaderboardDataProvider;
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardPage.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerLeaderboardDataProvider.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class LeaderboardPageContextTest extends TestCase
 {

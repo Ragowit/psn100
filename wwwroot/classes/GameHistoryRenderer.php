@@ -2,16 +2,9 @@
 
 declare(strict_types=1);
 
-use PSN100\Game\GameDetails;
+namespace PSN100;
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/HistoryDiffTokenState.php';
-require_once __DIR__ . '/HistoryIconType.php';
-require_once __DIR__ . '/HistoryIconState.php';
-require_once __DIR__ . '/Html.php';
-require_once __DIR__ . '/Platform.php';
+use PSN100\Game\GameDetails;
 
 /**
  * Utility responsible for rendering the visual diff blocks that appear on the

@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/PlayerAdvisorSort.php';
-require_once __DIR__ . '/RequestParameter.php';
+namespace PSN100;
 
 final readonly class PlayerAdvisorFilter
 {

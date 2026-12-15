@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerQueueStatus.php';
+namespace PSN100;
 
 final readonly class PlayerQueueResponse implements \JsonSerializable
 {

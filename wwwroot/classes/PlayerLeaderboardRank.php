@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerLeaderboardRankChange.php';
+namespace PSN100;
 
 final readonly class PlayerLeaderboardRank
 {
@@ -99,7 +99,7 @@ final readonly class PlayerLeaderboardRank
             PHP_QUERY_RFC3986
         );
 
-        return Uri\Rfc3986\Uri::parse($this->basePath)
+        return \Uri\Rfc3986\Uri::parse($this->basePath)
             ?->withQuery($query)
             ->withFragment(rawurlencode($this->onlineId))
             ->toRawString()

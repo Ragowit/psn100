@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophySetComparator.php';
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophySetComparator;
 
 final class TrophySetComparatorTest extends TestCase
 {

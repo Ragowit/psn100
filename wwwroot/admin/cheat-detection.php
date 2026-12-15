@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\BootstrapAssets;
 use PSN100\CheatDetection\CheatDetectionDryRunService;
 use PSN100\CheatDetection\CheatFinding;
+use PSN100\Html;
+use PSN100\PlayerUrlBuilder;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/CheatDetection/CheatDetectionDryRunService.php';
-require_once '../classes/PlayerUrlBuilder.php';
 
 $dryRunService = new CheatDetectionDryRunService($database);
 $report = $dryRunService->createReport();

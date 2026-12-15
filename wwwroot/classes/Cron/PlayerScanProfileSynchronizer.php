@@ -5,25 +5,18 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use Exception;
-use ImageHashCalculator;
 use JsonException;
 use PDO;
-use PlayerCountryCode;
-use PlayerRepository;
-use PlayerStatus;
-use Psn100Logger;
-use PsnHttpExceptionClassifier;
+use PSN100\ImageHashCalculator;
+use PSN100\PlayerCountryCode;
+use PSN100\PlayerRepository;
+use PSN100\PlayerStatus;
+use PSN100\Psn100Logger;
+use PSN100\PsnHttpExceptionClassifier;
 use Throwable;
-use TypeError;
-
-require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/../PlayerCountryCode.php';
-require_once __DIR__ . '/../PlayerRepository.php';
-require_once __DIR__ . '/../PlayerStatus.php';
-
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
+use TypeError;
 
 /**
  * Resolves PSN profile data and upserts player rows during scans.

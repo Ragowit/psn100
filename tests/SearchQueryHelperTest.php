@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/SearchQueryHelper.php';
+use PSN100\SearchQueryHelper;
 
 final class SearchQueryHelperTest extends TestCase
 {

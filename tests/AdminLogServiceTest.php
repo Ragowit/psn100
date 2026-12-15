@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogService;
-
-require_once __DIR__ . '/../wwwroot/classes/PlayerUrlBuilder.php';
-require_once __DIR__ . '/../wwwroot/classes/Html.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+use PSN100\Utility;
 
 final class AdminLogServiceTest extends TestCase
 {

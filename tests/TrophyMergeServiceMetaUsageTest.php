@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeRelationshipResolver.php';
+use PSN100\TrophyMergeRelationshipResolver;
 
 final class TrophyMergeServiceMetaUsageTest extends TestCase
 {

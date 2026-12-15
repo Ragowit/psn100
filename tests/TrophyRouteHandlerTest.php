@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Routing\TrophyRouteHandler;
-
-require_once __DIR__ . '/../wwwroot/classes/PsnOnlineIdValidator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyRepository.php';
+use PSN100\TrophyRepository;
 
 final class TrophyRouteHandlerTest extends TestCase
 {

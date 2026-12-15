@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\GameMessageSanitizer;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameMessageSanitizer.php';
 
 final class GameMessageSanitizerTest extends TestCase
 {

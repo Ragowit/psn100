@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use GameAvailabilityStatus;
 use PDO;
 use PDOException;
-use PlayStationTrophyLevelCalculator;
-use PlayerStatus;
-use TrophyRarityName;
-
-require_once __DIR__ . '/../PlayStationTrophyLevelCalculator.php';
-require_once __DIR__ . '/../PlayerStatus.php';
-require_once __DIR__ . '/../GameAvailabilityStatus.php';
-require_once __DIR__ . '/../TrophyRarityName.php';
+use PSN100\GameAvailabilityStatus;
+use PSN100\PlayerStatus;
+use PSN100\PlayStationTrophyLevelCalculator;
+use PSN100\TrophyRarityName;
 
 /**
  * Recalculates player trophy totals, PSN level/progress, status, and rarity rollups

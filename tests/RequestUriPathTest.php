@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/RequestUriPath.php';
+use PSN100\RequestUriPath;
 
 final class RequestUriPathTest extends TestCase
 {

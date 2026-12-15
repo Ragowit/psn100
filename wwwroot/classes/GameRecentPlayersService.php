@@ -2,15 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GamePlayerProgress;
-
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/GamePlayerProgressService.php';
-require_once __DIR__ . '/GameRecentPlayer.php';
-require_once __DIR__ . '/GameRecentPlayersQueryBuilder.php';
 
 final readonly class GameRecentPlayersService
 {

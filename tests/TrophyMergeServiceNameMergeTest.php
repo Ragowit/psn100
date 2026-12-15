@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeMappingService.php';
+use PSN100\TrophyMergeMappingService;
 
 final class TrophyMergeServiceNameMergeTest extends TestCase
 {

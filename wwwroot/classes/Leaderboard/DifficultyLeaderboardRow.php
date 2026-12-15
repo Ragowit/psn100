@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Leaderboard;
 
-use PlayerLeaderboardFilter;
-use Utility;
+use PSN100\PlayerLeaderboardFilter;
+use PSN100\Utility;
 
 final readonly class DifficultyLeaderboardRow extends AbstractLeaderboardRow
 {

@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use Html;
 use InvalidArgumentException;
+use PSN100\Html;
 use Throwable;
-
-require_once __DIR__ . '/../Html.php';
-
 
 final readonly class CheaterRequestHandler
 {

@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerPlatformFilterOptions.php';
+use PSN100\PlayerPlatformFilterOption;
+use PSN100\PlayerPlatformFilterOptions;
 
 final class PlayerPlatformFilterOptionsTest extends TestCase
 {

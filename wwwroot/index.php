@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\MaintenanceMode;
+use PSN100\MaintenanceResponder;
+
 require_once __DIR__ . '/autoload.php';
-require_once __DIR__ . '/classes/MaintenanceMode.php';
-require_once __DIR__ . '/classes/MaintenanceResponder.php';
 
 $defaultMaintenanceState = false;
 $maintenanceMode = MaintenanceMode::fromEnvironment(

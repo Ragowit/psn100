@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Admin\TrophyMergeProgressListener;
-
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeEarnedCopier.php';
+use PSN100\TrophyMergeEarnedCopier;
 
 final class TrophyMergeServiceCopyMergedTrophiesTest extends TestCase
 {

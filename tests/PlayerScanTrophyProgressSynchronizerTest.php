@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
+use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Cron\PlayerEarnedTrophyPersister;
 use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
+use PSN100\Psn100Logger;
+use PSN100\TrophyCalculator;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/PlayerEarnedTrophyPersisterTest.php';
 require_once __DIR__ . '/TrophyCalculatorTest.php';
 require_once __DIR__ . '/AutomaticTrophyTitleMergeServiceTest.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
 
 use Tustin\Haste\Exception\NotFoundHttpException;
 

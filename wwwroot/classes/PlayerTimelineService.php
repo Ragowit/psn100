@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerTimelineData.php';
-require_once __DIR__ . '/PlayerTimelineEntry.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
+namespace PSN100;
+
+use DateTimeImmutable;
+use PDO;
 
 class PlayerTimelineService
 {

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerUrlBuilder;
+use PSN100\SiteUrl;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/SiteUrl.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerUrlBuilder.php';
 
 final class SiteUrlTest extends TestCase
 {

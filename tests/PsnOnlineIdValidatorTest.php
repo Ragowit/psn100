@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PsnOnlineIdValidator.php';
+use PSN100\PsnOnlineIdValidator;
 
 final class PsnOnlineIdValidatorTest extends TestCase
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMergeMethod.php';
+namespace PSN100;
 
 /**
  * Compares two trophy sets to decide whether automatic title merges are safe.

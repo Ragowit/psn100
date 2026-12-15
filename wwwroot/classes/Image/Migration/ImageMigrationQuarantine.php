@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Image\Migration;
 
 use PDO;
-use RuntimeException;
 use PSN100\Image\PsnImageType;
+use RuntimeException;
 
 /**
  * Phase 4: moves files that no row references any more (current or history) out of

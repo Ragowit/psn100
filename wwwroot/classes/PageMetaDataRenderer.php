@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PageMetaData.php';
-require_once __DIR__ . '/Html.php';
-require_once __DIR__ . '/SiteUrl.php';
+namespace PSN100;
 
 final readonly class PageMetaDataRenderer
 {

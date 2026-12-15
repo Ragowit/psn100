@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameRecentPlayersQueryBuilder.php';
-require_once __DIR__ . '/../wwwroot/classes/GamePlayerFilter.php';
+use PSN100\GamePlayerFilter;
+use PSN100\GameRecentPlayersQueryBuilder;
 
 final class GameRecentPlayersQueryBuilderTest extends TestCase
 {
@@ -31,7 +31,6 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
         $this->assertSame([1, 2], array_map('intval', array_column($rows, 'account_id')));
         $this->assertSame(['2024-01-03', '2024-01-02'], array_column($rows, 'last_known_date'));
     }
-
 
     public function testPrepareNormalizesLimitToAtLeastOne(): void
     {

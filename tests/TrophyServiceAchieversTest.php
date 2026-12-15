@@ -2,11 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyAchiever;
+use PSN100\TrophyService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyService.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyAchiever.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyDetails.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerTrophyProgress.php';
 
 final class TrophyServiceAchieversTest extends TestCase
 {

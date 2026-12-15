@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogEntry.php';
+namespace PSN100;
 
 enum GameAvailabilityStatus: int
 {

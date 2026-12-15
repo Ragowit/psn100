@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/PlayerNavigationRenderer.php';
+use PSN100\PlayerNavigation;
+use PSN100\PlayerNavigationRenderer;
 
 if (!isset($playerNavigation) || !$playerNavigation instanceof PlayerNavigation) {
     throw new RuntimeException('Player navigation data is missing.');

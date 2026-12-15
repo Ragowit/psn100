@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\NestedDatabaseTransactionRunner;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
 
 final class TrophyMergeServiceTransactionTest extends TestCase
 {

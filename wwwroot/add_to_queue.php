@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\CsrfTokenManager;
+use PSN100\HttpMethod;
+use PSN100\JsonResponseEmitter;
+use PSN100\PlayerQueueEndpoint;
+use PSN100\PlayerQueueResponse;
+use PSN100\SessionManager;
+
 require_once 'init.php';
-require_once 'classes/SessionManager.php';
-require_once 'classes/CsrfTokenManager.php';
-require_once 'classes/HttpMethod.php';
-require_once 'classes/PlayerQueueEndpoint.php';
-require_once 'classes/PlayerQueueResponse.php';
-require_once 'classes/JsonResponseEmitter.php';
 
 $jsonResponder = new JsonResponseEmitter();
 

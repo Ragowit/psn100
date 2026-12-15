@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once 'classes/AvatarService.php';
-require_once 'classes/AvatarPage.php';
+use PSN100\AvatarPage;
+use PSN100\AvatarService;
+use PSN100\Html;
 
 $title = "Avatars ~ PSN 100%";
 $avatarService = new AvatarService($database);

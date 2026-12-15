@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\JsonResponseEmitter;
+use PSN100\PlayerQueueController;
+use PSN100\PlayerQueueEndpoint;
+use PSN100\PlayerQueueResponse;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueEndpoint.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueController.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueueResponse.php';
-require_once __DIR__ . '/../wwwroot/classes/JsonResponseEmitter.php';
 
 final class PlayerQueueControllerSpy extends PlayerQueueController
 {

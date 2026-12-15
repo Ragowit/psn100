@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Random\Randomizer;
+namespace PSN100;
 
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
+use PDO;
+use Random\Randomizer;
 
 readonly class PlayerRandomGamesService
 {

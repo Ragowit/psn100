@@ -4,27 +4,18 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use ChangelogEntryType;
-use ImageHashCalculator;
 use PDO;
+use PSN100\ChangelogEntryType;
+use PSN100\Image\PsnImageResolver;
+use PSN100\ImageHashCalculator;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyCatalogSynchronizer;
+use PSN100\TrophyHistoryRecorder;
+use PSN100\TrophyImageDirectories;
+use PSN100\TrophyImageDownloader;
+use PSN100\TrophyMetaRepository;
 use RuntimeException;
 use Throwable;
-use TrophyCalculator;
-use TrophyCatalogSynchronizer;
-use TrophyHistoryRecorder;
-use TrophyImageDirectories;
-use TrophyImageDownloader;
-use TrophyMetaRepository;
-use PSN100\Image\PsnImageResolver;
-
-require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/../TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../TrophyMetaRepository.php';
-require_once __DIR__ . '/../TrophyImageDirectories.php';
-require_once __DIR__ . '/../TrophyImageDownloader.php';
-require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
-require_once __DIR__ . '/../ChangelogEntry.php';
-
 use Tustin\PlayStation\Client;
 
 final class GameRescanService

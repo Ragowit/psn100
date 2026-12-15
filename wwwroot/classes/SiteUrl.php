@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class SiteUrl
 {
     private const string ORIGIN = 'https://psn100.net';

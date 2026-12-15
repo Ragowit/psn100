@@ -29,18 +29,19 @@ final class AutoloadTest extends TestCase
         $this->assertSame([], $misplaced);
     }
 
-    public function testAutoloaderLoadsNamespacedAndRootClassesInAFreshProcess(): void
+    public function testAutoloaderLoadsNamespacedClassesInAFreshProcess(): void
     {
         $script = sprintf(
-            'require %s; echo json_encode([class_exists(%s), class_exists(%s)]);',
+            'require %s; echo json_encode([class_exists(%s), class_exists(%s), class_exists(%s)]);',
             var_export(realpath(__DIR__ . '/../wwwroot/autoload.php'), true),
             var_export('PSN100\\Routing\\HomeRouteHandler', true),
+            var_export('PSN100\\TrophyHistoryRecorder', true),
             var_export('TrophyHistoryRecorder', true),
         );
 
         $output = shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script));
 
-        $this->assertSame('[true,true]', is_string($output) ? trim($output) : null);
+        $this->assertSame('[true,true,false]', is_string($output) ? trim($output) : null);
     }
 
     /**
@@ -108,10 +109,6 @@ final class AutoloadTest extends TestCase
 
         if (str_starts_with($className, $prefix)) {
             return self::CLASSES_DIRECTORY . '/' . str_replace('\\', '/', substr($className, strlen($prefix))) . '.php';
-        }
-
-        if (!str_contains($className, '\\')) {
-            return self::CLASSES_DIRECTORY . '/' . $className . '.php';
         }
 
         return null;

@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use JsonException;
+use RuntimeException;
+
 final readonly class PlayStationGraphqlPlayerSearch
 {
     private const string GRAPHQL_OPERATION_CONTEXT = 'metGetContextSearchResults';

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameListFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/GameListSort.php';
-require_once __DIR__ . '/../wwwroot/classes/Platform.php';
+use PSN100\GameListFilter;
+use PSN100\GameListSort;
+use PSN100\Platform;
 
 final class GameListFilterTest extends TestCase
 {

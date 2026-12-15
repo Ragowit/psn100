@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerAdvisableTrophy.php';
-require_once __DIR__ . '/PlayerAdvisorSort.php';
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/Utility.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class PlayerAdvisorService
 {

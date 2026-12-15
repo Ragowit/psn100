@@ -6,10 +6,8 @@ namespace PSN100\Admin;
 
 use InvalidArgumentException;
 use PDO;
-use Throwable;
 use PSN100\CheatDetection\PlayerCheatFlagRepository;
-
-require_once __DIR__ . '/../PlayerStatus.php';
+use Throwable;
 
 final readonly class CheaterService
 {

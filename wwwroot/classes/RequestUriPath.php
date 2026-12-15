@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Extracts a path from a request URI that may contain non-ASCII bytes.
  *
@@ -16,9 +18,9 @@ final readonly class RequestUriPath
     #[\NoDiscard]
     public static function fromUri(string $requestUri): string
     {
-        return Uri\WhatWg\Url::parse(
+        return \Uri\WhatWg\Url::parse(
             $requestUri,
-            new Uri\WhatWg\Url(self::BASE_URI),
+            new \Uri\WhatWg\Url(self::BASE_URI),
         )?->getPath() ?? '';
     }
 }

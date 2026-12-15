@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Routing;
 
-use RouteResult;
+use PSN100\RouteResult;
 
 final readonly class HomeRouteHandler implements RouteHandlerInterface
 {

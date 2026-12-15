@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PageMetaData.php';
+use PSN100\PageMetaData;
 
 final class PageMetaDataTest extends TestCase
 {

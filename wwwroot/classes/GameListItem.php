@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/Utility.php';
+namespace PSN100;
 
 final readonly class GameListItem
 {

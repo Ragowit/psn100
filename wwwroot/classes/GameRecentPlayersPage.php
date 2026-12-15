@@ -2,19 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Game\GamePlayerProgress;
-
-require_once __DIR__ . '/GamePlayerFilter.php';
-require_once __DIR__ . '/GameRecentPlayersService.php';
-require_once __DIR__ . '/GameHeaderService.php';
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/GameNotFoundException.php';
-require_once __DIR__ . '/GameLeaderboardPlayerNotFoundException.php';
-require_once __DIR__ . '/Utility.php';
 
 final readonly class GameRecentPlayersPage
 {

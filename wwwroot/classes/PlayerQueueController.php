@@ -2,14 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../database.php';
-require_once __DIR__ . '/PlayerQueueService.php';
-require_once __DIR__ . '/PlayerQueueRequest.php';
-require_once __DIR__ . '/PlayerQueueHandler.php';
-require_once __DIR__ . '/PlayerQueueResponseFactory.php';
-require_once __DIR__ . '/PlayerQueuePollTokenManager.php';
-require_once __DIR__ . '/IpRateLimitService.php';
-require_once __DIR__ . '/IpRateLimitBucket.php';
+namespace PSN100;
 
 class PlayerQueueController
 {

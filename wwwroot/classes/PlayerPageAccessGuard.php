@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 final readonly class PlayerPageAccessGuard
 {
     private const string DEFAULT_REDIRECT_URL = '/player/';

@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerLogFilter.php';
-require_once __DIR__ . '/PlayerLogService.php';
-require_once __DIR__ . '/PlayerStatus.php';
+namespace PSN100;
 
 final readonly class PlayerLogPage
 {

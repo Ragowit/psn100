@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use InvalidArgumentException;
+
 enum TrophyMergeMethod: string
 {
     case Order = 'order';

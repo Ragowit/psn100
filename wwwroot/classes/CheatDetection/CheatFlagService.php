@@ -6,11 +6,9 @@ namespace PSN100\CheatDetection;
 
 use InvalidArgumentException;
 use PDO;
-use Psn100Logger;
+use PSN100\Psn100Logger;
 use RuntimeException;
 use Throwable;
-
-require_once __DIR__ . '/../Psn100Logger.php';
 
 /**
  * Applies cheat rules: stores findings, flags players matched by an auto rule,

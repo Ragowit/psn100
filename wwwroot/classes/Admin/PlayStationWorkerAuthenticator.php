@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\Cron\ThirtyMinuteCronJob;
 use RuntimeException;
 use Throwable;
-use TypeError;
-use PSN100\Cron\ThirtyMinuteCronJob;
 use Tustin\PlayStation\Client;
+use TypeError;
 
 /**
  * Authenticates PlayStation API worker accounts and persists refreshed tokens.

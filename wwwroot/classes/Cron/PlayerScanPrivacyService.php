@@ -6,10 +6,8 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
-use PlayerStatus;
+use PSN100\PlayerStatus;
 use TypeError;
-
-require_once __DIR__ . '/../PlayerStatus.php';
 
 /**
  * Marks players as private and resolves trophy-summary access during scans.

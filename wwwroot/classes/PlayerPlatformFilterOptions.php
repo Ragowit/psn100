@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/PlayerPlatformFilterOption.php';
+namespace PSN100;
 
 readonly final class PlayerPlatformFilterOptions
 {

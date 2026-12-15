@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergePlayerProgressUpdater.php';
+use PSN100\TrophyMergePlayerProgressUpdater;
 
 final class TrophyMergeServiceGroupPlayerMergeTest extends TestCase
 {

@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../database.php';
-require_once __DIR__ . '/Utility.php';
-require_once __DIR__ . '/PaginationRenderer.php';
-require_once __DIR__ . '/TemplateRenderer.php';
-require_once __DIR__ . '/Application.php';
+namespace PSN100;
 
 class ApplicationContainer
 {

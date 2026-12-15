@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use TrophyType;
-
-require_once __DIR__ . '/../TrophyType.php';
+use PSN100\TrophyType;
 
 final readonly class PsnTrophyApiAdapter
 {

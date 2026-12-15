@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMergeMetadataRepository.php';
+namespace PSN100;
+
+use InvalidArgumentException;
+use PDO;
 
 /**
  * Enforces that a child trophy title may belong to at most one merge parent.

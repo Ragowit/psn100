@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\GameListFilter;
+use PSN100\GameListPage;
+use PSN100\GameListService;
+use PSN100\SearchQueryHelper;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameListPage.php';
-require_once __DIR__ . '/../wwwroot/classes/GameListService.php';
-require_once __DIR__ . '/../wwwroot/classes/GameListFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/SearchQueryHelper.php';
 
 final class GameListPageTest extends TestCase
 {

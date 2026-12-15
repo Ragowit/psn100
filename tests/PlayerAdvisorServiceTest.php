@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorService.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisorFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerAdvisableTrophy.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
+use PSN100\PlayerAdvisableTrophy;
+use PSN100\PlayerAdvisorFilter;
+use PSN100\PlayerAdvisorService;
+use PSN100\PlayerAdvisorSort;
+use PSN100\Utility;
 
 final class PlayerAdvisorServiceTest extends TestCase
 {

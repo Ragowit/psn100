@@ -8,10 +8,10 @@ use PSN100\CheatDetection\CheatFlagService;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
 use PSN100\CheatDetection\CheatRuleType;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class CheatRuleRequestHandlerTest extends TestCase
 {

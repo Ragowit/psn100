@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 enum PlayerGamesSort: string
 {
     case Date = 'date';

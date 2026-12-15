@@ -6,11 +6,11 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\Admin\AdminRequest;
 use PSN100\Admin\DeletePlayerRequestHandler;
 use PSN100\Admin\DeletePlayerService;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
+use PSN100\PlayerUrlBuilder;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/Admin/DeletePlayerService.php';
-require_once '../classes/Admin/DeletePlayerRequestHandler.php';
-require_once '../classes/PlayerUrlBuilder.php';
 
 $service = new DeletePlayerService($database);
 $requestHandler = new DeletePlayerRequestHandler($service);

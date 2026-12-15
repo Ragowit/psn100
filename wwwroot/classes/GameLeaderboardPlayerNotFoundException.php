@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use RuntimeException;
+
 final class GameLeaderboardPlayerNotFoundException extends RuntimeException
 {
     public function __construct(

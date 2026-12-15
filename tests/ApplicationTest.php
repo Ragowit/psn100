@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\Application;
+use PSN100\HttpRequest;
+use PSN100\Router;
+use PSN100\RouteResult;
+use PSN100\RouteResultResponder;
+use PSN100\TemplateRenderer;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Application.php';
-require_once __DIR__ . '/../wwwroot/classes/Router.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/TemplateRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/RouteResult.php';
-require_once __DIR__ . '/../wwwroot/classes/RouteResultResponder.php';
 
 final class FakeRouter extends Router
 {

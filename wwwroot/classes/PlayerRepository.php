@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 class PlayerRepository
 {
     private const string SQL_UPSERT_FROM_PSN_PROFILE_MYSQL = <<<'SQL'

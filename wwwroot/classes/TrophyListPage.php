@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ChangelogPaginator.php';
-require_once __DIR__ . '/TrophyListFilter.php';
-require_once __DIR__ . '/TrophyListService.php';
+namespace PSN100;
 
 final readonly class TrophyListPage
 {

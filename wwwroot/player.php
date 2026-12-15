@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 use PSN100\CheatDetection\PlayerCheatGameRepository;
 use PSN100\CheatDetection\PlayerCheatGamesRenderer;
-
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/PlayerPageAccessGuard.php';
-require_once __DIR__ . '/classes/PlayerGamesPageContext.php';
-require_once __DIR__ . '/classes/PlayerGamesSort.php';
-require_once __DIR__ . '/classes/PlayerPlatformFilterRenderer.php';
-require_once __DIR__ . '/classes/PlayerStatusNotice.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
-require_once __DIR__ . '/classes/Utility.php';
+use PSN100\Html;
+use PSN100\PlayerGamesPageContext;
+use PSN100\PlayerGamesSort;
+use PSN100\PlayerPageAccessGuard;
+use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\PlayerStatusNotice;
+use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();

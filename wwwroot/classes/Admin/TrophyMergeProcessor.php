@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use ExecutionEnvironmentConfigurator;
-use HttpMethod;
 use InvalidArgumentException;
 use PDO;
-use TrophyMergeMethod;
-use TrophyMergeService;
-
-require_once __DIR__ . '/../ExecutionEnvironmentConfigurator.php';
-require_once __DIR__ . '/../HttpMethod.php';
-require_once __DIR__ . '/../TrophyMergeMethod.php';
-require_once __DIR__ . '/../TrophyMergeService.php';
+use PSN100\ExecutionEnvironmentConfigurator;
+use PSN100\HttpMethod;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
 
 class TrophyMergeProcessor
 {

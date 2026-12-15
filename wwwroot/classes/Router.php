@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 use PSN100\Routing\GameRouteHandler;
 use PSN100\Routing\HomeRouteHandler;
 use PSN100\Routing\LeaderboardRouteHandler;
@@ -9,17 +11,6 @@ use PSN100\Routing\PlayerRouteHandler;
 use PSN100\Routing\RouteHandlerInterface;
 use PSN100\Routing\SimpleRouteHandler;
 use PSN100\Routing\TrophyRouteHandler;
-
-require_once __DIR__ . '/RouteResult.php';
-require_once __DIR__ . '/RouteName.php';
-require_once __DIR__ . '/RequestUriPath.php';
-require_once __DIR__ . '/GameRepository.php';
-require_once __DIR__ . '/TrophyRepository.php';
-require_once __DIR__ . '/PlayerRepository.php';
-require_once __DIR__ . '/PsnOnlineIdValidator.php';
-require_once __DIR__ . '/LeaderboardView.php';
-require_once __DIR__ . '/PlayerRouteView.php';
-require_once __DIR__ . '/PlayerUrlBuilder.php';
 
 class Router
 {

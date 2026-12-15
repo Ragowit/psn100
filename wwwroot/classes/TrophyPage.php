@@ -2,17 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Html.php';
-
-require_once __DIR__ . '/PageMetaData.php';
-require_once __DIR__ . '/TrophyService.php';
-require_once __DIR__ . '/TrophyRarityFormatter.php';
-require_once __DIR__ . '/TrophyNotFoundException.php';
-require_once __DIR__ . '/TrophyPlayerNotFoundException.php';
-require_once __DIR__ . '/Utility.php';
-require_once __DIR__ . '/TrophyDetails.php';
-require_once __DIR__ . '/PlayerTrophyProgress.php';
-require_once __DIR__ . '/TrophyAchiever.php';
+namespace PSN100;
 
 final readonly class TrophyPage
 {

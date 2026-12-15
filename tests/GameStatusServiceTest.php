@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/GameStatusService.php';
-require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
+use PSN100\GameAvailabilityStatus;
+use PSN100\GameStatusService;
 
 final class GameStatusServiceTest extends TestCase
 {

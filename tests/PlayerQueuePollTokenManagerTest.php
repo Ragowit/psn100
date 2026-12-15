@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerQueuePollTokenManager;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerQueuePollTokenManager.php';
-require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
 
 final class PlayerQueuePollTokenManagerTest extends TestCase
 {

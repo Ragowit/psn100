@@ -11,8 +11,6 @@ use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
 
-require_once __DIR__ . '/../Psn100Logger.php';
-
 /**
  * Handles the POST actions on admin/cheat-rules.php.
  */

@@ -7,7 +7,6 @@ use PSN100\Admin\PsnTrophyTitleComparisonService;
 use PSN100\Admin\Worker;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
 
 final class PsnTrophyTitleComparisonServiceTest extends TestCase
 {
@@ -105,7 +104,6 @@ final class PsnTrophyTitleComparisonServiceTest extends TestCase
         $this->assertSame(2, $result['result']['pagesFetched']);
         $this->assertSame(1250.0, $result['result']['durationMs']);
     }
-
 
     public function testCompareByAccountIdCountsObjectBasedTustinTitles(): void
     {

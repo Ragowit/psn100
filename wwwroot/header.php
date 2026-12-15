@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-require_once __DIR__ . '/classes/PageMetaData.php';
-require_once __DIR__ . '/classes/PageMetaDataRenderer.php';
-require_once __DIR__ . '/classes/SessionManager.php';
-require_once __DIR__ . '/classes/CsrfTokenManager.php';
-require_once __DIR__ . '/classes/StaticAsset.php';
-require_once __DIR__ . '/classes/BootstrapAssets.php';
+use PSN100\BootstrapAssets;
+use PSN100\CsrfTokenManager;
+use PSN100\Html;
+use PSN100\PageMetaData;
+use PSN100\PageMetaDataRenderer;
+use PSN100\SessionManager;
+use PSN100\StaticAsset;
 
 SessionManager::ensureStarted();
 $publicCsrfToken = CsrfTokenManager::getToken('public') |> Html::escape(...);

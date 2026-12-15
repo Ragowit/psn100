@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PaginationRenderer.php';
-require_once __DIR__ . '/../wwwroot/classes/Pagination.php';
-require_once __DIR__ . '/../wwwroot/classes/PaginationItem.php';
+use PSN100\PaginationRenderer;
 
 final class PaginationRendererTest extends TestCase
 {

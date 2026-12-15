@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once 'classes/ChangelogPage.php';
+use PSN100\ChangelogPage;
+use PSN100\Html;
 
 $changelogPage = ChangelogPage::create($database, $utility, $_GET ?? []);
 $dateGroups = $changelogPage->getDateGroups();

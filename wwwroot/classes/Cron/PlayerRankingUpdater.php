@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PlayerStatus;
-use Psn100Logger;
+use PSN100\PlayerStatus;
+use PSN100\Psn100Logger;
 use RuntimeException;
 use Throwable;
-
-require_once __DIR__ . '/../Psn100Logger.php';
-require_once __DIR__ . '/../PlayerStatus.php';
 
 final readonly class PlayerRankingUpdater
 {

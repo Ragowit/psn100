@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyMergePlayerProgressRecalculator;
+use PSN100\TrophyMergePlayerProgressUpdater;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergePlayerProgressRecalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMergePlayerProgressUpdater.php';
 
 final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
 {

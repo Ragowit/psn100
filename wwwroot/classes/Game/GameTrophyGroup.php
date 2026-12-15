@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Game;
 
-use TrophyGroupId;
-
-require_once __DIR__ . '/../TrophyGroupId.php';
+use PSN100\TrophyGroupId;
 
 final readonly class GameTrophyGroup
 {

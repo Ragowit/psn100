@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\Homepage;
 
-use CommaSeparatedValues;
-use HistoryIconType;
-use Platform;
-
-require_once __DIR__ . '/../CommaSeparatedValues.php';
-require_once __DIR__ . '/../HistoryIconType.php';
-require_once __DIR__ . '/../Platform.php';
+use PSN100\CommaSeparatedValues;
+use PSN100\HistoryIconType;
+use PSN100\Platform;
 
 abstract readonly class HomepageItem
 {

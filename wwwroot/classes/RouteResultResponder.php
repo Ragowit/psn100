@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/RouteResult.php';
-require_once __DIR__ . '/TemplateRenderer.php';
+namespace PSN100;
 
 /**
  * Handles emitting HTTP responses for a given {@see RouteResult}.

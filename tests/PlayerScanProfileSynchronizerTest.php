@@ -2,18 +2,12 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
+use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/AvatarSize.php';
-require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerCountryCode.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
 
 final class PlayerScanProfileSynchronizerTest extends TestCase
 {

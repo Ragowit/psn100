@@ -6,8 +6,6 @@ use PSN100\Admin\AdminRequest;
 use PSN100\Admin\DeletePlayerRequestHandler;
 use PSN100\Admin\DeletePlayerService;
 
-require_once __DIR__ . '/../wwwroot/classes/Html.php';
-
 final class DeletePlayerRequestHandlerTest extends TestCase
 {
     private PDO $database;

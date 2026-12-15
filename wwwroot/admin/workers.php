@@ -10,14 +10,11 @@ use PSN100\Admin\WorkerCredentialMasker;
 use PSN100\Admin\WorkerPage;
 use PSN100\Admin\WorkerService;
 use PSN100\Admin\WorkerSortField;
+use PSN100\BootstrapAssets;
+use PSN100\Html;
+use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../classes/StaticAsset.php';
-require_once '../classes/Admin/AdminRequest.php';
-require_once '../classes/Admin/WorkerAction.php';
-require_once '../classes/Admin/WorkerCredentialMasker.php';
-require_once '../classes/Admin/WorkerService.php';
-require_once '../classes/Admin/WorkerPage.php';
 
 $workerService = new WorkerService($database);
 $request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);

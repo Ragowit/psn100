@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use Throwable;
+
 /**
  * Resolves HTTP status codes and retry policy from PlayStation API exceptions.
  *

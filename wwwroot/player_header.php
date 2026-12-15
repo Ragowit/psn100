@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/classes/Html.php';
-
-require_once __DIR__ . '/classes/PlayerHeaderViewModel.php';
+use PSN100\Html;
+use PSN100\PlayerHeaderViewModel;
 
 $playerHeaderViewModel = new PlayerHeaderViewModel($player, $playerSummary, $utility);
 $alerts = $playerHeaderViewModel->getAlerts();

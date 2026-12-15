@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayerRandomGame;
+use PSN100\Utility;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerRandomGame.php';
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class PlayerRandomGameTest extends TestCase
 {

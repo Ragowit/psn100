@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Normalises raw PlayStation trophy title names for storage and display.
  *

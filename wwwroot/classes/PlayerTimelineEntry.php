@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerTimelineStatus.php';
+namespace PSN100;
+
+use DateTimeImmutable;
 
 final readonly class PlayerTimelineEntry
 {

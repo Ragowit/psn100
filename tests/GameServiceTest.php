@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\GameService;
+use PSN100\GameTrophySort;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/GameService.php';
 
 final class GameServiceTest extends TestCase
 {

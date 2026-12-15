@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PDO;
-use TrophyMetaStatus;
-use TrophyType;
-
-require_once __DIR__ . '/../TrophyMetaStatus.php';
-require_once __DIR__ . '/../TrophyType.php';
-require_once __DIR__ . '/../ChangelogEntry.php';
+use PSN100\TrophyMetaStatus;
+use PSN100\TrophyType;
 
 /**
  * Recalculates trophy group/title aggregates and player progress after a status change.

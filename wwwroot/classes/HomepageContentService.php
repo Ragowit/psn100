@@ -2,17 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
+use PDO;
 use PSN100\Homepage\HomepageDlc;
 use PSN100\Homepage\HomepageNewGame;
 use PSN100\Homepage\HomepagePopularGame;
-
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/HistoryIconType.php';
-require_once __DIR__ . '/HomepagePopularGamesFilter.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/Platform.php';
-require_once __DIR__ . '/PlatformSql.php';
-require_once __DIR__ . '/TrophyGroupId.php';
 
 final readonly class HomepageContentService
 {

@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyMetaStatus.php';
-require_once __DIR__ . '/TrophyRarityName.php';
+namespace PSN100;
+
+use PDO;
+use PDOStatement;
+use RuntimeException;
 
 final class TrophyMetaRepository
 {

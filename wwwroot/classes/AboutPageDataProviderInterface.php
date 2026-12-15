@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AboutPagePlayer.php';
-require_once __DIR__ . '/AboutPageScanSummary.php';
+namespace PSN100;
 
 interface AboutPageDataProviderInterface
 {

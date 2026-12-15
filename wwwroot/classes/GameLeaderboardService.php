@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-use PSN100\Game\GameDetails;
+namespace PSN100;
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
-require_once __DIR__ . '/GameAvailabilityStatus.php';
-require_once __DIR__ . '/GameStatusBadge.php';
-require_once __DIR__ . '/GameLeaderboardRow.php';
-require_once __DIR__ . '/PlayerStatus.php';
+use PDO;
+use PDOStatement;
+use PSN100\Game\GameDetails;
 
 final readonly class GameLeaderboardService
 {

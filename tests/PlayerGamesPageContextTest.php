@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/PlayerGamesPageContext.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerGamesFilter.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerSummary.php';
-require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+use PSN100\PlayerGamesFilter;
+use PSN100\PlayerGamesPage;
+use PSN100\PlayerGamesPageContext;
+use PSN100\PlayerNavigation;
+use PSN100\PlayerPlatformFilterOption;
+use PSN100\PlayerStatus;
+use PSN100\PlayerSummary;
 
 final class PlayerGamesPageContextPageStub extends PlayerGamesPage
 {

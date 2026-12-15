@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyDetails.php';
-require_once __DIR__ . '/PlayerTrophyProgress.php';
-require_once __DIR__ . '/TrophyAchiever.php';
+namespace PSN100;
+
+use PDO;
 
 final readonly class TrophyService
 {

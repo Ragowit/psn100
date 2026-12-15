@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use CommaSeparatedValues;
-use GameAvailabilityStatus;
-use Platform;
-
-require_once __DIR__ . '/../Platform.php';
-require_once __DIR__ . '/../CommaSeparatedValues.php';
-require_once __DIR__ . '/../GameAvailabilityStatus.php';
+use PSN100\CommaSeparatedValues;
+use PSN100\GameAvailabilityStatus;
+use PSN100\Platform;
 
 final readonly class GameDetailFormParser
 {

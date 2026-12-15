@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommaSeparatedValues.php';
+namespace PSN100;
+
+use PDO;
+use PDOStatement;
 
 /**
  * Persists trophy catalog rows shared between player scans and admin rescans.

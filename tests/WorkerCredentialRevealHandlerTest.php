@@ -7,8 +7,6 @@ use PSN100\Admin\WorkerCredentialRevealHandler;
 use PSN100\Admin\WorkerService;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
-require_once __DIR__ . '/../wwwroot/classes/JsonResponseStatus.php';
 
 final class WorkerCredentialRevealHandlerTest extends TestCase
 {

@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
-use AutomaticTrophyTitleMergeService;
-use ChangelogEntryType;
 use PDO;
-use TrophyHistoryRecorder;
-use TrophyMergeService;
-
-require_once __DIR__ . '/../AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../TrophyMergeService.php';
-require_once __DIR__ . '/../ChangelogEntry.php';
+use PSN100\AutomaticTrophyTitleMergeService;
+use PSN100\ChangelogEntryType;
+use PSN100\TrophyHistoryRecorder;
+use PSN100\TrophyMergeService;
 
 /**
  * Applies post-catalog side effects after trophy rows are synchronized during player scans.

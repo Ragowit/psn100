@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100;
+
 /**
  * Validates PlayStation Network online IDs used for queue submissions and routing.
  *

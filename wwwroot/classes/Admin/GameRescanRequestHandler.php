@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use ExecutionEnvironmentConfigurator;
-use HttpMethod;
-
-require_once __DIR__ . '/../ExecutionEnvironmentConfigurator.php';
-require_once __DIR__ . '/../HttpMethod.php';
+use PSN100\ExecutionEnvironmentConfigurator;
+use PSN100\HttpMethod;
 
 final readonly class GameRescanRequestHandler
 {

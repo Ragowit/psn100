@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/IpSubmissionLockExecutor.php';
+use PSN100\IpSubmissionLockExecutor;
 
 final class IpSubmissionLockExecutorTest extends TestCase
 {

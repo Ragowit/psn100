@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/MaintenancePage.php';
+use PSN100\MaintenancePage;
+use PSN100\MaintenancePageStylesheet;
 
 final class MaintenancePageTest extends TestCase
 {

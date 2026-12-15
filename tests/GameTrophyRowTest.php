@@ -3,11 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\Game\GameTrophyRow;
-
-require_once __DIR__ . '/../wwwroot/classes/Utility.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
-require_once __DIR__ . '/../wwwroot/classes/TrophyMetaStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Html.php';
+use PSN100\TrophyType;
+use PSN100\Utility;
 
 final class GameTrophyRowTest extends TestCase
 {

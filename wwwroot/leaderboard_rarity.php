@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Html;
 use PSN100\Leaderboard\RarityLeaderboardPageContext;
-
-require_once __DIR__ . '/classes/Html.php';
-
-require_once 'classes/Leaderboard/RarityLeaderboardPageContext.php';
-require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+use PSN100\PlayerUrlBuilder;
 
 $rarityLeaderboardPageContext = RarityLeaderboardPageContext::fromGlobals($database, $utility, $_GET ?? []);
 $title = $rarityLeaderboardPageContext->getTitle();

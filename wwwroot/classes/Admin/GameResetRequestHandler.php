@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use GameResetAction;
-use GameResetService;
-use Html;
 use InvalidArgumentException;
+use PSN100\GameResetAction;
+use PSN100\GameResetService;
+use PSN100\Html;
 use Throwable;
-
-require_once __DIR__ . '/../Html.php';
-
-require_once __DIR__ . '/../GameResetAction.php';
-require_once __DIR__ . '/../GameResetService.php';
 
 final readonly class GameResetRequestHandler
 {

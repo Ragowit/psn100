@@ -4,26 +4,17 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use ChangelogEntryType;
-use MergeNpCommunicationId;
-use NestedDatabaseTransactionRunner;
 use PDO;
+use PSN100\ChangelogEntryType;
+use PSN100\MergeNpCommunicationId;
+use PSN100\NestedDatabaseTransactionRunner;
+use PSN100\TrophyGroupId;
+use PSN100\TrophyHistoryRecorder;
+use PSN100\TrophyMergeMetadataRepository;
+use PSN100\TrophyMergeParentOwnershipGuard;
+use PSN100\TrophyRarityName;
 use RuntimeException;
 use Throwable;
-use TrophyGroupId;
-use TrophyHistoryRecorder;
-use TrophyMergeMetadataRepository;
-use TrophyMergeParentOwnershipGuard;
-use TrophyRarityName;
-
-require_once __DIR__ . '/../TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../ChangelogEntry.php';
-require_once __DIR__ . '/../TrophyRarityName.php';
-require_once __DIR__ . '/../MergeNpCommunicationId.php';
-require_once __DIR__ . '/../NestedDatabaseTransactionRunner.php';
-require_once __DIR__ . '/../TrophyMergeMetadataRepository.php';
-require_once __DIR__ . '/../TrophyMergeParentOwnershipGuard.php';
-require_once __DIR__ . '/../TrophyGroupId.php';
 
 class GameCopyService
 {
