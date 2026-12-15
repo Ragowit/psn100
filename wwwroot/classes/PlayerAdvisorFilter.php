@@ -22,10 +22,7 @@ final readonly class PlayerAdvisorFilter
     #[\NoDiscard]
     public static function fromArray(array $parameters): self
     {
-        $page = 1;
-        if (isset($parameters['page']) && is_numeric($parameters['page'])) {
-            $page = max((int) $parameters['page'], 1);
-        }
+        $page = RequestParameter::toPage($parameters['page'] ?? null);
 
         $sort = PlayerAdvisorSort::tryFromMixed($parameters['sort'] ?? null) ?? PlayerAdvisorSort::Rarity;
 
@@ -47,7 +44,7 @@ final readonly class PlayerAdvisorFilter
     #[\NoDiscard]
     public function withPage(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 
     #[\NoDiscard]

@@ -50,4 +50,42 @@ final class RequestParameterTest extends TestCase
             );
         }
     }
+
+    public function testToPageAcceptsValidPageNumbers(): void
+    {
+        $this->assertSame(1, RequestParameter::toPage('1'));
+        $this->assertSame(7, RequestParameter::toPage('7'));
+        $this->assertSame(7, RequestParameter::toPage(7));
+        $this->assertSame(2, RequestParameter::toPage('2.9'));
+        $this->assertSame(3, RequestParameter::toPage(['3', '4']));
+    }
+
+    public function testToPageFallsBackToFirstPageForInvalidValues(): void
+    {
+        foreach ([null, '', 'abc', '0', '-5', -5, '-1e400', [], true] as $value) {
+            $this->assertSame(
+                1,
+                RequestParameter::toPage($value),
+                sprintf('Expected %s to give page 1.', var_export($value, true))
+            );
+        }
+    }
+
+    public function testToPageClampsHugeValuesToMaximum(): void
+    {
+        foreach (['9223372036854775807', '99999999999999999999999', '1e400', PHP_INT_MAX] as $value) {
+            $this->assertSame(
+                RequestParameter::MAX_PAGE,
+                RequestParameter::toPage($value),
+                sprintf('Expected %s to be clamped.', var_export($value, true))
+            );
+        }
+    }
+
+    public function testClampPageKeepsPageWithinRange(): void
+    {
+        $this->assertSame(1, RequestParameter::clampPage(PHP_INT_MIN));
+        $this->assertSame(42, RequestParameter::clampPage(42));
+        $this->assertSame(RequestParameter::MAX_PAGE, RequestParameter::clampPage(PHP_INT_MAX));
+    }
 }

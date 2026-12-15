@@ -25,10 +25,7 @@ final readonly class GameLeaderboardFilter extends GamePlayerFilter
         $country = $baseFilter->getCountry();
         $avatar = $baseFilter->getAvatar();
 
-        $pageValue = $queryParameters['page'] ?? 1;
-        $page = is_numeric($pageValue) ? (int) $pageValue : 1;
-
-        return new self($country, $avatar, max($page, 1));
+        return new self($country, $avatar, RequestParameter::toPage($queryParameters['page'] ?? null));
     }
 
     public function getPage(): int
@@ -39,7 +36,7 @@ final readonly class GameLeaderboardFilter extends GamePlayerFilter
     #[\NoDiscard]
     public function withPageNumber(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 
     #[\NoDiscard]

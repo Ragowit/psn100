@@ -6,6 +6,12 @@ namespace PSN100;
 
 final readonly class RequestParameter
 {
+    /**
+     * Highest page number accepted from a request. Keeps `(page - 1) * limit`
+     * well inside the int range so offsets never overflow to float.
+     */
+    public const int MAX_PAGE = 1_000_000;
+
     #[\NoDiscard]
     public static function firstScalar(mixed $value): mixed
     {
@@ -46,5 +52,40 @@ final readonly class RequestParameter
                 true,
             ),
         };
+    }
+
+    /**
+     * Parse a page number from a request value.
+     *
+     * Non-numeric values give 1. Numeric values are truncated and clamped to
+     * 1..MAX_PAGE, so huge values such as "9223372036854775807" or "1e400"
+     * cannot overflow later offset arithmetic.
+     */
+    #[\NoDiscard]
+    public static function toPage(mixed $value): int
+    {
+        $value = self::firstScalar($value);
+
+        if (is_int($value)) {
+            return self::clampPage($value);
+        }
+
+        if ((!is_string($value) && !is_float($value)) || !is_numeric($value)) {
+            return 1;
+        }
+
+        $number = (float) $value;
+
+        return match (true) {
+            is_nan($number), $number < 1 => 1,
+            $number >= self::MAX_PAGE => self::MAX_PAGE,
+            default => (int) $number,
+        };
+    }
+
+    #[\NoDiscard]
+    public static function clampPage(int $page): int
+    {
+        return min(max($page, 1), self::MAX_PAGE);
     }
 }

@@ -81,15 +81,15 @@ final readonly class PlayerLeaderboardFilter extends GamePlayerFilter
     #[\NoDiscard]
     public function withPageNumber(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 
     private static function normalizePage(mixed $value): int
     {
-        if ($value === null || is_array($value) || !is_numeric($value)) {
+        if (is_array($value)) {
             return 1;
         }
 
-        return max((int) $value, 1);
+        return RequestParameter::toPage($value);
     }
 }

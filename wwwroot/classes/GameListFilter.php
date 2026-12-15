@@ -75,7 +75,7 @@ final readonly class GameListFilter
     #[\NoDiscard]
     public function withPage(int $page): self
     {
-        return clone($this, ['page' => max($page, 1)]);
+        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 
     public function getSort(): GameListSort
@@ -246,13 +246,7 @@ final readonly class GameListFilter
 
     private static function sanitizePage(mixed $value): int
     {
-        $page = match (true) {
-            is_int($value) => $value,
-            is_numeric($value) => (int) $value,
-            default => 1,
-        };
-
-        return max($page, 1);
+        return RequestParameter::toPage($value);
     }
 
     private static function normalizeSort(mixed $value, string $search, bool $sortSpecified): GameListSort

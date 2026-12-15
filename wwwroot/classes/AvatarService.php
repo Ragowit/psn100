@@ -37,7 +37,7 @@ final readonly class AvatarService
     public function getAvatars(int $page, int $limit): array
     {
         $limit = max($limit, 1);
-        $page = max($page, 1);
+        $page = RequestParameter::clampPage($page);
         $offset = ($page - 1) * $limit;
         $normalStatus = PlayerStatus::NORMAL->value;
 
