@@ -25,7 +25,7 @@ final readonly class FooterViewModel
         return new self(
             2019,
             $currentYear,
-            'v7.52',
+            'v8.0',
             'https://github.com/Ragowit/psn100/releases',
             '/changelog',
             'https://github.com/Ragowit/psn100/issues',
