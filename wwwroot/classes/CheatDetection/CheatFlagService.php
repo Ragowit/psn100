@@ -171,11 +171,24 @@ final readonly class CheatFlagService
             return ['flagged' => [], 'unflagged' => $unflagged];
         }
 
-        $this->inTransaction(function () use ($rule): void {
+        $promoted = $this->inTransaction(function () use ($rule): bool {
+            $current = $this->ruleRepository->lockAllAndFind($rule->id);
+            if ($current === null || $current->mode !== CheatRuleMode::REVIEW) {
+                // Already promoted by another request: its findings are flag provenance now.
+                return false;
+            }
+
             // Review findings never flagged anyone and may be outdated; start over.
             $this->findingRepository->deleteForRule($rule->id);
             $this->ruleRepository->updateMode($rule->id, CheatRuleMode::AUTO);
+
+            return true;
         });
+
+        if (!$promoted) {
+            return ['flagged' => [], 'unflagged' => []];
+        }
+
         $this->logger->log(sprintf('Cheat detection: rule #%d (%s) set to auto.', $rule->id, $rule->label));
         $updated = $this->requireRule($rule->id);
 

@@ -31,7 +31,7 @@ require_once __DIR__ . '/PlayerScanTrophyTitleRefresher.php';
 require_once __DIR__ . '/PlayerScanTrophyTitleLoop.php';
 require_once __DIR__ . '/PlayerScanTrophyTitleLoopResult.php';
 require_once __DIR__ . '/../PlayerCountryCode.php';
-require_once __DIR__ . '/../CheatDetection/CheatFlagService.php';
+require_once __DIR__ . '/../CheatDetection/CheatCheckRunner.php';
 
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
@@ -55,7 +55,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly PlayerScanPrivacyService $privacyService;
     private readonly PlayerScanTrophyTitleRefresher $trophyTitleRefresher;
     private readonly PlayerScanTrophyTitleLoop $trophyTitleLoop;
-    private readonly CheatFlagService $cheatFlagService;
+    private readonly CheatCheckRunner $cheatCheckRunner;
 
     public function __construct(
         final private PDO $database,
@@ -79,7 +79,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?PlayerScanPrivacyService $privacyService = null,
         ?PlayerScanTrophyTitleRefresher $trophyTitleRefresher = null,
         ?PlayerScanTrophyTitleLoop $trophyTitleLoop = null,
-        ?CheatFlagService $cheatFlagService = null,
+        ?CheatCheckRunner $cheatCheckRunner = null,
     )
     {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
@@ -149,25 +149,16 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $this->scanCompletionService,
             $this->trophyTitleRefresher,
         );
-        $this->cheatFlagService = $cheatFlagService ?? new CheatFlagService($database, $logger);
+        $this->cheatCheckRunner = $cheatCheckRunner ?? CheatCheckRunner::forService(new CheatFlagService($database, $logger), $logger);
     }
 
     /**
-     * Runs the cheat rules for a freshly scanned player. A failure here is logged
-     * and must not fail the scan itself.
+     * Runs the cheat rules for a freshly scanned player. Transient database errors
+     * are retried; other errors are logged and must not fail the scan itself.
      */
     private function checkPlayerForCheating(int $accountId, string $onlineId): void
     {
-        try {
-            $this->cheatFlagService->checkPlayer($accountId);
-        } catch (Throwable $exception) {
-            $this->logger->log(sprintf(
-                'Cheat detection failed for %s (%d): %s',
-                $onlineId,
-                $accountId,
-                $exception->getMessage()
-            ));
-        }
+        $this->cheatCheckRunner->run($accountId, $onlineId);
     }
 
     #[\Override]

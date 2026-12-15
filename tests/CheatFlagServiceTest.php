@@ -261,6 +261,21 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
     }
 
+    public function testSecondPromotionWithStaleRuleKeepsFlagProvenance(): void
+    {
+        $reviewRule = $this->addRule(self::GAME, 1, 'review');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+
+        $this->assertSame(['flagged' => ['Player'], 'unflagged' => []], $this->service->changeMode($reviewRule, CheatRuleMode::AUTO));
+        $this->database->exec('DELETE FROM trophy_earned');
+        // A second admin request still holds the rule as it was before promotion.
+        $this->assertSame(['flagged' => [], 'unflagged' => []], $this->service->changeMode($reviewRule, CheatRuleMode::AUTO));
+
+        $this->assertSame([$reviewRule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertSame(['Player'], $this->service->deactivateRule($reviewRule));
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');
