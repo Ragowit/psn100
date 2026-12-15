@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\GameDetailAction;
+use PSN100\Admin\GameDetailPage;
+use PSN100\Admin\GameDetailService;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/Admin/GameDetail.php';
 require_once '../classes/Admin/GameDetailService.php';

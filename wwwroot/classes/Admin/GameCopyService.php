@@ -2,6 +2,20 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use ChangelogEntryType;
+use MergeNpCommunicationId;
+use NestedDatabaseTransactionRunner;
+use PDO;
+use RuntimeException;
+use Throwable;
+use TrophyGroupId;
+use TrophyHistoryRecorder;
+use TrophyMergeMetadataRepository;
+use TrophyMergeParentOwnershipGuard;
+use TrophyRarityName;
+
 require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../ChangelogEntry.php';
 require_once __DIR__ . '/../TrophyRarityName.php';
@@ -9,9 +23,6 @@ require_once __DIR__ . '/../MergeNpCommunicationId.php';
 require_once __DIR__ . '/../NestedDatabaseTransactionRunner.php';
 require_once __DIR__ . '/../TrophyMergeMetadataRepository.php';
 require_once __DIR__ . '/../TrophyMergeParentOwnershipGuard.php';
-require_once __DIR__ . '/MergeTrophyCopier.php';
-require_once __DIR__ . '/MergeTrophyGroupCopier.php';
-require_once __DIR__ . '/TrophyGroupConflictResolver.php';
 require_once __DIR__ . '/../TrophyGroupId.php';
 
 class GameCopyService

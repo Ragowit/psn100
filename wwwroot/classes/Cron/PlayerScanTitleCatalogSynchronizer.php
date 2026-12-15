@@ -2,9 +2,25 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use GameAvailabilityStatus;
+use ImageHashCalculator;
+use PDO;
+use Psn100Logger;
+use Throwable;
+use TrophyCatalogSynchronizer;
+use TrophyImageDirectories;
+use TrophyImageDownloader;
+use TrophyMetaRepository;
+use TrophyTitleNameFormatter;
+use TrophyType;
+use PSN100\Admin\PsnGameLookupService;
 use PSN100\Image\PsnImageResolver;
 
-require_once __DIR__ . '/../Admin/PsnGameLookupService.php';
+require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
+require_once __DIR__ . '/../CommaSeparatedValues.php';
+require_once __DIR__ . '/../NpServiceName.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/../Psn100Logger.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
@@ -14,10 +30,6 @@ require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyTitleNameFormatter.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';
 require_once __DIR__ . '/../TrophyType.php';
-require_once __DIR__ . '/PlayerScanCatalogSideEffects.php';
-require_once __DIR__ . '/PlayerScanTitleCatalogSyncResult.php';
-require_once __DIR__ . '/PlayerScanTitleHeaderSynchronizer.php';
-require_once __DIR__ . '/PlayerScanTitleMetadataHelper.php';
 
 /**
  * Persists trophy catalog rows for a single title during player scans.

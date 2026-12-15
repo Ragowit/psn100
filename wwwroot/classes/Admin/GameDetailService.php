@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use ChangelogEntryType;
+use PDO;
+use RuntimeException;
+use Throwable;
+
 require_once __DIR__ . '/../ChangelogEntry.php';
 
 final readonly class GameDetailService

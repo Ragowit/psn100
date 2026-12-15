@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\CheaterRequestHandler;
+use PSN100\Admin\CheaterService;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/Admin/CheaterRequestHandler.php';
 

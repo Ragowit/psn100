@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\WorkerAction;
+use PSN100\Admin\WorkerCredentialField;
+use PSN100\Admin\WorkerCredentialMasker;
+use PSN100\Admin\WorkerPage;
+use PSN100\Admin\WorkerService;
+use PSN100\Admin\WorkerSortField;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/StaticAsset.php';
 require_once '../classes/Admin/AdminRequest.php';

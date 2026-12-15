@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AdminRequest.php';
-require_once __DIR__ . '/WorkerCredentialField.php';
-require_once __DIR__ . '/WorkerCredentialRevealResult.php';
-require_once __DIR__ . '/WorkerService.php';
+namespace PSN100\Admin;
 
 final readonly class WorkerCredentialRevealHandler
 {

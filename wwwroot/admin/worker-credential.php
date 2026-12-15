@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\WorkerCredentialRevealHandler;
+use PSN100\Admin\WorkerService;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/Admin/AdminRequest.php';
 require_once '../classes/Admin/WorkerCredentialRevealHandler.php';

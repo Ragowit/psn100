@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\CronCliAccessGuard;
+
 require_once __DIR__ . '/autoload.php';
-require_once __DIR__ . '/classes/Cron/CronCliAccessGuard.php';
 require_once __DIR__ . '/classes/ContentSecurityPolicy.php';
 
 CronCliAccessGuard::denyWebCronScriptAccess($_SERVER ?? []);

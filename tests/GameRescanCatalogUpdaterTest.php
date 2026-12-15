@@ -2,18 +2,21 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameRescanCatalogUpdater;
+use PSN100\Admin\GameRescanDifferenceTracker;
+use PSN100\Admin\GameRescanGroupDataFetcher;
+use PSN100\Admin\GameRescanProgressReporter;
+use PSN100\Admin\PsnTrophyApiAdapter;
+use PSN100\Admin\PsnTrophyGroupApiAdapter;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/ImageHashCalculatorTest.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyMetaRepository.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanDifferenceTracker.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanProgressReporter.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanGroupDataFetcher.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanCatalogUpdater.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyApiAdapter.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyGroupApiAdapter.php';
+require_once __DIR__ . '/../wwwroot/classes/Platform.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
 
 if (!class_exists('Tustin\\PlayStation\\Client')) {
     eval('namespace Tustin\\PlayStation; final class Client {}');

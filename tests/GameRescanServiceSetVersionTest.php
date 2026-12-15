@@ -2,12 +2,20 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameRescanCatalogUpdater;
+use PSN100\Admin\GameRescanDifferenceTracker;
+use PSN100\Admin\GameRescanService;
+
 require_once __DIR__ . '/ImageHashCalculatorTest.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanDifferenceTracker.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanCatalogUpdater.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanService.php';
+require_once __DIR__ . '/../wwwroot/classes/Platform.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMetaRepository.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
+require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
+require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
 
 final class GameRescanServiceSetVersionTest extends TestCase
 {

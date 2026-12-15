@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\PsnpPlusService;
+
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/../classes/Admin/PsnpPlusService.php';
+require_once __DIR__ . '/../classes/PsnpPlusClient.php';
 require_once __DIR__ . '/../classes/TrophyMetaStatus.php';
 
 $psnpPlusService = new PsnpPlusService($database);

@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use GameAvailabilityStatus;
+use GameStatusService;
+use Html;
+use HttpMethod;
+use InvalidArgumentException;
+use Throwable;
+
 require_once __DIR__ . '/../Html.php';
 require_once __DIR__ . '/../HttpMethod.php';
 
-require_once __DIR__ . '/GameDetailAction.php';
-require_once __DIR__ . '/GameDetailFormParser.php';
-require_once __DIR__ . '/GameDetailService.php';
-require_once __DIR__ . '/GameDetailPageResult.php';
 require_once __DIR__ . '/../GameStatusService.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/DeletePlayerService.php';
+use PSN100\Admin\DeletePlayerService;
 
 final class DeletePlayerServiceTest extends TestCase
 {

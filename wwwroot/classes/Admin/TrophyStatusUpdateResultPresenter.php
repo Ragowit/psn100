@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyStatusUpdateResult.php';
+namespace PSN100\Admin;
+
+use Html;
+
 require_once __DIR__ . '/../Html.php';
 
 final readonly class TrophyStatusUpdateResultPresenter

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronJobInterface.php';
-require_once __DIR__ . '/CronJobRunner.php';
+namespace PSN100\Cron;
+
+use InvalidArgumentException;
 
 /**
  * Small helper that encapsulates the procedural bootstrap that each cron

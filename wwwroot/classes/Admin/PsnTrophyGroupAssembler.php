@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
 /**
  * Assembles PSN trophy payloads into a consistent trophyGroups structure.
  *

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PSN100\Homepage;
 
 use HistoryIconType;
-use Uri;
 use Utility;
 
 require_once __DIR__ . '/../HistoryIconType.php';
@@ -75,7 +74,7 @@ final readonly class HomepageDlc extends HomepageTitle
     {
         $path = parent::getRelativeUrl($utility);
 
-        return Uri\Rfc3986\Uri::parse($path)
+        return \Uri\Rfc3986\Uri::parse($path)
             ?->withFragment($this->groupId)
             ->toRawString()
             ?? $path . '#' . $this->groupId;

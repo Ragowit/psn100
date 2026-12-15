@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use PDO;
+
 final readonly class AdminUserRepository
 {
     private const string SQL_ADMIN_COUNT = <<<'SQL'

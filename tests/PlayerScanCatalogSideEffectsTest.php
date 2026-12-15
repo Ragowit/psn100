@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerScanCatalogSideEffects;
+use PSN100\Cron\PlayerScanNewTitleMergeHandler;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanNewTitleMergeHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanCatalogSideEffects.php';
+require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
+require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
 
 final class PlayerScanCatalogSideEffectsTest extends TestCase
 {

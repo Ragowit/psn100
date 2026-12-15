@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanDifferenceTracker.php';
+use PSN100\Admin\GameRescanDifferenceTracker;
 
 final class GameRescanDifferenceTrackerTest extends TestCase
 {

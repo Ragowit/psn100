@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerScanProgress.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortField.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortDirection.php';
+use PSN100\Admin\CommandExecutionResult;
+use PSN100\Admin\CommandExecutorInterface;
+use PSN100\Admin\WorkerScanProgress;
+use PSN100\Admin\WorkerService;
+use PSN100\Admin\WorkerSortDirection;
+use PSN100\Admin\WorkerSortField;
 
 final class AdminWorkerServiceTest extends TestCase
 {

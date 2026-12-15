@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameDetailAction;
+use PSN100\Admin\GameDetailFormParser;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameDetail.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameDetailAction.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameDetailFormParser.php';
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
 require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
 require_once __DIR__ . '/../wwwroot/classes/Platform.php';
 

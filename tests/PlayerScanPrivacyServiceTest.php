@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerScanPrivacyService;
+use PSN100\Cron\PlayerScanTrophySummaryAccessResult;
+use PSN100\Cron\WorkerScanCoordinator;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/WorkerScanCoordinator.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanPrivacyService.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTrophySummaryAccessResult.php';
 
 final class PlayerScanPrivacyServiceTest extends TestCase
 {

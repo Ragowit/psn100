@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\TrophyMergeRequestHandler;
+
 require_once __DIR__ . '/../classes/ExecutionEnvironmentConfigurator.php';
 
 ExecutionEnvironmentConfigurator::create()

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanTrophyTitleLoopAction.php';
+namespace PSN100\Cron;
 
 /**
  * Outcome of processing a player's trophy titles during a worker scan.

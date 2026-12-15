@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnGameLookupException.php';
+namespace PSN100\Admin;
+
+use JsonException;
 
 /**
  * Normalizes PSN trophy API payloads and validates npCommunicationId integrity.

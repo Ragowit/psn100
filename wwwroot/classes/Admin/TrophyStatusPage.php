@@ -2,42 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyStatusInputParser.php';
-require_once __DIR__ . '/TrophyStatusService.php';
-require_once __DIR__ . '/TrophyStatusUpdateResultPresenter.php';
+namespace PSN100\Admin;
+
+use Html;
+use HttpMethod;
+use TrophyMetaStatus;
+
 require_once __DIR__ . '/../TrophyMetaStatus.php';
 require_once __DIR__ . '/../Html.php';
 require_once __DIR__ . '/../HttpMethod.php';
-
-final readonly class TrophyStatusPageResult
-{
-    public function __construct(
-        private string $trophyInput,
-        private string $statusInput,
-        private ?string $message,
-    ) {
-    }
-
-    public function getTrophyInput(): string
-    {
-        return $this->trophyInput;
-    }
-
-    public function getStatusInput(): string
-    {
-        return $this->statusInput;
-    }
-
-    public function getMessage(): ?string
-    {
-        return $this->message;
-    }
-
-    public function hasMessage(): bool
-    {
-        return $this->message !== null;
-    }
-}
 
 final readonly class TrophyStatusPage
 {

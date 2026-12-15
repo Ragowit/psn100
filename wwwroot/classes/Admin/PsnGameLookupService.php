@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/WorkerService.php';
-require_once __DIR__ . '/Worker.php';
-require_once __DIR__ . '/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/PsnGameLookupException.php';
-require_once __DIR__ . '/PsnTrophyApiPayloadInspector.php';
-require_once __DIR__ . '/PsnTrophyGroupAssembler.php';
+namespace PSN100\Admin;
+
+use CommaSeparatedValues;
+use InvalidArgumentException;
+use NpServiceName;
+use PDO;
+use PsnHttpExceptionClassifier;
+use RuntimeException;
+use Throwable;
+
 require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
 require_once __DIR__ . '/../CommaSeparatedValues.php';
 require_once __DIR__ . '/../NpServiceName.php';

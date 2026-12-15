@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use DateTimeImmutable;
+use Exception;
+use PDO;
+use Throwable;
+
 final readonly class AdminLoginThrottleService
 {
     public const int MAX_FAILURES = 5;

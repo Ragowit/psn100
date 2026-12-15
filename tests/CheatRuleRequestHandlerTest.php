@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\CheatRuleRequestHandler;
 use PSN100\CheatDetection\CheatFlagService;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
@@ -9,7 +11,7 @@ use PSN100\CheatDetection\CheatRuleType;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/CheatRuleRequestHandler.php';
+require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 
 final class CheatRuleRequestHandlerTest extends TestCase
 {

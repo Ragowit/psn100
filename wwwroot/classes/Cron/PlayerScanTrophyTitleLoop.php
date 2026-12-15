@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanTrophyTitleLoopResult.php';
-require_once __DIR__ . '/PlayerScanTitleMetadataHelper.php';
-require_once __DIR__ . '/PlayerScanTitleCatalogSynchronizer.php';
-require_once __DIR__ . '/PlayerScanTrophyProgressSynchronizer.php';
-require_once __DIR__ . '/PlayerScanStaleGameDeletionService.php';
-require_once __DIR__ . '/PlayerScanCompletionService.php';
-require_once __DIR__ . '/PlayerScanTrophyTitleRefresher.php';
-require_once __DIR__ . '/WorkerScanCoordinator.php';
+namespace PSN100\Cron;
+
+use Exception;
+use PDO;
+use Psn100Logger;
+use Throwable;
+use TypeError;
 
 /**
  * Fetches and synchronizes a player's trophy titles during a worker scan.

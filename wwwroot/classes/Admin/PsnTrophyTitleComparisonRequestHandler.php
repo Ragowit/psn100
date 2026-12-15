@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnTrophyTitleComparisonException.php';
-require_once __DIR__ . '/PsnTrophyTitleComparisonRequestResult.php';
-require_once __DIR__ . '/PsnTrophyTitleComparisonService.php';
-require_once __DIR__ . '/PsnTrophyTitleComparisonSource.php';
+namespace PSN100\Admin;
+
+use Throwable;
 
 final readonly class PsnTrophyTitleComparisonRequestHandler
 {

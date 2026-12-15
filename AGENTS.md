@@ -154,12 +154,17 @@ updating if a cron run gives up.
   (PSR-4: `PSN100\Routing\GameRouteHandler` lives in
   `wwwroot/classes/Routing/GameRouteHandler.php`). `wwwroot/autoload.php` loads them;
   it is required first by `index.php`, `init.php`, `cron/bootstrap.php` and
-  `tests/TestCase.php`.
+  `tests/TestCase.php`. Classes in the root of `wwwroot/classes/` are not namespaced
+  yet and are autoloaded from `wwwroot/classes/<ClassName>.php`, so every file holds
+  exactly one class named after the file (`AutoloadTest` checks this).
 - Namespaced classes need no `require_once`; reference them with `use`. Classes that
   are not namespaced yet still use `require_once`, and namespaced files import them
   with `use ClassName;`.
+- Inside a namespace, refer to PHP's own namespaced classes with a leading
+  backslash (`\Uri\Rfc3986\Uri`, `\Uri\WhatWg\Url`) and import global classes such
+  as `PDO` or `Closure` with `use`, including ones only named in PHPDoc.
 - Namespaced so far: `Routing`, `Game`, `Homepage`, `Leaderboard`, `Image`,
-  `Image/Migration`, `CheatDetection`.
+  `Image/Migration`, `CheatDetection`, `Cron`, `Admin`.
 
 ### Composer
 

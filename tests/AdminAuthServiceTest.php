@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminAuthService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminLoginThrottleService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminUserRepository.php';
+use PSN100\Admin\AdminAuthService;
+use PSN100\Admin\AdminLoginThrottleService;
+use PSN100\Admin\AdminUserRepository;
+
 require_once __DIR__ . '/../wwwroot/classes/SessionManager.php';
 
 final class AdminAuthServiceTest extends TestCase

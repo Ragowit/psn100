@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use PDO;
+
 /**
  * Removes local trophy progress for games no longer returned by the PlayStation API.
  *

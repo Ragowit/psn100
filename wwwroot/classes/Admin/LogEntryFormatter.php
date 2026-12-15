@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use Html;
+use PDO;
+use PDOException;
+use PlayerUrlBuilder;
+use Utility;
+
 require_once __DIR__ . '/../PlayerUrlBuilder.php';
 require_once __DIR__ . '/../Utility.php';
 require_once __DIR__ . '/../Html.php';
@@ -157,7 +165,7 @@ final class LogEntryFormatter
     private function buildGroupLink(array $game, string $groupId): string
     {
         $path = $this->buildGamePath($game, '/game/');
-        $url = Uri\Rfc3986\Uri::parse($path)
+        $url = \Uri\Rfc3986\Uri::parse($path)
             ?->withFragment(rawurlencode($groupId))
             ->toRawString()
             ?? $path . '#' . rawurlencode($groupId);
@@ -177,7 +185,7 @@ final class LogEntryFormatter
             $path .= '-' . $slug;
         }
 
-        return Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
     }
 
     private function buildPlayerLink(string $onlineId): string

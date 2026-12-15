@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use JsonException;
+use PDO;
+
 /**
  * Manages worker scan progress and player queue reservation for the 30-minute cron.
  *

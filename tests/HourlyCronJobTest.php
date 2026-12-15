@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\HourlyCronJob;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/HourlyCronJob.php';
 
 final class HourlyCronJobTest extends TestCase
 {

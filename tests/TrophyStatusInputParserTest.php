@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\TrophyStatusInputParser;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyStatusInputParser.php';
 
 final class TrophyStatusInputParserTest extends TestCase
 {

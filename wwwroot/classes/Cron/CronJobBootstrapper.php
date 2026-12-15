@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronCliAccessGuard.php';
-require_once __DIR__ . '/CronJobApplication.php';
+namespace PSN100\Cron;
 
 final class CronJobBootstrapper
 {

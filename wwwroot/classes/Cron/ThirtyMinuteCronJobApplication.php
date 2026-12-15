@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronCliAccessGuard.php';
-require_once __DIR__ . '/CronJobEntryPoint.php';
-require_once __DIR__ . '/CronJobCliArguments.php';
+namespace PSN100\Cron;
+
+use InvalidArgumentException;
+use PDO;
+use Psn100Logger;
+use TrophyCalculator;
+use TrophyHistoryRecorder;
+
 require_once __DIR__ . '/../TrophyCalculator.php';
 require_once __DIR__ . '/../Psn100Logger.php';
-require_once __DIR__ . '/ThirtyMinuteCronJob.php';
 
 final readonly class ThirtyMinuteCronJobApplication
 {
@@ -41,7 +45,7 @@ final readonly class ThirtyMinuteCronJobApplication
             ));
         }
 
-        $this->entryPoint->runWithFactory(function (PDO $database) use ($workerId): \CronJobInterface {
+        $this->entryPoint->runWithFactory(function (PDO $database) use ($workerId): CronJobInterface {
             $trophyCalculator = new TrophyCalculator($database);
             $logger = new Psn100Logger($database);
             $historyRecorder = new TrophyHistoryRecorder($database, $logger);

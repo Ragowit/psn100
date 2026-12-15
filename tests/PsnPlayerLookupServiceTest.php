@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\PsnPlayerLookupException;
+use PSN100\Admin\PsnPlayerLookupRequestHandler;
+use PSN100\Admin\PsnPlayerLookupService;
+use PSN100\Admin\Worker;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnPlayerLookupService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnPlayerLookupRequestHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/Worker.php';
+require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
 
 final class PsnPlayerLookupServiceTest extends TestCase
 {

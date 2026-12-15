@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/LogDeletionAction.php';
+namespace PSN100\Admin;
 
 final readonly class LogDeletionRequest
 {

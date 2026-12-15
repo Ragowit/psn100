@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
 /**
  * Ensures cron entry scripts cannot be executed over HTTP.
  *

@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use InvalidArgumentException;
+use PDO;
+
 /**
  * Resolves admin trophy-status form input into trophy IDs.
  */

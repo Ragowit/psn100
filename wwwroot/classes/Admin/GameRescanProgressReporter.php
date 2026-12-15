@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/GameRescanProgressListener.php';
+namespace PSN100\Admin;
 
 /**
  * Reports monotonic rescan progress and formats trophy/group labels for status messages.

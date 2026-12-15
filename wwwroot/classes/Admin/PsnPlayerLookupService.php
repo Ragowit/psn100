@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/WorkerService.php';
-require_once __DIR__ . '/Worker.php';
-require_once __DIR__ . '/PsnPlayerLookupException.php';
+namespace PSN100\Admin;
+
+use InvalidArgumentException;
+use JsonException;
+use PDO;
+use PsnHttpExceptionClassifier;
+use RuntimeException;
+use Throwable;
+
 require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
 
 use Tustin\PlayStation\Client;

@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyGroupConflictResolver.php';
+namespace PSN100\Admin;
+
+use PDO;
+use PDOStatement;
 
 /**
  * Copies trophy groups from a child title into a MERGE parent during admin copy.

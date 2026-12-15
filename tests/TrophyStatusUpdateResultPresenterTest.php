@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\TrophyStatusUpdateResult;
+use PSN100\Admin\TrophyStatusUpdateResultPresenter;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyStatusUpdateResult.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyStatusUpdateResultPresenter.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
 
 final class TrophyStatusUpdateResultPresenterTest extends TestCase
 {

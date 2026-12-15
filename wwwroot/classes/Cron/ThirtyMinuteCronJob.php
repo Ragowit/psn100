@@ -2,37 +2,30 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use AutomaticTrophyTitleMergeService;
+use Exception;
+use ImageHashCalculator;
+use PDO;
+use PDOException;
+use PlayerCountryCode;
+use Psn100Logger;
+use Throwable;
+use TrophyCalculator;
+use TrophyHistoryRecorder;
+use TrophyMergeService;
+use TypeError;
+use PSN100\Admin\PlayStationWorkerAuthenticator;
+use PSN100\Admin\WorkerService;
 use PSN100\CheatDetection\CheatCheckRunner;
 use PSN100\CheatDetection\CheatFlagService;
 
-require_once __DIR__ . '/CronJobInterface.php';
-require_once __DIR__ . '/../Admin/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/../Admin/WorkerService.php';
 require_once __DIR__ . '/../AutomaticTrophyTitleMergeService.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/../Psn100Logger.php';
 require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../TrophyMergeService.php';
-require_once __DIR__ . '/CronWorkerLoginSession.php';
-require_once __DIR__ . '/WorkerScanCoordinator.php';
-require_once __DIR__ . '/PlayerScanQueueSelector.php';
-require_once __DIR__ . '/PlayerScanTitleMetadataHelper.php';
-require_once __DIR__ . '/PlayerScanProfileSyncResult.php';
-require_once __DIR__ . '/PlayerAvatarSynchronizer.php';
-require_once __DIR__ . '/PlayerScanProfileSynchronizer.php';
-require_once __DIR__ . '/PlayerScanCompletionResult.php';
-require_once __DIR__ . '/PlayerScanCompletionService.php';
-require_once __DIR__ . '/PlayerEarnedTrophyPersister.php';
-require_once __DIR__ . '/PlayerScanStaleGameDeletionService.php';
-require_once __DIR__ . '/PlayerScanTitleCatalogSynchronizer.php';
-require_once __DIR__ . '/PlayerScanCatalogSideEffects.php';
-require_once __DIR__ . '/PlayerScanTitleCatalogSyncResult.php';
-require_once __DIR__ . '/PlayerScanTrophyProgressSynchronizer.php';
-require_once __DIR__ . '/PlayerScanPrivacyService.php';
-require_once __DIR__ . '/PlayerScanTrophySummaryAccessResult.php';
-require_once __DIR__ . '/PlayerScanTrophyTitleRefresher.php';
-require_once __DIR__ . '/PlayerScanTrophyTitleLoop.php';
-require_once __DIR__ . '/PlayerScanTrophyTitleLoopResult.php';
 require_once __DIR__ . '/../PlayerCountryCode.php';
 
 use Tustin\Haste\Exception\NotFoundHttpException;

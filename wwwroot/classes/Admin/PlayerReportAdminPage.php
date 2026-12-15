@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerReportAdminService.php';
-require_once __DIR__ . '/PlayerReportAdminPageResult.php';
-require_once __DIR__ . '/PlayerReportDeletionRequest.php';
+namespace PSN100\Admin;
+
+use HttpMethod;
+
 require_once __DIR__ . '/../HttpMethod.php';
 
 final readonly class PlayerReportAdminPage

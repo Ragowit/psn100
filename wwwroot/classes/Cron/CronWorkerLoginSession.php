@@ -2,9 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../Admin/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/../Admin/Worker.php';
-require_once __DIR__ . '/WorkerScanCoordinator.php';
+namespace PSN100\Cron;
+
+use DateTimeImmutable;
+use Exception;
+use PDO;
+use Psn100Logger;
+use RuntimeException;
+use TypeError;
+use PSN100\Admin\PlayStationWorkerAuthenticator;
+use PSN100\Admin\Worker;
 
 /**
  * Loads a worker row from the setting table and authenticates with infinite retry.

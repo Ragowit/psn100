@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerScanTitleMetadataHelper;
+use PSN100\Cron\PlayerScanTrophyTitleRefresher;
+use PSN100\Cron\WorkerScanCoordinator;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTitleMetadataHelper.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/WorkerScanCoordinator.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTrophyTitleRefresher.php';
 
 final class PlayerScanTrophyTitleRefresherTest extends TestCase
 {

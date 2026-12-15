@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\PsnTrophyTitleComparisonRequestHandler;
+use PSN100\Admin\PsnTrophyTitleComparisonService;
+use PSN100\Admin\Worker;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyTitleComparisonService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyTitleComparisonRequestHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyTitleComparisonException.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/Worker.php';
+require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
 
 final class PsnTrophyTitleComparisonServiceTest extends TestCase
 {

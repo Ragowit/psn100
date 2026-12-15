@@ -2,6 +2,15 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use GameAvailabilityStatus;
+use PDO;
+use PDOException;
+use PlayStationTrophyLevelCalculator;
+use PlayerStatus;
+use TrophyRarityName;
+
 require_once __DIR__ . '/../PlayStationTrophyLevelCalculator.php';
 require_once __DIR__ . '/../PlayerStatus.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';

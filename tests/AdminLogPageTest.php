@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/LogEntryFormatter.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/LogService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/LogPage.php';
+use PSN100\Admin\LogEntryFormatter;
+use PSN100\Admin\LogPage;
+use PSN100\Admin\LogService;
+
+require_once __DIR__ . '/../wwwroot/classes/PlayerUrlBuilder.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
+require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
 require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class AdminLogPageTest extends TestCase

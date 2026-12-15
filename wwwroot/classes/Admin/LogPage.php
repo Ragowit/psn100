@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/LogService.php';
-require_once __DIR__ . '/LogPageResult.php';
-require_once __DIR__ . '/LogDeletionRequest.php';
+namespace PSN100\Admin;
+
+use HttpMethod;
+
 require_once __DIR__ . '/../HttpMethod.php';
 
 final readonly class LogPage
