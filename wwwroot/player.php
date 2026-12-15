@@ -9,6 +9,8 @@ require_once __DIR__ . '/classes/PlayerGamesSort.php';
 require_once __DIR__ . '/classes/PlayerPlatformFilterRenderer.php';
 require_once __DIR__ . '/classes/PlayerStatusNotice.php';
 require_once __DIR__ . '/classes/PlayerUrlBuilder.php';
+require_once __DIR__ . '/classes/CheatDetection/PlayerCheatGameRepository.php';
+require_once __DIR__ . '/classes/CheatDetection/PlayerCheatGamesRenderer.php';
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
@@ -32,9 +34,11 @@ $platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
 $playerOnlineId = $pageContext->getPlayerOnlineId();
 $playerAccountId = $pageContext->getPlayerAccountId();
 $playerStatusNotice = null;
+$playerCheatGames = [];
 
 if ($pageContext->isPlayerFlagged()) {
     $playerStatusNotice = PlayerStatusNotice::flagged($playerOnlineId, (string) $playerAccountId);
+    $playerCheatGames = (new PlayerCheatGameRepository($database))->findForAccount($playerAccountId);
 } elseif ($pageContext->isPlayerPrivate()) {
     $playerStatusNotice = PlayerStatusNotice::privateProfile();
 }
@@ -123,7 +127,9 @@ require_once("header.php");
 
                         <tbody>
                             <?php
-                            if ($playerStatusNotice !== null) {
+                            if ($playerCheatGames !== []) {
+                                echo (new PlayerCheatGamesRenderer($utility))->render($playerCheatGames, $playerOnlineId, 4);
+                            } elseif ($playerStatusNotice !== null) {
                                 ?>
                                 <tr>
                                     <td colspan="4" class="text-center">
