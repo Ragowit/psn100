@@ -13,7 +13,8 @@ final readonly class PlayerStatusNotice
     private function __construct(
         final private PlayerStatusNoticeType $type,
         final private string $message,
-    ) {}
+    ) {
+    }
 
     #[\NoDiscard]
     public static function flagged(string $onlineId, ?string $accountId): self

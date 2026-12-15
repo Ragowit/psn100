@@ -252,8 +252,7 @@ final readonly class PsnGameLookupService
         string $path,
         ?NpServiceName $preferredNpServiceName = null,
         ?array $pinnedQuery = null
-    ): array
-    {
+    ): array {
         if (!method_exists($client, 'get')) {
             throw new RuntimeException('The PlayStation client does not support trophy requests.');
         }
@@ -323,5 +322,4 @@ final readonly class PsnGameLookupService
             static fn (array $queryVariant): bool => $queryVariant !== $winningQuery
         );
     }
-
 }

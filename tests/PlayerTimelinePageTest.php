@@ -82,7 +82,7 @@ final class PlayerTimelinePageTest extends TestCase
 
     private function createSummaryService(PlayerSummary $summary): PlayerSummaryService
     {
-        return new readonly class($summary) extends PlayerSummaryService {
+        return new readonly class ($summary) extends PlayerSummaryService {
             private PlayerSummary $summary;
 
             public function __construct(PlayerSummary $summary)
@@ -99,7 +99,7 @@ final class PlayerTimelinePageTest extends TestCase
 
     private function createTimelineService(?PlayerTimelineData $timelineData): PlayerTimelineService
     {
-        return new class($timelineData) extends PlayerTimelineService {
+        return new class ($timelineData) extends PlayerTimelineService {
             private ?PlayerTimelineData $timelineData;
 
             private int $callCount = 0;

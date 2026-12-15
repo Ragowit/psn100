@@ -8,7 +8,8 @@ final readonly class PlayerTrophyProgress
         final private ?string $earnedDate,
         final private ?string $progress,
         final private bool $earned
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $data

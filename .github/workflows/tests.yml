@@ -33,3 +33,21 @@ jobs:
 
       - name: Run test suite
         run: php tests/run.php
+
+  coding-standard:
+    name: phpcs (PSR-12)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up PHP 8.6 with PHP_CodeSniffer
+        uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea # v2
+        with:
+          php-version: '8.6'
+          coverage: none
+          tools: phpcs:4.0.4
+
+      - name: Check coding standard
+        run: phpcs

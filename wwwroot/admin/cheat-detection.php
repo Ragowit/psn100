@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
@@ -51,7 +52,7 @@ $sections = [
                 <li>Flagged without any matching rule (would be kept as manual): <?= count($report->flaggedWithoutFinding); ?></li>
             </ul>
 
-            <?php foreach ($sections as [$title, $results]): ?>
+            <?php foreach ($sections as [$title, $results]) : ?>
                 <details class="mt-3"<?= $results !== [] && $title === $sections[0][0] ? ' open' : ''; ?>>
                     <summary class="h5"><?= Html::escape($title); ?> (<?= count($results); ?>)</summary>
                     <table class="table table-sm">
@@ -65,12 +66,12 @@ $sections = [
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($results as $result): ?>
-                                <?php foreach ($result->findings as $index => $finding): ?>
+                            <?php foreach ($results as $result) : ?>
+                                <?php foreach ($result->findings as $index => $finding) : ?>
                                     <?php $link = $gameLink($finding); ?>
                                     <tr>
                                         <td>
-                                            <?php if ($index === 0): ?>
+                                            <?php if ($index === 0) : ?>
                                                 <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($result->onlineId)); ?>">
                                                     <?= Html::escape($result->onlineId); ?>
                                                 </a>
@@ -78,9 +79,9 @@ $sections = [
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ($link !== null): ?>
+                                            <?php if ($link !== null) : ?>
                                                 <a href="<?= Html::escape($link); ?>"><?= Html::escape($finding->gameName); ?></a>
-                                            <?php else: ?>
+                                            <?php else : ?>
                                                 <?= Html::escape($finding->gameName); ?>
                                             <?php endif; ?>
                                         </td>
@@ -97,7 +98,7 @@ $sections = [
 
             <details class="mt-3">
                 <summary class="h5">Flagged without any matching rule (<?= count($report->flaggedWithoutFinding); ?>)</summary>
-                <?php foreach ($report->flaggedWithoutFinding as $player): ?>
+                <?php foreach ($report->flaggedWithoutFinding as $player) : ?>
                     <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>">
                         <?= Html::escape($player['online_id']); ?>
                     </a>
@@ -119,7 +120,7 @@ $sections = [
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($report->rules as $rule): ?>
+                        <?php foreach ($report->rules as $rule) : ?>
                             <tr>
                                 <td><?= $rule->id; ?></td>
                                 <td><?= Html::escape($rule->label); ?></td>

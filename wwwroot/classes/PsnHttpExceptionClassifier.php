@@ -47,10 +47,12 @@ final readonly class PsnHttpExceptionClassifier
             'Tustin\\Haste\\Exception\\NotFoundHttpException',
         ];
 
-        if (array_any(
-            $retryableExceptionClasses,
-            static fn (string $retryableExceptionClass): bool => $exception instanceof $retryableExceptionClass
-        )) {
+        if (
+            array_any(
+                $retryableExceptionClasses,
+                static fn (string $retryableExceptionClass): bool => $exception instanceof $retryableExceptionClass
+            )
+        ) {
             return true;
         }
 

@@ -89,5 +89,4 @@ final readonly class GameRecentPlayersService
 
         return array_map(GameRecentPlayer::fromArray(...), $rows);
     }
-
 }

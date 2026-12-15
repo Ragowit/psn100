@@ -280,10 +280,9 @@ final class PsnImageResolverTest extends TestCase
         $this->assertSame($jpegFilename, $resolved);
         $this->assertSame($png, file_get_contents($this->trophyDirectory . $jpegFilename));
         $this->assertCount(1, $this->filesOnDisk());
-        $this->assertSame(
-            'png',
-            $this->database->query("SELECT encoding FROM psn100_image WHERE filename = '{$jpegFilename}'")->fetchColumn(),
-        );
+        $encoding = $this->database->prepare('SELECT encoding FROM psn100_image WHERE filename = :filename');
+        $encoding->execute([':filename' => $jpegFilename]);
+        $this->assertSame('png', $encoding->fetchColumn());
     }
 
     public function testChangedArtworkGetsNewFilename(): void
@@ -432,8 +431,7 @@ final class PsnImageTestArtwork
         array $emblem = [30, 60, 160],
         int $emblemDivisor = 2,
         int $labelFont = 5,
-    ): \GdImage
-    {
+    ): \GdImage {
         $image = imagecreatetruecolor($width, $height);
         $bands = [[60, 20, 90], [90, 30, 120], [120, 40, 150]];
         foreach ($bands as $index => [$red, $green, $blue]) {

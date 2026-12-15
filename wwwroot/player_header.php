@@ -85,7 +85,7 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                         <?php $totalTrophies = $playerHeaderViewModel->getTotalTrophies(); ?>
                         <?= number_format($totalTrophies); ?> Trophies
                     </div>
-                <?php
+                    <?php
                 }
                 ?>
             </div>
@@ -215,7 +215,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                                 <span class="fs-6"><?= Html::escape($displayText); ?></span>
                                             <?php } else { ?>
                                                 <?php $color = $change->getColor(); ?>
-                                                <span class="fs-6"<?php if ($color !== null) { ?> style="color: <?= Html::escape($color); ?>;"<?php } ?>>
+                                                <span class="fs-6"<?php if ($color !== null) {
+                                                    ?> style="color: <?= Html::escape($color); ?>;"<?php
+                                                                  } ?>>
                                                     <?= Html::escape($displayText); ?>
                                                 </span>
                                             <?php } ?>
@@ -280,7 +282,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                                 <span class="fs-6"><?= Html::escape($displayText); ?></span>
                                             <?php } else { ?>
                                                 <?php $color = $change->getColor(); ?>
-                                                <span class="fs-6"<?php if ($color !== null) { ?> style="color: <?= Html::escape($color); ?>;"<?php } ?>>
+                                                <span class="fs-6"<?php if ($color !== null) {
+                                                    ?> style="color: <?= Html::escape($color); ?>;"<?php
+                                                                  } ?>>
                                                     <?= Html::escape($displayText); ?>
                                                 </span>
                                             <?php } ?>
@@ -345,7 +349,9 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
                                                 <span class="fs-6"><?= Html::escape($displayText); ?></span>
                                             <?php } else { ?>
                                                 <?php $color = $change->getColor(); ?>
-                                                <span class="fs-6"<?php if ($color !== null) { ?> style="color: <?= Html::escape($color); ?>;"<?php } ?>>
+                                                <span class="fs-6"<?php if ($color !== null) {
+                                                    ?> style="color: <?= Html::escape($color); ?>;"<?php
+                                                                  } ?>>
                                                     <?= Html::escape($displayText); ?>
                                                 </span>
                                             <?php } ?>

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
@@ -49,19 +50,19 @@ $findingCounts = $findingRepository->countByRule();
                 unless they were flagged by hand.
             </p>
 
-            <?php if ($result->successMessage !== null): ?>
+            <?php if ($result->successMessage !== null) : ?>
                 <div class="alert alert-success">
                     <?= Html::escape($result->successMessage); ?>
-                    <?php if ($result->players !== []): ?>
+                    <?php if ($result->players !== []) : ?>
                         <br><?= Html::escape(implode(', ', $result->players)); ?>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
-            <?php if ($result->errorMessage !== null): ?>
+            <?php if ($result->errorMessage !== null) : ?>
                 <div class="alert alert-danger"><?= Html::escape($result->errorMessage); ?></div>
             <?php endif; ?>
 
-            <?php if ($previewRule !== null): ?>
+            <?php if ($previewRule !== null) : ?>
                 <div class="border border-warning rounded p-3 mb-4">
                     <h2 class="h5">
                         <?= $previewChange === 'deactivate' ? 'Turn off' : 'Set to review'; ?>
@@ -70,17 +71,17 @@ $findingCounts = $findingRepository->countByRule();
                     </h2>
                     <p><?= count($previewPlayers); ?> player(s) will be unflagged and queued for a rescan:</p>
                     <p>
-                        <?php foreach ($previewPlayers as $player): ?>
+                        <?php foreach ($previewPlayers as $player) : ?>
                             <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>"><?= Html::escape($player['online_id']); ?></a>
                         <?php endforeach; ?>
                     </p>
                     <form method="post" action="/admin/cheat-rules.php" class="d-inline">
                         <?php AdminBootstrap::renderCsrfField(); ?>
                         <input type="hidden" name="rule_id" value="<?= $previewRule->id; ?>">
-                        <?php if ($previewChange === 'deactivate'): ?>
+                        <?php if ($previewChange === 'deactivate') : ?>
                             <input type="hidden" name="action" value="deactivate">
                             <button type="submit" class="btn btn-warning btn-sm">Confirm: turn off</button>
-                        <?php else: ?>
+                        <?php else : ?>
                             <input type="hidden" name="action" value="set_mode">
                             <input type="hidden" name="mode" value="review">
                             <button type="submit" class="btn btn-warning btn-sm">Confirm: set to review</button>
@@ -166,12 +167,12 @@ $findingCounts = $findingRepository->countByRule();
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($rules as $rule): ?>
+                    <?php foreach ($rules as $rule) : ?>
                         <tr<?= $rule->isActive ? '' : ' class="text-body-secondary"'; ?>>
                             <td><?= $rule->id; ?></td>
                             <td>
                                 <?= Html::escape($rule->label); ?>
-                                <?php if ($rule->note !== ''): ?>
+                                <?php if ($rule->note !== '') : ?>
                                     <br><small class="text-body-secondary"><?= Html::escape($rule->note); ?></small>
                                 <?php endif; ?>
                             </td>
@@ -180,10 +181,10 @@ $findingCounts = $findingRepository->countByRule();
                             <td><?= $rule->isActive ? Html::escape($rule->mode->value) : 'off'; ?></td>
                             <td><?= $findingCounts[$rule->id] ?? 0; ?></td>
                             <td class="text-nowrap">
-                                <?php if ($rule->isActive): ?>
-                                    <?php if ($rule->mode === CheatRuleMode::AUTO): ?>
+                                <?php if ($rule->isActive) : ?>
+                                    <?php if ($rule->mode === CheatRuleMode::AUTO) : ?>
                                         <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=review" class="btn btn-outline-secondary btn-sm">Set to review…</a>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <form method="post" action="/admin/cheat-rules.php" class="d-inline">
                                             <?php AdminBootstrap::renderCsrfField(); ?>
                                             <input type="hidden" name="action" value="set_mode">
@@ -199,7 +200,7 @@ $findingCounts = $findingRepository->countByRule();
                                         <button type="submit" class="btn btn-outline-secondary btn-sm">Re-run</button>
                                     </form>
                                     <a href="/admin/cheat-rules.php?preview=<?= $rule->id; ?>&amp;change=deactivate" class="btn btn-outline-warning btn-sm">Turn off…</a>
-                                <?php else: ?>
+                                <?php else : ?>
                                     <form method="post" action="/admin/cheat-rules.php" class="d-inline">
                                         <?php AdminBootstrap::renderCsrfField(); ?>
                                         <input type="hidden" name="action" value="activate">

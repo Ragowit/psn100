@@ -89,5 +89,4 @@ final readonly class HomepagePopularGamesFilter
 
         return Platform::tryFrom($platform)?->value ?? self::PLATFORM_ALL;
     }
-
 }

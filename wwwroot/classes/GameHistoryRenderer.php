@@ -364,4 +364,3 @@ final readonly class GameHistoryRenderer
             . '</div>';
     }
 }
-

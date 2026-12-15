@@ -200,7 +200,7 @@ final class TestableTrophyMergeProcessor extends TrophyMergeProcessor
     public array $events = [];
 
     /**
-     * @var list<array{statusCode:int, payload:array<string, mixed>}> 
+     * @var list<array{statusCode:int, payload:array<string, mixed>}>
      */
     public array $jsonResponses = [];
 

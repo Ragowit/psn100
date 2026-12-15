@@ -94,4 +94,3 @@ final readonly class PaginationItem
             . $attributesString . '>' . $label . '</a></li>';
     }
 }
-

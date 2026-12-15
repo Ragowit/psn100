@@ -33,4 +33,3 @@ final readonly class GameRescanProcessor
         $this->requestHandler->handleRequest($postData, $serverData);
     }
 }
-

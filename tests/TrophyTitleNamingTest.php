@@ -163,5 +163,4 @@ final class TrophyTitleNamingTest extends TestCase
 
         $this->assertSame('Arcade Archives 2: Raiden Fighters', $formatted);
     }
-
 }

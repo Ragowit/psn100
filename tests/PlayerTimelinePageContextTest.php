@@ -107,7 +107,7 @@ final class PlayerTimelinePageContextTest extends TestCase
         ?PlayerTimelineData $timelineData,
         PlayerStatus $status
     ): PlayerTimelinePage {
-        $summaryService = new readonly class($summary) extends PlayerSummaryService {
+        $summaryService = new readonly class ($summary) extends PlayerSummaryService {
             private PlayerSummary $summary;
 
             public function __construct(PlayerSummary $summary)
@@ -121,7 +121,7 @@ final class PlayerTimelinePageContextTest extends TestCase
             }
         };
 
-        $timelineService = new class($timelineData) extends PlayerTimelineService {
+        $timelineService = new class ($timelineData) extends PlayerTimelineService {
             private ?PlayerTimelineData $timelineData;
 
             public function __construct(?PlayerTimelineData $timelineData)

@@ -9,7 +9,8 @@ final readonly class PlayerScanProgress
         final private ?int $total,
         final private ?string $title,
         final private ?string $npCommunicationId,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed>|null $data

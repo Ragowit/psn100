@@ -72,9 +72,9 @@ final class PlayerCountryResolverTest extends TestCase
 
         $this->resolver->updatePlayerCountry($largeAccountId, 'NO');
 
-        $country = $this->database
-            ->query("SELECT country FROM player WHERE account_id = '{$largeAccountId}'")
-            ->fetchColumn();
+        $countryQuery = $this->database->prepare('SELECT country FROM player WHERE account_id = :account_id');
+        $countryQuery->execute([':account_id' => $largeAccountId]);
+        $country = $countryQuery->fetchColumn();
         $this->assertSame('no', $country);
     }
 
@@ -95,9 +95,9 @@ final class PlayerCountryResolverTest extends TestCase
 
         $this->assertSame('us', $country);
 
-        $storedCountry = $this->database
-            ->query("SELECT country FROM player WHERE account_id = '{$accountId}'")
-            ->fetchColumn();
+        $countryQuery = $this->database->prepare('SELECT country FROM player WHERE account_id = :account_id');
+        $countryQuery->execute([':account_id' => $accountId]);
+        $storedCountry = $countryQuery->fetchColumn();
         $this->assertSame('us', $storedCountry);
     }
 

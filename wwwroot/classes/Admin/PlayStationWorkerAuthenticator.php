@@ -178,8 +178,7 @@ final readonly class PlayStationWorkerAuthenticator
         object $client,
         #[\SensitiveParameter] string $refreshToken,
         #[\SensitiveParameter] string $npsso,
-    ): void
-    {
+    ): void {
         if ($refreshToken !== '' && method_exists($client, 'loginWithRefreshToken')) {
             try {
                 $client->loginWithRefreshToken($refreshToken);

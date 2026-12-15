@@ -97,7 +97,8 @@ final class ImageMigrationClusterer
                 $a = $members[$i];
                 $b = $members[$j];
 
-                if ($a['width'] !== $b['width'] || $a['height'] !== $b['height']
+                if (
+                    $a['width'] !== $b['width'] || $a['height'] !== $b['height']
                     || $this->find($a['id']) === $this->find($b['id'])
                 ) {
                     continue;

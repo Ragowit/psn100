@@ -20,7 +20,8 @@ final readonly class PlayerHeaderViewModel
         final private array $player,
         final private PlayerSummary $playerSummary,
         final private Utility $utility
-    ) {}
+    ) {
+    }
 
     public function getAboutMe(): string
     {

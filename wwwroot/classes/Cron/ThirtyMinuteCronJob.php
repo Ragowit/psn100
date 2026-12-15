@@ -80,8 +80,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?PlayerScanTrophyTitleRefresher $trophyTitleRefresher = null,
         ?PlayerScanTrophyTitleLoop $trophyTitleLoop = null,
         ?CheatCheckRunner $cheatCheckRunner = null,
-    )
-    {
+    ) {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
             ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
         $this->imageHashCalculator = $imageHashCalculator ?? new ImageHashCalculator();

@@ -34,7 +34,8 @@ final readonly class TrophyDetails
         final private string $gameName,
         final private string $gameIconFileName,
         final private string $platform
-    ) {}
+    ) {
+    }
 
     /**
      * @param array<string, mixed> $data

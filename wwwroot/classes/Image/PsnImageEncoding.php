@@ -24,7 +24,8 @@ enum PsnImageEncoding: string
     public static function detect(string $contents): self
     {
         if (str_starts_with($contents, "\x89PNG\r\n\x1a\n")) {
-            if (strlen($contents) > self::PNG_COLOR_TYPE_OFFSET
+            if (
+                strlen($contents) > self::PNG_COLOR_TYPE_OFFSET
                 && ord($contents[self::PNG_COLOR_TYPE_OFFSET]) === self::PNG_COLOR_TYPE_PALETTE
             ) {
                 return self::PngPalette;

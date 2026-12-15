@@ -69,13 +69,17 @@ final class NameMappingPDO extends PDO
     {
         $normalized = preg_replace('/\s+/', ' ', trim($statement)) ?? '';
 
-        if (str_contains($normalized, 'INNER JOIN child_title ct ON t.np_communication_id = ct.np_communication_id')
-            && str_contains($normalized, ':child_game_id')) {
+        if (
+            str_contains($normalized, 'INNER JOIN child_title ct ON t.np_communication_id = ct.np_communication_id')
+            && str_contains($normalized, ':child_game_id')
+        ) {
             return new ChildTrophyStatement($this->childTrophies);
         }
 
-        if (str_contains($normalized, 'INNER JOIN parent_title pt ON t.np_communication_id = pt.np_communication_id')
-            && str_contains($normalized, ':parent_game_id')) {
+        if (
+            str_contains($normalized, 'INNER JOIN parent_title pt ON t.np_communication_id = pt.np_communication_id')
+            && str_contains($normalized, ':parent_game_id')
+        ) {
             return new ParentTrophyStatement([$this->parentTrophy]);
         }
 

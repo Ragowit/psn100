@@ -12,7 +12,8 @@ final readonly class PlayerQueueRequest
         final private string $ipAddress,
         #[\SensitiveParameter]
         final private string $pollToken,
-    ) {}
+    ) {
+    }
 
     #[\NoDiscard]
     public static function fromArrays(array $requestData, array $serverData): self

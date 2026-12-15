@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/classes/Html.php';
@@ -66,8 +67,12 @@ require_once("header.php");
 
                         <select class="form-select" name="sort" onChange="this.form.submit()">
                             <option disabled>Sort by...</option>
-                            <option value="<?= PlayerAdvisorSort::Difficulty->value; ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Difficulty)) { echo ' selected'; } ?>>Difficulty</option>
-                            <option value="<?= PlayerAdvisorSort::Rarity->value; ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Rarity)) { echo ' selected'; } ?>>Rarity</option>
+                            <option value="<?= PlayerAdvisorSort::Difficulty->value; ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Difficulty)) {
+                                echo ' selected';
+                                           } ?>>Difficulty</option>
+                            <option value="<?= PlayerAdvisorSort::Rarity->value; ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Rarity)) {
+                                echo ' selected';
+                                           } ?>>Rarity</option>
                         </select>
                     </div>
                 </form>

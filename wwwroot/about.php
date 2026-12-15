@@ -110,7 +110,7 @@ require_once("header.php");
                                         $escapedOnlineId = Html::escape($onlineId);
                                         $escapedAvatarUrl = Html::escape($player->getAvatarUrl());
                                         $lastUpdateElementId = 'lastUpdate' . preg_replace('/[^a-zA-Z0-9_-]/', '', $onlineId);
-                                        ?>
+                                    ?>
                                         <tr>
                                             <th scope="row" class="align-middle text-center">
                                                 <?php

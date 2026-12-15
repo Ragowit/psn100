@@ -160,4 +160,3 @@ final readonly class TrophyListPage
         return $this->filter->withPage($page);
     }
 }
-

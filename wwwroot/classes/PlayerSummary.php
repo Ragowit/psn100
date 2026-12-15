@@ -9,7 +9,8 @@ final readonly class PlayerSummary
         final private int $numberOfCompletedGames,
         final private ?float $averageProgress,
         final private int $unearnedTrophies
-    ) {}
+    ) {
+    }
 
     public function getNumberOfGames(): int
     {

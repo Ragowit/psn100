@@ -180,8 +180,7 @@ final readonly class PlayerGamesService
         int $accountId,
         PlayerGamesFilter $filter,
         bool $bindPrefix
-    ): void
-    {
+    ): void {
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
 
         if ($filter->shouldApplyFulltextCondition()) {

@@ -102,7 +102,7 @@ final class PlayerAdvisorPageContextTest extends TestCase
         array $trophies,
         bool $shouldDisplay
     ): PlayerAdvisorPage {
-        return new class($summary, $filter, $trophies, $shouldDisplay) extends PlayerAdvisorPage {
+        return new class ($summary, $filter, $trophies, $shouldDisplay) extends PlayerAdvisorPage {
             private PlayerSummary $summary;
 
             private PlayerAdvisorFilter $filter;

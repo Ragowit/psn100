@@ -44,7 +44,7 @@ final class AboutPageServicePdoStub extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         if (str_contains($query, 'SELECT COUNT(*)')) {
-            return new class($this->scannedCount, $this->newCount) extends PDOStatement {
+            return new class ($this->scannedCount, $this->newCount) extends PDOStatement {
                 /** @var string|int */
                 private string|int $scannedCount;
 
@@ -79,7 +79,7 @@ final class AboutPageServicePdoStub extends PDO
             };
         }
 
-        return new class($this, $this->scanLogRows) extends PDOStatement {
+        return new class ($this, $this->scanLogRows) extends PDOStatement {
             private AboutPageServicePdoStub $pdo;
 
             /** @var list<array<string, mixed>> */

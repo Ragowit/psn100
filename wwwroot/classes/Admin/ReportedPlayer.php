@@ -8,7 +8,8 @@ final readonly class ReportedPlayer
         final private int $reportId,
         final private string $onlineId,
         final private string $explanation
-    ) {}
+    ) {
+    }
 
     public function getReportId(): int
     {

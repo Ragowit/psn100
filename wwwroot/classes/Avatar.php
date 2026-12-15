@@ -7,7 +7,8 @@ final readonly class Avatar
     public function __construct(
         final private string $url,
         final private int $count
-    ) {}
+    ) {
+    }
 
     public function getUrl(): string
     {

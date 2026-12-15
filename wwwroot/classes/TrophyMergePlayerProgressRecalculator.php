@@ -198,7 +198,7 @@ SQL
                 FROM
                     player
 SQL
-            ,
+                ,
                 $childListSql
             );
             $query = $this->database->prepare($zeroProgressSql);
@@ -331,7 +331,7 @@ SQL
                     trophy_title_player.last_updated_date
                 )
 SQL
-        ,
+            ,
             $childListSql
         );
         $query = $this->database->prepare($playerInsertSql);
@@ -381,7 +381,7 @@ SQL
             FROM
                 player
 SQL
-        ,
+            ,
             $childListSql
         );
         $query = $this->database->prepare($playerZeroSql);

@@ -51,7 +51,9 @@ class PlayerRepository
             about_me = excluded.about_me
         SQL;
 
-    public function __construct(private readonly \PDO $database) {}
+    public function __construct(private readonly \PDO $database)
+    {
+    }
 
     public function upsertFromPsnProfile(
         string $accountId,

@@ -16,7 +16,8 @@ class PlayerQueueController
     public function __construct(
         private readonly PlayerQueueHandler $handler,
         private readonly ?IpRateLimitService $rateLimitService = null,
-    ) {}
+    ) {
+    }
 
     #[\NoDiscard]
     public static function create(

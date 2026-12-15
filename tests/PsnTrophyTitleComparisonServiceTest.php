@@ -16,7 +16,7 @@ final class PsnTrophyTitleComparisonServiceTest extends TestCase
 
         $capturedCalls = [];
 
-        $client = new class($capturedCalls) {
+        $client = new class ($capturedCalls) {
             /**
              * @var array<int, array<string, mixed>>
              */
@@ -231,5 +231,4 @@ final class PsnTrophyTitleComparisonServiceTest extends TestCase
         $this->assertSame(null, $handled->getResult());
         $this->assertSame('The PlayStation client does not support endpoint requests.', $handled->getErrorMessage());
     }
-
 }

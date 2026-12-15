@@ -20,7 +20,7 @@ final class GameRescanProgressReporterTest extends TestCase
     public function testNotifyClampsPercentAndEnforcesMonotonicProgress(): void
     {
         $events = [];
-        $reporter = new GameRescanProgressReporter(new class($events) implements GameRescanProgressListener {
+        $reporter = new GameRescanProgressReporter(new class ($events) implements GameRescanProgressListener {
             /**
              * @param list<array{int, string}> $events
              */
@@ -53,7 +53,7 @@ final class GameRescanProgressReporterTest extends TestCase
     public function testNotifyRangeInterpolatesBetweenBounds(): void
     {
         $events = [];
-        $reporter = new GameRescanProgressReporter(new class($events) implements GameRescanProgressListener {
+        $reporter = new GameRescanProgressReporter(new class ($events) implements GameRescanProgressListener {
             /**
              * @param list<array{int, string}> $events
              */
@@ -198,7 +198,7 @@ final class GameRescanProgressReporterTest extends TestCase
     public function testResetAllowsProgressToDropAgain(): void
     {
         $events = [];
-        $reporter = new GameRescanProgressReporter(new class($events) implements GameRescanProgressListener {
+        $reporter = new GameRescanProgressReporter(new class ($events) implements GameRescanProgressListener {
             /**
              * @param list<array{int, string}> $events
              */
