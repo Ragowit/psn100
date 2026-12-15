@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanStaleGameDeletionService.php';
+use PSN100\Cron\PlayerScanStaleGameDeletionService;
 
 final class PlayerScanStaleGameDeletionServiceTest extends TestCase
 {

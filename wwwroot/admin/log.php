@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\LogEntryFormatter;
+use PSN100\Admin\LogPage;
+use PSN100\Admin\LogService;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/StaticAsset.php';
 require_once '../classes/Admin/LogEntry.php';

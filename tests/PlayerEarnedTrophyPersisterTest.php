@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerEarnedTrophyPersister;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerEarnedTrophyPersister.php';
 
 final class PlayerEarnedTrophyPersisterTest extends TestCase
 {

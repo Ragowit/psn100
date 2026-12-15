@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\WorkerCredentialRevealHandler;
+use PSN100\Admin\WorkerService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerCredentialRevealHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerCredentialRevealResult.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerService.php';
+require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
+require_once __DIR__ . '/../wwwroot/classes/JsonResponseStatus.php';
 
 final class WorkerCredentialRevealHandlerTest extends TestCase
 {

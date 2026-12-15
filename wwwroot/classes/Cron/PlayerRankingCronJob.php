@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronJobInterface.php';
-require_once __DIR__ . '/PlayerRankingUpdater.php';
+namespace PSN100\Cron;
 
 final readonly class PlayerRankingCronJob implements CronJobInterface
 {

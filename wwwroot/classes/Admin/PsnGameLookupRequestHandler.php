@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnGameLookupService.php';
-require_once __DIR__ . '/PsnGameLookupException.php';
-require_once __DIR__ . '/PsnGameLookupRequestResult.php';
+namespace PSN100\Admin;
+
+use Throwable;
 
 final readonly class PsnGameLookupRequestHandler
 {

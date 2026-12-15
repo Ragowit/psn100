@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CommandExecutionResult.php';
-require_once __DIR__ . '/CommandExecutorInterface.php';
-require_once __DIR__ . '/SystemCommandExecutor.php';
+namespace PSN100\Admin;
 
 /**
  * Hands worker restart requests to a privileged helper instead of running pkill itself.

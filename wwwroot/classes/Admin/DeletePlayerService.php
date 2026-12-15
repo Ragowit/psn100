@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use PDO;
+use RuntimeException;
+use Throwable;
+
 final readonly class DeletePlayerService
 {
     public function __construct(private PDO $database)

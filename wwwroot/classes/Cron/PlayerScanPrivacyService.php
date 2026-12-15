@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use Exception;
+use PDO;
+use PlayerStatus;
+use TypeError;
+
 require_once __DIR__ . '/../PlayerStatus.php';
-require_once __DIR__ . '/PlayerScanTrophySummaryAccessResult.php';
 
 /**
  * Marks players as private and resolves trophy-summary access during scans.

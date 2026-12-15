@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use PDO;
+use PDOStatement;
+use RuntimeException;
+
 /**
  * Copies conflicting trophies from a child title into a MERGE parent during admin copy.
  */

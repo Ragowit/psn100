@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanTrophySummaryAccessStatus.php';
+namespace PSN100\Cron;
 
 /**
  * Outcome of reading a PSN user's trophy summary level during a player scan.

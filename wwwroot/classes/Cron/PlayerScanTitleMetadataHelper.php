@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use DateTimeImmutable;
+use Exception;
+
 /**
  * Pure helpers for Sony trophy title timestamps, set versions, and invalid-date retry
  * tracking used during player scans.

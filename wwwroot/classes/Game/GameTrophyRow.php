@@ -7,7 +7,6 @@ namespace PSN100\Game;
 use Html;
 use TrophyMetaStatus;
 use TrophyType;
-use Uri;
 use Utility;
 
 require_once __DIR__ . '/../Utility.php';
@@ -204,7 +203,7 @@ final readonly class GameTrophyRow
 
         $path = '/trophy/' . $this->id . '-' . $slug . $playerSegment;
 
-        return Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
     }
 
     public function getTypeColor(): string

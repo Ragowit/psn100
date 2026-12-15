@@ -2,14 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Worker.php';
-require_once __DIR__ . '/WorkerCredentialField.php';
-require_once __DIR__ . '/CommandExecutionResult.php';
-require_once __DIR__ . '/CommandExecutorInterface.php';
-require_once __DIR__ . '/SystemCommandExecutor.php';
-require_once __DIR__ . '/WorkerRestartRequestExecutor.php';
-require_once __DIR__ . '/WorkerSortField.php';
-require_once __DIR__ . '/WorkerSortDirection.php';
+namespace PSN100\Admin;
+
+use DateTimeImmutable;
+use Exception;
+use PDO;
 
 final readonly class WorkerService
 {

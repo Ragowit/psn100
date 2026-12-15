@@ -2,9 +2,20 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameCopyHandler;
+use PSN100\Admin\GameCopyService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameCopyService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameCopyHandler.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
+require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
+require_once __DIR__ . '/../wwwroot/classes/MergeNpCommunicationId.php';
+require_once __DIR__ . '/../wwwroot/classes/NestedDatabaseTransactionRunner.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeMetadataRepository.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeParentOwnershipGuard.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyGroupId.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
+require_once __DIR__ . '/../wwwroot/classes/RequestParameter.php';
 
 final class GameCopyHandlerTest extends TestCase
 {

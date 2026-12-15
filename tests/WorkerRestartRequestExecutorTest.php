@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerRestartRequestExecutor.php';
+use PSN100\Admin\CommandExecutionResult;
+use PSN100\Admin\CommandExecutorInterface;
+use PSN100\Admin\WorkerRestartRequestExecutor;
 
 final class WorkerRestartRequestExecutorTest extends TestCase
 {

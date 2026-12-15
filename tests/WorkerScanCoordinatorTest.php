@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\WorkerScanCoordinator;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/WorkerScanCoordinator.php';
 
 final class WorkerScanCoordinatorTest extends TestCase
 {

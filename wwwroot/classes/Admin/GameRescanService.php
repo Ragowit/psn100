@@ -2,13 +2,21 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use ChangelogEntryType;
+use ImageHashCalculator;
+use PDO;
+use RuntimeException;
+use Throwable;
+use TrophyCalculator;
+use TrophyCatalogSynchronizer;
+use TrophyHistoryRecorder;
+use TrophyImageDirectories;
+use TrophyImageDownloader;
+use TrophyMetaRepository;
 use PSN100\Image\PsnImageResolver;
 
-require_once __DIR__ . '/GameRescanProgressListener.php';
-require_once __DIR__ . '/GameRescanProgressReporter.php';
-require_once __DIR__ . '/GameRescanDifferenceTracker.php';
-require_once __DIR__ . '/GameRescanResult.php';
-require_once __DIR__ . '/GameRescanCatalogUpdater.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/../TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
@@ -16,11 +24,6 @@ require_once __DIR__ . '/../TrophyImageDirectories.php';
 require_once __DIR__ . '/../TrophyImageDownloader.php';
 require_once __DIR__ . '/../TrophyCatalogSynchronizer.php';
 require_once __DIR__ . '/../ChangelogEntry.php';
-require_once __DIR__ . '/PsnGameLookupService.php';
-require_once __DIR__ . '/PsnTrophyLookupGroupDataProvider.php';
-require_once __DIR__ . '/GameRescanPsnAccessor.php';
-require_once __DIR__ . '/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/WorkerService.php';
 
 use Tustin\PlayStation\Client;
 

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\GameResetRequestHandler;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../classes/GameResetService.php';
 require_once '../classes/Admin/GameResetRequestHandler.php';

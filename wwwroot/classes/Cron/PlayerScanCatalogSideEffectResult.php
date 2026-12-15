@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
 /**
  * Outcome of post-catalog side effects during a player scan.
  */

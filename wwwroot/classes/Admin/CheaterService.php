@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use InvalidArgumentException;
+use PDO;
+use Throwable;
 use PSN100\CheatDetection\PlayerCheatFlagRepository;
 
 require_once __DIR__ . '/../PlayerStatus.php';

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use DateTimeImmutable;
+use InvalidArgumentException;
 use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleType;
-
-require_once __DIR__ . '/AdminRequest.php';
 
 /**
  * Turns the "add rule" form on admin/cheat-rules.php into a CheatRule.

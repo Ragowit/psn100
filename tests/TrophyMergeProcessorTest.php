@@ -2,10 +2,17 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\TrophyMergeProcessor;
+use PSN100\Admin\TrophyMergeProgressListener;
+use PSN100\Admin\TrophyMergeRequestHandler;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyMergeProcessor.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyMergeRequestHandler.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/TrophyMergeProgressListener.php';
+require_once __DIR__ . '/../wwwroot/classes/ExecutionEnvironmentConfigurator.php';
+require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeMethod.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
 
 final class TrophyMergeProcessorTest extends TestCase
 {

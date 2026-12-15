@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
 /**
  * Outcome of synchronizing one trophy title's catalog rows during a player scan.
  */

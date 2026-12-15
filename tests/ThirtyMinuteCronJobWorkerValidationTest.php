@@ -2,14 +2,20 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\PlayStationWorkerAuthenticator;
+use PSN100\Admin\Worker;
+use PSN100\Admin\WorkerService;
+use PSN100\Cron\ThirtyMinuteCronJob;
+use PSN100\Cron\ThirtyMinuteCronJobApplication;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJobApplication.php';
+require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
+require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayerCountryCode.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
 require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/Worker.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerService.php';
 
 final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
 {

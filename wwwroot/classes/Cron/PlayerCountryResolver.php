@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use PDO;
+use PlayerCountryCode;
+use Throwable;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/../PlayerCountryCode.php';

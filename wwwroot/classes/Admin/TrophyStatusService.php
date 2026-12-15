@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/TrophyStatusUpdateResult.php';
-require_once __DIR__ . '/TrophyStatusProgressRecalculator.php';
+namespace PSN100\Admin;
+
+use InvalidArgumentException;
+use PDO;
+use RuntimeException;
+use Throwable;
+use TrophyMetaStatus;
+
 require_once __DIR__ . '/../TrophyMetaStatus.php';
 
 final readonly class TrophyStatusService

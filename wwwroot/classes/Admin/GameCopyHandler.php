@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use Html;
+use InvalidArgumentException;
+use RequestParameter;
+use RuntimeException;
+use Throwable;
+
 require_once __DIR__ . '/../Html.php';
 require_once __DIR__ . '/../RequestParameter.php';
 

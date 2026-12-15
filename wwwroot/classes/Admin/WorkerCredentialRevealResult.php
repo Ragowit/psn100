@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use JsonResponseStatus;
+
 require_once __DIR__ . '/../JsonResponseStatus.php';
 
 final readonly class WorkerCredentialRevealResult

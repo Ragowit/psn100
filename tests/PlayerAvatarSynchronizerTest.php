@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerAvatarSynchronizer;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerAvatarSynchronizer.php';
+require_once __DIR__ . '/../wwwroot/classes/AvatarSize.php';
 
 final class PlayerAvatarSynchronizerTest extends TestCase
 {

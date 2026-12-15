@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Worker.php';
-require_once __DIR__ . '/WorkerService.php';
+namespace PSN100\Admin;
 
+use RuntimeException;
+use Throwable;
+use TypeError;
+use PSN100\Cron\ThirtyMinuteCronJob;
 use Tustin\PlayStation\Client;
 
 /**

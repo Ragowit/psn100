@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminLoginThrottleService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminLoginThrottleService.php';
 
 final class AdminLoginThrottleServiceTest extends TestCase
 {

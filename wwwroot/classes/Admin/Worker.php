@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/WorkerScanProgress.php';
+namespace PSN100\Admin;
+
+use DateTimeImmutable;
 
 final readonly class Worker
 {

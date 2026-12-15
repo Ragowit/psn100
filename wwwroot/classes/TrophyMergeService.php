@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Admin/GameCopyService.php';
-require_once __DIR__ . '/Admin/TrophyMergeProgressListener.php';
+use PSN100\Admin\GameCopyService;
+use PSN100\Admin\TrophyMergeProgressListener;
+
+require_once __DIR__ . '/TrophyHistoryRecorder.php';
+require_once __DIR__ . '/ChangelogEntry.php';
+require_once __DIR__ . '/TrophyRarityName.php';
+require_once __DIR__ . '/TrophyGroupId.php';
 require_once __DIR__ . '/MergeNpCommunicationId.php';
 require_once __DIR__ . '/NestedDatabaseTransactionRunner.php';
 require_once __DIR__ . '/TrophyMergeEarnedCopier.php';

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameDetail;
+use PSN100\Admin\GameDetailService;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameDetail.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameDetailService.php';
+require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
 require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
 
 final class GameDetailServiceTest extends TestCase

@@ -2,15 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AdminRequest.php';
-require_once __DIR__ . '/WorkerAction.php';
-require_once __DIR__ . '/WorkerCredentialField.php';
-require_once __DIR__ . '/WorkerService.php';
-require_once __DIR__ . '/CommandExecutionResult.php';
-require_once __DIR__ . '/WorkerPageSortLink.php';
-require_once __DIR__ . '/WorkerPageResult.php';
-require_once __DIR__ . '/WorkerSortField.php';
-require_once __DIR__ . '/WorkerSortDirection.php';
+namespace PSN100\Admin;
+
+use Throwable;
 
 final readonly class WorkerPage
 {

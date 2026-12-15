@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanCompletionStatus.php';
+namespace PSN100\Cron;
 
 /**
  * Outcome of post-scan player aggregation during a worker scan.

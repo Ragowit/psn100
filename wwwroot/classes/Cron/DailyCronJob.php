@@ -2,7 +2,14 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronJobInterface.php';
+namespace PSN100\Cron;
+
+use GameAvailabilityStatus;
+use PDO;
+use Throwable;
+use TrophyMetaStatus;
+use TrophyRarityName;
+
 require_once __DIR__ . '/../TrophyMetaStatus.php';
 require_once __DIR__ . '/../GameAvailabilityStatus.php';
 require_once __DIR__ . '/../TrophyRarityName.php';

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
 /**
  * Outcome of an action on admin/cheat-rules.php. Messages are plain text.
  */

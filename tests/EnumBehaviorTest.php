@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\WorkerAction;
+use PSN100\Admin\WorkerSortDirection;
+use PSN100\Admin\WorkerSortField;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/GameTrophySort.php';
 require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerAction.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortField.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortDirection.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
 require_once __DIR__ . '/../wwwroot/classes/PlayerQueueMessagePartType.php';
 require_once __DIR__ . '/../wwwroot/classes/JsonResponseStatus.php';

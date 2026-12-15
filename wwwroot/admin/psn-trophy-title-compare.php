@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\PsnTrophyTitleComparisonRequestHandler;
+use PSN100\Admin\PsnTrophyTitleComparisonService;
+use PSN100\Admin\PsnTrophyTitleComparisonSource;
+
 require_once __DIR__ . '/bootstrap.php';
 require_once '../vendor/autoload.php';
 require_once '../classes/Admin/PsnTrophyTitleComparisonException.php';

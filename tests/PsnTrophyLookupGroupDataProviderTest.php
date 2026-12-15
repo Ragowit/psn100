@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\PsnTrophyLookupGroupDataProvider;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PsnTrophyLookupGroupDataProvider.php';
 
 final class PsnTrophyLookupGroupDataProviderTest extends TestCase
 {

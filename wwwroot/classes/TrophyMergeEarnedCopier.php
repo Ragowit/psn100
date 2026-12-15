@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Admin/TrophyMergeProgressListener.php';
+use PSN100\Admin\TrophyMergeProgressListener;
 
 /**
  * Copies player trophy-earned progress from child titles into merge parents.

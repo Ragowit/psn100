@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanProfileSyncStatus.php';
+namespace PSN100\Cron;
 
 /**
  * Outcome of resolving and persisting a queued player's PSN profile during a scan.

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/ReportedPlayer.php';
+namespace PSN100\Admin;
+
+use PDO;
 
 final readonly class PlayerReportAdminService
 {

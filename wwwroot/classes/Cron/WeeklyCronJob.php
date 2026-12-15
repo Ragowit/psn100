@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronJobInterface.php';
+namespace PSN100\Cron;
+
+use PDO;
+use PlayerStatus;
+use Throwable;
+
 require_once __DIR__ . '/../PlayerStatus.php';
 
 final readonly class WeeklyCronJob implements CronJobInterface

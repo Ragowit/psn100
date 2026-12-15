@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/CronJobBootstrapper.php';
-require_once __DIR__ . '/CronJobInterface.php';
+namespace PSN100\Cron;
+
+use InvalidArgumentException;
 
 /**
  * Small helper that encapsulates the procedural bootstrapping performed by

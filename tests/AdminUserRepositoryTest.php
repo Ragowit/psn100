@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminUserRepository.php';
+use PSN100\Admin\AdminUserRepository;
 
 final class AdminUserRepositoryTest extends TestCase
 {

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use ExecutionEnvironmentConfigurator;
+use HttpMethod;
+
 require_once __DIR__ . '/../ExecutionEnvironmentConfigurator.php';
 require_once __DIR__ . '/../HttpMethod.php';
-require_once __DIR__ . '/AdminStreamEventType.php';
-require_once __DIR__ . '/GameRescanProgressListener.php';
-require_once __DIR__ . '/CallableGameRescanProgressListener.php';
 
 final readonly class GameRescanRequestHandler
 {

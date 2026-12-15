@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use AvatarSize;
+use ImageHashCalculator;
+use PDO;
+
 require_once __DIR__ . '/../ImageHashCalculator.php';
 require_once __DIR__ . '/../AvatarSize.php';
 
@@ -61,7 +67,7 @@ final readonly class PlayerAvatarSynchronizer
                     $newPHash = $matchedPHash;
                 }
 
-                $extension = (Uri\WhatWg\Url::parse($avatarUrl)?->getPath() ?? '')
+                $extension = (\Uri\WhatWg\Url::parse($avatarUrl)?->getPath() ?? '')
                     |> (fn (string $path): string => pathinfo($path, PATHINFO_EXTENSION))
                     |> strtolower(...);
                 $avatarFilename = $newPHash . '.' . $extension;

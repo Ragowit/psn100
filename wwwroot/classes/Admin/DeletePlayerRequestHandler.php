@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/AdminRequest.php';
-require_once __DIR__ . '/DeletePlayerRequestResult.php';
-require_once __DIR__ . '/DeletePlayerService.php';
+namespace PSN100\Admin;
+
+use Html;
+use Throwable;
+
 require_once __DIR__ . '/../Html.php';
 
 final readonly class DeletePlayerRequestHandler

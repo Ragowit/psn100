@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\CheatRuleRequestHandler;
 use PSN100\CheatDetection\CheatFindingRepository;
 use PSN100\CheatDetection\CheatFlagService;
 use PSN100\CheatDetection\CheatRuleMode;

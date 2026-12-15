@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Worker.php';
-require_once __DIR__ . '/WorkerPageSortLink.php';
-require_once __DIR__ . '/WorkerSortField.php';
-require_once __DIR__ . '/WorkerSortDirection.php';
+namespace PSN100\Admin;
 
 final readonly class WorkerPageResult
 {

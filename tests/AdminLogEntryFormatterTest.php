@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../wwwroot/classes/Admin/LogEntryFormatter.php';
+use PSN100\Admin\LogEntryFormatter;
+
+require_once __DIR__ . '/../wwwroot/classes/PlayerUrlBuilder.php';
+require_once __DIR__ . '/../wwwroot/classes/Html.php';
 require_once __DIR__ . '/../wwwroot/classes/Utility.php';
 
 final class AdminLogEntryFormatterTest extends TestCase

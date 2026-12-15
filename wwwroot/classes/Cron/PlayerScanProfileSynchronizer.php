@@ -2,12 +2,23 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Cron;
+
+use Exception;
+use ImageHashCalculator;
+use JsonException;
+use PDO;
+use PlayerCountryCode;
+use PlayerRepository;
+use PlayerStatus;
+use Psn100Logger;
+use PsnHttpExceptionClassifier;
+use Throwable;
+use TypeError;
+
 require_once __DIR__ . '/../PsnHttpExceptionClassifier.php';
-require_once __DIR__ . '/PlayerAvatarSynchronizer.php';
 require_once __DIR__ . '/../ImageHashCalculator.php';
-require_once __DIR__ . '/PlayerCountryResolver.php';
 require_once __DIR__ . '/../PlayerCountryCode.php';
-require_once __DIR__ . '/PlayerScanPrivacyService.php';
 require_once __DIR__ . '/../PlayerRepository.php';
 require_once __DIR__ . '/../PlayerStatus.php';
 

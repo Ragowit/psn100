@@ -2,22 +2,38 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerEarnedTrophyPersister;
+use PSN100\Cron\PlayerScanCatalogSideEffects;
+use PSN100\Cron\PlayerScanCompletionService;
+use PSN100\Cron\PlayerScanStaleGameDeletionService;
+use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
+use PSN100\Cron\PlayerScanTitleMetadataHelper;
+use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
+use PSN100\Cron\PlayerScanTrophyTitleLoop;
+use PSN100\Cron\PlayerScanTrophyTitleRefresher;
+use PSN100\Cron\WorkerScanCoordinator;
+
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/../wwwroot/classes/Psn100Logger.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyCalculator.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyHistoryRecorder.php';
 require_once __DIR__ . '/../wwwroot/classes/TrophyMergeService.php';
 require_once __DIR__ . '/../wwwroot/classes/AutomaticTrophyTitleMergeService.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/WorkerScanCoordinator.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTitleMetadataHelper.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerEarnedTrophyPersister.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanCatalogSideEffects.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTitleCatalogSynchronizer.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTrophyProgressSynchronizer.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanStaleGameDeletionService.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanCompletionService.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTrophyTitleRefresher.php';
-require_once __DIR__ . '/../wwwroot/classes/Cron/PlayerScanTrophyTitleLoop.php';
+require_once __DIR__ . '/../wwwroot/classes/ChangelogEntry.php';
+require_once __DIR__ . '/../wwwroot/classes/PsnHttpExceptionClassifier.php';
+require_once __DIR__ . '/../wwwroot/classes/CommaSeparatedValues.php';
+require_once __DIR__ . '/../wwwroot/classes/NpServiceName.php';
+require_once __DIR__ . '/../wwwroot/classes/ImageHashCalculator.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyCatalogSynchronizer.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyImageDirectories.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyImageDownloader.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyMetaRepository.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyTitleNameFormatter.php';
+require_once __DIR__ . '/../wwwroot/classes/GameAvailabilityStatus.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyType.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayStationTrophyLevelCalculator.php';
+require_once __DIR__ . '/../wwwroot/classes/PlayerStatus.php';
+require_once __DIR__ . '/../wwwroot/classes/TrophyRarityName.php';
 
 final class PlayerScanTrophyTitleLoopTest extends TestCase
 {

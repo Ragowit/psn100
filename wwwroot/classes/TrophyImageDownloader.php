@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameRescanService;
+use PSN100\Cron\ThirtyMinuteCronJob;
 use PSN100\Image\PsnImageResolver;
 use PSN100\Image\PsnImageType;
 

@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayStationWorkerAuthenticator.php';
+namespace PSN100\Admin;
+
+use Exception;
+use PDO;
+use RuntimeException;
+use Throwable;
+use TypeError;
 
 /**
  * PSN lookups and worker authentication used during admin game rescans.

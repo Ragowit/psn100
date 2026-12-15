@@ -2,10 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/GameRescanDifferenceTracker.php';
-require_once __DIR__ . '/GameRescanProgressReporter.php';
-require_once __DIR__ . '/GameRescanGroupDataFetcher.php';
-require_once __DIR__ . '/PsnTrophyLookupGroupDataProvider.php';
+namespace PSN100\Admin;
+
+use PDO;
+use Platform;
+use TrophyCatalogSynchronizer;
+use TrophyImageDirectories;
+use TrophyImageDownloader;
+use TrophyMetaRepository;
+
 require_once __DIR__ . '/../Platform.php';
 require_once __DIR__ . '/../TrophyMetaRepository.php';
 require_once __DIR__ . '/../TrophyImageDirectories.php';

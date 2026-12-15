@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminRequest;
+use PSN100\Admin\CommandExecutionResult;
+use PSN100\Admin\CommandExecutorInterface;
+use PSN100\Admin\WorkerAction;
+use PSN100\Admin\WorkerCredentialField;
+use PSN100\Admin\WorkerPage;
+use PSN100\Admin\WorkerPageSortLink;
+use PSN100\Admin\WorkerService;
+use PSN100\Admin\WorkerSortDirection;
+use PSN100\Admin\WorkerSortField;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/AdminRequest.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerAction.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerPage.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerPageResult.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerPageSortLink.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerService.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerCredentialField.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/Worker.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortField.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/WorkerSortDirection.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/CommandExecutionResult.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/CommandExecutorInterface.php';
+require_once __DIR__ . '/../wwwroot/classes/HttpMethod.php';
 
 final class AdminWorkerPageTest extends TestCase
 {

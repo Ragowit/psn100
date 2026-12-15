@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/LogEntry.php';
-require_once __DIR__ . '/LogEntryFormatter.php';
+namespace PSN100\Admin;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+use PDOException;
+use Throwable;
 
 final class LogService
 {

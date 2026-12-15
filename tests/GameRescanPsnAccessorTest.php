@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\GameRescanPsnAccessor;
+use PSN100\Admin\PlayStationWorkerAuthenticator;
+use PSN100\Admin\Worker;
+
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/GameRescanPsnAccessor.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/PlayStationWorkerAuthenticator.php';
-require_once __DIR__ . '/../wwwroot/classes/Admin/Worker.php';
 
 final class GameRescanPsnAccessorTest extends TestCase
 {

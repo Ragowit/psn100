@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnpPlusMissingGame.php';
-require_once __DIR__ . '/PsnpPlusGameDifference.php';
-require_once __DIR__ . '/PsnpPlusFixedGame.php';
+namespace PSN100\Admin;
 
 final readonly class PsnpPlusReport
 {

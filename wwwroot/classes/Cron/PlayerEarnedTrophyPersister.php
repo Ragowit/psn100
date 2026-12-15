@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PlayerScanTitleMetadataHelper.php';
+namespace PSN100\Cron;
+
+use PDO;
 
 /**
  * Persists player trophy earned/progress rows during scans and propagates state to

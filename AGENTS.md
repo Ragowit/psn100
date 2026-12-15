@@ -158,8 +158,11 @@ updating if a cron run gives up.
 - Namespaced classes need no `require_once`; reference them with `use`. Classes that
   are not namespaced yet still use `require_once`, and namespaced files import them
   with `use ClassName;`.
+- Inside a namespace, refer to PHP's own namespaced classes with a leading
+  backslash (`\Uri\Rfc3986\Uri`, `\Uri\WhatWg\Url`) and import global classes such
+  as `PDO` or `Closure` with `use`, including ones only named in PHPDoc.
 - Namespaced so far: `Routing`, `Game`, `Homepage`, `Leaderboard`, `Image`,
-  `Image/Migration`, `CheatDetection`.
+  `Image/Migration`, `CheatDetection`, `Cron`, `Admin`.
 
 ### Composer
 

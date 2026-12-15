@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/PsnpPlusReport.php';
-require_once __DIR__ . '/PsnpPlusGameDifference.php';
-require_once __DIR__ . '/PsnpPlusFixedGame.php';
-require_once __DIR__ . '/PsnpPlusMissingGame.php';
-require_once __DIR__ . '/PsnpPlusGame.php';
+namespace PSN100\Admin;
+
+use PDO;
+use PsnpPlusClient;
+use TrophyMetaStatus;
+
 require_once __DIR__ . '/../PsnpPlusClient.php';
 require_once __DIR__ . '/../TrophyMetaStatus.php';
 

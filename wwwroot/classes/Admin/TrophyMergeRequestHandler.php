@@ -2,11 +2,20 @@
 
 declare(strict_types=1);
 
+namespace PSN100\Admin;
+
+use CommaSeparatedValues;
+use Html;
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+use TrophyMergeMethod;
+use TrophyMergeService;
+
 require_once __DIR__ . '/../CommaSeparatedValues.php';
 require_once __DIR__ . '/../Html.php';
 require_once __DIR__ . '/../TrophyMergeMethod.php';
 
-require_once __DIR__ . '/TrophyMergeProgressListener.php';
 
 class TrophyMergeRequestHandler
 {

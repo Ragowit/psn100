@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\TrophyStatusInputParser;
+use PSN100\Admin\TrophyStatusPage;
+use PSN100\Admin\TrophyStatusService;
+
 require_once __DIR__ . '/../classes/ExecutionEnvironmentConfigurator.php';
 
 ExecutionEnvironmentConfigurator::create()
