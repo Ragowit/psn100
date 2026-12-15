@@ -35,8 +35,11 @@ final readonly class CheatDetectionService
     public function detect(?int $accountId = null): array
     {
         $findings = [];
+        $rules = $accountId === null
+            ? $this->ruleRepository->findActive()
+            : $this->ruleRepository->findActiveForAccount($accountId);
 
-        foreach ($this->ruleRepository->findActive() as $rule) {
+        foreach ($rules as $rule) {
             array_push($findings, ...$this->detectForRule($rule, $accountId));
         }
 

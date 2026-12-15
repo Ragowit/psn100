@@ -93,6 +93,14 @@ final readonly class DeletePlayerService
                 'DELETE FROM player_report WHERE account_id = :account_id',
                 $accountId
             );
+            $counts['player_cheat_finding'] = $this->deleteByAccountId(
+                'DELETE FROM player_cheat_finding WHERE account_id = :account_id',
+                $accountId
+            );
+            $counts['player_cheat_manual_flag'] = $this->deleteByAccountId(
+                'DELETE FROM player_cheat_manual_flag WHERE account_id = :account_id',
+                $accountId
+            );
             $counts['player_queue'] = $onlineId !== null && $onlineId !== ''
                 ? $this->deleteByOnlineId('DELETE FROM player_queue WHERE online_id = :online_id', $onlineId)
                 : 0;

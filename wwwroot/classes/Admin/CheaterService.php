@@ -2,39 +2,42 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../PlayerStatus.php';
+require_once __DIR__ . '/../CheatDetection/PlayerCheatFlagRepository.php';
 
 final readonly class CheaterService
 {
+    private PlayerCheatFlagRepository $flagRepository;
+
     public function __construct(
         final private PDO $database,
+        ?PlayerCheatFlagRepository $flagRepository = null,
     ) {
+        $this->flagRepository = $flagRepository ?? new PlayerCheatFlagRepository($database);
     }
 
+    /**
+     * Flags a player by hand. Manual flags are kept when a cheat rule is turned off.
+     */
     public function markPlayerAsCheater(string $onlineId): void
     {
         if ($onlineId === '') {
             throw new InvalidArgumentException('Online ID cannot be empty.');
         }
 
+        $query = $this->database->prepare('SELECT account_id FROM player WHERE online_id = :online_id');
+        $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
+        $query->execute();
+        $accountId = $query->fetchColumn();
+
+        if ($accountId === false) {
+            throw new InvalidArgumentException('Player not found.');
+        }
+
         $this->database->beginTransaction();
 
         try {
-            $flaggedStatus = PlayerStatus::FLAGGED->value;
-
-            $query = $this->database->prepare(
-                "UPDATE player
-                SET `status` = {$flaggedStatus},
-                    rank_last_week = 0,
-                    rarity_rank_last_week = 0,
-                    in_game_rarity_rank_last_week = 0,
-                    rank_country_last_week = 0,
-                    rarity_rank_country_last_week = 0,
-                    in_game_rarity_rank_country_last_week = 0
-                WHERE online_id = :online_id"
-            );
-            $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-            $query->execute();
+            $this->flagRepository->flag((int) $accountId);
+            $this->flagRepository->markManual((int) $accountId, 'Flagged in admin/cheater.php');
 
             $this->database->commit();
         } catch (Throwable $exception) {

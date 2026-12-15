@@ -186,6 +186,13 @@ final class DeletePlayerRequestHandlerTest extends TestCase
             ip_address TEXT NOT NULL,
             explanation TEXT NOT NULL
         )');
+        $this->database->exec('CREATE TABLE player_cheat_finding (
+            account_id TEXT NOT NULL,
+            rule_id INTEGER NOT NULL
+        )');
+        $this->database->exec('CREATE TABLE player_cheat_manual_flag (
+            account_id TEXT PRIMARY KEY
+        )');
         $this->database->exec('CREATE TABLE player_queue (
             online_id TEXT PRIMARY KEY,
             ip_address TEXT NOT NULL
@@ -221,6 +228,14 @@ final class DeletePlayerRequestHandlerTest extends TestCase
         ));
         $this->database->exec(sprintf(
             "INSERT INTO player_report (account_id, ip_address, explanation) VALUES ('%s', '127.0.0.1', 'test')",
+            $accountId
+        ));
+        $this->database->exec(sprintf(
+            "INSERT INTO player_cheat_finding (account_id, rule_id) VALUES ('%s', 1)",
+            $accountId
+        ));
+        $this->database->exec(sprintf(
+            "INSERT INTO player_cheat_manual_flag (account_id) VALUES ('%s')",
             $accountId
         ));
         $this->database->exec(sprintf(

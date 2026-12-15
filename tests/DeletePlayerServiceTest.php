@@ -72,6 +72,8 @@ final class DeletePlayerServiceTest extends TestCase
                 'trophy_title_player' => 1,
                 'player_ranking' => 1,
                 'player_report' => 1,
+                'player_cheat_finding' => 1,
+                'player_cheat_manual_flag' => 1,
                 'player_queue' => 1,
                 'player' => 1,
                 'log' => 1,
@@ -84,6 +86,9 @@ final class DeletePlayerServiceTest extends TestCase
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_ranking WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_report WHERE account_id = '2002'")->fetchColumn());
+        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_finding WHERE account_id = '2002'")->fetchColumn());
+        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_manual_flag WHERE account_id = '2002'")->fetchColumn());
+        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_manual_flag WHERE account_id = '3003'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_queue WHERE online_id = 'PlayerOne'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM log WHERE message = 'Player (2002) deleted'")->fetchColumn());
@@ -162,6 +167,13 @@ final class DeletePlayerServiceTest extends TestCase
             ip_address TEXT NOT NULL,
             explanation TEXT NOT NULL
         )');
+        $this->database->exec('CREATE TABLE player_cheat_finding (
+            account_id TEXT NOT NULL,
+            rule_id INTEGER NOT NULL
+        )');
+        $this->database->exec('CREATE TABLE player_cheat_manual_flag (
+            account_id TEXT PRIMARY KEY
+        )');
         $this->database->exec('CREATE TABLE player_queue (
             online_id TEXT PRIMARY KEY,
             ip_address TEXT NOT NULL
@@ -197,6 +209,14 @@ final class DeletePlayerServiceTest extends TestCase
         ));
         $this->database->exec(sprintf(
             "INSERT INTO player_report (account_id, ip_address, explanation) VALUES ('%s', '127.0.0.1', 'test')",
+            $accountId
+        ));
+        $this->database->exec(sprintf(
+            "INSERT INTO player_cheat_finding (account_id, rule_id) VALUES ('%s', 1)",
+            $accountId
+        ));
+        $this->database->exec(sprintf(
+            "INSERT INTO player_cheat_manual_flag (account_id) VALUES ('%s')",
             $accountId
         ));
         $this->database->exec(sprintf(

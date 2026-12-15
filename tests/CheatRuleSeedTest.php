@@ -8,7 +8,7 @@ require_once __DIR__ . '/../wwwroot/classes/CheatDetection/CheatRuleRepository.p
 
 /**
  * Guards database/cheat_rule.sql, the migration that seeds cheat_rule from the
- * rules admin/possible.php uses today.
+ * rules the former admin/possible.php used.
  */
 final class CheatRuleSeedTest extends TestCase
 {
@@ -25,19 +25,15 @@ final class CheatRuleSeedTest extends TestCase
         }
     }
 
-    public function testSeedCoversEveryPossibleCheaterRule(): void
+    public function testSeedContainsEveryRuleFromTheOldPossibleCheaterConfig(): void
     {
-        $generalRules = require __DIR__ . '/../wwwroot/config/possible-cheater-general-rules.php';
-        $sections = require __DIR__ . '/../wwwroot/config/possible-cheater-sections.php';
-        $expectedUnobtainable = array_sum(array_map(static fn(array $group): int => count($group['conditions']), $generalRules));
-
+        // Counts from wwwroot/config/possible-cheater-*.php before they were removed.
         $counts = ['unobtainable' => 0, 'pair_timing' => 0, 'after_marker' => 0];
         foreach ($this->loadSeededRules() as $rule) {
             $counts[$rule->type->value]++;
         }
 
-        $this->assertSame($expectedUnobtainable, $counts['unobtainable']);
-        $this->assertSame(count($sections), $counts['pair_timing'] + $counts['after_marker']);
+        $this->assertSame(['unobtainable' => 240, 'pair_timing' => 27, 'after_marker' => 1], $counts);
     }
 
     public function testSeedTranslatesDateOperators(): void

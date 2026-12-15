@@ -131,6 +131,32 @@ CREATE TABLE `player` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `player_cheat_finding`
+--
+CREATE TABLE `player_cheat_finding` (
+  `account_id` bigint UNSIGNED NOT NULL,
+  `rule_id` int UNSIGNED NOT NULL,
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `first_earned_date` datetime DEFAULT NULL,
+  `second_earned_date` datetime DEFAULT NULL,
+  `trophy_count` smallint UNSIGNED DEFAULT NULL,
+  `detected_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `player_cheat_manual_flag`
+--
+CREATE TABLE `player_cheat_manual_flag` (
+  `account_id` bigint UNSIGNED NOT NULL,
+  `flagged_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `note` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `player_queue`
 --
 CREATE TABLE `player_queue` (
@@ -539,6 +565,19 @@ ALTER TABLE `player`
   ADD KEY `idx_player_status_country_account` (`status`,`country`,`account_id`);
 
 --
+-- Indexes for table `player_cheat_finding`
+--
+ALTER TABLE `player_cheat_finding`
+  ADD PRIMARY KEY (`account_id`,`rule_id`),
+  ADD KEY `idx_player_cheat_finding_rule` (`rule_id`);
+
+--
+-- Indexes for table `player_cheat_manual_flag`
+--
+ALTER TABLE `player_cheat_manual_flag`
+  ADD PRIMARY KEY (`account_id`);
+
+--
 -- Indexes for table `player_queue`
 --
 ALTER TABLE `player_queue`
@@ -764,6 +803,12 @@ ALTER TABLE `trophy_title_history`
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `player_cheat_finding`
+--
+ALTER TABLE `player_cheat_finding`
+  ADD CONSTRAINT `fk_player_cheat_finding_rule` FOREIGN KEY (`rule_id`) REFERENCES `cheat_rule` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `trophy_group_history`

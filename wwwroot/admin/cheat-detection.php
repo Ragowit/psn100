@@ -40,6 +40,8 @@ $sections = [
             <p>
                 This page only reads data. It runs the <?= count($report->rules); ?> active rules in
                 <code>cheat_rule</code> and compares the result with who is flagged today. No player is changed.
+                Auto rules flag their matches after every scan and when a rule is changed on
+                <a href="/admin/cheat-rules.php">Cheat Rules</a>, so "Would be flagged" is normally empty.
             </p>
 
             <ul>
