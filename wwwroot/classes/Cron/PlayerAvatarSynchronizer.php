@@ -6,6 +6,7 @@ namespace PSN100\Cron;
 
 use PDO;
 use PSN100\AvatarSize;
+use PSN100\HttpResponseHeaders;
 use PSN100\ImageHashCalculator;
 use RuntimeException;
 
@@ -158,13 +159,7 @@ final readonly class PlayerAvatarSynchronizer
             return null;
         }
 
-        // Redirects add one status line per response; only the final one counts.
-        $statusLines = array_filter(
-            http_get_last_response_headers() ?? [],
-            static fn (string $header): bool => str_starts_with($header, 'HTTP/'),
-        );
-        $statusLine = array_last($statusLines) ?? '';
-        if ($statusLine !== '' && preg_match('/^HTTP\/\S+\s+2\d\d\b/', $statusLine) !== 1) {
+        if (!HttpResponseHeaders::isFinalStatusSuccessful(http_get_last_response_headers())) {
             return null;
         }
 
