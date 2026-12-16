@@ -143,7 +143,8 @@ updating if a cron run gives up.
   `/js/scan-log-renderer.js`; admin reported-player deletes use
   `/js/admin-report-delete.js`; admin log bulk actions use
   `/js/admin-log-bulk-actions.js`; admin game merge UI uses `/js/admin-merge-form.js`;
-  admin game rescan UI uses `/js/admin-rescan-form.js`.
+  admin game rescan UI uses `/js/admin-rescan-form.js`; admin player queue
+  remove confirmations use `/js/admin-queue-actions.js`.
 - Player page templates (`player.php`, `player_header.php`, `player_log.php`,
   `player_advisor.php`, `player_random.php`, `player_report.php`) and
   `PlayerHeaderViewModel` use `Html::escape()` for output escaping.
