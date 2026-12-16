@@ -1,7 +1,8 @@
 -- trophy_earned v2 migration, step 5: cutover.
 --
 -- Preconditions: backfill finished, account index built, verification clean,
--- psn100 crontab emptied and no scanner/cron PHP process running. Deploy the
+-- and every writer stopped: site in maintenance, psn100 crontab emptied, php-fpm
+-- stopped and no application connection left in MySQL (see README, Cutover). Deploy the
 -- application code for the new schema right after this script.
 --
 -- After the swap, trophy_earned_old is kept in sync from the new table by

@@ -1,6 +1,6 @@
 -- trophy_earned v2 migration: rollback after the cutover (step 5).
 --
--- Stop cron and scanners first and deploy the previous application code right
+-- Stop every writer first (maintenance, crontab, php-fpm; see README) and deploy the previous application code right
 -- after this script. trophy_earned_old has been kept identical by the reverse
 -- mirror triggers, so no scans are lost. The new table becomes
 -- trophy_earned_v2 again and stays mirrored, so the cutover can be retried.

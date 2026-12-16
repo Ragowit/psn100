@@ -60,10 +60,22 @@ mismatches with no orphans needs investigation before the cutover.
 
 ### Cutover
 
-1. Save and empty the psn100 crontab; wait until no cron PHP process is running.
-2. Run `05_cutover.sql`.
-3. Deploy the application code for the new schema.
-4. Restore the crontab and watch the logs.
+Every writer must be stopped between dropping the mirror triggers and deploying the new
+code, including admin pages (for example `admin/delete-player.php` deletes from
+`trophy_earned`). A write that lands in that window would be lost or resurrected by the swap.
+
+1. Put the site in maintenance (Cloudflare maintenance route, or close 443 at the origin).
+2. Save and empty the psn100 crontab.
+3. Stop php-fpm, which drains in-flight requests, and wait until no psn100 PHP process is
+   running (`pgrep -u psn100 -a php` is empty).
+4. Check that no application connection is left in MySQL (`SHOW PROCESSLIST` shows only
+   your own session and system threads).
+5. Run `05_cutover.sql`.
+6. Deploy the application code for the new schema.
+7. Start php-fpm, restore the crontab, lift maintenance and watch the logs.
+
+Rollback (`06_rollback.sql`, then `01_triggers.sql` and the previous code) needs the same
+steps 1–4 first.
 
 `trophy_earned_old` stays identical through the reverse mirror until `07_finalize.sql`, so
 `06_rollback.sql` (followed by `01_triggers.sql` and the previous code) loses no scans.
