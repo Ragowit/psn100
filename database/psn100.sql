@@ -184,6 +184,16 @@ CREATE TABLE `player_ranking` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `player_ranking_total`
+--
+CREATE TABLE `player_ranking_total` (
+  `country` varchar(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `players` int UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `player_report`
 --
 CREATE TABLE `player_report` (
@@ -593,6 +603,12 @@ ALTER TABLE `player_ranking`
   ADD KEY `idx_pr_ranking_account` (`ranking`,`account_id`),
   ADD KEY `idx_pr_rarity_ranking_account` (`rarity_ranking`,`account_id`),
   ADD KEY `idx_pr_in_game_rarity_ranking_account` (`in_game_rarity_ranking`,`account_id`);
+
+--
+-- Indexes for table `player_ranking_total`
+--
+ALTER TABLE `player_ranking_total`
+  ADD PRIMARY KEY (`country`);
 
 --
 -- Indexes for table `player_report`

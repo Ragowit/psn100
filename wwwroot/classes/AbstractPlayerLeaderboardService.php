@@ -26,6 +26,11 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
     #[\Override]
     final public function countPlayers(PlayerLeaderboardFilter $filter): int
     {
+        $cachedTotal = $this->fetchCachedTotal($filter);
+        if ($cachedTotal !== null) {
+            return $cachedTotal;
+        }
+
         $query = $this->database->prepare(self::COUNT_SQL . $this->buildFilterSql($filter));
         $this->bindFilterParameters($query, $filter);
         $query->execute();
@@ -43,6 +48,11 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
         PlayerLeaderboardFilter $filter,
         int $limit = self::PAGE_SIZE,
     ): PlayerLeaderboardQueryResult {
+        $cachedTotal = $this->fetchCachedTotal($filter);
+        if ($cachedTotal !== null) {
+            return new PlayerLeaderboardQueryResult($this->fetchPlayerRows($filter, $limit, false), $cachedTotal);
+        }
+
         $rows = $this->fetchPlayerRows($filter, $limit, true);
 
         if ($rows === []) {
@@ -105,6 +115,53 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
         $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
 
         return $rows;
+    }
+
+    /**
+     * Ranked player total stored by PlayerRankingUpdater after each ranking
+     * rebuild, so a page view does not count every ranked player. Returns null
+     * when the live count must be used: for the avatar filter, and while
+     * player_ranking_total is missing or not filled yet.
+     */
+    private function fetchCachedTotal(PlayerLeaderboardFilter $filter): ?int
+    {
+        if ($filter->hasAvatar()) {
+            return null;
+        }
+
+        try {
+            $query = $this->database->prepare(
+                <<<'SQL'
+                SELECT
+                    COUNT(*) AS countries,
+                    COALESCE(SUM(players), 0) AS players,
+                    COALESCE(SUM(CASE WHEN country = :country THEN players ELSE 0 END), 0) AS country_players
+                FROM
+                    player_ranking_total
+                SQL
+            );
+            $query->bindValue(':country', (string) $filter->getCountry(), \PDO::PARAM_STR);
+            $query->execute();
+            $row = $query->fetch(\PDO::FETCH_ASSOC);
+        } catch (\PDOException $exception) {
+            if (self::isMissingTable($exception)) {
+                return null;
+            }
+
+            throw $exception;
+        }
+
+        if (!is_array($row) || (int) $row['countries'] === 0) {
+            return null;
+        }
+
+        return (int) ($filter->hasCountry() ? $row['country_players'] : $row['players']);
+    }
+
+    private static function isMissingTable(\PDOException $exception): bool
+    {
+        return ($exception->errorInfo[1] ?? null) === 1146
+            || str_contains($exception->getMessage(), 'no such table');
     }
 
     #[\Override]

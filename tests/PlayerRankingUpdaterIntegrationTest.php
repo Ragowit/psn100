@@ -39,6 +39,7 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
                 sprintf('DROP DATABASE IF EXISTS `%s`', $this->escapeDatabaseIdentifier($this->integrationDatabaseName))
             );
         } elseif ($this->database instanceof PDO) {
+            $this->database->exec('DROP TABLE IF EXISTS player_ranking_total');
             $this->database->exec('DROP TABLE IF EXISTS player_ranking_old');
             $this->database->exec('DROP TABLE IF EXISTS player_ranking_new');
             $this->database->exec('DROP TABLE IF EXISTS player_ranking');
@@ -77,6 +78,59 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
         $this->assertSame('200', (string) $rows[1]['account_id']);
         $this->assertSame('2', (string) $rows[1]['ranking']);
         $this->assertSame('2', (string) $rows[1]['ranking_country']);
+    }
+
+    public function testRecalculateStoresRankedPlayerTotalsPerCountry(): void
+    {
+        $database = $this->createMysqlDatabase();
+        if ($database === null) {
+            return;
+        }
+
+        $this->seedPlayers($database);
+        $database->exec(
+            "INSERT INTO player (account_id, online_id, country, plus, about_me, points, status)
+            VALUES (400, 'SwedishPlayer', 'se', 0, '', 10, 0)"
+        );
+        $migration = file_get_contents(__DIR__ . '/../database/player_ranking_total.sql');
+        $this->assertTrue(is_string($migration));
+        $database->exec($migration);
+        $database->exec("INSERT INTO player_ranking_total (country, players) VALUES ('gb', 99)");
+
+        $updater = new PlayerRankingUpdater(
+            $database,
+            retryDelaySeconds: 1,
+            maxRetryDelaySeconds: 1,
+        );
+        $updater->recalculate();
+
+        $totals = $database->query('SELECT country, players FROM player_ranking_total ORDER BY country')
+            ->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        // The inactive US player is not ranked, and the stale gb row is replaced.
+        $this->assertSame(['se' => 1, 'US' => 2], array_map(intval(...), $totals));
+    }
+
+    public function testRecalculateSkipsTotalsWhenTableIsMissing(): void
+    {
+        $database = $this->createMysqlDatabase();
+        if ($database === null) {
+            return;
+        }
+
+        $this->seedPlayers($database);
+
+        $updater = new PlayerRankingUpdater(
+            $database,
+            retryDelaySeconds: 1,
+            maxRetryDelaySeconds: 1,
+            sleeper: static function (int $seconds): void {
+                throw new RuntimeException('The ranking run must not retry when the totals table is missing.');
+            },
+        );
+        $updater->recalculate();
+
+        $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
     }
 
     public function testRecalculateRecoversFromOrphanedPreviousTable(): void
@@ -320,6 +374,7 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
 
     private function createSchema(PDO $database): void
     {
+        $database->exec('DROP TABLE IF EXISTS player_ranking_total');
         $database->exec('DROP TABLE IF EXISTS player_ranking_old');
         $database->exec('DROP TABLE IF EXISTS player_ranking_new');
         $database->exec('DROP TABLE IF EXISTS player_ranking');
