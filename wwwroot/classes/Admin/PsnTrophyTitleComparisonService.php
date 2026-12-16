@@ -7,10 +7,10 @@ namespace PSN100\Admin;
 use InvalidArgumentException;
 use JsonException;
 use PDO;
+use PSN100\PlayStationClientFactory;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
 
 final readonly class PsnTrophyTitleComparisonService
 {
@@ -18,7 +18,7 @@ final readonly class PsnTrophyTitleComparisonService
     public const string SOURCE_TUSTIN = PsnTrophyTitleComparisonSource::Tustin->value;
 
     private const \Closure DEFAULT_CLIENT_FACTORY = static function (): object {
-        return new Client();
+        return PlayStationClientFactory::create();
     };
 
     private const \Closure DEFAULT_TIME_PROVIDER = static function (): float {

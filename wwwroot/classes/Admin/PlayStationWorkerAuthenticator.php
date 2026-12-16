@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PSN100\Cron\ThirtyMinuteCronJob;
+use PSN100\PlayStationClientFactory;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
 use TypeError;
 
 /**
@@ -19,7 +19,7 @@ use TypeError;
 final readonly class PlayStationWorkerAuthenticator
 {
     private const \Closure DEFAULT_CLIENT_FACTORY = static function (): object {
-        return new Client();
+        return PlayStationClientFactory::create();
     };
 
     private const \Closure DEFAULT_REFRESH_TOKEN_SAVER = static function (
