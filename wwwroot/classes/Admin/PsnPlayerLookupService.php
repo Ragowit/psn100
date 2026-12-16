@@ -7,15 +7,15 @@ namespace PSN100\Admin;
 use InvalidArgumentException;
 use JsonException;
 use PDO;
+use PSN100\PlayStationClientFactory;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
 
 final readonly class PsnPlayerLookupService
 {
     private const \Closure DEFAULT_CLIENT_FACTORY = static function (): object {
-        return new Client();
+        return PlayStationClientFactory::create();
     };
 
     private const \Closure DEFAULT_REFRESH_TOKEN_SAVER = static function (
