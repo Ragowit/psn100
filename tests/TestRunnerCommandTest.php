@@ -44,7 +44,6 @@ final class TestRunnerCommandTest extends TestCase
         });
 
         $runnerProperty = new ReflectionProperty(TestRunnerCommand::class, 'runner');
-        $runnerProperty->setAccessible(true);
 
         $runner = $runnerProperty->getValue($command);
 

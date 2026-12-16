@@ -113,7 +113,6 @@ final class DatabaseConfigTest extends TestCase
     {
         $reflection = new ReflectionClass($config);
         $propertyReflection = $reflection->getProperty($property);
-        $propertyReflection->setAccessible(true);
 
         return (string) $propertyReflection->getValue($config);
     }

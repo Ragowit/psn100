@@ -122,6 +122,30 @@ final class PlayerRandomGamesServiceTest extends TestCase
         $this->assertTrue((max($selectionCounts) - min($selectionCounts)) <= 80);
     }
 
+    public function testGetRandomGamesExcludesOnlyGamesThePlayerHasCompleted(): void
+    {
+        $this->insertEligibleGames(total: 4, platform: 'PS5', startingId: 1);
+        $this->database->exec(
+            "INSERT INTO trophy_title_player (account_id, np_communication_id, progress) VALUES "
+            . "(555, 'NPWR00001', 100), (555, 'NPWR00002', 40), (666, 'NPWR00003', 100)"
+        );
+
+        $games = $this->service->getRandomGames(
+            accountId: 555,
+            filter: PlayerRandomGamesFilter::fromArray([]),
+            limit: 10
+        );
+
+        $progressById = [];
+        foreach ($games as $game) {
+            $progressById[$game->getId()] = $game->getProgress();
+        }
+        ksort($progressById);
+
+        // Game 1 is completed by this player. Game 3 is completed only by someone else.
+        $this->assertSame([2 => '40', 3 => '', 4 => ''], $progressById);
+    }
+
     private function insertEligibleGames(int $total, string $platform, int $startingId = 1): void
     {
         $titleStatement = $this->database->prepare(

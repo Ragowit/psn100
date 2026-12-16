@@ -16,7 +16,6 @@ final class GameRescanServiceSetVersionTest extends TestCase
     public function testIsSetVersionAtLeastCurrentReturnsFalseForLowerVersion(): void
     {
         $method = new ReflectionMethod(GameRescanCatalogUpdater::class, 'isSetVersionAtLeastCurrent');
-        $method->setAccessible(true);
 
         $result = $method->invoke(null, '01.09', '01.10');
 
@@ -26,7 +25,6 @@ final class GameRescanServiceSetVersionTest extends TestCase
     public function testIsSetVersionAtLeastCurrentAllowsEqualOrGreaterVersions(): void
     {
         $method = new ReflectionMethod(GameRescanCatalogUpdater::class, 'isSetVersionAtLeastCurrent');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke(null, '01.10', '01.10'));
         $this->assertTrue($method->invoke(null, '01.11', '01.10'));
@@ -43,7 +41,6 @@ final class GameRescanServiceSetVersionTest extends TestCase
         $differenceTracker = new GameRescanDifferenceTracker();
 
         $method = new ReflectionMethod(GameRescanService::class, 'updateTrophySetVersion');
-        $method->setAccessible(true);
         $method->invoke($service, 'NPWR00001_00', '01.09', $differenceTracker);
 
         $updatedVersion = $database->query(
@@ -78,7 +75,6 @@ final class GameRescanServiceSetVersionTest extends TestCase
         $this->assertStringContainsString('Can only rescan original game entries.', $result->getMessage());
 
         $property = new ReflectionProperty(GameRescanService::class, 'imageDownloader');
-        $property->setAccessible(true);
         $this->assertSame($injectedDownloader, $property->getValue($service));
     }
 }

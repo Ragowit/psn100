@@ -143,7 +143,6 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
     public function testIsLockWaitTimeoutExceptionDetectsMysqlError1205(): void
     {
         $method = new ReflectionMethod(ThirtyMinuteCronJob::class, 'isLockWaitTimeoutException');
-        $method->setAccessible(true);
 
         $database = new PDO('sqlite::memory:');
         $cronJob = new ThirtyMinuteCronJob(
@@ -170,7 +169,6 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
     public function testIsDeadlockExceptionDetectsMysqlError1213(): void
     {
         $method = new ReflectionMethod(ThirtyMinuteCronJob::class, 'isDeadlockException');
-        $method->setAccessible(true);
 
         $database = new PDO('sqlite::memory:');
         $cronJob = new ThirtyMinuteCronJob(

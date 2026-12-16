@@ -169,7 +169,6 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
     {
         $synchronizer = $this->createSynchronizerForRetryTests();
         $retryMethod = new ReflectionMethod(PlayerScanTrophyProgressSynchronizer::class, 'retryNotFound');
-        $retryMethod->setAccessible(true);
 
         $attempts = 0;
         $result = $retryMethod->invoke($synchronizer, function () use (&$attempts): string {

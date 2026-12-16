@@ -9,6 +9,13 @@ use Random\Randomizer;
 
 readonly class PlayerRandomGamesService
 {
+    private const string FROM_TITLES = <<<'SQL'
+
+         FROM trophy_title tt
+        JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+
+        SQL;
+
     private Randomizer $randomizer;
 
     public function __construct(
@@ -63,22 +70,34 @@ readonly class PlayerRandomGamesService
                 ttm.in_game_rarity_points,
                 ttp.progress
             SQL
-            . $this->buildBaseQuery($filter);
+            . self::FROM_TITLES
+            . <<<'SQL'
+            LEFT JOIN trophy_title_player ttp ON
+                ttp.np_communication_id = tt.np_communication_id
+                AND ttp.account_id = :account_id
+            SQL
+            . $this->buildEligibilityConditions($filter);
     }
 
-    private function buildBaseQuery(PlayerRandomGamesFilter $filter): string
+    /**
+     * Games the player has not completed. The player's completed games are read
+     * through idx_ttp_account_id_progress_updated as an anti-join, so the cost
+     * no longer grows with one trophy_title_player lookup per game in the catalog.
+     */
+    private function buildEligibilityConditions(PlayerRandomGamesFilter $filter): string
     {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
 
         $sql = <<<SQL
-             FROM trophy_title tt
-            JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-            LEFT JOIN trophy_title_player ttp ON
-                ttp.np_communication_id = tt.np_communication_id
-                AND ttp.account_id = :account_id
             WHERE
                 ttm.status = {$normalGameStatus}
-                AND (ttp.progress IS NULL OR ttp.progress < 100)
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM trophy_title_player completed
+                    WHERE completed.account_id = :completed_account_id
+                        AND completed.progress = 100
+                        AND completed.np_communication_id = tt.np_communication_id
+                )
         SQL;
 
         $sql .= $this->buildPlatformFilter($filter);
@@ -103,10 +122,10 @@ readonly class PlayerRandomGamesService
      */
     private function fetchEligibleIds(int $accountId, PlayerRandomGamesFilter $filter): array
     {
-        $sql = 'SELECT tt.id' . $this->buildBaseQuery($filter);
+        $sql = 'SELECT tt.id' . self::FROM_TITLES . $this->buildEligibilityConditions($filter);
 
         $statement = $this->database->prepare($sql);
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $statement->bindValue(':completed_account_id', $accountId, PDO::PARAM_INT);
         $statement->execute();
 
         $results = $statement->fetchAll(PDO::FETCH_COLUMN);
@@ -161,6 +180,7 @@ readonly class PlayerRandomGamesService
 
         $statement = $this->database->prepare($sql);
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $statement->bindValue(':completed_account_id', $accountId, PDO::PARAM_INT);
 
         foreach ($ids as $index => $id) {
             $statement->bindValue(':id_' . $index, $id, PDO::PARAM_INT);

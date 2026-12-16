@@ -458,7 +458,6 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
     {
         $reflection = new ReflectionObject($this->service);
         $property = $reflection->getProperty('trophyCache');
-        $property->setAccessible(true);
 
         /** @var array<string, list<array{group_id:string, order_id:int, name:string, detail:string}>> $cache */
         $cache = $property->getValue($this->service);

@@ -119,9 +119,7 @@ final class PlayerReportServiceTest extends TestCase
     {
         $service = new PlayerReportService($this->pdo);
         $insertReport = new ReflectionMethod($service, 'insertReport');
-        $insertReport->setAccessible(true);
         $isDuplicate = new ReflectionMethod($service, 'isDuplicateReportException');
-        $isDuplicate->setAccessible(true);
 
         $insertReport->invoke($service, 789, '198.51.100.99', 'Existing report');
 

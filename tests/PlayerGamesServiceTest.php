@@ -223,7 +223,6 @@ final class PlayerGamesServiceTest extends TestCase
     public function testFormatCompletionLabelIncludesCalendarUnits(): void
     {
         $method = new ReflectionMethod(PlayerGamesService::class, 'formatCompletionLabel');
-        $method->setAccessible(true);
 
         $label = $method->invoke($this->service, '2024-01-01 00:00:00', '2025-03-05 06:07:08');
 

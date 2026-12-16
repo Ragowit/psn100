@@ -39,10 +39,8 @@ final class PlayerPageAccessGuardTest extends TestCase
         $reflection = new ReflectionClass($guard);
 
         $accountIdProperty = $reflection->getProperty('accountId');
-        $accountIdProperty->setAccessible(true);
 
         $redirectUrlProperty = $reflection->getProperty('redirectUrl');
-        $redirectUrlProperty->setAccessible(true);
 
         $this->assertSame($accountId, $accountIdProperty->getValue($guard));
         $this->assertSame($redirectUrl, $redirectUrlProperty->getValue($guard));
