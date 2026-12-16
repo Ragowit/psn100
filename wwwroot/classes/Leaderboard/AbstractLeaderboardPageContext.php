@@ -133,7 +133,7 @@ abstract class AbstractLeaderboardPageContext
     {
         $highlightedPlayer = $queryParameters['player'] ?? null;
 
-        if ($highlightedPlayer === null) {
+        if (!is_string($highlightedPlayer) && !is_numeric($highlightedPlayer)) {
             return null;
         }
 

@@ -128,6 +128,44 @@ final class LeaderboardPageContextTest extends TestCase
         $this->assertCount(1, $rows);
         $this->assertSame('', $rows[0]->getRowCssClass());
     }
+
+    public function testFromGlobalsIgnoresArrayHighlightedPlayerWithoutWarnings(): void
+    {
+        $players = [
+            [
+                'online_id' => 'Charlie',
+                'avatar_url' => 'charlie.png',
+                'country' => 'GB',
+                'ranking' => 10,
+                'rank_last_week' => 12,
+                'ranking_country' => 3,
+                'rank_country_last_week' => 4,
+            ],
+        ];
+
+        FakeLeaderboardPageContext::setDataProvider(new FakePlayerLeaderboardDataProvider($players, 1, 25));
+        $database = new class extends PDO {
+            public function __construct()
+            {
+            }
+        };
+
+        $warnings = [];
+        set_error_handler(static function (int $errno, string $errstr) use (&$warnings): bool {
+            $warnings[] = $errstr;
+
+            return true;
+        });
+
+        try {
+            $context = FakeLeaderboardPageContext::fromGlobals($database, new Utility(), ['player' => ['Charlie']]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $warnings);
+        $this->assertSame('', $context->getRows()[0]->getRowCssClass());
+    }
 }
 
 final class FakeLeaderboardPageContext extends AbstractLeaderboardPageContext

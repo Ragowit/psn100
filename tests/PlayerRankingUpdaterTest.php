@@ -52,7 +52,6 @@ final class PlayerRankingUpdaterTest extends TestCase
             maxRetryDelaySeconds: 60,
         );
         $method = new ReflectionMethod($updater, 'calculateRetryDelay');
-        $method->setAccessible(true);
 
         $this->assertSame(3, $method->invoke($updater, 1));
         $this->assertSame(6, $method->invoke($updater, 2));
@@ -95,7 +94,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $database = new PlayerRankingUpdaterLockTestDatabase(0);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
-        $method->setAccessible(true);
 
         $this->assertFalse($method->invoke($updater));
     }
@@ -105,7 +103,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $database = new PlayerRankingUpdaterLockTestDatabase(1);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($updater));
     }
@@ -115,7 +112,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $database = new PlayerRankingUpdaterLockTestDatabase(null);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
-        $method->setAccessible(true);
 
         try {
             $method->invoke($updater);
@@ -277,7 +273,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         ]);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($updater));
     }
@@ -289,7 +284,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         ]);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($updater));
     }
@@ -302,7 +296,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         ]);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-        $method->setAccessible(true);
 
         $this->assertFalse($method->invoke($updater));
     }

@@ -97,7 +97,6 @@ final class ApplicationContainerTest extends TestCase
         $this->assertSame($router, $this->container->getRouter());
 
         $routeHandlersProperty = new ReflectionProperty(Router::class, 'routeHandlers');
-        $routeHandlersProperty->setAccessible(true);
 
         /** @var array<string, object> $routeHandlers */
         $routeHandlers = $routeHandlersProperty->getValue($router);
@@ -115,15 +114,12 @@ final class ApplicationContainerTest extends TestCase
         $this->assertSame($templateRenderer, $this->container->getTemplateRenderer());
 
         $databaseProperty = new ReflectionProperty(TemplateRenderer::class, 'database');
-        $databaseProperty->setAccessible(true);
         $this->assertSame($this->database, $databaseProperty->getValue($templateRenderer));
 
         $utilityProperty = new ReflectionProperty(TemplateRenderer::class, 'utility');
-        $utilityProperty->setAccessible(true);
         $this->assertSame($this->utility, $utilityProperty->getValue($templateRenderer));
 
         $paginationRendererProperty = new ReflectionProperty(TemplateRenderer::class, 'paginationRenderer');
-        $paginationRendererProperty->setAccessible(true);
         $this->assertSame($this->paginationRenderer, $paginationRendererProperty->getValue($templateRenderer));
     }
 
@@ -136,21 +132,17 @@ final class ApplicationContainerTest extends TestCase
         $this->assertTrue($application instanceof Application);
 
         $routerProperty = new ReflectionProperty(Application::class, 'router');
-        $routerProperty->setAccessible(true);
         $this->assertSame($this->container->getRouter(), $routerProperty->getValue($application));
 
         $requestProperty = new ReflectionProperty(Application::class, 'request');
-        $requestProperty->setAccessible(true);
         $this->assertSame($request, $requestProperty->getValue($application));
 
         $responderProperty = new ReflectionProperty(Application::class, 'routeResultResponder');
-        $responderProperty->setAccessible(true);
         $routeResultResponder = $responderProperty->getValue($application);
 
         $this->assertTrue($routeResultResponder instanceof RouteResultResponder);
 
         $templateRendererProperty = new ReflectionProperty(RouteResultResponder::class, 'templateRenderer');
-        $templateRendererProperty->setAccessible(true);
         $this->assertSame($this->container->getTemplateRenderer(), $templateRendererProperty->getValue($routeResultResponder));
     }
 
@@ -177,7 +169,6 @@ final class ApplicationContainerTest extends TestCase
         $this->assertTrue($repository instanceof $expectedClass);
 
         $databaseProperty = new ReflectionProperty($expectedClass, 'database');
-        $databaseProperty->setAccessible(true);
 
         $this->assertSame($this->database, $databaseProperty->getValue($repository));
     }
@@ -198,7 +189,6 @@ final class ApplicationContainerTest extends TestCase
         $this->assertTrue($handler instanceof $expectedHandlerClass);
 
         $property = new ReflectionProperty($expectedHandlerClass, $repositoryProperty);
-        $property->setAccessible(true);
 
         $this->assertSame($expectedRepository, $property->getValue($handler));
     }

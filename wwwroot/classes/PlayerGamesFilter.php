@@ -30,7 +30,8 @@ final readonly class PlayerGamesFilter
     #[\NoDiscard]
     public static function fromArray(array $parameters): self
     {
-        $search = isset($parameters['search']) ? (string) $parameters['search'] : '';
+        $searchParameter = $parameters['search'] ?? null;
+        $search = is_string($searchParameter) || is_numeric($searchParameter) ? (string) $searchParameter : '';
 
         $parsedSort = PlayerGamesSort::tryFromMixed($parameters['sort'] ?? null);
         $sortProvided = $parsedSort !== null;

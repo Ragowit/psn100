@@ -17,8 +17,10 @@ final class PlayerScanPrivacyServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database = new Pdo\Sqlite('sqlite::memory:');
+        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database->createFunction('NOW', static fn (): string => date('Y-m-d H:i:s'), 0);
+        $this->database = $database;
         $this->database->exec('CREATE TABLE setting (id INTEGER PRIMARY KEY, scanning TEXT, scan_progress TEXT)');
         $this->database->exec('CREATE TABLE player_queue (online_id TEXT PRIMARY KEY)');
         $this->database->exec(
@@ -29,7 +31,6 @@ final class PlayerScanPrivacyServiceTest extends TestCase
                 last_updated_date TEXT
             )'
         );
-        $this->database->sqliteCreateFunction('NOW', static fn (): string => date('Y-m-d H:i:s'), 0);
 
         $this->service = new PlayerScanPrivacyService(
             $this->database,

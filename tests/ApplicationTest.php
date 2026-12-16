@@ -101,7 +101,6 @@ final class ApplicationTest extends TestCase
 
         $reflection = new ReflectionClass($application);
         $property = $reflection->getProperty('routeResultResponder');
-        $property->setAccessible(true);
 
         $this->assertSame($providedResponder, $property->getValue($application));
     }

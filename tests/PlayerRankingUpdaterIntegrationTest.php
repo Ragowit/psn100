@@ -147,7 +147,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
     {
         $originalValue = getenv(self::INTEGRATION_TEST_DB_ENV);
         $method = new ReflectionMethod($this, 'resolveIntegrationDatabaseConfiguration');
-        $method->setAccessible(true);
 
         putenv(self::INTEGRATION_TEST_DB_ENV);
         try {
@@ -165,7 +164,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
     {
         $originalValue = getenv(self::INTEGRATION_TEST_DB_ENV);
         $method = new ReflectionMethod($this, 'resolveIntegrationDatabaseConfiguration');
-        $method->setAccessible(true);
 
         putenv(self::INTEGRATION_TEST_DB_ENV . '=' . self::DEFAULT_APP_DATABASE);
         try {

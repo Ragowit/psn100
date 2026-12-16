@@ -129,7 +129,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('ExampleUser')");
 
         $reflection = new ReflectionMethod(PlayerScanTrophyTitleLoop::class, 'handleInvalidTitleLastUpdatedDateResponse');
-        $reflection->setAccessible(true);
         $reflection->invoke(
             $this->trophyTitleLoop,
             ['online_id' => 'ExampleUser'],
