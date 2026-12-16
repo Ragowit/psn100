@@ -15,6 +15,7 @@ final readonly class PlayerRankingUpdater
     private const string TEMPORARY_TABLE = 'player_ranking_new';
     private const string PRIMARY_TABLE = 'player_ranking';
     private const string PREVIOUS_TABLE = 'player_ranking_old';
+    private const string TOTALS_TABLE = 'player_ranking_total';
     private const string LOCK_NAME = 'psn100:player_ranking_recalc';
     private const int DEFAULT_RETRY_DELAY_SECONDS = 3;
     private const int DEFAULT_MAX_RETRY_DELAY_SECONDS = 60;
@@ -101,6 +102,8 @@ SQL . PlayerStatus::NORMAL->value;
                 },
                 'cleanup'
             );
+
+            $this->executeWithRetry($this->refreshTotals(...), 'totals');
         } finally {
             $this->releaseLock();
         }
@@ -259,6 +262,51 @@ SQL . PlayerStatus::NORMAL->value;
     {
         $dropSql = sprintf('DROP TABLE IF EXISTS %s', self::PREVIOUS_TABLE);
         $this->database->exec($dropSql);
+    }
+
+    /**
+     * Store the number of ranked players per country so the leaderboards can read
+     * their total instead of counting every ranked player on each page view. The
+     * count uses the same join and status filter as the leaderboard queries.
+     * Skipped until database/player_ranking_total.sql has been applied; the
+     * leaderboards count live until then.
+     */
+    private function refreshTotals(): void
+    {
+        if (!$this->tableExists(self::TOTALS_TABLE)) {
+            return;
+        }
+
+        $normalStatus = PlayerStatus::NORMAL->value;
+        $totalsTable = self::TOTALS_TABLE;
+
+        $this->database->beginTransaction();
+
+        try {
+            $this->database->exec("DELETE FROM {$totalsTable}");
+            $this->database->exec(
+                <<<SQL
+                INSERT INTO {$totalsTable} (country, players)
+                SELECT
+                    p.country,
+                    COUNT(*)
+                FROM
+                    player_ranking r
+                    JOIN player p ON p.account_id = r.account_id
+                WHERE
+                    p.status = {$normalStatus}
+                GROUP BY
+                    p.country
+                SQL
+            );
+            $this->database->commit();
+        } catch (Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+
+            throw $exception;
+        }
     }
 
     private function waitForLock(): bool

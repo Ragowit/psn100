@@ -33,6 +33,46 @@ final class PlayerRarityLeaderboardServiceTest extends TestCase
         $this->assertSame(2, $this->service->countPlayers($avatarOnlyFilter));
     }
 
+    public function testCountPlayersUsesStoredTotalsWhenFilled(): void
+    {
+        $this->createTotalsTable();
+        // Deliberately different from the live counts (3 overall, 2 in US).
+        $this->pdo->exec("INSERT INTO player_ranking_total (country, players) VALUES ('US', 40), ('CA', 7)");
+
+        $this->assertSame(47, $this->service->countPlayers(PlayerLeaderboardFilter::create(null, null, 1)));
+        $this->assertSame(40, $this->service->countPlayers(PlayerLeaderboardFilter::create('US', null, 1)));
+        $this->assertSame(0, $this->service->countPlayers(PlayerLeaderboardFilter::create('SE', null, 1)));
+
+        // The avatar filter is not stored, so it keeps counting live.
+        $this->assertSame(2, $this->service->countPlayers(PlayerLeaderboardFilter::create(null, 'fox', 1)));
+        $this->assertSame(1, $this->service->countPlayers(PlayerLeaderboardFilter::create('US', 'cat', 1)));
+    }
+
+    public function testGetPlayersWithTotalUsesStoredTotalWithoutWindowedCount(): void
+    {
+        $this->createTotalsTable();
+        $this->pdo->exec("INSERT INTO player_ranking_total (country, players) VALUES ('US', 40), ('CA', 7)");
+
+        $result = $this->service->getPlayersWithTotal(PlayerLeaderboardFilter::create(null, null, 1), 2);
+
+        $this->assertSame(47, $result->totalPlayers);
+        $this->assertCount(2, $result->players);
+        $this->assertFalse(array_key_exists('total_rows', $result->players[0]));
+    }
+
+    public function testCountPlayersCountsLiveWhenTotalsTableIsEmptyOrMissing(): void
+    {
+        $filter = PlayerLeaderboardFilter::create(null, null, 1);
+
+        $this->assertSame(3, $this->service->countPlayers($filter));
+        $this->assertSame(3, $this->service->getPlayersWithTotal($filter, 2)->totalPlayers);
+
+        $this->createTotalsTable();
+
+        $this->assertSame(3, $this->service->countPlayers($filter));
+        $this->assertSame(2, $this->service->countPlayers(PlayerLeaderboardFilter::create('US', null, 1)));
+    }
+
     public function testGetPlayersReturnsOrderedResultsAndHonorsPagination(): void
     {
         $filter = PlayerLeaderboardFilter::create(null, null, 1);
@@ -76,6 +116,11 @@ final class PlayerRarityLeaderboardServiceTest extends TestCase
         $this->assertTrue(is_string($serviceSource));
         $this->assertStringContainsString('p.rarity_points', $serviceSource);
         $this->assertStringContainsString('p.legendary', $serviceSource);
+    }
+
+    private function createTotalsTable(): void
+    {
+        $this->pdo->exec('CREATE TABLE player_ranking_total (country TEXT PRIMARY KEY, players INTEGER NOT NULL)');
     }
 
     private function createSchema(): void
