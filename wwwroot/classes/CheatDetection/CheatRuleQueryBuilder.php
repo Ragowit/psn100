@@ -13,7 +13,7 @@ use PDO;
  * second_earned_date and trophy_count.
  *
  * Queries drive from trophy_title_player for the rule's game and probe
- * trophy_earned by account_id, which is its partition key.
+ * trophy_earned by (trophy_id, account_id), its primary key.
  */
 final readonly class CheatRuleQueryBuilder
 {
@@ -76,10 +76,12 @@ final readonly class CheatRuleQueryBuilder
                 NULL AS trophy_count
             FROM
                 trophy_title_player ttp
+            JOIN trophy t ON
+                t.np_communication_id = ttp.np_communication_id
+                AND t.order_id = :order_id
             JOIN trophy_earned te ON
-                te.account_id = ttp.account_id
-                AND te.np_communication_id = ttp.np_communication_id
-                AND te.order_id = :order_id
+                te.trophy_id = t.id
+                AND te.account_id = ttp.account_id
                 AND te.earned = 1{$dateFilter}
             JOIN player p ON p.account_id = ttp.account_id
             LEFT JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
@@ -126,15 +128,19 @@ final readonly class CheatRuleQueryBuilder
                 NULL AS trophy_count
             FROM
                 trophy_title_player ttp
+            JOIN trophy first_t ON
+                first_t.np_communication_id = ttp.np_communication_id
+                AND first_t.order_id = :order_id
+            JOIN trophy second_t ON
+                second_t.np_communication_id = ttp.np_communication_id
+                AND second_t.order_id = :second_order_id
             JOIN trophy_earned first_trophy ON
-                first_trophy.account_id = ttp.account_id
-                AND first_trophy.np_communication_id = ttp.np_communication_id
-                AND first_trophy.order_id = :order_id
+                first_trophy.trophy_id = first_t.id
+                AND first_trophy.account_id = ttp.account_id
                 AND first_trophy.earned = 1
             JOIN trophy_earned second_trophy ON
-                second_trophy.account_id = ttp.account_id
-                AND second_trophy.np_communication_id = ttp.np_communication_id
-                AND second_trophy.order_id = :second_order_id
+                second_trophy.trophy_id = second_t.id
+                AND second_trophy.account_id = ttp.account_id
                 AND second_trophy.earned = 1
             JOIN player p ON p.account_id = ttp.account_id
             LEFT JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
@@ -171,15 +177,19 @@ final readonly class CheatRuleQueryBuilder
                     COUNT(*) AS trophy_count
                 FROM
                     trophy_title_player ttp
+                JOIN trophy marker_t ON
+                    marker_t.np_communication_id = ttp.np_communication_id
+                    AND marker_t.order_id = :order_id
                 JOIN trophy_earned marker ON
-                    marker.account_id = ttp.account_id
-                    AND marker.np_communication_id = ttp.np_communication_id
-                    AND marker.order_id = :order_id
+                    marker.trophy_id = marker_t.id
+                    AND marker.account_id = ttp.account_id
                     AND marker.earned = 1
+                JOIN trophy t ON
+                    t.np_communication_id = ttp.np_communication_id
+                    AND t.id != marker_t.id
                 JOIN trophy_earned te ON
-                    te.account_id = ttp.account_id
-                    AND te.np_communication_id = ttp.np_communication_id
-                    AND te.order_id != marker.order_id
+                    te.trophy_id = t.id
+                    AND te.account_id = ttp.account_id
                     AND te.earned = 1
                     AND te.earned_date >= marker.earned_date
                 WHERE

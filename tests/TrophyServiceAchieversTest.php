@@ -9,6 +9,8 @@ require_once __DIR__ . '/TestCase.php';
 
 final class TrophyServiceAchieversTest extends TestCase
 {
+    private const int TROPHY_ID = 501;
+
     private TrophyServiceAchieversTestDatabase $database;
 
     protected function setUp(): void
@@ -32,12 +34,11 @@ final class TrophyServiceAchieversTest extends TestCase
         );
         $this->database->exec(
             'CREATE TABLE trophy_earned (
-                np_communication_id TEXT NOT NULL,
-                order_id INTEGER NOT NULL,
+                trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
                 earned INTEGER NOT NULL DEFAULT 1,
                 earned_date TEXT,
-                PRIMARY KEY (np_communication_id, order_id, account_id)
+                PRIMARY KEY (trophy_id, account_id)
             )'
         );
     }
@@ -119,8 +120,8 @@ final class TrophyServiceAchieversTest extends TestCase
         $this->seedAchiever(2, 'outside-ranking-no-time', 10001, null);
         $this->seedAchiever(3, 'unearned', 1, $date, earned: 0);
         $this->seedAchiever(4, 'unearned-no-time', 1, null, earned: 0);
-        $this->seedAchiever(5, 'different-trophy', 1, $date, orderId: 2);
-        $this->seedAchiever(6, 'different-title', 1, null, npCommunicationId: 'NPWR00002_00');
+        $this->seedAchiever(5, 'different-trophy', 1, $date, trophyId: self::TROPHY_ID + 1);
+        $this->seedAchiever(6, 'different-title', 1, null, trophyId: self::TROPHY_ID + 2);
 
         $this->assertSame([], $this->getFirstAchievers());
     }
@@ -149,7 +150,7 @@ final class TrophyServiceAchieversTest extends TestCase
         $this->seedAchiever(2, 'second', 20, '2024-01-02 10:00:00');
 
         $service = new TrophyService($this->database);
-        $achievers = $service->getLatestAchievers('NPWR00001_00', 1);
+        $achievers = $service->getLatestAchievers(self::TROPHY_ID);
 
         $this->assertCount(2, $achievers);
         $this->assertSame('second', $achievers[0]->getOnlineId());
@@ -159,7 +160,7 @@ final class TrophyServiceAchieversTest extends TestCase
     /** @return list<TrophyAchiever> */
     private function getFirstAchievers(): array
     {
-        return new TrophyService($this->database)->getFirstAchievers('NPWR00001_00', 1);
+        return new TrophyService($this->database)->getFirstAchievers(self::TROPHY_ID);
     }
 
     /**
@@ -186,8 +187,7 @@ final class TrophyServiceAchieversTest extends TestCase
         int $ranking,
         ?string $earnedDate,
         int $earned = 1,
-        string $npCommunicationId = 'NPWR00001_00',
-        int $orderId = 1
+        int $trophyId = self::TROPHY_ID
     ): void {
         $this->database->prepare(
             'INSERT INTO player (account_id, online_id, avatar_url, trophy_count_npwr, trophy_count_sony)
@@ -206,11 +206,10 @@ final class TrophyServiceAchieversTest extends TestCase
         ]);
 
         $this->database->prepare(
-            'INSERT INTO trophy_earned (np_communication_id, order_id, account_id, earned, earned_date)
-             VALUES (:np, :order_id, :account_id, :earned, :earned_date)'
+            'INSERT INTO trophy_earned (trophy_id, account_id, earned, earned_date)
+             VALUES (:trophy_id, :account_id, :earned, :earned_date)'
         )->execute([
-            ':np' => $npCommunicationId,
-            ':order_id' => $orderId,
+            ':trophy_id' => $trophyId,
             ':account_id' => $accountId,
             ':earned' => $earned,
             ':earned_date' => $earnedDate,

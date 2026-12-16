@@ -56,7 +56,7 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
             str_contains($database->groupPlayerMergeSql ?? '', 'accounts AS')
                 && str_contains($database->groupPlayerMergeSql ?? '', 'trophy_title_player')
                 && str_contains($database->groupPlayerMergeSql ?? '', 'te.account_id = a.account_id'),
-            'Expected group progress SQL to drive trophy_earned by account_id for partition pruning.'
+            'Expected group progress SQL to limit trophy_earned to child title players.'
         );
         $this->assertTrue(
             str_contains($database->groupPlayerMergeSql ?? '', 'IN (:child_np_0, :child_np_1)'),

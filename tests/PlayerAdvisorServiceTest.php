@@ -91,8 +91,7 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $this->database->exec(
             'CREATE TABLE trophy_earned (
-                np_communication_id TEXT NOT NULL,
-                order_id INTEGER NOT NULL,
+                trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
                 earned INTEGER NOT NULL,
                 progress REAL
@@ -151,8 +150,8 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $this->database->exec(
             <<<'SQL'
-            INSERT INTO trophy_earned (np_communication_id, order_id, account_id, earned, progress) VALUES
-                ('NPWR-PS5-2', 1, 42, 1, NULL)
+            INSERT INTO trophy_earned (trophy_id, account_id, earned, progress)
+                SELECT id, 42, 1, NULL FROM trophy WHERE np_communication_id = 'NPWR-PS5-2' AND order_id = 1
             SQL
         );
 
@@ -212,8 +211,8 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $this->database->exec(
             <<<'SQL'
-            INSERT INTO trophy_earned (np_communication_id, order_id, account_id, earned, progress) VALUES
-                ('NPWR-3', 1, 99, 0, 25.0)
+            INSERT INTO trophy_earned (trophy_id, account_id, earned, progress)
+                SELECT id, 99, 0, 25.0 FROM trophy WHERE np_communication_id = 'NPWR-3' AND order_id = 1
             SQL
         );
 

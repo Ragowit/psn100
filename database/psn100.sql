@@ -162,7 +162,6 @@ CREATE TABLE `player_cheat_manual_flag` (
 CREATE TABLE `player_queue` (
   `online_id` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `request_time` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `offset` smallint UNSIGNED NOT NULL DEFAULT '0',
   `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -299,16 +298,12 @@ CREATE TABLE `trophy` (
 -- Table structure for table `trophy_earned`
 --
 CREATE TABLE `trophy_earned` (
-  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `order_id` smallint UNSIGNED NOT NULL,
+  `trophy_id` int UNSIGNED NOT NULL,
   `account_id` bigint UNSIGNED NOT NULL,
   `earned_date` datetime DEFAULT NULL,
   `progress` int UNSIGNED DEFAULT NULL,
   `earned` tinyint NOT NULL DEFAULT '1'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
-PARTITION BY HASH (`account_id`)
-PARTITIONS 256;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Triggers `trophy_earned`
@@ -317,7 +312,7 @@ DELIMITER $$
 CREATE TRIGGER `after_delete_trophy_earned` AFTER DELETE ON `trophy_earned` FOR EACH ROW BEGIN
     IF IFNULL(@psn100_skip_trophy_count, 0) = 0
         AND OLD.earned = 1
-        AND OLD.np_communication_id LIKE 'NPWR%' THEN
+        AND (SELECT `np_communication_id` FROM `trophy` WHERE `id` = OLD.trophy_id) LIKE 'NPWR%' THEN
         UPDATE player SET trophy_count_npwr = trophy_count_npwr - 1 WHERE account_id = OLD.account_id;
     END IF;
 END
@@ -327,7 +322,7 @@ DELIMITER $$
 CREATE TRIGGER `after_insert_trophy_earned` AFTER INSERT ON `trophy_earned` FOR EACH ROW BEGIN
     IF IFNULL(@psn100_skip_trophy_count, 0) = 0
         AND NEW.earned = 1
-        AND NEW.np_communication_id LIKE 'NPWR%' THEN
+        AND (SELECT `np_communication_id` FROM `trophy` WHERE `id` = NEW.trophy_id) LIKE 'NPWR%' THEN
         UPDATE player SET trophy_count_npwr = trophy_count_npwr + 1 WHERE account_id = NEW.account_id;
     END IF;
 END
@@ -339,7 +334,7 @@ CREATE TRIGGER `after_update_trophy_earned` AFTER UPDATE ON `trophy_earned` FOR 
     IF IFNULL(@psn100_skip_trophy_count, 0) = 0
         AND OLD.earned = 0
         AND NEW.earned = 1
-        AND NEW.np_communication_id LIKE 'NPWR%' THEN
+        AND (SELECT `np_communication_id` FROM `trophy` WHERE `id` = NEW.trophy_id) LIKE 'NPWR%' THEN
         UPDATE player SET trophy_count_npwr = trophy_count_npwr + 1 WHERE account_id = NEW.account_id;
     END IF;
 END
@@ -665,9 +660,9 @@ ALTER TABLE `trophy`
 -- Indexes for table `trophy_earned`
 --
 ALTER TABLE `trophy_earned`
-  ADD PRIMARY KEY (`np_communication_id`,`order_id`,`account_id`),
-  ADD KEY `idx_te_npcomm_order_earned_date` (`np_communication_id`,`order_id`,`earned`,`earned_date`),
-  ADD KEY `idx_te_acc_comm_order_earned_date` (`account_id`,`np_communication_id`,`order_id`,`earned`,`earned_date`);
+  ADD PRIMARY KEY (`trophy_id`,`account_id`),
+  ADD KEY `idx_te_trophy_earned_date` (`trophy_id`,`earned`,`earned_date`),
+  ADD KEY `idx_te_account_trophy` (`account_id`,`trophy_id`,`earned`,`earned_date`);
 
 --
 -- Indexes for table `trophy_group`

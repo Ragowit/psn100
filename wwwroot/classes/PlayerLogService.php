@@ -22,10 +22,10 @@ readonly class PlayerLogService
         $sql = <<<SQL
             SELECT COUNT(*)
             FROM trophy_earned te
-            LEFT JOIN trophy t USING (np_communication_id, group_id, order_id)
+            JOIN trophy t ON t.id = te.trophy_id
             LEFT JOIN trophy_meta tm ON tm.trophy_id = t.id
-            JOIN trophy_title tt USING (np_communication_id)
-            JOIN trophy_title_meta ttm USING (np_communication_id)
+            JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             WHERE ttm.status != {$mergedStatus}
                 AND te.account_id = :account_id
                 AND te.earned = 1
@@ -75,10 +75,10 @@ readonly class PlayerLogService
                 tt.icon_url AS game_icon,
                 tt.platform
             FROM trophy_earned te
-            LEFT JOIN trophy t USING (np_communication_id, group_id, order_id)
+            JOIN trophy t ON t.id = te.trophy_id
             LEFT JOIN trophy_meta tm ON tm.trophy_id = t.id
-            JOIN trophy_title tt USING (np_communication_id)
-            JOIN trophy_title_meta ttm USING (np_communication_id)
+            JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             WHERE ttm.status != {$mergedStatus}
                 AND te.account_id = :account_id
                 AND te.earned = 1

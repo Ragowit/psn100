@@ -16,7 +16,7 @@ final readonly class DailyCronJob implements CronJobInterface
      * Account-window size for scanning trophy_earned from the frozen snapshot.
      *
      * Each batch drives a fixed number of snapshot rows into trophy_earned by
-     * account_id so HASH(account_id) partition pruning applies. Batching by
+     * account_id through idx_te_account_trophy. Batching by
      * synthetic batch_position (not RANK() values) keeps each statement bounded
      * even when many players share the same ranking, so daily cron cannot
      * saturate MySQL/IO and take the public site offline (Cloudflare 525).
@@ -67,10 +67,9 @@ final readonly class DailyCronJob implements CronJobInterface
 
     private const string CREATE_RANKED_OWNER_TEMP_TABLE_QUERY = <<<'SQL'
         CREATE TEMPORARY TABLE tmp_daily_ranked_trophy_owners (
-            np_communication_id VARCHAR(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-            order_id SMALLINT UNSIGNED NOT NULL,
+            trophy_id INT UNSIGNED NOT NULL,
             trophy_owners INT UNSIGNED NOT NULL,
-            PRIMARY KEY (np_communication_id, order_id)
+            PRIMARY KEY (trophy_id)
         )
         SQL;
 
@@ -78,31 +77,28 @@ final readonly class DailyCronJob implements CronJobInterface
      * Count earned trophies for one account window of the frozen top players.
      *
      * Driving from tmp_daily_ranked_players into trophy_earned on account_id
-     * applies HASH(account_id) partition pruning and uses
-     * idx_te_acc_comm_order_earned_date. Batches accumulate into the temp table
+     * reads each player's earned trophies from idx_te_account_trophy. Batches
+     * accumulate into the temp table
      * via ON DUPLICATE KEY UPDATE so the full top-10k pass never runs as one
      * long, site-blocking statement. This replaces the previous per-title (or
      * title-batch × 10k) probes that re-scanned the same accounts for every
      * game and made daily cron take 10+ hours.
      */
     private const string POPULATE_RANKED_OWNER_COUNTS_QUERY = <<<'SQL'
-        INSERT INTO tmp_daily_ranked_trophy_owners (
-            np_communication_id,
-            order_id,
-            trophy_owners
-        )
-        SELECT /*+ JOIN_ORDER(rp, te) */
-            te.np_communication_id,
-            te.order_id,
-            COUNT(*)
-        FROM tmp_daily_ranked_players rp
-        STRAIGHT_JOIN trophy_earned te FORCE INDEX (idx_te_acc_comm_order_earned_date)
-            ON te.account_id = rp.account_id
-            AND te.earned = 1
-        WHERE rp.batch_position BETWEEN :min_position AND :max_position
-        GROUP BY te.np_communication_id, te.order_id
+        INSERT INTO tmp_daily_ranked_trophy_owners (trophy_id, trophy_owners)
+        SELECT batch.trophy_id, batch.owners FROM (
+            SELECT /*+ JOIN_ORDER(rp, te) */
+                te.trophy_id,
+                COUNT(*) AS owners
+            FROM tmp_daily_ranked_players rp
+            STRAIGHT_JOIN trophy_earned te FORCE INDEX (idx_te_account_trophy)
+                ON te.account_id = rp.account_id
+                AND te.earned = 1
+            WHERE rp.batch_position BETWEEN :min_position AND :max_position
+            GROUP BY te.trophy_id
+        ) AS batch
         ON DUPLICATE KEY UPDATE
-            trophy_owners = trophy_owners + VALUES(trophy_owners)
+            trophy_owners = trophy_owners + batch.owners
         SQL;
 
     /**
@@ -139,9 +135,7 @@ final readonly class DailyCronJob implements CronJobInterface
             FROM trophy t
             JOIN trophy_meta tm ON tm.trophy_id = t.id
             JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
-            LEFT JOIN tmp_daily_ranked_trophy_owners owners
-                ON owners.np_communication_id = t.np_communication_id
-                AND owners.order_id = t.order_id
+            LEFT JOIN tmp_daily_ranked_trophy_owners owners ON owners.trophy_id = t.id
         )
         UPDATE trophy_meta tm
         JOIN rarity r ON tm.trophy_id = r.trophy_id

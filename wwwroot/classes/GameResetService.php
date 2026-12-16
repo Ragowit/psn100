@@ -47,7 +47,6 @@ final readonly class GameResetService
     {
         $this->executeWithinTransaction(function () use ($npCommunicationId): void {
             $this->detachChildrenFromParent($npCommunicationId);
-            // Per-partition deletes on trophy_earned (see deleteTrophyEarnedForTitle).
             $this->deleteTrophyEarnedForTitle($npCommunicationId);
             $this->executeStatement(
                 'DELETE FROM trophy_group_player WHERE np_communication_id = :np_communication_id',
@@ -76,12 +75,12 @@ final readonly class GameResetService
         $this->executeWithinTransaction(function () use ($npCommunicationId): void {
             // Unmerge children before deleting the parent title so they are not left hidden as MERGED.
             $this->detachChildrenFromParent($npCommunicationId);
+            // trophy_earned is keyed on trophy.id, so delete it while the trophy rows still exist.
+            $this->deleteTrophyEarnedForTitle($npCommunicationId);
             $this->executeStatement(
                 'DELETE FROM trophy WHERE np_communication_id = :np_communication_id',
                 [':np_communication_id' => $npCommunicationId]
             );
-            // Per-partition deletes on trophy_earned (see deleteTrophyEarnedForTitle).
-            $this->deleteTrophyEarnedForTitle($npCommunicationId);
             $this->executeStatement(
                 'DELETE FROM trophy_group_player WHERE np_communication_id = :np_communication_id',
                 [':np_communication_id' => $npCommunicationId]
@@ -203,34 +202,11 @@ final readonly class GameResetService
         );
     }
 
-    /**
-     * Delete all trophy_earned rows for a title without one statement spanning every partition.
-     *
-     * trophy_earned is PARTITION BY HASH(account_id) with 256 partitions (~billions of rows).
-     * A bare DELETE ... WHERE np_communication_id = ? opens all partitions at once. Issuing
-     * one DELETE per partition keeps each statement partition-local while still removing
-     * every matching row (including orphans not present in trophy_title_player).
-     */
     private function deleteTrophyEarnedForTitle(string $npCommunicationId): void
     {
-        $driver = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME);
-        if ($driver === 'mysql') {
-            for ($partition = 0; $partition < 256; $partition++) {
-                $this->executeStatement(
-                    sprintf(
-                        'DELETE FROM trophy_earned PARTITION (p%d) WHERE np_communication_id = :np_communication_id',
-                        $partition
-                    ),
-                    [':np_communication_id' => $npCommunicationId]
-                );
-            }
-
-            return;
-        }
-
-        // Non-MySQL drivers (SQLite tests) have no HASH partitions.
         $this->executeStatement(
-            'DELETE FROM trophy_earned WHERE np_communication_id = :np_communication_id',
+            'DELETE FROM trophy_earned WHERE trophy_id IN '
+            . '(SELECT id FROM trophy WHERE np_communication_id = :np_communication_id)',
             [':np_communication_id' => $npCommunicationId]
         );
     }

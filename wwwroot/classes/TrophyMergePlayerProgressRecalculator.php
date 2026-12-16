@@ -72,8 +72,7 @@ SQL
             : ' AND account_id BETWEEN :account_from AND :account_to';
 
         while ($group = $groups->fetch(PDO::FETCH_ASSOC)) {
-            // Drive trophy_earned from child title accounts so HASH(account_id)
-            // partition pruning applies instead of scanning all 256 partitions by title.
+            // Only players of the given child titles (optionally one account batch) are recalculated.
             $mergeSql = sprintf(
                 <<<SQL
                 INSERT INTO trophy_group_player(
@@ -114,13 +113,13 @@ SQL
                             + SUM(t.type = '{$gold}') * 90 AS score
                     FROM
                         accounts a
-                    JOIN trophy_earned te ON
-                        te.account_id = a.account_id
-                        AND te.np_communication_id = :np_communication_id
-                        AND te.group_id = :group_id
-                        AND te.earned = 1
                     JOIN trophy t ON
-                        t.np_communication_id = te.np_communication_id AND t.order_id = te.order_id
+                        t.np_communication_id = :np_communication_id
+                        AND t.group_id = :group_id
+                    JOIN trophy_earned te ON
+                        te.trophy_id = t.id
+                        AND te.account_id = a.account_id
+                        AND te.earned = 1
                     JOIN trophy_meta tm ON tm.trophy_id = t.id AND tm.status = {$obtainableStatus}
                     GROUP BY
                         te.account_id

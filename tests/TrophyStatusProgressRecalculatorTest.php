@@ -24,19 +24,20 @@ final class TrophyStatusProgressRecalculatorTest extends TestCase
         $this->assertTrue(str_contains($normalizedQuery, "COALESCE(SUM(CASE WHEN tm.trophy_id IS NOT NULL AND t.type = 'platinum' THEN 1 ELSE 0 END), 0) AS platinum"));
         $this->assertTrue(str_contains($query, 'FROM
             temp_impacted_accounts tia'));
-        $this->assertTrue(str_contains($query, 'LEFT JOIN trophy_earned te ON te.account_id = tia.account_id'));
+        $this->assertTrue(str_contains($query, 'LEFT JOIN trophy_earned te ON te.trophy_id = t.id'));
+        $this->assertTrue(str_contains($query, 'AND te.account_id = tia.account_id'));
         $this->assertTrue(str_contains($query, 'AND te.earned = 1'));
         $this->assertTrue(str_contains($query, 'AND tm.status = 0'));
         $this->assertTrue(str_contains($query, 'AND aggregate.account_id IS NOT NULL'));
 
+        $impactedAccountsQuery = (string) $database->impactedAccountsQuery;
         $this->assertTrue($database->impactedAccountsQuery !== null);
-        $this->assertTrue(str_contains((string) $database->impactedAccountsQuery, 'FROM trophy_title_player ttp'));
-        $this->assertTrue(str_contains((string) $database->impactedAccountsQuery, 'te.account_id = ttp.account_id'));
-        $this->assertTrue(str_contains((string) $database->impactedAccountsQuery, 'te.order_id IN ('));
-        $this->assertTrue(str_contains((string) $database->impactedAccountsQuery, 'AND te.earned = 1'));
-        $this->assertTrue(str_contains((string) $database->impactedAccountsQuery, 'WHERE ttp.np_communication_id = ?'));
-        $this->assertFalse(str_contains((string) $database->impactedAccountsQuery, 'INNER JOIN trophy t ON'));
-        $this->assertSame('SELECT DISTINCT order_id FROM trophy WHERE id IN (?)', $database->orderIdsQuery);
+        $this->assertTrue(str_contains($impactedAccountsQuery, 'JOIN trophy_earned te ON te.trophy_id = t.id AND te.earned = 1'));
+        $this->assertTrue(str_contains($impactedAccountsQuery, 'WHERE t.id IN (?)'));
+        $this->assertTrue(str_contains($impactedAccountsQuery, 'AND t.np_communication_id = ?'));
+        $this->assertTrue(str_contains($impactedAccountsQuery, 'AND t.group_id = ?'));
+        $this->assertSame([10, 'NPWR00001_00', 'default'], $database->impactedAccountsParameters);
+        $this->assertSame(null, $database->orderIdsQuery, 'Trophy ids are used directly; no order_id lookup.');
     }
 
     public function testRecalculateTitleAggregatesFromTrophyGroupPlayer(): void
@@ -88,6 +89,9 @@ final class RecordingTrophyStatusProgressPDO extends PDO
 
     public ?string $orderIdsQuery = null;
 
+    /** @var list<int|string> */
+    public array $impactedAccountsParameters = [];
+
     public string|int|false|null $gameId = false;
 
     public ?string $insertedChangeType = null;
@@ -111,7 +115,7 @@ final class RecordingTrophyStatusProgressPDO extends PDO
         if (str_starts_with($trimmedQuery, 'INSERT IGNORE INTO temp_impacted_accounts')) {
             $this->impactedAccountsQuery = $trimmedQuery;
 
-            return new RecordingTrophyStatusProgressExecuteOnlyStatement();
+            return new RecordingTrophyStatusProgressParameterStatement($this);
         }
 
         if (str_starts_with($trimmedQuery, 'UPDATE') && str_contains($trimmedQuery, 'LEFT JOIN (') && str_contains($trimmedQuery, 'trophy_earned te')) {
@@ -242,5 +246,24 @@ final class RecordingTrophyStatusProgressFetchAllStatement extends PDOStatement
     public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
     {
         return $this->values;
+    }
+}
+
+final class RecordingTrophyStatusProgressParameterStatement extends PDOStatement
+{
+    public function __construct(private readonly RecordingTrophyStatusProgressPDO $pdo)
+    {
+    }
+
+    public function bindValue(int|string $param, mixed $value, int $type = PDO::PARAM_STR): bool
+    {
+        $this->pdo->impactedAccountsParameters[] = $value;
+
+        return true;
+    }
+
+    public function execute(?array $params = null): bool
+    {
+        return true;
     }
 }
