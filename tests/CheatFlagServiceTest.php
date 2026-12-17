@@ -248,7 +248,10 @@ final class CheatFlagServiceTest extends TestCase
         $this->service->applyAllRules();
 
         // The review rule stops matching, then gets promoted to auto.
-        $this->database->exec("DELETE FROM trophy_earned WHERE np_communication_id = '" . self::GAME . "'");
+        $this->database->exec(
+            "DELETE FROM trophy_earned WHERE trophy_id IN (SELECT id FROM trophy WHERE np_communication_id = '"
+            . self::GAME . "')"
+        );
         $this->service->changeMode($reviewRule, CheatRuleMode::AUTO);
 
         $this->assertSame([$autoRule->id => 1], new CheatFindingRepository($this->database)->countByRule());

@@ -60,14 +60,21 @@ final class CheatDetectionTestDatabase
                 name TEXT NOT NULL
             );
 
-            CREATE TABLE trophy_earned (
+            CREATE TABLE trophy (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 np_communication_id TEXT NOT NULL,
                 group_id TEXT NOT NULL DEFAULT 'default',
                 order_id INTEGER NOT NULL,
+                UNIQUE (np_communication_id, order_id)
+            );
+
+            CREATE TABLE trophy_earned (
+                trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
                 earned_date TEXT,
                 progress INTEGER,
-                earned INTEGER NOT NULL DEFAULT 1
+                earned INTEGER NOT NULL DEFAULT 1,
+                PRIMARY KEY (trophy_id, account_id)
             );
 
             CREATE TABLE trophy_title_player (
@@ -139,11 +146,16 @@ final class CheatDetectionTestDatabase
             ->prepare('INSERT OR IGNORE INTO trophy_title_player (np_communication_id, account_id) VALUES (?, ?)')
             ->execute([$npCommunicationId, $accountId]);
 
+        $trophy = $database->prepare(
+            'INSERT OR IGNORE INTO trophy (np_communication_id, order_id) VALUES (?, ?)'
+        );
         $statement = $database->prepare(
-            'INSERT INTO trophy_earned (np_communication_id, order_id, account_id, earned_date, earned) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO trophy_earned (trophy_id, account_id, earned_date, earned) '
+            . 'SELECT id, ?, ?, ? FROM trophy WHERE np_communication_id = ? AND order_id = ?'
         );
         foreach ($trophies as $orderId => $earnedDate) {
-            $statement->execute([$npCommunicationId, $orderId, $accountId, $earnedDate, $earned]);
+            $trophy->execute([$npCommunicationId, $orderId]);
+            $statement->execute([$accountId, $earnedDate, $earned, $npCommunicationId, $orderId]);
         }
     }
 }

@@ -32,9 +32,9 @@ final class TrophyMergeServiceCopyMergedTrophiesTest extends TestCase
             'Insert statement should use the merge_source CTE.'
         );
         $this->assertTrue(
-            str_contains($insertStatement, 'JOIN trophy_title_player AS ttp')
-                && str_contains($insertStatement, 'child.account_id = ttp.account_id'),
-            'Insert statement should drive trophy_earned by account_id for partition pruning.'
+            str_contains($insertStatement, 'JOIN trophy_earned AS child ON child.trophy_id = child_trophy.id')
+                && str_contains($insertStatement, 'parent.trophy_id = source.parent_trophy_id'),
+            'Insert statement should read and write trophy_earned by trophy_id.'
         );
 
         $updateStatements = array_filter(
@@ -51,9 +51,9 @@ final class TrophyMergeServiceCopyMergedTrophiesTest extends TestCase
             'Update statement should join from the merge_source CTE.'
         );
         $this->assertTrue(
-            str_contains($updateStatement, 'JOIN trophy_title_player AS ttp')
-                && str_contains($updateStatement, 'child.account_id = ttp.account_id'),
-            'Update statement should drive trophy_earned by account_id for partition pruning.'
+            str_contains($updateStatement, 'source.parent_trophy_id = parent.trophy_id')
+                && str_contains($updateStatement, 'source.account_id = parent.account_id'),
+            'Update statement should match parent rows by trophy_id and account_id.'
         );
 
         $expectedParameters = [':child_np_communication_id' => 'NP_CHILD'];

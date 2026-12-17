@@ -20,7 +20,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
     public function testSynchronizeTrophyProgressPersistsEarnedTrophiesAndRecalculatesGroups(): void
     {
         $mergeDatabase = new PlayerScanTrophyProgressSynchronizerMergePDO([]);
-        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(null);
+        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]);
         $calculatorDatabase = new PlayerScanTrophyProgressSynchronizerCalculatorPDO();
         $calculatorDatabase->setTrophyGroup('NPWR12345_00', 'default');
         $calculatorDatabase->addTrophy('NPWR12345_00', 'default', 1, 'bronze');
@@ -69,7 +69,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
     {
         $largeAccountId = '9223372036854775808';
         $mergeDatabase = new PlayerScanTrophyProgressSynchronizerMergePDO([]);
-        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(null);
+        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]);
         $calculatorDatabase = new PlayerScanTrophyProgressSynchronizerCalculatorPDO();
         $calculatorDatabase->setTrophyGroup('NPWR12345_00', 'default');
         $calculatorDatabase->addTrophy('NPWR12345_00', 'default', 1, 'bronze');
@@ -118,7 +118,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
                 'parent_group_id' => 'default',
             ],
         ]);
-        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(null);
+        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]);
         $calculatorDatabase = new PlayerScanTrophyProgressSynchronizerCalculatorPDO();
         $calculatorDatabase->setTrophyGroup('NPWR12345_00', 'default');
         $calculatorDatabase->setTrophyGroup('NPWR99999_00', 'default');
@@ -195,7 +195,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
             new PlayerScanTrophyProgressSynchronizerMergePDO([]),
             new TrophyCalculator(new FakePDO()),
             new Psn100Logger($loggerDatabase),
-            new PlayerEarnedTrophyPersister(new PlayerEarnedTrophyPersisterRecordingPDO(null)),
+            new PlayerEarnedTrophyPersister(new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null])),
             new AutomaticTrophyTitleMergeService(
                 new PlayerScanTrophyProgressSynchronizerMergePDO([]),
                 new RecordingTrophyMergeService(new PlayerScanTrophyProgressSynchronizerMergePDO([])),

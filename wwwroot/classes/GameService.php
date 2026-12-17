@@ -158,21 +158,6 @@ readonly class GameService
         if ($accountId !== null) {
             $accountIdParameter = $this->getAccountIdParameter();
             $sql = <<<SQL
-                WITH account_trophy_earned AS (
-                    SELECT
-                        np_communication_id,
-                        group_id,
-                        order_id,
-                        IFNULL(earned_date, 'No Timestamp') AS earned_date,
-                        progress,
-                        earned
-                    FROM
-                        trophy_earned
-                    WHERE
-                        account_id = {$accountIdParameter}
-                        AND np_communication_id = :np_communication_id
-                        AND group_id = :group_id
-                )
                 SELECT
                     t.id,
                     t.order_id,
@@ -186,13 +171,16 @@ readonly class GameService
                     t.progress_target_value,
                     t.reward_name,
                     t.reward_image_url,
-                    te.earned_date,
+                    CASE
+                        WHEN te.trophy_id IS NULL THEN NULL
+                        ELSE IFNULL(te.earned_date, 'No Timestamp')
+                    END AS earned_date,
                     te.progress,
                     te.earned
                 FROM
                     trophy t
                 JOIN trophy_meta tm ON tm.trophy_id = t.id
-                LEFT JOIN account_trophy_earned te USING (np_communication_id, group_id, order_id)
+                LEFT JOIN trophy_earned te ON te.trophy_id = t.id AND te.account_id = {$accountIdParameter}
                 WHERE
                     t.np_communication_id = :np_communication_id
                     AND t.group_id = :group_id
@@ -252,7 +240,8 @@ readonly class GameService
         $trophyTypeSort = TrophyType::sqlFieldOrder('t.type');
 
         return match ($sort) {
-            GameTrophySort::Date => " ORDER BY te.earned_date IS NULL, te.earned_date, {$trophyTypeSort}, t.order_id",
+            GameTrophySort::Date => " ORDER BY te.trophy_id IS NULL, te.earned_date IS NULL, te.earned_date, "
+                . "{$trophyTypeSort}, t.order_id",
             GameTrophySort::Rarity => " ORDER BY tm.rarity_percent DESC, {$trophyTypeSort}, t.order_id",
             GameTrophySort::Default => ' ORDER BY t.order_id',
         };

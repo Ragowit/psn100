@@ -277,14 +277,12 @@ UPDATE
                 AS platinum
         FROM
             temp_impacted_accounts tia
-            LEFT JOIN trophy_earned te ON te.account_id = tia.account_id
-            AND te.np_communication_id = :np_communication_id
-            AND te.group_id = :group_id
+            LEFT JOIN trophy t ON t.np_communication_id = :np_communication_id
+            AND t.group_id = :group_id
+            LEFT JOIN trophy_earned te ON te.trophy_id = t.id
+            AND te.account_id = tia.account_id
             AND te.earned = 1
-            LEFT JOIN trophy t ON t.np_communication_id = te.np_communication_id
-            AND t.group_id = te.group_id
-            AND t.order_id = te.order_id
-            LEFT JOIN trophy_meta tm ON tm.trophy_id = t.id
+            LEFT JOIN trophy_meta tm ON tm.trophy_id = te.trophy_id
             AND tm.status = {$obtainableStatus}
         GROUP BY
             tia.account_id
@@ -316,62 +314,29 @@ SQL;
             return;
         }
 
-        $orderIds = $this->resolveOrderIds($affectedTrophyIds);
-        if ($orderIds === []) {
-            return;
-        }
-
-        // Resolve order_ids from the small trophy table first, then drive from
-        // trophy_title_player so trophy_earned is probed by account_id (HASH
-        // partition key) instead of scanning all partitions by title.
-        $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+        // trophy_earned is keyed on trophy_id, so the affected trophies are read directly.
+        $placeholders = implode(',', array_fill(0, count($affectedTrophyIds), '?'));
         $sql = 'INSERT IGNORE INTO temp_impacted_accounts (account_id)
-            SELECT DISTINCT ttp.account_id
-            FROM trophy_title_player ttp
-            JOIN trophy_earned te
-              ON te.account_id = ttp.account_id
-             AND te.np_communication_id = ttp.np_communication_id
-             AND te.order_id IN (' . $placeholders . ')
-             AND te.earned = 1
-            WHERE ttp.np_communication_id = ?';
+            SELECT DISTINCT te.account_id
+            FROM trophy t
+            JOIN trophy_earned te ON te.trophy_id = t.id AND te.earned = 1
+            WHERE t.id IN (' . $placeholders . ')
+              AND t.np_communication_id = ?';
 
         if ($groupId !== null) {
-            $sql .= ' AND te.group_id = ?';
+            $sql .= ' AND t.group_id = ?';
         }
 
         $statement = $this->database->prepare($sql);
         $parameterIndex = 1;
-        foreach ($orderIds as $orderId) {
-            $statement->bindValue($parameterIndex++, $orderId, PDO::PARAM_INT);
+        foreach (array_values($affectedTrophyIds) as $trophyId) {
+            $statement->bindValue($parameterIndex++, (int) $trophyId, PDO::PARAM_INT);
         }
         $statement->bindValue($parameterIndex++, $npCommunicationId, PDO::PARAM_STR);
         if ($groupId !== null) {
             $statement->bindValue($parameterIndex++, $groupId, PDO::PARAM_STR);
         }
         $statement->execute();
-    }
-
-    /**
-     * @param int[] $affectedTrophyIds
-     * @return list<int>
-     */
-    private function resolveOrderIds(array $affectedTrophyIds): array
-    {
-        $placeholders = implode(',', array_fill(0, count($affectedTrophyIds), '?'));
-        $statement = $this->database->prepare(
-            'SELECT DISTINCT order_id FROM trophy WHERE id IN (' . $placeholders . ')'
-        );
-        foreach (array_values($affectedTrophyIds) as $index => $trophyId) {
-            $statement->bindValue($index + 1, (int) $trophyId, PDO::PARAM_INT);
-        }
-        $statement->execute();
-
-        $orderIds = [];
-        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $orderId) {
-            $orderIds[] = (int) $orderId;
-        }
-
-        return $orderIds;
     }
 
     private function findGameId(string $npCommunicationId): ?int

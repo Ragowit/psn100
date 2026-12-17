@@ -136,8 +136,8 @@ final readonly class PlayerScanStaleGameDeletionService
         $query->execute();
 
         $query = $this->database->prepare(
-            "DELETE FROM trophy_earned te WHERE te.account_id = :account_id AND te.np_communication_id = "
-            . ":np_communication_id"
+            'DELETE FROM trophy_earned WHERE account_id = :account_id AND trophy_id IN '
+            . '(SELECT id FROM trophy WHERE np_communication_id = :np_communication_id)'
         );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);

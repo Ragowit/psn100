@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PDOStatement;
+use RuntimeException;
 
 /**
  * Persists player trophy earned/progress rows during scans and propagates state to
@@ -37,131 +39,97 @@ final readonly class PlayerEarnedTrophyPersister
             : $this->titleMetadataHelper->formatDateTimeForDatabase($rawEarnedDateTime);
         $progress = $rawProgress === '' ? null : (int) $rawProgress;
 
-        $this->upsertChildEarnedTrophy(
-            $npCommunicationId,
-            $groupId,
-            $orderId,
-            $accountId,
-            $earnedDate,
-            $progress,
-            $earned,
-        );
+        $trophyIds = $this->findTrophyIds($npCommunicationId, $groupId, $orderId);
 
-        $parent = $this->findMergeParent($npCommunicationId, $groupId, $orderId);
-        if ($parent === null) {
+        $this->upsertChildEarnedTrophy($trophyIds['trophy_id'], $accountId, $earnedDate, $progress, $earned);
+
+        if ($trophyIds['parent_trophy_id'] === null) {
             return;
         }
 
-        $this->upsertParentEarnedTrophy(
-            $parent['parent_np_communication_id'],
-            $parent['parent_group_id'],
-            (int) $parent['parent_order_id'],
-            $accountId,
-            $earnedDate,
-            $progress,
-            $earned,
-        );
-    }
-
-    private function upsertChildEarnedTrophy(
-        string $npCommunicationId,
-        string $groupId,
-        int $orderId,
-        string $accountId,
-        ?string $earnedDate,
-        ?int $progress,
-        bool $earned,
-    ): void {
-        $query = $this->database->prepare("INSERT INTO trophy_earned(
-                np_communication_id,
-                group_id,
-                order_id,
-                account_id,
-                earned_date,
-                progress,
-                earned
-            )
-            VALUES(
-                :np_communication_id,
-                :group_id,
-                :order_id,
-                :account_id,
-                :earned_date,
-                :progress,
-                :earned
-            ) AS new
-            ON DUPLICATE KEY
-            UPDATE
-                earned_date = IF(trophy_earned.earned = 0, new.earned_date, trophy_earned.earned_date),
-                progress = new.progress,
-                -- earned never goes 1→0; only insert as 0/1 or promote 0→1.
-                earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)");
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
-        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
-        // Account IDs are stored as BIGINT UNSIGNED. Bind as string to avoid
-        // truncating larger values when PHP integers overflow.
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->bindValue(':earned_date', $earnedDate, PDO::PARAM_STR);
-        $query->bindValue(':progress', $progress, PDO::PARAM_INT);
-        $query->bindValue(':earned', $earned, PDO::PARAM_INT);
-        $query->execute();
+        $this->upsertParentEarnedTrophy($trophyIds['parent_trophy_id'], $accountId, $earnedDate, $progress, $earned);
     }
 
     /**
-     * @return array{parent_np_communication_id: string, parent_group_id: string, parent_order_id: int|string}|null
+     * Resolves the trophy id and, when the trophy is merged, its merge parent's trophy id.
+     *
+     * @return array{trophy_id: int, parent_trophy_id: int|null}
      */
-    private function findMergeParent(string $npCommunicationId, string $groupId, int $orderId): ?array
+    private function findTrophyIds(string $npCommunicationId, string $groupId, int $orderId): array
     {
-        $query = $this->database->prepare("SELECT parent_np_communication_id,
-                    parent_group_id,
-                    parent_order_id
-            FROM   trophy_merge
-            WHERE  child_np_communication_id = :child_np_communication_id
-                    AND child_group_id = :child_group_id
-                    AND child_order_id = :child_order_id ");
-        $query->bindValue(':child_np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':child_group_id', $groupId, PDO::PARAM_STR);
-        $query->bindValue(':child_order_id', $orderId, PDO::PARAM_INT);
+        $query = $this->database->prepare(
+            <<<'SQL'
+            SELECT
+                t.id AS trophy_id,
+                parent.id AS parent_trophy_id
+            FROM trophy t
+            LEFT JOIN trophy_merge tm
+                ON tm.child_np_communication_id = t.np_communication_id
+                AND tm.child_group_id = t.group_id
+                AND tm.child_order_id = t.order_id
+            LEFT JOIN trophy parent
+                ON parent.np_communication_id = tm.parent_np_communication_id
+                AND parent.order_id = tm.parent_order_id
+            WHERE t.np_communication_id = :np_communication_id
+                AND t.group_id = :group_id
+                AND t.order_id = :order_id
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
+        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
         $query->execute();
-        $parent = $query->fetch();
+        $row = $query->fetch(PDO::FETCH_ASSOC);
 
-        if ($parent === false) {
-            return null;
+        if (!is_array($row)) {
+            throw new RuntimeException(sprintf(
+                'Trophy %s/%s/%d does not exist; sync the title before its earned trophies.',
+                $npCommunicationId,
+                $groupId,
+                $orderId
+            ));
         }
 
-        return $parent;
+        return [
+            'trophy_id' => (int) $row['trophy_id'],
+            'parent_trophy_id' => $row['parent_trophy_id'] === null ? null : (int) $row['parent_trophy_id'],
+        ];
     }
 
-    private function upsertParentEarnedTrophy(
-        string $npCommunicationId,
-        string $groupId,
-        int $orderId,
+    private function upsertChildEarnedTrophy(
+        int $trophyId,
         string $accountId,
         ?string $earnedDate,
         ?int $progress,
         bool $earned,
     ): void {
-        $query = $this->database->prepare("INSERT INTO trophy_earned(
-                np_communication_id,
-                group_id,
-                order_id,
-                account_id,
-                earned_date,
-                progress,
-                earned
-            )
-            VALUES(
-                :np_communication_id,
-                :group_id,
-                :order_id,
-                :account_id,
-                :earned_date,
-                :progress,
-                :earned
-            ) AS new
-            ON DUPLICATE KEY
-            UPDATE
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+            VALUES (:trophy_id, :account_id, :earned_date, :progress, :earned) AS new
+            ON DUPLICATE KEY UPDATE
+                earned_date = IF(trophy_earned.earned = 0, new.earned_date, trophy_earned.earned_date),
+                progress = new.progress,
+                -- earned never goes 1→0; only insert as 0/1 or promote 0→1.
+                earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)
+            SQL
+        );
+        $this->bindEarnedValues($query, $trophyId, $accountId, $earnedDate, $progress, $earned);
+        $query->execute();
+    }
+
+    private function upsertParentEarnedTrophy(
+        int $trophyId,
+        string $accountId,
+        ?string $earnedDate,
+        ?int $progress,
+        bool $earned,
+    ): void {
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+            VALUES (:trophy_id, :account_id, :earned_date, :progress, :earned) AS new
+            ON DUPLICATE KEY UPDATE
                 earned_date = IF(
                     trophy_earned.earned_date < new.earned_date,
                     trophy_earned.earned_date,
@@ -172,16 +140,27 @@ final readonly class PlayerEarnedTrophyPersister
                         IF(trophy_earned.progress > new.progress, trophy_earned.progress, new.progress)
                     )
                 ),
-                earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)");
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
-        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+                earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)
+            SQL
+        );
+        $this->bindEarnedValues($query, $trophyId, $accountId, $earnedDate, $progress, $earned);
+        $query->execute();
+    }
+
+    private function bindEarnedValues(
+        PDOStatement $query,
+        int $trophyId,
+        string $accountId,
+        ?string $earnedDate,
+        ?int $progress,
+        bool $earned,
+    ): void {
+        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         // Account IDs are stored as BIGINT UNSIGNED. Bind as string to avoid
         // truncating larger values when PHP integers overflow.
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->bindValue(':earned_date', $earnedDate, PDO::PARAM_STR);
-        $query->bindValue(':progress', $progress, PDO::PARAM_INT);
-        $query->bindValue(':earned', $earned, PDO::PARAM_INT);
-        $query->execute();
+        $query->bindValue(':earned_date', $earnedDate, $earnedDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $query->bindValue(':progress', $progress, $progress === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $query->bindValue(':earned', $earned ? 1 : 0, PDO::PARAM_INT);
     }
 }

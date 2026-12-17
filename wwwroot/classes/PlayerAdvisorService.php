@@ -29,9 +29,8 @@ final readonly class PlayerAdvisorService
             JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
             JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             LEFT JOIN trophy_earned te ON
-                te.account_id = :account_id
-                AND te.np_communication_id = t.np_communication_id
-                AND te.order_id = t.order_id
+                te.trophy_id = t.id
+                AND te.account_id = :account_id
             WHERE ttp.account_id = :account_id
                 AND ttm.status = {$normalGameStatus}
                 AND tm.status = {$obtainableStatus}
@@ -82,9 +81,8 @@ final readonly class PlayerAdvisorService
             JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
             JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             LEFT JOIN trophy_earned te ON
-                te.account_id = :account_id
-                AND te.np_communication_id = t.np_communication_id
-                AND te.order_id = t.order_id
+                te.trophy_id = t.id
+                AND te.account_id = :account_id
             WHERE ttp.account_id = :account_id
                 AND ttm.status = {$normalGameStatus}
                 AND tm.status = {$obtainableStatus}

@@ -28,7 +28,7 @@ final class GameResetServiceTest extends TestCase
 
         $this->insertTrophyMerge('NPWR-OTHER', 'MERGE-123');
         $this->database->exec("INSERT INTO trophy_title_player (np_communication_id, account_id) VALUES ('MERGE-123', 1001)");
-        $this->database->exec("INSERT INTO trophy_earned (np_communication_id, account_id) VALUES ('MERGE-123', 1001)");
+        $this->insertTrophyEarned('MERGE-123', 1001);
         $this->database->exec("INSERT INTO trophy_group_player (np_communication_id) VALUES ('MERGE-123')");
 
         $message = $this->service->process(1, GameResetAction::RESET);
@@ -78,7 +78,7 @@ final class GameResetServiceTest extends TestCase
         $this->insertTrophyMerge('NPWR-OTHER', 'MERGE-456');
         $this->database->exec("INSERT INTO trophy (np_communication_id) VALUES ('MERGE-456')");
         $this->database->exec("INSERT INTO trophy_title_player (np_communication_id, account_id) VALUES ('MERGE-456', 1002)");
-        $this->database->exec("INSERT INTO trophy_earned (np_communication_id, account_id) VALUES ('MERGE-456', 1002)");
+        $this->insertTrophyEarned('MERGE-456', 1002);
         $this->database->exec("INSERT INTO trophy_group_player (np_communication_id) VALUES ('MERGE-456')");
         $this->database->exec("INSERT INTO trophy_group (np_communication_id) VALUES ('MERGE-456')");
 
@@ -204,16 +204,18 @@ final class GameResetServiceTest extends TestCase
     {
         $this->insertMergedGame('MERGE-ACC', 11, 'Merged Game', 3, 1);
         $this->database->exec("INSERT INTO trophy_title_player (np_communication_id, account_id) VALUES ('MERGE-ACC', 2001)");
-        $this->database->exec("INSERT INTO trophy_earned (np_communication_id, account_id) VALUES ('MERGE-ACC', 2001)");
+        $this->insertTrophyEarned('MERGE-ACC', 2001);
         // Orphan row without trophy_title_player must still be removed on reset/delete.
-        $this->database->exec("INSERT INTO trophy_earned (np_communication_id, account_id) VALUES ('MERGE-ACC', 2002)");
+        $this->insertTrophyEarned('MERGE-ACC', 2002);
+        // Another title's rows must survive.
+        $this->insertTrophyEarned('NPWR-KEEP', 2001);
 
         $this->service->process(11, GameResetAction::RESET);
 
-        $this->assertSame(
-            0,
-            (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned WHERE np_communication_id = 'MERGE-ACC'")->fetchColumn()
-        );
+        $remaining = $this->database
+            ->query('SELECT t.np_communication_id FROM trophy_earned te JOIN trophy t ON t.id = te.trophy_id')
+            ->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame(['NPWR-KEEP'], $remaining);
     }
 
     public function testProcessRollsBackWhenStatementFails(): void
@@ -263,8 +265,9 @@ final class GameResetServiceTest extends TestCase
             parent_np_communication_id TEXT NOT NULL
         )');
         $this->database->exec('CREATE TABLE trophy_earned (
-            np_communication_id TEXT,
-            account_id INTEGER
+            trophy_id INTEGER NOT NULL,
+            account_id INTEGER NOT NULL,
+            PRIMARY KEY (trophy_id, account_id)
         )');
         $this->database->exec('CREATE TABLE trophy_group_player (np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_title_player (
@@ -278,9 +281,19 @@ final class GameResetServiceTest extends TestCase
             in_game_epic INTEGER NOT NULL DEFAULT 0,
             in_game_legendary INTEGER NOT NULL DEFAULT 0
         )');
-        $this->database->exec('CREATE TABLE trophy (np_communication_id TEXT)');
+        $this->database->exec('CREATE TABLE trophy (id INTEGER PRIMARY KEY AUTOINCREMENT, np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_group (np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE psn100_change (change_type TEXT, param_1 INTEGER, extra TEXT)');
+    }
+
+    private function insertTrophyEarned(string $npCommunicationId, int $accountId): void
+    {
+        $this->database
+            ->prepare('INSERT INTO trophy (np_communication_id) VALUES (?)')
+            ->execute([$npCommunicationId]);
+        $this->database
+            ->prepare('INSERT INTO trophy_earned (trophy_id, account_id) VALUES (?, ?)')
+            ->execute([(int) $this->database->lastInsertId(), $accountId]);
     }
 
     private function insertMergedGame(string $npCommunicationId, int $gameId, string $name, int $owners, int $ownersCompleted): void

@@ -77,13 +77,11 @@ final readonly class PlayerScanCompletionService
         $ourTotalTrophies = $query->fetchColumn();
 
         if ($ourTotalTrophies > $totalTrophiesSony) {
-            // Prefer NPWR% over N%: same rows today (ids are NPWR… or MERGE…), matches
-            // trophy_earned triggers, and documents that MERGE titles are excluded.
-            // On (account_id, np_communication_id, …) both are prefix ranges with no
-            // meaningful speed difference when every N* value is NPWR*.
+            // Same rule as the trophy_earned triggers: NPWR titles only, so MERGE titles are excluded.
             $query = $this->database->prepare(
-                "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` WHERE account_id = "
-                . ":account_id AND earned = 1 AND np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
+                "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` te "
+                . "JOIN `trophy` t ON t.id = te.trophy_id WHERE te.account_id = :account_id AND te.earned = 1 "
+                . "AND t.np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
             );
             $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
             $query->execute();
@@ -198,7 +196,7 @@ final readonly class PlayerScanCompletionService
             $query = $this->database->prepare("WITH
                     rarity AS(
                     SELECT
-                        trophy_earned.np_communication_id,
+                        t.np_communication_id,
                         SUM(tm.rarity_point) AS points,
                         SUM(tm.in_game_rarity_point) AS in_game_points,
                         SUM(tm.rarity_name = {$common}) common,
@@ -212,14 +210,13 @@ final readonly class PlayerScanCompletionService
                         SUM(tm.in_game_rarity_name = {$epic}) in_game_epic,
                         SUM(tm.in_game_rarity_name = {$legendary}) in_game_legendary
                     FROM
-                        trophy_earned
-                    JOIN trophy t ON t.np_communication_id = trophy_earned.np_communication_id
-                        AND t.order_id = trophy_earned.order_id
+                        trophy_earned te
+                    JOIN trophy t ON t.id = te.trophy_id
                     JOIN trophy_meta tm ON tm.trophy_id = t.id
                     WHERE
-                        trophy_earned.account_id = :account_id AND trophy_earned.earned = 1
+                        te.account_id = :account_id AND te.earned = 1
                     GROUP BY
-                        trophy_earned.np_communication_id
+                        t.np_communication_id
                 )
                 UPDATE
                     trophy_title_player ttp

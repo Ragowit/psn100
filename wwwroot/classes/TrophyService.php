@@ -76,8 +76,7 @@ final readonly class TrophyService
 
     public function getPlayerTrophy(
         int $accountId,
-        string $npCommunicationId,
-        int $orderId,
+        int $trophyId,
         ?string $progressTargetValue
     ): ?PlayerTrophyProgress {
         $query = $this->database->prepare(
@@ -88,13 +87,11 @@ final readonly class TrophyService
             FROM
                 trophy_earned
             WHERE
-                np_communication_id = :np_communication_id AND
-                order_id = :order_id AND
+                trophy_id = :trophy_id AND
                 account_id = :account_id'
         );
 
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
         $query->execute();
 
@@ -110,17 +107,16 @@ final readonly class TrophyService
     /**
      * @return list<TrophyAchiever>
      */
-    public function getFirstAchievers(string $npCommunicationId, int $orderId): array
+    public function getFirstAchievers(int $trophyId): array
     {
-        $achievers = $this->fetchFirstAchieverRows($npCommunicationId, $orderId, true, self::FIRST_ACHIEVER_LIMIT);
+        $achievers = $this->fetchFirstAchieverRows($trophyId, true, self::FIRST_ACHIEVER_LIMIT);
         $remaining = self::FIRST_ACHIEVER_LIMIT - count($achievers);
 
         if ($remaining > 0) {
             // Separate reads let the ranking swap proceed between queries. Exclude players
             // already selected in case a trophy timestamp changes before the fallback.
             $achievers = array_merge($achievers, $this->fetchFirstAchieverRows(
-                $npCommunicationId,
-                $orderId,
+                $trophyId,
                 false,
                 $remaining,
                 array_column($achievers, 'account_id')
@@ -135,14 +131,13 @@ final readonly class TrophyService
      * @return list<array<string, mixed>>
      */
     private function fetchFirstAchieverRows(
-        string $npCommunicationId,
-        int $orderId,
+        int $trophyId,
         bool $withTimestamp,
         int $limit,
         array $excludedAccountIds = []
     ): array {
         $mysql = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
-        $indexHint = $mysql ? 'FORCE INDEX (idx_te_npcomm_order_earned_date)' : '';
+        $indexHint = $mysql ? 'FORCE INDEX (idx_te_trophy_earned_date)' : '';
         $join = $mysql ? 'STRAIGHT_JOIN' : 'JOIN';
         $dateFilter = $withTimestamp ? 'IS NOT NULL' : 'IS NULL';
         $orderClause = $withTimestamp ? 'ORDER BY te.earned_date ASC' : '';
@@ -171,8 +166,7 @@ final readonly class TrophyService
             FROM trophy_earned te $indexHint
             $join player_ranking r ON r.account_id = te.account_id
             $join player p ON p.account_id = te.account_id
-            WHERE te.np_communication_id = :np_communication_id
-                AND te.order_id = :order_id
+            WHERE te.trophy_id = :trophy_id
                 AND te.earned = 1
                 AND te.earned_date $dateFilter
                 AND r.ranking <= 10000
@@ -181,8 +175,7 @@ final readonly class TrophyService
             LIMIT :limit
             SQL
         );
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         foreach ($accountBindings as $parameter => $accountId) {
             $query->bindValue($parameter, $accountId, PDO::PARAM_STR);
@@ -195,10 +188,10 @@ final readonly class TrophyService
     /**
      * @return list<TrophyAchiever>
      */
-    public function getLatestAchievers(string $npCommunicationId, int $orderId): array
+    public function getLatestAchievers(int $trophyId): array
     {
-        // Drive from player_ranking so trophy_earned is probed by account_id
-        // (HASH partition key) instead of scanning all partitions by title.
+        // Drive from the top 10,000 players: one primary key probe each, independent of how
+        // many players earned the trophy.
         $query = $this->database->prepare(<<<'SQL'
             SELECT
                 p.avatar_url,
@@ -209,9 +202,8 @@ final readonly class TrophyService
             FROM
                 player_ranking r
                 JOIN trophy_earned te
-                    ON te.account_id = r.account_id
-                    AND te.np_communication_id = :np_communication_id
-                    AND te.order_id = :order_id
+                    ON te.trophy_id = :trophy_id
+                    AND te.account_id = r.account_id
                     AND te.earned = 1
                 JOIN player p ON r.account_id = p.account_id
             WHERE
@@ -219,8 +211,7 @@ final readonly class TrophyService
             ORDER BY te.earned_date DESC
             LIMIT 50
         SQL);
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
 
         /** @var array<int, array<string, mixed>> $achievers */

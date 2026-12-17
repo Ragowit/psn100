@@ -52,7 +52,7 @@ final class TrophyMergeServiceGroupPlayerMergeTest extends TestCase
             str_contains($pdo->groupPlayerMergeSql ?? '', 'accounts AS')
                 && str_contains($pdo->groupPlayerMergeSql ?? '', 'trophy_title_player')
                 && str_contains($pdo->groupPlayerMergeSql ?? '', 'te.account_id = a.account_id'),
-            'Expected merge progress SQL to drive trophy_earned by account_id for partition pruning.'
+            'Expected merge progress SQL to limit trophy_earned to child title players.'
         );
         $this->assertTrue(
             str_contains(

@@ -85,12 +85,18 @@ final class PlayerScanCompletionServiceTest extends TestCase
             )'
         );
         $this->database->exec(
-            'CREATE TABLE trophy_earned (
-                account_id INTEGER NOT NULL,
+            'CREATE TABLE trophy (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 np_communication_id TEXT NOT NULL,
-                order_id INTEGER NOT NULL,
+                order_id INTEGER NOT NULL
+            )'
+        );
+        $this->database->exec(
+            'CREATE TABLE trophy_earned (
+                trophy_id INTEGER NOT NULL,
+                account_id INTEGER NOT NULL,
                 earned INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (account_id, np_communication_id, order_id)
+                PRIMARY KEY (trophy_id, account_id)
             )'
         );
 
@@ -106,10 +112,8 @@ final class PlayerScanCompletionServiceTest extends TestCase
                 account_id, np_communication_id, bronze, last_updated_date
             ) VALUES (9, 'NPWR00003_00', 1, datetime('now'))"
         );
-        $this->database->exec(
-            "INSERT INTO trophy_earned (account_id, np_communication_id, order_id, earned)
-            VALUES (9, 'NPWR00003_00', 1, 1)"
-        );
+        $this->database->exec("INSERT INTO trophy (id, np_communication_id, order_id) VALUES (31, 'NPWR00003_00', 1)");
+        $this->database->exec('INSERT INTO trophy_earned (trophy_id, account_id, earned) VALUES (31, 9, 1)');
 
         $result = $this->service->recalculatePlayerTrophyStatsAndStatus('9', 5, 'recheck');
 

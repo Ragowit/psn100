@@ -24,8 +24,7 @@ final class GameServiceTest extends TestCase
                 bronze INTEGER, silver INTEGER, gold INTEGER, platinum INTEGER, progress INTEGER
             );
             CREATE TABLE trophy_earned (
-                np_communication_id TEXT, group_id TEXT, order_id INTEGER, account_id TEXT,
-                earned_date TEXT, progress INTEGER, earned INTEGER
+                trophy_id INTEGER, account_id TEXT, earned_date TEXT, progress INTEGER, earned INTEGER
             );
             CREATE TABLE trophy (
                 id INTEGER, np_communication_id TEXT, group_id TEXT, order_id INTEGER, type TEXT,
@@ -43,8 +42,8 @@ final class GameServiceTest extends TestCase
                 (2, 'NPWR00001_00', 'default', 1, 'bronze', 'Second trophy', '', '', NULL, NULL, NULL);
             INSERT INTO trophy_meta VALUES (1, 100, 100, 0), (2, 100, 100, 0);
             INSERT INTO trophy_earned VALUES
-                ('NPWR00001_00', 'default', 0, '18446744073709551615', '2026-01-01 00:00:00', NULL, 1),
-                ('NPWR00001_00', 'default', 1, '9223372036854775807', '2026-01-01 00:00:00', NULL, 1);
+                (1, '18446744073709551615', '2026-01-01 00:00:00', NULL, 1),
+                (2, '9223372036854775807', '2026-01-01 00:00:00', NULL, 1);
             SQL
         );
         $service = new GameService($database);

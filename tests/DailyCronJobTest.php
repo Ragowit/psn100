@@ -14,16 +14,14 @@ final class DailyCronJobTest extends TestCase
 
         $this->assertStringContainsString('SELECT /*+ JOIN_ORDER(rp, te) */', $source);
         $this->assertStringContainsString('FROM tmp_daily_ranked_players rp', $source);
-        $this->assertStringContainsString('STRAIGHT_JOIN trophy_earned te FORCE INDEX (idx_te_acc_comm_order_earned_date)', $source);
+        $this->assertStringContainsString('STRAIGHT_JOIN trophy_earned te FORCE INDEX (idx_te_account_trophy)', $source);
         $this->assertStringContainsString('te.account_id = rp.account_id', $source);
         $this->assertStringContainsString('te.earned = 1', $source);
         $this->assertStringContainsString('WHERE rp.batch_position BETWEEN :min_position AND :max_position', $source);
-        $this->assertStringContainsString('GROUP BY te.np_communication_id, te.order_id', $source);
+        $this->assertStringContainsString('GROUP BY te.trophy_id', $source);
         $this->assertStringContainsString('ON DUPLICATE KEY UPDATE', $source);
-        $this->assertStringContainsString(
-            'trophy_owners = trophy_owners + VALUES(trophy_owners)',
-            $source,
-        );
+        $this->assertStringContainsString('trophy_owners = trophy_owners + batch.owners', $source);
+        $this->assertFalse(str_contains($source, 'VALUES('), 'VALUES() in ON DUPLICATE KEY UPDATE is deprecated.');
         $this->assertFalse(str_contains($source, 'player_ranking'));
         $this->assertFalse(str_contains($source, 'rp.ranking BETWEEN'));
         $this->assertFalse(str_contains($source, 'LEFT JOIN trophy_earned te'));
@@ -81,8 +79,8 @@ final class DailyCronJobTest extends TestCase
         $source = $this->readPrivateConstant('CREATE_RANKED_OWNER_TEMP_TABLE_QUERY');
 
         $this->assertStringContainsString('CREATE TEMPORARY TABLE tmp_daily_ranked_trophy_owners', $source);
-        $this->assertStringContainsString('PRIMARY KEY (np_communication_id, order_id)', $source);
-        $this->assertStringContainsString('order_id SMALLINT UNSIGNED NOT NULL', $source);
+        $this->assertStringContainsString('PRIMARY KEY (trophy_id)', $source);
+        $this->assertStringContainsString('trophy_id INT UNSIGNED NOT NULL', $source);
     }
 
     public function testDailyCronAvoidsPerTitleTrophyEarnedProbes(): void

@@ -63,17 +63,13 @@ final readonly class TrophyPage
             $playerOnlineId = $player;
             $playerTrophy = $trophyService->getPlayerTrophy(
                 $playerAccountId,
-                $trophy->getNpCommunicationId(),
-                $trophy->getOrderId(),
+                $trophy->getId(),
                 $trophy->getProgressTargetValue()
             );
         }
 
-        $npCommunicationId = $trophy->getNpCommunicationId();
-        $orderId = $trophy->getOrderId();
-
-        $firstAchievers = $trophyService->getFirstAchievers($npCommunicationId, $orderId);
-        $latestAchievers = $trophyService->getLatestAchievers($npCommunicationId, $orderId);
+        $firstAchievers = $trophyService->getFirstAchievers($trophy->getId());
+        $latestAchievers = $trophyService->getLatestAchievers($trophy->getId());
 
         return new self(
             $trophy,

@@ -203,13 +203,14 @@ final readonly class PlayerGamesService
         );
 
         $sql = sprintf(
-            'SELECT np_communication_id, MIN(earned_date) AS first_trophy, MAX(earned_date) AS last_trophy
-            FROM trophy_earned
-            WHERE account_id = :account_id
-                AND earned = 1
-                AND np_communication_id IN (%s)
-            GROUP BY np_communication_id
-            HAVING MIN(earned_date) <> MAX(earned_date)',
+            'SELECT t.np_communication_id, MIN(te.earned_date) AS first_trophy, MAX(te.earned_date) AS last_trophy
+            FROM trophy t
+            JOIN trophy_earned te ON te.trophy_id = t.id
+            WHERE te.account_id = :account_id
+                AND te.earned = 1
+                AND t.np_communication_id IN (%s)
+            GROUP BY t.np_communication_id
+            HAVING MIN(te.earned_date) <> MAX(te.earned_date)',
             implode(', ', $placeholders)
         );
 

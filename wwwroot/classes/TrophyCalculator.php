@@ -141,13 +141,12 @@ final readonly class TrophyCalculator
 
         $query = $this->database->prepare(
             "SELECT t.type, COUNT(t.type) AS count
-            FROM trophy_earned te
-            JOIN trophy t ON t.np_communication_id = te.np_communication_id
-                AND t.order_id = te.order_id
+            FROM trophy t
+            JOIN trophy_earned te ON te.trophy_id = t.id
             JOIN trophy_meta tm ON tm.trophy_id = t.id
-            WHERE account_id = :account_id
-                AND te.np_communication_id = :np_communication_id
-                AND te.group_id = :group_id
+            WHERE te.account_id = :account_id
+                AND t.np_communication_id = :np_communication_id
+                AND t.group_id = :group_id
                 AND te.earned = 1
                 AND tm.status = {$obtainableStatus}
             GROUP BY t.type"

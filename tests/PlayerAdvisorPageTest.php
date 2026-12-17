@@ -67,8 +67,7 @@ final class PlayerAdvisorPageTest extends TestCase
             );
 
             CREATE TABLE trophy_earned (
-                np_communication_id TEXT NOT NULL,
-                order_id INTEGER NOT NULL,
+                trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
                 earned INTEGER NOT NULL,
                 progress REAL

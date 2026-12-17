@@ -26,8 +26,9 @@ class PlayerTimelineService
                     DATE(COALESCE(MIN(te.earned_date), ttp.last_updated_date)) AS first_trophy,
                     DATE(COALESCE(MAX(te.earned_date), ttp.last_updated_date)) AS last_trophy
                 FROM trophy_title_player ttp
+                JOIN trophy t ON t.np_communication_id = ttp.np_communication_id
                 JOIN trophy_earned te
-                    ON te.np_communication_id = ttp.np_communication_id
+                    ON te.trophy_id = t.id
                     AND te.account_id = ttp.account_id
                     AND te.earned = 1
                 JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id

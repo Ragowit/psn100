@@ -82,9 +82,18 @@ final class PlayerGamesServiceTest extends TestCase
 
         $this->pdo->exec(
             <<<SQL
+            CREATE TABLE trophy (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                np_communication_id TEXT NOT NULL
+            )
+            SQL
+        );
+
+        $this->pdo->exec(
+            <<<SQL
             CREATE TABLE trophy_earned (
+                trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
-                np_communication_id TEXT NOT NULL,
                 earned_date TEXT,
                 earned INTEGER
             )
@@ -188,11 +197,8 @@ final class PlayerGamesServiceTest extends TestCase
             maxPlatinum: 1
         );
 
-        $this->pdo->exec(
-            "INSERT INTO trophy_earned (account_id, np_communication_id, earned_date, earned) VALUES " .
-            " (7, 'NPWR777', '2024-03-01 10:00:00', 1)," .
-            " (7, 'NPWR777', '2024-03-05 11:12:13', 1)"
-        );
+        $this->insertTrophyEarned(7, 'NPWR777', '2024-03-01 10:00:00');
+        $this->insertTrophyEarned(7, 'NPWR777', '2024-03-05 11:12:13');
 
         $filter = PlayerGamesFilter::fromArray([]);
 
@@ -242,11 +248,8 @@ final class PlayerGamesServiceTest extends TestCase
             baseProgress: 100
         );
 
-        $this->pdo->exec(
-            "INSERT INTO trophy_earned (account_id, np_communication_id, earned_date, earned) VALUES " .
-            " (8, 'NPWR778', 'not-a-date', 1)," .
-            " (8, 'NPWR778', 'still-not-a-date', 1)"
-        );
+        $this->insertTrophyEarned(8, 'NPWR778', 'not-a-date');
+        $this->insertTrophyEarned(8, 'NPWR778', 'still-not-a-date');
 
         $filter = PlayerGamesFilter::fromArray([]);
 
@@ -333,5 +336,13 @@ final class PlayerGamesServiceTest extends TestCase
             ':group_id' => 'default',
             ':progress' => $baseProgress,
         ]);
+    }
+
+    private function insertTrophyEarned(int $accountId, string $npCommunicationId, string $earnedDate): void
+    {
+        $this->pdo->prepare('INSERT INTO trophy (np_communication_id) VALUES (?)')->execute([$npCommunicationId]);
+        $this->pdo
+            ->prepare('INSERT INTO trophy_earned (trophy_id, account_id, earned_date, earned) VALUES (?, ?, ?, 1)')
+            ->execute([(int) $this->pdo->lastInsertId(), $accountId, $earnedDate]);
     }
 }

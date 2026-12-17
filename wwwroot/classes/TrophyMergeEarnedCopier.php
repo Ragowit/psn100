@@ -28,28 +28,16 @@ final readonly class TrophyMergeEarnedCopier
     ): void {
         $query = $this->database->prepare(
             <<<'SQL'
-            INSERT INTO trophy_earned(
-                np_communication_id,
-                group_id,
-                order_id,
-                account_id,
-                earned_date,
-                progress,
-                earned
-            )
+            INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
             SELECT
-                new.np_communication_id,
-                new.group_id,
-                new.order_id,
+                new.trophy_id,
                 new.account_id,
                 new.earned_date,
                 new.progress,
                 new.earned
             FROM (
                 SELECT
-                    :parent_np_communication_id AS np_communication_id,
-                    :parent_group_id AS group_id,
-                    :parent_order_id AS order_id,
+                    parent_trophy.id AS trophy_id,
                     child.account_id AS account_id,
                     CASE
                         WHEN existing.earned_date IS NULL THEN child.earned_date
@@ -69,17 +57,17 @@ final readonly class TrophyMergeEarnedCopier
                         ELSE COALESCE(existing.earned, 0)
                     END AS earned
                 FROM
-                    trophy_title_player AS ttp
-                JOIN trophy_earned AS child
-                    ON child.account_id = ttp.account_id
-                    AND child.np_communication_id = :child_np_communication_id
-                    AND child.order_id = :child_order_id
-                LEFT JOIN trophy_earned AS existing ON existing.np_communication_id = :parent_np_communication_id
-                    AND existing.group_id = :parent_group_id
-                    AND existing.order_id = :parent_order_id
+                    trophy AS child_trophy
+                JOIN trophy AS parent_trophy
+                    ON parent_trophy.np_communication_id = :parent_np_communication_id
+                    AND parent_trophy.group_id = :parent_group_id
+                    AND parent_trophy.order_id = :parent_order_id
+                JOIN trophy_earned AS child ON child.trophy_id = child_trophy.id
+                LEFT JOIN trophy_earned AS existing ON existing.trophy_id = parent_trophy.id
                     AND existing.account_id = child.account_id
                 WHERE
-                    ttp.np_communication_id = :child_np_communication_id
+                    child_trophy.np_communication_id = :child_np_communication_id
+                    AND child_trophy.order_id = :child_order_id
             ) AS new
             ON DUPLICATE KEY
             UPDATE
@@ -127,56 +115,40 @@ SQL
             sprintf('Found %d merged trophies to copy…', $total)
         );
 
-        // Drive child trophy_earned via trophy_title_player.account_id so
-        // HASH(account_id) partition pruning applies on the large earned table.
         $mergeSourceCte = <<<'SQL'
             WITH merge_source AS (
                 SELECT
-                    tm.parent_np_communication_id,
-                    tm.parent_group_id,
-                    tm.parent_order_id,
+                    parent_trophy.id AS parent_trophy_id,
                     child.account_id,
                     child.earned_date,
                     child.progress,
                     child.earned
                 FROM trophy_merge AS tm
-                JOIN trophy_title_player AS ttp
-                    ON ttp.np_communication_id = tm.child_np_communication_id
-                JOIN trophy_earned AS child
-                    ON child.account_id = ttp.account_id
-                    AND child.np_communication_id = tm.child_np_communication_id
-                    AND child.group_id = tm.child_group_id
-                    AND child.order_id = tm.child_order_id
+                JOIN trophy AS child_trophy
+                    ON child_trophy.np_communication_id = tm.child_np_communication_id
+                    AND child_trophy.group_id = tm.child_group_id
+                    AND child_trophy.order_id = tm.child_order_id
+                JOIN trophy AS parent_trophy
+                    ON parent_trophy.np_communication_id = tm.parent_np_communication_id
+                    AND parent_trophy.group_id = tm.parent_group_id
+                    AND parent_trophy.order_id = tm.parent_order_id
+                JOIN trophy_earned AS child ON child.trophy_id = child_trophy.id
                 WHERE tm.child_np_communication_id = :child_np_communication_id
             )
         SQL;
 
         $insertMissingParentEarned = $this->database->prepare(
-            <<<'SQL'
-            INSERT INTO trophy_earned (
-                np_communication_id,
-                group_id,
-                order_id,
-                account_id,
-                earned_date,
-                progress,
-                earned
-            )
-        SQL
+            "INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)\n"
             . $mergeSourceCte
             . <<<'SQL'
             SELECT
-                source.parent_np_communication_id,
-                source.parent_group_id,
-                source.parent_order_id,
+                source.parent_trophy_id,
                 source.account_id,
                 source.earned_date,
                 source.progress,
                 source.earned
             FROM merge_source AS source
-            LEFT JOIN trophy_earned AS parent ON parent.np_communication_id = source.parent_np_communication_id
-                AND parent.group_id = source.parent_group_id
-                AND parent.order_id = source.parent_order_id
+            LEFT JOIN trophy_earned AS parent ON parent.trophy_id = source.parent_trophy_id
                 AND parent.account_id = source.account_id
             WHERE parent.account_id IS NULL
 SQL
@@ -187,9 +159,7 @@ SQL
         $synchronizeExistingEarned = $this->database->prepare(
             $mergeSourceCte . <<<'SQL'
             UPDATE trophy_earned AS parent
-            JOIN merge_source AS source ON source.parent_np_communication_id = parent.np_communication_id
-                AND source.parent_group_id = parent.group_id
-                AND source.parent_order_id = parent.order_id
+            JOIN merge_source AS source ON source.parent_trophy_id = parent.trophy_id
                 AND source.account_id = parent.account_id
             SET
                 parent.earned_date = CASE
