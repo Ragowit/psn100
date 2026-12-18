@@ -96,6 +96,10 @@ updating if a cron run gives up.
 - Tests such as `WeeklyCronJobTest` and `PlayerRankingUpdaterTest` assert that
   `while (true)` remains and that there is no `maxAttempt` cap — keep those guarantees
   when touching cron code.
+- The scan workers (`ThirtyMinuteCronJob`, started every minute by cron under `flock`) are
+  long-lived and keep the classes they loaded at start-up. Between players they ask
+  `CodeChangeWatcher` whether the PHP files under `classes/` or `cron/` changed, and exit
+  cleanly once an upload has settled, so cron starts them again with the new code.
 - When improving cron code, preserve or strengthen retry behavior (e.g. better logging,
   backoff tuning). Only exit a loop after success or when the work item is definitively
   unrecoverable (e.g. invalid player data), not on transient errors.
