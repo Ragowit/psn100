@@ -63,6 +63,8 @@ final readonly class PlayerGamesService
             'ttp.last_updated_date',
             'ttp.rarity_points',
             'ttp.in_game_rarity_points',
+            'ttp.first_trophy_date',
+            'ttp.last_trophy_date',
         ];
 
         $columns = $this->searchQueryHelper->addFulltextSelectColumns(
@@ -95,13 +97,9 @@ final readonly class PlayerGamesService
 
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        $completionLabels = $this->fetchCompletionLabels($accountId, $rows);
-
         $games = [];
         foreach ($rows as $row) {
-            $npCommunicationId = (string) ($row['np_communication_id'] ?? '');
-            $completionLabel = $completionLabels[$npCommunicationId] ?? null;
-            $games[] = PlayerGame::fromArray($row, $completionLabel);
+            $games[] = PlayerGame::fromArray($row, $this->buildCompletionLabel($row));
         }
 
         return $games;
@@ -186,93 +184,20 @@ final readonly class PlayerGamesService
     }
 
     /**
-     * @param array<int, array<string, mixed>> $rows
-     * @return array<string, string>
+     * Completed games show how long the player took, from the stored first to last trophy date.
+     *
+     * @param array<string, mixed> $row
      */
-    private function fetchCompletionLabels(int $accountId, array $rows): array
+    private function buildCompletionLabel(array $row): ?string
     {
-        $npCommunicationIds = $this->collectCompletedNpCommunicationIds($rows);
+        $firstTrophy = $row['first_trophy_date'] ?? null;
+        $lastTrophy = $row['last_trophy_date'] ?? null;
 
-        if ($npCommunicationIds === []) {
-            return [];
+        if ((int) ($row['progress'] ?? 0) !== 100 || $firstTrophy === $lastTrophy) {
+            return null;
         }
 
-        $placeholders = array_map(
-            static fn(int $index): string => ':np_' . $index,
-            array_keys($npCommunicationIds)
-        );
-
-        $sql = sprintf(
-            'SELECT t.np_communication_id, MIN(te.earned_date) AS first_trophy, MAX(te.earned_date) AS last_trophy
-            FROM trophy t
-            JOIN trophy_earned te ON te.trophy_id = t.id
-            WHERE te.account_id = :account_id
-                AND te.earned = 1
-                AND t.np_communication_id IN (%s)
-            GROUP BY t.np_communication_id
-            HAVING MIN(te.earned_date) <> MAX(te.earned_date)',
-            implode(', ', $placeholders)
-        );
-
-        $statement = $this->database->prepare($sql);
-        $this->bindCompletionLabelParameters($statement, $accountId, $npCommunicationIds);
-
-        $statement->execute();
-        $completionRows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        $labels = [];
-        foreach ($completionRows as $completionRow) {
-            $npCommunicationId = (string) ($completionRow['np_communication_id'] ?? '');
-            $label = $this->formatCompletionLabel(
-                $completionRow['first_trophy'] ?? null,
-                $completionRow['last_trophy'] ?? null
-            );
-
-            if ($npCommunicationId !== '' && $label !== null) {
-                $labels[$npCommunicationId] = $label;
-            }
-        }
-
-        return $labels;
-    }
-
-    /**
-     * @param list<string> $npCommunicationIds
-     */
-    private function bindCompletionLabelParameters(
-        PDOStatement $statement,
-        int $accountId,
-        array $npCommunicationIds
-    ): void {
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-
-        foreach ($npCommunicationIds as $index => $npCommunicationId) {
-            $statement->bindValue(':np_' . $index, $npCommunicationId, PDO::PARAM_STR);
-        }
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $rows
-     * @return list<string>
-     */
-    private function collectCompletedNpCommunicationIds(array $rows): array
-    {
-        $uniqueIds = [];
-
-        foreach ($rows as $row) {
-            if ((int) ($row['progress'] ?? 0) !== 100) {
-                continue;
-            }
-
-            $npCommunicationId = (string) ($row['np_communication_id'] ?? '');
-            if ($npCommunicationId === '') {
-                continue;
-            }
-
-            $uniqueIds[$npCommunicationId] = true;
-        }
-
-        return array_keys($uniqueIds);
+        return $this->formatCompletionLabel($firstTrophy, $lastTrophy);
     }
 
     private function formatCompletionLabel(mixed $firstTrophy, mixed $lastTrophy): ?string

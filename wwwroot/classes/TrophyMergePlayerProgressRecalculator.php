@@ -425,6 +425,57 @@ SQL
         $this->bindChildIds($query, $childNpCommunicationIds);
         $this->bindAccountRange($query, $accountRange);
         $query->execute();
+
+        $this->refreshTrophyDates($parentNpCommunicationId, $childListSql, $childNpCommunicationIds, $accountRange);
+    }
+
+    /**
+     * Stores the first and last earned trophy date of the merge parent for players of the given children.
+     *
+     * @param list<string> $childNpCommunicationIds
+     */
+    private function refreshTrophyDates(
+        string $parentNpCommunicationId,
+        string $childListSql,
+        array $childNpCommunicationIds,
+        ?TrophyMergeAccountRange $accountRange,
+    ): void {
+        $accountFilterSql = $accountRange === null
+            ? ''
+            : ' AND child.account_id BETWEEN :account_from AND :account_to';
+        $earnedDateSql = <<<'SQL'
+            SELECT %s(te.earned_date)
+                FROM trophy t
+                JOIN trophy_earned te ON te.trophy_id = t.id
+                WHERE t.np_communication_id = trophy_title_player.np_communication_id
+                    AND te.account_id = trophy_title_player.account_id
+                    AND te.earned = 1
+            SQL;
+
+        // The derived table keeps MySQL from reading the table that is being updated (error 1093).
+        $query = $this->database->prepare(sprintf(
+            <<<'SQL'
+            UPDATE trophy_title_player
+            SET first_trophy_date = (%s),
+                last_trophy_date = (%s)
+            WHERE np_communication_id = :np_communication_id
+                AND account_id IN (
+                    SELECT account_id FROM (
+                        SELECT DISTINCT child.account_id
+                        FROM trophy_title_player child
+                        WHERE child.np_communication_id IN (%s)%s
+                    ) AS child_accounts
+                )
+            SQL,
+            sprintf($earnedDateSql, 'MIN'),
+            sprintf($earnedDateSql, 'MAX'),
+            $childListSql,
+            $accountFilterSql
+        ));
+        $query->bindValue(':np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+        $this->bindChildIds($query, $childNpCommunicationIds);
+        $this->bindAccountRange($query, $accountRange);
+        $query->execute();
     }
 
     /**

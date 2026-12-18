@@ -74,6 +74,10 @@ final class RecordingTitlePlayerPDO extends PDO
             return new RecordingTitlePlayerExecuteStatement();
         }
 
+        if (str_starts_with($normalized, 'UPDATE trophy_title_player SET first_trophy_date')) {
+            return new RecordingTitlePlayerExecuteStatement();
+        }
+
         throw new RuntimeException('Unexpected SQL statement: ' . $trimmed);
     }
 }

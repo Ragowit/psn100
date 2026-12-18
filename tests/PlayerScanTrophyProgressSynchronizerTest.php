@@ -232,6 +232,13 @@ final class PlayerScanTrophyProgressSynchronizerCalculatorPDO extends PDO
             ]);
         }
 
+        if (str_starts_with($trimmed, 'SELECT MIN(te.earned_date)')) {
+            return new PlayerScanTrophyProgressSynchronizerNoOpStatement([
+                'first_trophy_date' => null,
+                'last_trophy_date' => null,
+            ]);
+        }
+
         if (
             str_starts_with($trimmed, 'UPDATE trophy_title')
             || str_contains($trimmed, 'INSERT INTO trophy_title_player')
