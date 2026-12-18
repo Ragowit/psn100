@@ -35,15 +35,25 @@ final readonly class GameRecentPlayersQueryBuilder
             ttp.gold,
             ttp.platinum,
             ttp.progress,
-            ttp.last_updated_date AS last_known_date
+            ttp.last_updated_date AS last_known_date,
+            ttp.last_trophy_date
         FROM trophy_title_player ttp
         JOIN eligible_players p ON p.account_id = ttp.account_id
         WHERE ttp.np_communication_id = :np_communication_id
     SQL;
 
-    private const string ORDER_BY_QUERY = <<<'SQL'
+    private const string ORDER_BY_LAST_UPDATED_QUERY = <<<'SQL'
         ORDER BY
             ttp.last_updated_date DESC
+        LIMIT :limit
+    SQL;
+
+    private const string COMPLETED_CONDITION = ' AND ttp.progress = 100 AND ttp.last_trophy_date IS NOT NULL';
+
+    private const string ORDER_BY_LAST_TROPHY_QUERY = <<<'SQL'
+        ORDER BY
+            ttp.last_trophy_date DESC,
+            ttp.account_id
         LIMIT :limit
     SQL;
 
@@ -52,6 +62,7 @@ final readonly class GameRecentPlayersQueryBuilder
     public function __construct(
         private GamePlayerFilter $filter,
         int $limit,
+        private GameRecentPlayersView $view = GameRecentPlayersView::All,
     ) {
         $this->limit = max(1, $limit);
     }
@@ -72,7 +83,10 @@ final readonly class GameRecentPlayersQueryBuilder
             . PlayerStatus::NORMAL->value
             . self::BASE_QUERY_SUFFIX
             . $this->buildFilterSql()
-            . self::ORDER_BY_QUERY;
+            . match ($this->view) {
+                GameRecentPlayersView::All => self::ORDER_BY_LAST_UPDATED_QUERY,
+                GameRecentPlayersView::Completed => self::COMPLETED_CONDITION . self::ORDER_BY_LAST_TROPHY_QUERY,
+            };
     }
 
     private function buildFilterSql(): string

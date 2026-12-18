@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\GameLeaderboardPageContext;
+use PSN100\GameLeaderboardSort;
 use PSN100\GamePlayerProgressService;
 use PSN100\Html;
 
@@ -22,6 +23,7 @@ if ($pageContext->shouldRedirect()) {
 $game = $pageContext->getGame();
 $gameHeaderData = $pageContext->getGameHeaderData();
 $filter = $pageContext->getFilter();
+$isFastest = $filter->isSort(GameLeaderboardSort::Fastest);
 $totalPlayers = $pageContext->getTotalPlayers();
 $currentPage = $pageContext->getCurrentPage();
 $limit = $pageContext->getLimit();
@@ -70,6 +72,25 @@ require_once("header.php");
 
     <div class="bg-body-tertiary p-3 rounded">
         <div class="row">
+            <div class="col-12 text-center mb-3">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Leaderboard ranking">
+                    <?php
+                    $sortOptions = [
+                        'Progress' => GameLeaderboardSort::Progress,
+                        'Fastest 100%' => GameLeaderboardSort::Fastest,
+                    ];
+                    foreach ($sortOptions as $sortLabel => $sortOption) {
+                        $sortQuery = http_build_query($filter->withSort($sortOption));
+                        $sortClass = $filter->isSort($sortOption) ? 'btn-primary active' : 'btn-outline-primary';
+                        ?>
+                        <a class="btn <?= $sortClass; ?>"
+                            href="?<?= Html::escape($sortQuery); ?>"><?= Html::escape($sortLabel); ?></a>
+                        <?php
+                    }
+                    ?>
+                </div>
+            </div>
+
             <div class="col-12">
                 <div class="table-responsive-xxl">
                     <table class="table">
@@ -77,7 +98,12 @@ require_once("header.php");
                             <tr class="text-uppercase">
                                 <th scope="col">Rank</th>
                                 <th scope="col">User</th>
-                                <th scope="col" class="text-center">Date</th>
+                                <?php if ($isFastest) { ?>
+                                    <th scope="col" class="text-center">Time</th>
+                                    <th scope="col" class="text-center">Completed</th>
+                                <?php } else { ?>
+                                    <th scope="col" class="text-center">Date</th>
+                                <?php } ?>
                                 <th scope="col" class="text-center">Progress</th>
                             </tr>
                         </thead>
@@ -91,6 +117,9 @@ require_once("header.php");
                                 $paramsCountry = $row->getCountryQueryParameters($filter);
                                 $playerName = $row->getOnlineId();
                                 $playerUrl = '/game/' . $gameSlug . '/' . rawurlencode($playerName);
+                                $dateValue = $isFastest
+                                    ? ($row->getLastTrophyDate() ?? $row->getLastKnownDate())
+                                    : $row->getLastKnownDate();
                                 ?>
                                 <tr<?= $row->matchesAccountId($accountId) ? " class='table-primary'" : ""; ?>>
                                     <th class="align-middle" style="width: 2rem;" scope="row"><?= ++$rank; ?></th>
@@ -126,10 +155,16 @@ require_once("header.php");
                                         </div>
                                     </td>
 
+                                    <?php if ($isFastest) { ?>
+                                        <td class="align-middle text-center">
+                                            <?= Html::escape($row->getCompletionTime() ?? ''); ?>
+                                        </td>
+                                    <?php } ?>
+
                                     <td class="align-middle text-center" style="white-space: nowrap; width: 5rem;">
                                         <span
                                             class="js-leaderboard-date"
-                                            data-timestamp="<?= Html::escape($row->getLastKnownDate()); ?>"
+                                            data-timestamp="<?= Html::escape($dateValue); ?>"
                                             data-line-break="1"
                                         ></span>
                                     </td>
@@ -162,6 +197,14 @@ require_once("header.php");
                                             </div>
                                         </div>
                                     </td>
+                                </tr>
+                                <?php
+                            }
+
+                            if ($rows === [] && $isFastest) {
+                                ?>
+                                <tr>
+                                    <td colspan="5" class="text-center">No players have reached 100% yet.</td>
                                 </tr>
                                 <?php
                             }

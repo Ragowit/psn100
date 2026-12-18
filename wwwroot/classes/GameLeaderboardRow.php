@@ -19,6 +19,8 @@ final readonly class GameLeaderboardRow
         private int $platinumCount,
         private int $progress,
         private string $lastKnownDate,
+        private ?string $firstTrophyDate = null,
+        private ?string $lastTrophyDate = null,
     ) {
     }
 
@@ -41,6 +43,8 @@ final readonly class GameLeaderboardRow
             platinumCount: (int) ($row['platinum'] ?? 0),
             progress: (int) ($row['progress'] ?? 0),
             lastKnownDate: (string) ($row['last_known_date'] ?? ''),
+            firstTrophyDate: self::readOptionalDate($row, 'first_trophy_date'),
+            lastTrophyDate: self::readOptionalDate($row, 'last_trophy_date'),
         );
     }
 
@@ -99,6 +103,35 @@ final readonly class GameLeaderboardRow
         return $this->lastKnownDate;
     }
 
+    /**
+     * Date of the player's last earned trophy in this game, or null when none is stored.
+     */
+    public function getLastTrophyDate(): ?string
+    {
+        return $this->lastTrophyDate;
+    }
+
+    /**
+     * Time from the first to the last earned trophy, such as "2 days and 3 hours",
+     * or null when either date is missing or invalid.
+     */
+    #[\NoDiscard]
+    public function getCompletionTime(): ?string
+    {
+        if ($this->firstTrophyDate === null || $this->lastTrophyDate === null) {
+            return null;
+        }
+
+        try {
+            $start = new \DateTimeImmutable($this->firstTrophyDate);
+            $end = new \DateTimeImmutable($this->lastTrophyDate);
+        } catch (\DateMalformedStringException) {
+            return null;
+        }
+
+        return DateDurationSummary::format($start, $end, locale: 'en') ?? '0 seconds';
+    }
+
     public function hasHiddenTrophies(): bool
     {
         return $this->trophyCountNpwr < $this->trophyCountSony;
@@ -118,5 +151,15 @@ final readonly class GameLeaderboardRow
     public function getCountryQueryParameters(GamePlayerFilter $filter): array
     {
         return $filter->withCountry($this->countryCode);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function readOptionalDate(array $row, string $key): ?string
+    {
+        $value = $row[$key] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

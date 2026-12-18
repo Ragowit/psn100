@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\GameRecentPlayersPageContext;
+use PSN100\GameRecentPlayersView;
 use PSN100\Html;
 
 $pageContext = GameRecentPlayersPageContext::fromGlobals(
@@ -21,6 +22,7 @@ if ($pageContext->shouldRedirect()) {
 $game = $pageContext->getGame();
 $gameHeaderData = $pageContext->getGameHeaderData();
 $filter = $pageContext->getFilter();
+$view = $filter->getView();
 $recentPlayers = $pageContext->getRecentPlayers();
 $accountId = $pageContext->getPlayerAccountId();
 $gamePlayer = $pageContext->getGamePlayer();
@@ -63,6 +65,25 @@ require_once("header.php");
 
     <div class="bg-body-tertiary p-3 rounded">
         <div class="row">
+            <div class="col-12 text-center mb-3">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Recent players view">
+                    <?php
+                    $viewOptions = [
+                        'All players' => GameRecentPlayersView::All,
+                        'Latest 100%' => GameRecentPlayersView::Completed,
+                    ];
+                    foreach ($viewOptions as $viewLabel => $viewOption) {
+                        $viewQuery = http_build_query($filter->withView($viewOption));
+                        $viewClass = $filter->isView($viewOption) ? 'btn-primary active' : 'btn-outline-primary';
+                        ?>
+                        <a class="btn <?= $viewClass; ?>"
+                            href="?<?= Html::escape($viewQuery); ?>"><?= Html::escape($viewLabel); ?></a>
+                        <?php
+                    }
+                    ?>
+                </div>
+            </div>
+
             <div class="col-12">
                 <div class="table-responsive-xxl">
                     <table class="table">
@@ -70,7 +91,9 @@ require_once("header.php");
                             <tr class="text-uppercase">
                                 <th scope="col"></th>
                                 <th scope="col">User</th>
-                                <th scope="col" class="text-center">Date</th>
+                                <th scope="col" class="text-center"><?=
+                                    $view === GameRecentPlayersView::Completed ? 'Completed' : 'Date';
+                                ?></th>
                                 <th scope="col" class="text-center">Progress</th>
                             </tr>
                         </thead>
@@ -123,7 +146,7 @@ require_once("header.php");
                                     <td class="align-middle text-center" style="white-space: nowrap; width: 5rem;">
                                         <span
                                             class="js-recent-player-date"
-                                            data-timestamp="<?= Html::escape($recentPlayer->getLastKnownDate()); ?>"
+                                            data-timestamp="<?= Html::escape($recentPlayer->getDisplayDate($view)); ?>"
                                             data-line-break="1"
                                         ></span>
                                     </td>
@@ -162,6 +185,18 @@ require_once("header.php");
                                             </div>
                                         </div>
                                     </td>
+                                </tr>
+                                <?php
+                            }
+
+                            if ($recentPlayers === []) {
+                                ?>
+                                <tr>
+                                    <td colspan="4" class="text-center"><?=
+                                        $view === GameRecentPlayersView::Completed
+                                            ? 'No players have reached 100% yet.'
+                                            : 'No recent players.';
+                                    ?></td>
                                 </tr>
                                 <?php
                             }

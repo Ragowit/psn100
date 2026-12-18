@@ -76,9 +76,12 @@ final readonly class GameRecentPlayersService
     /**
      * @return GameRecentPlayer[]
      */
-    public function getRecentPlayers(string $npCommunicationId, GamePlayerFilter $filter): array
-    {
-        $queryBuilder = new GameRecentPlayersQueryBuilder($filter, self::RECENT_PLAYERS_LIMIT);
+    public function getRecentPlayers(
+        string $npCommunicationId,
+        GamePlayerFilter $filter,
+        GameRecentPlayersView $view = GameRecentPlayersView::All,
+    ): array {
+        $queryBuilder = new GameRecentPlayersQueryBuilder($filter, self::RECENT_PLAYERS_LIMIT, $view);
         $query = $queryBuilder->prepare($this->database, $npCommunicationId);
         $query->execute();
 
