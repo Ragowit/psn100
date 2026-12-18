@@ -83,6 +83,11 @@ abstract class AbstractLeaderboardPageContext
         return $this->currentPageParameters;
     }
 
+    final public function getSelectedCountry(): ?string
+    {
+        return $this->filter->getCountry();
+    }
+
     final public function shouldShowCountryRank(): bool
     {
         return $this->filter->hasCountry();

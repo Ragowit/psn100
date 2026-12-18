@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CountryFilterOptions;
+use PSN100\CountryFilterRenderer;
+use PSN100\CountryFilterRepository;
 use PSN100\Html;
 use PSN100\Leaderboard\TrophyLeaderboardPageContext;
 use PSN100\PlayerUrlBuilder;
@@ -13,6 +16,11 @@ require_once("header.php");
 $playerLeaderboardPage = $trophyLeaderboardPageContext->getLeaderboardPage();
 $rows = $trophyLeaderboardPageContext->getRows();
 $filterParameters = $trophyLeaderboardPageContext->getFilterQueryParameters();
+$countryFilterOptions = CountryFilterOptions::fromCountryCodes(
+    (new CountryFilterRepository($database))->findCountryCodes(),
+    $trophyLeaderboardPageContext->getSelectedCountry(),
+    $utility
+);
 ?>
 
 <main class="container">
@@ -21,7 +29,8 @@ $filterParameters = $trophyLeaderboardPageContext->getFilterQueryParameters();
             <h1>PSN Trophy Leaderboard</h1>
         </div>
         <div class="col-6 d-flex justify-content-end">
-            <div class="bg-body-tertiary p-3 rounded">
+            <div class="bg-body-tertiary p-3 rounded d-flex flex-wrap align-items-center gap-3">
+                <?= (new CountryFilterRenderer())->render($countryFilterOptions, $filterParameters); ?>
                 <div class="btn-group">
                     <a class="btn btn-primary active" href="/leaderboard/trophy">Trophy</a>
                     <a class="btn btn-outline-primary"

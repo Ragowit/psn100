@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CountryFilterOptions;
+use PSN100\CountryFilterRenderer;
+use PSN100\CountryFilterRepository;
 use PSN100\Html;
 use PSN100\Leaderboard\RarityLeaderboardPageContext;
 use PSN100\PlayerUrlBuilder;
@@ -13,6 +16,11 @@ require_once("header.php");
 $playerLeaderboardPage = $rarityLeaderboardPageContext->getLeaderboardPage();
 $rows = $rarityLeaderboardPageContext->getRows();
 $filterParameters = $rarityLeaderboardPageContext->getFilterQueryParameters();
+$countryFilterOptions = CountryFilterOptions::fromCountryCodes(
+    (new CountryFilterRepository($database))->findCountryCodes(),
+    $rarityLeaderboardPageContext->getSelectedCountry(),
+    $utility
+);
 $shouldShowCountryRank = $rarityLeaderboardPageContext->shouldShowCountryRank();
 ?>
 
@@ -22,7 +30,8 @@ $shouldShowCountryRank = $rarityLeaderboardPageContext->shouldShowCountryRank();
             <h1>PSN Rarity Leaderboard</h1>
         </div>
         <div class="col-6 d-flex justify-content-end">
-            <div class="bg-body-tertiary p-3 rounded">
+            <div class="bg-body-tertiary p-3 rounded d-flex flex-wrap align-items-center gap-3">
+                <?= (new CountryFilterRenderer())->render($countryFilterOptions, $filterParameters); ?>
                 <div class="btn-group">
                     <a class="btn btn-outline-primary"
                         href="/leaderboard/trophy?<?= http_build_query($filterParameters); ?>">Trophy</a>

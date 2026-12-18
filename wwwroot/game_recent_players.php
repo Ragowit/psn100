@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\CountryFilterOptions;
+use PSN100\CountryFilterRenderer;
+use PSN100\CountryFilterRepository;
 use PSN100\GameRecentPlayersPageContext;
 use PSN100\GameRecentPlayersView;
 use PSN100\Html;
@@ -22,6 +25,11 @@ if ($pageContext->shouldRedirect()) {
 $game = $pageContext->getGame();
 $gameHeaderData = $pageContext->getGameHeaderData();
 $filter = $pageContext->getFilter();
+$countryFilterOptions = CountryFilterOptions::fromCountryCodes(
+    (new CountryFilterRepository($database))->findCountryCodes(),
+    $filter->getCountry(),
+    $utility
+);
 $view = $filter->getView();
 $recentPlayers = $pageContext->getRecentPlayers();
 $accountId = $pageContext->getPlayerAccountId();
@@ -65,7 +73,7 @@ require_once("header.php");
 
     <div class="bg-body-tertiary p-3 rounded">
         <div class="row">
-            <div class="col-12 text-center mb-3">
+            <div class="col-12 mb-3 d-flex flex-wrap justify-content-center align-items-center gap-3">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Recent players view">
                     <?php
                     $viewOptions = [
@@ -82,6 +90,7 @@ require_once("header.php");
                     }
                     ?>
                 </div>
+                <?= (new CountryFilterRenderer())->render($countryFilterOptions, $filter->withCountry(null)); ?>
             </div>
 
             <div class="col-12">
