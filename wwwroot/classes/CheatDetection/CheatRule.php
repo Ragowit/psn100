@@ -98,6 +98,26 @@ final readonly class CheatRule
     }
 
     /**
+     * Whether both rules match the same trophies and players. Label, note,
+     * mode and on/off state do not count.
+     */
+    #[\NoDiscard]
+    public function hasSameDefinition(self $other): bool
+    {
+        return $this->id === $other->id
+            && $this->type === $other->type
+            && $this->npCommunicationId === $other->npCommunicationId
+            && $this->orderId === $other->orderId
+            && $this->secondOrderId === $other->secondOrderId
+            && $this->earnedFrom?->format('Y-m-d H:i:s') === $other->earnedFrom?->format('Y-m-d H:i:s')
+            && $this->earnedBefore?->format('Y-m-d H:i:s') === $other->earnedBefore?->format('Y-m-d H:i:s')
+            && $this->absoluteDifference === $other->absoluteDifference
+            && $this->minSeconds === $other->minSeconds
+            && $this->maxSeconds === $other->maxSeconds
+            && $this->minCount === $other->minCount;
+    }
+
+    /**
      * Human readable description of what the rule looks for, e.g. "#33 → #34 within 60 s".
      */
     #[\NoDiscard]

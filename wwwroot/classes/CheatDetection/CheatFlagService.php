@@ -68,8 +68,8 @@ final readonly class CheatFlagService
 
         return $this->inTransaction(function () use ($rule, $findings): array {
             $current = $this->ruleRepository->lockForShare([$rule->id])[$rule->id] ?? null;
-            if ($current === null || !$current->isActive) {
-                // Turned off while the rule was running: write nothing.
+            if ($current === null || !$current->isActive || !$current->hasSameDefinition($rule)) {
+                // Turned off, deleted or edited while the rule was running: write nothing.
                 return [];
             }
 
@@ -323,7 +323,7 @@ final readonly class CheatFlagService
 
     /**
      * Re-reads the rules behind the findings under a shared lock and keeps only
-     * findings whose rule is still active, using its current mode. A rule turned
+     * findings whose rule is still active and unedited, using its current mode. A rule turned
      * off or set to review meanwhile therefore cannot flag anyone afterwards.
      *
      * @param list<CheatFinding> $findings
@@ -338,7 +338,8 @@ final readonly class CheatFlagService
         $result = [];
         foreach ($findings as $finding) {
             $rule = $current[$finding->rule->id] ?? null;
-            if ($rule === null || !$rule->isActive) {
+            if ($rule === null || !$rule->isActive || !$rule->hasSameDefinition($finding->rule)) {
+                // Turned off, deleted or edited after detection: the finding may be stale.
                 continue;
             }
 

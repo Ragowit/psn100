@@ -332,6 +332,32 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertStringContainsString('rule #' . $rule->id . ' (Game One (from 2020)) edited', $this->logMessages());
     }
 
+    public function testRunWithRuleLoadedBeforeAnEditFlagsNobody(): void
+    {
+        $stale = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OldMatch');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2019-06-01 00:00:00']);
+        $this->service->applyRule($stale);
+
+        $this->service->updateRule(new CheatRule(
+            id: $stale->id,
+            type: $stale->type,
+            mode: $stale->mode,
+            isActive: true,
+            npCommunicationId: self::GAME,
+            label: 'Game One (from 2020)',
+            orderId: 1,
+            earnedFrom: new DateTimeImmutable('2020-01-01 00:00:00'),
+        ));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+
+        // A re-run or scan that loaded the rule before the edit must not write its findings.
+        $this->assertSame([], $this->service->applyRule($stale));
+        $this->assertFalse($this->service->checkPlayer(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
     public function testUpdateInactiveRuleOnlySavesIt(): void
     {
         $rule = $this->addRule(self::GAME, 1, 'auto');
