@@ -20,8 +20,15 @@ final class GameLeaderboardPageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database = new Pdo\Sqlite('sqlite::memory:');
+        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        // MySQL's TO_SECONDS counts from year 0; any fixed origin orders the same.
+        $database->createFunction(
+            'TO_SECONDS',
+            static fn (?string $date): ?int => $date === null ? null : strtotime($date . ' UTC'),
+            1
+        );
+        $this->database = $database;
         $this->database->exec(
             <<<'SQL'
             CREATE TABLE trophy_title (
@@ -77,7 +84,9 @@ final class GameLeaderboardPageTest extends TestCase
                 gold INTEGER NOT NULL DEFAULT 0,
                 platinum INTEGER NOT NULL DEFAULT 0,
                 progress INTEGER NOT NULL DEFAULT 0,
-                last_updated_date TEXT NOT NULL DEFAULT '2024-01-01'
+                last_updated_date TEXT NOT NULL DEFAULT '2024-01-01',
+                first_trophy_date TEXT,
+                last_trophy_date TEXT
             );
             SQL
         );
@@ -194,6 +203,68 @@ final class GameLeaderboardPageTest extends TestCase
         );
         $metaStatement->execute([
             ':np_communication_id' => $npCommunicationId,
+        ]);
+    }
+
+    public function testFastestSortRanksPlayersAtHundredPercentByCompletionTime(): void
+    {
+        $this->insertLeaderboardPlayer('player-1', 'TwoDays', 100);
+        $this->setTrophyDates('player-1', '2024-03-01 10:00:00', '2024-03-03 10:00:00');
+        $this->insertLeaderboardPlayer('player-2', 'TwoHours', 100);
+        $this->setTrophyDates('player-2', '2024-05-01 10:00:00', '2024-05-01 12:00:00');
+        $this->insertLeaderboardPlayer('player-3', 'NotDone', 90);
+        $this->setTrophyDates('player-3', '2024-05-01 10:00:00', '2024-05-01 10:10:00');
+        $this->insertLeaderboardPlayer('player-4', 'NoDates', 100);
+        $this->insertLeaderboardPlayer('player-5', 'TwoHoursLater', 100);
+        $this->setTrophyDates('player-5', '2024-06-01 10:00:00', '2024-06-01 12:00:00');
+
+        $page = GameLeaderboardPage::create(
+            $this->leaderboardService,
+            $this->headerService,
+            1,
+            null,
+            ['sort' => 'fastest', 'page' => '1']
+        );
+
+        $this->assertSame(3, $page->getTotalPlayers());
+        $this->assertSame(
+            ['TwoHours', 'TwoHoursLater', 'TwoDays'],
+            array_map(static fn ($row): string => $row->getOnlineId(), $page->getRows())
+        );
+        $this->assertSame('2 hours', $page->getRows()[0]->getCompletionTime());
+        $this->assertSame('2 days', $page->getRows()[2]->getCompletionTime());
+        $this->assertSame('2024-03-03 10:00:00', $page->getRows()[2]->getLastTrophyDate());
+        $this->assertSame(['sort' => 'fastest', 'page' => 2], $page->getFilter()->withPage(2));
+    }
+
+    public function testProgressSortStillListsPlayersWithoutTrophyDates(): void
+    {
+        $this->insertLeaderboardPlayer('player-1', 'NoDates', 100);
+        $this->insertLeaderboardPlayer('player-2', 'Partial', 40);
+
+        $page = GameLeaderboardPage::create(
+            $this->leaderboardService,
+            $this->headerService,
+            1,
+            null,
+            ['sort' => 'unknown']
+        );
+
+        $this->assertSame(2, $page->getTotalPlayers());
+        $this->assertSame('NoDates', $page->getRows()[0]->getOnlineId());
+        $this->assertSame(null, $page->getRows()[0]->getCompletionTime());
+    }
+
+    private function setTrophyDates(string $accountId, string $firstTrophyDate, string $lastTrophyDate): void
+    {
+        $statement = $this->database->prepare(
+            'UPDATE trophy_title_player SET first_trophy_date = :first, last_trophy_date = :last
+            WHERE account_id = :account_id'
+        );
+        $statement->execute([
+            ':first' => $firstTrophyDate,
+            ':last' => $lastTrophyDate,
+            ':account_id' => $accountId,
         ]);
     }
 

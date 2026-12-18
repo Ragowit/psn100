@@ -17,7 +17,7 @@ final readonly class GameRecentPlayersPage
     private function __construct(
         private GameDetails $game,
         private GameHeaderData $gameHeaderData,
-        private GamePlayerFilter $filter,
+        private GameRecentPlayersFilter $filter,
         private array $recentPlayers,
         private ?string $playerAccountId,
         private ?GamePlayerProgress $gamePlayer,
@@ -43,7 +43,7 @@ final readonly class GameRecentPlayersPage
             throw new GameNotFoundException('Game not found.');
         }
 
-        $filter = GamePlayerFilter::fromArray($queryParameters);
+        $filter = GameRecentPlayersFilter::fromArray($queryParameters);
 
         $playerAccountId = null;
         $gamePlayer = null;
@@ -65,7 +65,8 @@ final readonly class GameRecentPlayersPage
 
         $recentPlayers = $recentPlayersService->getRecentPlayers(
             $game->getNpCommunicationId(),
-            $filter
+            $filter,
+            $filter->getView()
         );
 
         $gameHeaderData = $gameHeaderService->buildHeaderData($game);
@@ -90,7 +91,7 @@ final readonly class GameRecentPlayersPage
         return $this->gameHeaderData;
     }
 
-    public function getFilter(): GamePlayerFilter
+    public function getFilter(): GameRecentPlayersFilter
     {
         return $this->filter;
     }

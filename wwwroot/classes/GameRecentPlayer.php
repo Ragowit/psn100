@@ -19,6 +19,7 @@ final readonly class GameRecentPlayer
         private int $platinumCount,
         private int $progress,
         private string $lastKnownDate,
+        private ?string $lastTrophyDate = null,
     ) {
     }
 
@@ -41,6 +42,9 @@ final readonly class GameRecentPlayer
             platinumCount: (int) ($row['platinum'] ?? 0),
             progress: (int) ($row['progress'] ?? 0),
             lastKnownDate: (string) ($row['last_known_date'] ?? ''),
+            lastTrophyDate: is_string($row['last_trophy_date'] ?? null) && $row['last_trophy_date'] !== ''
+                ? $row['last_trophy_date']
+                : null,
         );
     }
 
@@ -106,6 +110,25 @@ final readonly class GameRecentPlayer
     public function getLastKnownDate(): string
     {
         return $this->lastKnownDate;
+    }
+
+    /**
+     * Date of the player's last earned trophy in this game, or null when none is stored.
+     */
+    public function getLastTrophyDate(): ?string
+    {
+        return $this->lastTrophyDate;
+    }
+
+    /**
+     * The date to show for the given view: completion date for players at 100%, otherwise last activity.
+     */
+    public function getDisplayDate(GameRecentPlayersView $view): string
+    {
+        return match ($view) {
+            GameRecentPlayersView::Completed => $this->lastTrophyDate ?? $this->lastKnownDate,
+            GameRecentPlayersView::All => $this->lastKnownDate,
+        };
     }
 
     public function hasHiddenTrophies(): bool

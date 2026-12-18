@@ -323,6 +323,8 @@ final class GameRecentPlayersServiceTest extends TestCase
                 platinum INTEGER,
                 progress INTEGER,
                 last_updated_date TEXT,
+                first_trophy_date TEXT,
+                last_trophy_date TEXT,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
                 common INTEGER NOT NULL DEFAULT 0,
                 uncommon INTEGER NOT NULL DEFAULT 0,

@@ -49,7 +49,7 @@ readonly class GamePlayerFilter
     }
 
     /**
-     * @return array{country?: string, avatar?: string}
+     * @return array<string, string>
      */
     #[\NoDiscard]
     public function getFilterParameters(): array

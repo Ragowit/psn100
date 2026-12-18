@@ -117,7 +117,7 @@ final readonly class GameRecentPlayersPageContext
         return $this->getPage()->getGameHeaderData();
     }
 
-    public function getFilter(): GamePlayerFilter
+    public function getFilter(): GameRecentPlayersFilter
     {
         return $this->getPage()->getFilter();
     }

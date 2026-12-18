@@ -93,7 +93,7 @@ final readonly class GameLeaderboardService
         return (string) $accountId;
     }
 
-    public function getLeaderboardPlayerCount(string $npCommunicationId, GamePlayerFilter $filter): int
+    public function getLeaderboardPlayerCount(string $npCommunicationId, GameLeaderboardFilter $filter): int
     {
         $normalStatus = PlayerStatus::NORMAL->value;
 
@@ -111,6 +111,7 @@ final readonly class GameLeaderboardService
         SQL;
 
         $sql .= $this->buildFilterSql($filter);
+        $sql .= $this->buildSortConditionSql($filter->getSort());
 
         $query = $this->database->prepare($sql);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
@@ -140,7 +141,9 @@ final readonly class GameLeaderboardService
                 ttp.gold,
                 ttp.platinum,
                 ttp.progress,
-                ttp.last_updated_date AS last_known_date
+                ttp.last_updated_date AS last_known_date,
+                ttp.first_trophy_date,
+                ttp.last_trophy_date
             FROM
                 trophy_title_player ttp
             JOIN player p ON ttp.account_id = p.account_id
@@ -152,17 +155,9 @@ final readonly class GameLeaderboardService
         SQL;
 
         $sql .= $this->buildFilterSql($filter);
-
-        $sql .= <<<'SQL'
-            ORDER BY
-                ttp.progress DESC,
-                ttp.platinum DESC,
-                ttp.gold DESC,
-                ttp.silver DESC,
-                ttp.bronze DESC,
-                ttp.last_updated_date
-            LIMIT :offset, :limit
-        SQL;
+        $sql .= $this->buildSortConditionSql($filter->getSort());
+        $sql .= $this->buildOrderBySql($filter->getSort());
+        $sql .= ' LIMIT :offset, :limit';
 
         $query = $this->database->prepare($sql);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
@@ -174,6 +169,43 @@ final readonly class GameLeaderboardService
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(GameLeaderboardRow::fromArray(...), $rows);
+    }
+
+    /**
+     * The fastest ranking only holds players at 100% with both trophy dates stored.
+     */
+    private function buildSortConditionSql(GameLeaderboardSort $sort): string
+    {
+        return match ($sort) {
+            GameLeaderboardSort::Progress => '',
+            GameLeaderboardSort::Fastest => ' AND ttp.progress = 100'
+                . ' AND ttp.first_trophy_date IS NOT NULL'
+                . ' AND ttp.last_trophy_date IS NOT NULL',
+        };
+    }
+
+    private function buildOrderBySql(GameLeaderboardSort $sort): string
+    {
+        return match ($sort) {
+            GameLeaderboardSort::Progress => <<<'SQL'
+
+                ORDER BY
+                    ttp.progress DESC,
+                    ttp.platinum DESC,
+                    ttp.gold DESC,
+                    ttp.silver DESC,
+                    ttp.bronze DESC,
+                    ttp.last_updated_date
+                SQL,
+            // Shortest time from first to last trophy; ties go to whoever got there first.
+            GameLeaderboardSort::Fastest => <<<'SQL'
+
+                ORDER BY
+                    TO_SECONDS(ttp.last_trophy_date) - TO_SECONDS(ttp.first_trophy_date),
+                    ttp.last_trophy_date,
+                    ttp.account_id
+                SQL,
+        };
     }
 
     private function buildFilterSql(GamePlayerFilter $filter): string

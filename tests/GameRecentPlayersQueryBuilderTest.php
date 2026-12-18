@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PSN100\GamePlayerFilter;
 use PSN100\GameRecentPlayersQueryBuilder;
+use PSN100\GameRecentPlayersView;
 
 final class GameRecentPlayersQueryBuilderTest extends TestCase
 {
@@ -82,6 +83,37 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
         $this->assertSame([3], array_map('intval', array_column($rows, 'account_id')));
     }
 
+    public function testCompletedViewListsPlayersAtHundredPercentByLastTrophyDate(): void
+    {
+        $this->database->exec(
+            "UPDATE trophy_title_player SET progress = 100, last_trophy_date = '2023-06-01 08:00:00'
+            WHERE account_id = 3"
+        );
+        $this->database->exec(
+            "UPDATE trophy_title_player SET progress = 100, last_trophy_date = '2023-05-01 08:00:00'
+            WHERE account_id = 1"
+        );
+        // At 100% without a stored date, and a player the ranking or status filters leave out.
+        $this->database->exec('UPDATE trophy_title_player SET progress = 100 WHERE account_id = 2');
+        $this->database->exec(
+            "UPDATE trophy_title_player SET progress = 100, last_trophy_date = '2023-07-01 08:00:00'
+            WHERE account_id IN (4, 5)"
+        );
+
+        $queryBuilder = new GameRecentPlayersQueryBuilder(
+            new GamePlayerFilter(null, null),
+            10,
+            GameRecentPlayersView::Completed
+        );
+        $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
+        $statement->execute();
+
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        $this->assertSame([3, 1], array_map('intval', array_column($rows, 'account_id')));
+        $this->assertSame(['2023-06-01 08:00:00', '2023-05-01 08:00:00'], array_column($rows, 'last_trophy_date'));
+    }
+
     private function createTables(): void
     {
         $this->database->exec(
@@ -113,6 +145,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
                 platinum INTEGER NOT NULL,
                 progress REAL NOT NULL,
                 last_updated_date TEXT NOT NULL,
+                last_trophy_date TEXT,
                 trophy_count_npwr INTEGER NOT NULL,
                 trophy_count_sony INTEGER NOT NULL,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
