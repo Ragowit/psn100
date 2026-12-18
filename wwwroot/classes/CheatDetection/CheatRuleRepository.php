@@ -113,6 +113,55 @@ final readonly class CheatRuleRepository
     }
 
     /**
+     * Stores the rule's definition (type, game, trophies, thresholds, label, note).
+     * Mode and on/off state are left alone: they have their own actions.
+     */
+    public function update(CheatRule $rule): void
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            UPDATE cheat_rule
+            SET
+                rule_type = :rule_type,
+                np_communication_id = :np_communication_id,
+                label = :label,
+                order_id = :order_id,
+                second_order_id = :second_order_id,
+                earned_from = :earned_from,
+                earned_before = :earned_before,
+                absolute_difference = :absolute_difference,
+                min_seconds = :min_seconds,
+                max_seconds = :max_seconds,
+                min_count = :min_count,
+                note = :note
+            WHERE
+                id = :id
+            SQL
+        );
+        $statement->bindValue(':rule_type', $rule->type->value, PDO::PARAM_STR);
+        $statement->bindValue(':np_communication_id', $rule->npCommunicationId, PDO::PARAM_STR);
+        $statement->bindValue(':label', $rule->label, PDO::PARAM_STR);
+        $statement->bindValue(':order_id', $rule->orderId, PDO::PARAM_INT);
+        $this->bindNullableInt($statement, ':second_order_id', $rule->secondOrderId);
+        $this->bindNullableDate($statement, ':earned_from', $rule->earnedFrom);
+        $this->bindNullableDate($statement, ':earned_before', $rule->earnedBefore);
+        $statement->bindValue(':absolute_difference', $rule->absoluteDifference ? 1 : 0, PDO::PARAM_INT);
+        $this->bindNullableInt($statement, ':min_seconds', $rule->minSeconds);
+        $this->bindNullableInt($statement, ':max_seconds', $rule->maxSeconds);
+        $this->bindNullableInt($statement, ':min_count', $rule->minCount);
+        $statement->bindValue(':note', $rule->note, PDO::PARAM_STR);
+        $statement->bindValue(':id', $rule->id, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
+    public function delete(int $id): void
+    {
+        $statement = $this->database->prepare('DELETE FROM cheat_rule WHERE id = :id');
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->execute();
+    }
+
+    /**
      * Takes an exclusive lock on every rule row (MySQL) and returns the rule.
      * Rule changes that can release players call this first, so they run one at
      * a time and wait for in-flight checks and re-runs (which hold shared locks

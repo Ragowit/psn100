@@ -297,6 +297,140 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
     }
 
+    public function testUpdateRuleKeepsStillMatchingPlayersFlaggedWithoutARescan(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'StillMatches');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'NoLongerMatches');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-06-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::GAME, [1 => '2019-06-01 00:00:00']);
+        $this->service->applyRule($rule);
+
+        $edited = new CheatRule(
+            id: $rule->id,
+            type: $rule->type,
+            mode: CheatRuleMode::REVIEW,
+            isActive: $rule->isActive,
+            npCommunicationId: self::GAME,
+            label: 'Game One (from 2020)',
+            orderId: 1,
+            earnedFrom: new DateTimeImmutable('2020-01-01 00:00:00'),
+        );
+
+        $this->assertSame(
+            ['flagged' => [], 'unflagged' => ['NoLongerMatches']],
+            $this->service->updateRule($edited)
+        );
+
+        $stored = $this->rules->findById($rule->id);
+        $this->assertSame(CheatRuleMode::AUTO, $stored?->mode, 'Mode is kept from the stored rule.');
+        $this->assertSame('2020-01-01 00:00:00', $stored?->earnedFrom?->format('Y-m-d H:i:s'));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(2));
+        $this->assertSame(['NoLongerMatches'], $this->database->query('SELECT online_id FROM player_queue')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertStringContainsString('rule #' . $rule->id . ' (Game One (from 2020)) edited', $this->logMessages());
+    }
+
+    public function testRunWithRuleLoadedBeforeAnEditFlagsNobody(): void
+    {
+        $stale = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OldMatch');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2019-06-01 00:00:00']);
+        $this->service->applyRule($stale);
+
+        $this->service->updateRule(new CheatRule(
+            id: $stale->id,
+            type: $stale->type,
+            mode: $stale->mode,
+            isActive: true,
+            npCommunicationId: self::GAME,
+            label: 'Game One (from 2020)',
+            orderId: 1,
+            earnedFrom: new DateTimeImmutable('2020-01-01 00:00:00'),
+        ));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+
+        // A re-run or scan that loaded the rule before the edit must not write its findings.
+        $this->assertSame([], $this->service->applyRule($stale));
+        $this->assertFalse($this->service->checkPlayer(1));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
+    public function testUpdateInactiveRuleOnlySavesIt(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [2 => '2020-01-01 00:00:00']);
+        $this->service->deactivateRule($rule);
+        $inactive = $this->rules->findById($rule->id) ?? $rule;
+
+        $edited = new CheatRule(
+            id: $rule->id,
+            type: $rule->type,
+            mode: $inactive->mode,
+            isActive: false,
+            npCommunicationId: self::GAME,
+            label: 'Moved',
+            orderId: 2,
+        );
+
+        $this->assertSame(['flagged' => [], 'unflagged' => []], $this->service->updateRule($edited));
+        $this->assertSame(2, $this->rules->findById($rule->id)?->orderId);
+        $this->assertFalse((bool) $this->rules->findById($rule->id)?->isActive);
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
+    public function testEditLoadedWhileOffKeepsFindingsWhenTheRuleWasTurnedOnMeanwhile(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->deactivateRule($rule);
+        $loadedWhileOff = $this->rules->findById($rule->id) ?? $rule;
+
+        // Another admin turns the rule on before the edit is saved.
+        $this->assertSame(['Player'], $this->service->activateRule($loadedWhileOff));
+
+        $edited = new CheatRule(
+            id: $rule->id,
+            type: $rule->type,
+            mode: $loadedWhileOff->mode,
+            isActive: false,
+            npCommunicationId: self::GAME,
+            label: 'New label',
+            orderId: 1,
+        );
+
+        $this->assertSame(['flagged' => [], 'unflagged' => []], $this->service->updateRule($edited));
+        $this->assertTrue((bool) $this->rules->findById($rule->id)?->isActive);
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+    }
+
+    public function testDeleteRuleReleasesPlayersAndRemovesTheRule(): void
+    {
+        $ruleA = $this->addRule(self::GAME, 1, 'auto');
+        $ruleB = $this->addRule(self::OTHER_GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OnlyRuleA');
+        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'BothRules');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::GAME, [1 => '2020-01-01 00:00:00']);
+        CheatDetectionTestDatabase::addProgress($this->database, 2, self::OTHER_GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyAllRules();
+
+        $this->assertSame(['OnlyRuleA'], $this->service->deleteRule($ruleA));
+        $this->assertSame([], $this->service->deleteRule($ruleA), 'Deleting twice is harmless.');
+
+        $this->assertSame(null, $this->rules->findById($ruleA->id));
+        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(2));
+        $this->assertSame([$ruleB->id => 1], new CheatFindingRepository($this->database)->countByRule());
+        $this->assertStringContainsString('rule #' . $ruleA->id . ' (' . self::GAME . ') deleted', $this->logMessages());
+    }
+
     public function testCheaterServiceFlagsByHandAndRejectsUnknownPlayers(): void
     {
         CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Manual');

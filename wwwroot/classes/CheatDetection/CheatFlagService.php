@@ -68,8 +68,8 @@ final readonly class CheatFlagService
 
         return $this->inTransaction(function () use ($rule, $findings): array {
             $current = $this->ruleRepository->lockForShare([$rule->id])[$rule->id] ?? null;
-            if ($current === null || !$current->isActive) {
-                // Turned off while the rule was running: write nothing.
+            if ($current === null || !$current->isActive || !$current->hasSameDefinition($rule)) {
+                // Turned off, deleted or edited while the rule was running: write nothing.
                 return [];
             }
 
@@ -144,6 +144,100 @@ final readonly class CheatFlagService
         $this->logger->log(sprintf('Cheat detection: rule #%d (%s) turned on.', $rule->id, $rule->label));
 
         return $this->applyRule($this->requireRule($rule->id));
+    }
+
+    /**
+     * Saves a changed rule definition and applies it from scratch: its old
+     * findings are replaced by what the new definition matches. Players this
+     * rule alone had flagged and who no longer match are unflagged. Mode and
+     * on/off state stay as they are.
+     *
+     * @return array{flagged: list<string>, unflagged: list<string>}
+     */
+    public function updateRule(CheatRule $rule): array
+    {
+        // Run the (slow) detection before taking any lock, as applyRule() does.
+        // Detect even for an inactive rule: it may be turned on before the lock,
+        // and the findings are only used if it is active by then.
+        $findings = $this->detectionService->detectForRule($rule);
+
+        return $this->inTransaction(function () use ($rule, $findings): array {
+            $current = $this->ruleRepository->lockAllAndFind($rule->id)
+                ?? throw new InvalidArgumentException('Rule #' . $rule->id . ' not found.');
+            $updated = $rule->withState($current->mode, $current->isActive);
+
+            $candidates = $current->isActive && $current->mode === CheatRuleMode::AUTO
+                ? $this->findingRepository->findPlayersOnlyFlaggedByRule($current->id)
+                : [];
+
+            $this->ruleRepository->update($updated);
+            $this->findingRepository->deleteForRule($updated->id);
+
+            $flagged = [];
+            $stillMatched = [];
+            if ($updated->isActive) {
+                $findings = array_map(
+                    static fn(CheatFinding $finding): CheatFinding => $finding->withRule($updated),
+                    $findings
+                );
+                $this->findingRepository->replaceForRule($updated, $findings);
+                $flagged = $this->flagAutoMatches($findings);
+
+                if ($updated->mode === CheatRuleMode::AUTO) {
+                    foreach ($findings as $finding) {
+                        $stillMatched[$finding->accountId] = true;
+                    }
+                }
+            }
+
+            $unflagged = $this->releaseCandidates(
+                $updated,
+                array_values(array_filter(
+                    $candidates,
+                    static fn(array $player): bool => !isset($stillMatched[$player['account_id']])
+                )),
+                'edited'
+            );
+
+            $this->logger->log(sprintf(
+                'Cheat detection: rule #%d (%s) edited: %s.',
+                $updated->id,
+                $updated->label,
+                $updated->describe()
+            ));
+
+            return ['flagged' => $flagged, 'unflagged' => $unflagged];
+        });
+    }
+
+    /**
+     * Deletes a rule and its findings, and unflags players it alone had flagged.
+     *
+     * @return list<string> Online ids unflagged by this call.
+     */
+    public function deleteRule(CheatRule $rule): array
+    {
+        return $this->inTransaction(function () use ($rule): array {
+            $current = $this->ruleRepository->lockAllAndFind($rule->id);
+            if ($current === null) {
+                // Already deleted by another request.
+                return [];
+            }
+
+            $released = $current->isActive && $current->mode === CheatRuleMode::AUTO
+                ? $this->releasePlayers($current, 'deleted')
+                : [];
+            $this->findingRepository->deleteForRule($current->id);
+            $this->ruleRepository->delete($current->id);
+            $this->logger->log(sprintf(
+                'Cheat detection: rule #%d (%s) deleted: %s.',
+                $current->id,
+                $current->label,
+                $current->describe()
+            ));
+
+            return $released;
+        });
     }
 
     /**
@@ -231,7 +325,7 @@ final readonly class CheatFlagService
 
     /**
      * Re-reads the rules behind the findings under a shared lock and keeps only
-     * findings whose rule is still active, using its current mode. A rule turned
+     * findings whose rule is still active and unedited, using its current mode. A rule turned
      * off or set to review meanwhile therefore cannot flag anyone afterwards.
      *
      * @param list<CheatFinding> $findings
@@ -246,7 +340,8 @@ final readonly class CheatFlagService
         $result = [];
         foreach ($findings as $finding) {
             $rule = $current[$finding->rule->id] ?? null;
-            if ($rule === null || !$rule->isActive) {
+            if ($rule === null || !$rule->isActive || !$rule->hasSameDefinition($finding->rule)) {
+                // Turned off, deleted or edited after detection: the finding may be stale.
                 continue;
             }
 
@@ -290,9 +385,22 @@ final readonly class CheatFlagService
      */
     private function releasePlayers(CheatRule $rule, string $reason): array
     {
+        return $this->releaseCandidates(
+            $rule,
+            $this->findingRepository->findPlayersOnlyFlaggedByRule($rule->id),
+            $reason
+        );
+    }
+
+    /**
+     * @param list<array{account_id: int, online_id: string}> $players
+     * @return list<string>
+     */
+    private function releaseCandidates(CheatRule $rule, array $players, string $reason): array
+    {
         $released = [];
 
-        foreach ($this->findingRepository->findPlayersOnlyFlaggedByRule($rule->id) as $player) {
+        foreach ($players as $player) {
             if ($this->flagRepository->unflag($player['account_id'], $player['online_id'])) {
                 $released[] = $player['online_id'];
                 $this->logger->log(sprintf(

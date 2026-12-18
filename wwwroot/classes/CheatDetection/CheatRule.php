@@ -69,6 +69,55 @@ final readonly class CheatRule
     }
 
     /**
+     * The same rule with another mode and on/off state.
+     */
+    #[\NoDiscard]
+    public function withState(CheatRuleMode $mode, bool $isActive): self
+    {
+        if ($mode === $this->mode && $isActive === $this->isActive) {
+            return $this;
+        }
+
+        return new self(
+            id: $this->id,
+            type: $this->type,
+            mode: $mode,
+            isActive: $isActive,
+            npCommunicationId: $this->npCommunicationId,
+            label: $this->label,
+            orderId: $this->orderId,
+            secondOrderId: $this->secondOrderId,
+            earnedFrom: $this->earnedFrom,
+            earnedBefore: $this->earnedBefore,
+            absoluteDifference: $this->absoluteDifference,
+            minSeconds: $this->minSeconds,
+            maxSeconds: $this->maxSeconds,
+            minCount: $this->minCount,
+            note: $this->note,
+        );
+    }
+
+    /**
+     * Whether both rules match the same trophies and players. Label, note,
+     * mode and on/off state do not count.
+     */
+    #[\NoDiscard]
+    public function hasSameDefinition(self $other): bool
+    {
+        return $this->id === $other->id
+            && $this->type === $other->type
+            && $this->npCommunicationId === $other->npCommunicationId
+            && $this->orderId === $other->orderId
+            && $this->secondOrderId === $other->secondOrderId
+            && $this->earnedFrom?->format('Y-m-d H:i:s') === $other->earnedFrom?->format('Y-m-d H:i:s')
+            && $this->earnedBefore?->format('Y-m-d H:i:s') === $other->earnedBefore?->format('Y-m-d H:i:s')
+            && $this->absoluteDifference === $other->absoluteDifference
+            && $this->minSeconds === $other->minSeconds
+            && $this->maxSeconds === $other->maxSeconds
+            && $this->minCount === $other->minCount;
+    }
+
+    /**
      * Human readable description of what the rule looks for, e.g. "#33 → #34 within 60 s".
      */
     #[\NoDiscard]
