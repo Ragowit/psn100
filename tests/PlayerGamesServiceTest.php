@@ -64,7 +64,9 @@ final class PlayerGamesServiceTest extends TestCase
                 in_game_uncommon INTEGER NOT NULL DEFAULT 0,
                 in_game_rare INTEGER NOT NULL DEFAULT 0,
                 in_game_epic INTEGER NOT NULL DEFAULT 0,
-                in_game_legendary INTEGER NOT NULL DEFAULT 0
+                in_game_legendary INTEGER NOT NULL DEFAULT 0,
+                first_trophy_date TEXT NULL,
+                last_trophy_date TEXT NULL
             )
             SQL
         );
@@ -197,8 +199,7 @@ final class PlayerGamesServiceTest extends TestCase
             maxPlatinum: 1
         );
 
-        $this->insertTrophyEarned(7, 'NPWR777', '2024-03-01 10:00:00');
-        $this->insertTrophyEarned(7, 'NPWR777', '2024-03-05 11:12:13');
+        $this->setTrophyDates(7, 'NPWR777', '2024-03-01 10:00:00', '2024-03-05 11:12:13');
 
         $filter = PlayerGamesFilter::fromArray([]);
 
@@ -248,8 +249,7 @@ final class PlayerGamesServiceTest extends TestCase
             baseProgress: 100
         );
 
-        $this->insertTrophyEarned(8, 'NPWR778', 'not-a-date');
-        $this->insertTrophyEarned(8, 'NPWR778', 'still-not-a-date');
+        $this->setTrophyDates(8, 'NPWR778', 'not-a-date', 'still-not-a-date');
 
         $filter = PlayerGamesFilter::fromArray([]);
 
@@ -338,11 +338,10 @@ final class PlayerGamesServiceTest extends TestCase
         ]);
     }
 
-    private function insertTrophyEarned(int $accountId, string $npCommunicationId, string $earnedDate): void
+    private function setTrophyDates(int $accountId, string $npCommunicationId, string $first, string $last): void
     {
-        $this->pdo->prepare('INSERT INTO trophy (np_communication_id) VALUES (?)')->execute([$npCommunicationId]);
         $this->pdo
-            ->prepare('INSERT INTO trophy_earned (trophy_id, account_id, earned_date, earned) VALUES (?, ?, ?, 1)')
-            ->execute([(int) $this->pdo->lastInsertId(), $accountId, $earnedDate]);
+            ->prepare('UPDATE trophy_title_player SET first_trophy_date = ?, last_trophy_date = ? WHERE account_id = ? AND np_communication_id = ?')
+            ->execute([$first, $last, $accountId, $npCommunicationId]);
     }
 }
