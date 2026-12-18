@@ -516,7 +516,9 @@ CREATE TABLE `trophy_title_player` (
   `in_game_uncommon` smallint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_rare` smallint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_epic` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_legendary` smallint UNSIGNED NOT NULL DEFAULT '0'
+  `in_game_legendary` smallint UNSIGNED NOT NULL DEFAULT '0',
+  `first_trophy_date` datetime DEFAULT NULL,
+  `last_trophy_date` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --

@@ -243,6 +243,13 @@ final class TrophyMergePlayerProgressRecalculatorTest extends TestCase
             ),
             'Expected title zero-progress insert to limit accounts to the batch range.'
         );
+        $this->assertTrue(
+            str_contains(
+                preg_replace('/\s+/', ' ', $database->trophyDatesSql ?? '') ?? '',
+                'child.np_communication_id IN (:child_np_0) AND child.account_id BETWEEN :account_from AND :account_to'
+            ),
+            'Expected the trophy date refresh to limit accounts to the batch range.'
+        );
     }
 
     public function testRecomputeByParentDelegatesBothRecalculations(): void
@@ -408,6 +415,8 @@ final class RecordingMergeProgressPDO extends PDO
 
     public ?string $titleZeroProgressSql = null;
 
+    public ?string $trophyDatesSql = null;
+
     /**
      * @param list<array{parent_group_id:string}> $groupRows
      * @param array{platinum:int|string,max_score:int|string}|null $trophyTitle
@@ -453,6 +462,12 @@ final class RecordingMergeProgressPDO extends PDO
 
         if (str_starts_with($normalized, 'INSERT IGNORE INTO trophy_title_player')) {
             $this->titleZeroProgressSql = $trimmed;
+
+            return new RecordingMergeExecuteStatement();
+        }
+
+        if (str_starts_with($normalized, 'UPDATE trophy_title_player SET first_trophy_date')) {
+            $this->trophyDatesSql = $trimmed;
 
             return new RecordingMergeExecuteStatement();
         }

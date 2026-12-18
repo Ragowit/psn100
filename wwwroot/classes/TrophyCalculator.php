@@ -21,7 +21,9 @@ final readonly class TrophyCalculator
             gold,
             platinum,
             progress,
-            last_updated_date
+            last_updated_date,
+            first_trophy_date,
+            last_trophy_date
         )
         VALUES (
             :np_communication_id,
@@ -31,7 +33,9 @@ final readonly class TrophyCalculator
             :gold,
             :platinum,
             :progress,
-            :last_updated_date
+            :last_updated_date,
+            :first_trophy_date,
+            :last_trophy_date
         ) AS new
         ON DUPLICATE KEY UPDATE
             bronze = new.bronze,
@@ -39,7 +43,9 @@ final readonly class TrophyCalculator
             gold = new.gold,
             platinum = new.platinum,
             progress = new.progress,
-            last_updated_date = %s';
+            last_updated_date = %s,
+            first_trophy_date = new.first_trophy_date,
+            last_trophy_date = new.last_trophy_date';
 
     public function __construct(
         private PDO $database
@@ -299,6 +305,22 @@ final readonly class TrophyCalculator
 
         $dtAsTextForInsert = $dateTimeObject->format('Y-m-d H:i:s');
 
+        $trophyDates = $this->database->prepare(
+            'SELECT MIN(te.earned_date) AS first_trophy_date, MAX(te.earned_date) AS last_trophy_date
+            FROM trophy t
+            JOIN trophy_earned te ON te.trophy_id = t.id
+            WHERE t.np_communication_id = :np_communication_id
+                AND te.account_id = :account_id
+                AND te.earned = 1'
+        );
+        $trophyDates->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $trophyDates->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $trophyDates->execute();
+        /** @var array{first_trophy_date: ?string, last_trophy_date: ?string}|false $trophyDatesRow */
+        $trophyDatesRow = $trophyDates->fetch(PDO::FETCH_ASSOC);
+        $firstTrophyDate = is_array($trophyDatesRow) ? $trophyDatesRow['first_trophy_date'] : null;
+        $lastTrophyDate = is_array($trophyDatesRow) ? $trophyDatesRow['last_trophy_date'] : null;
+
         $lastUpdatedDateExpression = match ($merge) {
             true => 'GREATEST(trophy_title_player.last_updated_date, new.last_updated_date)',
             false => 'new.last_updated_date',
@@ -316,6 +338,16 @@ final readonly class TrophyCalculator
         $query->bindValue(':platinum', $playerTrophies['platinum'], PDO::PARAM_INT);
         $query->bindValue(':progress', $progress, PDO::PARAM_INT);
         $query->bindValue(':last_updated_date', $dtAsTextForInsert, PDO::PARAM_STR);
+        $query->bindValue(
+            ':first_trophy_date',
+            $firstTrophyDate,
+            $firstTrophyDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+        );
+        $query->bindValue(
+            ':last_trophy_date',
+            $lastTrophyDate,
+            $lastTrophyDate === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+        );
         $query->execute();
     }
 }

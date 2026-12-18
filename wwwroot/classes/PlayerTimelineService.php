@@ -23,19 +23,18 @@ class PlayerTimelineService
                     tt.id AS game_id,
                     tt.name,
                     ttp.progress,
-                    DATE(COALESCE(MIN(te.earned_date), ttp.last_updated_date)) AS first_trophy,
-                    DATE(COALESCE(MAX(te.earned_date), ttp.last_updated_date)) AS last_trophy
+                    DATE(COALESCE(ttp.first_trophy_date, ttp.last_updated_date)) AS first_trophy,
+                    DATE(COALESCE(ttp.last_trophy_date, ttp.last_updated_date)) AS last_trophy
                 FROM trophy_title_player ttp
-                JOIN trophy t ON t.np_communication_id = ttp.np_communication_id
-                JOIN trophy_earned te
-                    ON te.trophy_id = t.id
-                    AND te.account_id = ttp.account_id
-                    AND te.earned = 1
                 JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
                 JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
                 WHERE ttp.account_id = :account_id
                     AND ttm.status = {$normalGameStatus}
-                GROUP BY ttp.np_communication_id, tt.id, tt.name, ttp.progress
+                    -- Games with at least one earned trophy; first_trophy_date is NULL when none has a date.
+                    AND (
+                        ttp.first_trophy_date IS NOT NULL
+                        OR ttp.bronze + ttp.silver + ttp.gold + ttp.platinum > 0
+                    )
             )
             SELECT
                 game_id,
