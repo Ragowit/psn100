@@ -43,6 +43,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly PlayerScanTrophyTitleRefresher $trophyTitleRefresher;
     private readonly PlayerScanTrophyTitleLoop $trophyTitleLoop;
     private readonly CheatCheckRunner $cheatCheckRunner;
+    private readonly CodeChangeWatcher $codeChangeWatcher;
 
     public function __construct(
         private PDO $database,
@@ -67,6 +68,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?PlayerScanTrophyTitleRefresher $trophyTitleRefresher = null,
         ?PlayerScanTrophyTitleLoop $trophyTitleLoop = null,
         ?CheatCheckRunner $cheatCheckRunner = null,
+        ?CodeChangeWatcher $codeChangeWatcher = null,
     ) {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
             ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
@@ -140,6 +142,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             new CheatFlagService($database, $logger),
             $logger
         );
+        $this->codeChangeWatcher = $codeChangeWatcher ?? CodeChangeWatcher::forApplicationCode();
     }
 
     /**
@@ -161,6 +164,12 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         $invalidTitleDateRetry = [];
 
         while (true) {
+            // The worker keeps the classes it loaded at start-up. After an upload, finish here (between
+            // players) so cron starts a fresh worker with the new code.
+            if ($this->codeChangeWatcher->hasChanged()) {
+                return;
+            }
+
             $loginResult = $this->workerLoginSession->authenticate($this->workerId);
             $client = $loginResult['client'];
             $worker = $loginResult['worker'];
