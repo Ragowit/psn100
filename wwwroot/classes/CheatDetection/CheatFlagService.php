@@ -157,7 +157,9 @@ final readonly class CheatFlagService
     public function updateRule(CheatRule $rule): array
     {
         // Run the (slow) detection before taking any lock, as applyRule() does.
-        $findings = $rule->isActive ? $this->detectionService->detectForRule($rule) : [];
+        // Detect even for an inactive rule: it may be turned on before the lock,
+        // and the findings are only used if it is active by then.
+        $findings = $this->detectionService->detectForRule($rule);
 
         return $this->inTransaction(function () use ($rule, $findings): array {
             $current = $this->ruleRepository->lockAllAndFind($rule->id)

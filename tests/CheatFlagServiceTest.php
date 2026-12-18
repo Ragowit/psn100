@@ -383,6 +383,33 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
     }
 
+    public function testEditLoadedWhileOffKeepsFindingsWhenTheRuleWasTurnedOnMeanwhile(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->deactivateRule($rule);
+        $loadedWhileOff = $this->rules->findById($rule->id) ?? $rule;
+
+        // Another admin turns the rule on before the edit is saved.
+        $this->assertSame(['Player'], $this->service->activateRule($loadedWhileOff));
+
+        $edited = new CheatRule(
+            id: $rule->id,
+            type: $rule->type,
+            mode: $loadedWhileOff->mode,
+            isActive: false,
+            npCommunicationId: self::GAME,
+            label: 'New label',
+            orderId: 1,
+        );
+
+        $this->assertSame(['flagged' => [], 'unflagged' => []], $this->service->updateRule($edited));
+        $this->assertTrue((bool) $this->rules->findById($rule->id)?->isActive);
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+    }
+
     public function testDeleteRuleReleasesPlayersAndRemovesTheRule(): void
     {
         $ruleA = $this->addRule(self::GAME, 1, 'auto');
