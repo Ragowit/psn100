@@ -40,7 +40,7 @@ final readonly class CheatRuleFormParser
     {
         $type = CheatRuleType::tryFrom($request->getPostString('rule_type'))
             ?? throw new InvalidArgumentException('Choose a rule type.');
-        $mode = $existing?->mode
+        $mode = $existing->mode
             ?? CheatRuleMode::tryFrom($request->getPostString('mode'))
             ?? throw new InvalidArgumentException('Choose a mode.');
 
@@ -68,10 +68,10 @@ final readonly class CheatRuleFormParser
         }
 
         return new CheatRule(
-            id: $existing?->id ?? 0,
+            id: $existing->id ?? 0,
             type: $type,
             mode: $mode,
-            isActive: $existing?->isActive ?? true,
+            isActive: $existing->isActive ?? true,
             npCommunicationId: $trophy->npCommunicationId,
             label: $label,
             orderId: $trophy->orderId,
