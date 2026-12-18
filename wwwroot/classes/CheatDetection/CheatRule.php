@@ -69,6 +69,35 @@ final readonly class CheatRule
     }
 
     /**
+     * The same rule with another mode and on/off state.
+     */
+    #[\NoDiscard]
+    public function withState(CheatRuleMode $mode, bool $isActive): self
+    {
+        if ($mode === $this->mode && $isActive === $this->isActive) {
+            return $this;
+        }
+
+        return new self(
+            id: $this->id,
+            type: $this->type,
+            mode: $mode,
+            isActive: $isActive,
+            npCommunicationId: $this->npCommunicationId,
+            label: $this->label,
+            orderId: $this->orderId,
+            secondOrderId: $this->secondOrderId,
+            earnedFrom: $this->earnedFrom,
+            earnedBefore: $this->earnedBefore,
+            absoluteDifference: $this->absoluteDifference,
+            minSeconds: $this->minSeconds,
+            maxSeconds: $this->maxSeconds,
+            minCount: $this->minCount,
+            note: $this->note,
+        );
+    }
+
+    /**
      * Human readable description of what the rule looks for, e.g. "#33 → #34 within 60 s".
      */
     #[\NoDiscard]

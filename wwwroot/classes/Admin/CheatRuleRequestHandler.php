@@ -10,6 +10,7 @@ use PSN100\CheatDetection\CheatFlagService;
 use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
+use PSN100\CheatDetection\CheatRuleTrophyRepository;
 
 /**
  * Handles the POST actions on admin/cheat-rules.php.
@@ -19,12 +20,12 @@ final readonly class CheatRuleRequestHandler
     private CheatRuleFormParser $formParser;
 
     public function __construct(
-        private PDO $database,
+        PDO $database,
         private CheatRuleRepository $ruleRepository,
         private CheatFlagService $flagService,
         ?CheatRuleFormParser $formParser = null,
     ) {
-        $this->formParser = $formParser ?? new CheatRuleFormParser();
+        $this->formParser = $formParser ?? new CheatRuleFormParser(new CheatRuleTrophyRepository($database));
     }
 
     public function handle(AdminRequest $request): CheatRuleAdminResult
@@ -36,6 +37,8 @@ final readonly class CheatRuleRequestHandler
         try {
             return match ($request->getPostString('action')) {
                 'add' => $this->add($request),
+                'edit' => $this->edit($request),
+                'delete' => $this->delete($request),
                 'set_mode' => $this->setMode($request),
                 'deactivate' => $this->deactivate($request),
                 'activate' => $this->activate($request),
@@ -50,17 +53,41 @@ final readonly class CheatRuleRequestHandler
     private function add(AdminRequest $request): CheatRuleAdminResult
     {
         $rule = $this->formParser->parse($request);
-
-        if (!$this->gameExists($rule->npCommunicationId)) {
-            throw new InvalidArgumentException('No game with ID ' . $rule->npCommunicationId . ' exists.');
-        }
-
         $stored = $this->ruleRepository->insert($rule);
         $flagged = $this->flagService->applyRule($stored);
 
         return CheatRuleAdminResult::success(
             sprintf('Rule #%d added and applied. %s', $stored->id, $this->describeFlagged($flagged)),
             $flagged
+        );
+    }
+
+    private function edit(AdminRequest $request): CheatRuleAdminResult
+    {
+        $existing = $this->requireRule($request);
+        $rule = $this->formParser->parse($request, $existing);
+        $result = $this->flagService->updateRule($rule);
+
+        return CheatRuleAdminResult::success(
+            sprintf(
+                'Rule #%d updated%s. %s %s',
+                $rule->id,
+                $existing->isActive ? ' and applied again' : '',
+                $this->describeFlagged($result['flagged']),
+                $this->describeUnflagged($result['unflagged'])
+            ),
+            [...$result['flagged'], ...$result['unflagged']]
+        );
+    }
+
+    private function delete(AdminRequest $request): CheatRuleAdminResult
+    {
+        $rule = $this->requireRule($request);
+        $unflagged = $this->flagService->deleteRule($rule);
+
+        return CheatRuleAdminResult::success(
+            sprintf('Rule #%d deleted. %s', $rule->id, $this->describeUnflagged($unflagged)),
+            $unflagged
         );
     }
 
@@ -125,17 +152,6 @@ final readonly class CheatRuleRequestHandler
 
         return $this->ruleRepository->findById($id)
             ?? throw new InvalidArgumentException('Rule #' . $id . ' not found.');
-    }
-
-    private function gameExists(string $npCommunicationId): bool
-    {
-        $statement = $this->database->prepare(
-            'SELECT 1 FROM trophy_title WHERE np_communication_id = :np_communication_id'
-        );
-        $statement->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $statement->execute();
-
-        return $statement->fetchColumn() !== false;
     }
 
     /**

@@ -65,6 +65,7 @@ final class CheatDetectionTestDatabase
                 np_communication_id TEXT NOT NULL,
                 group_id TEXT NOT NULL DEFAULT 'default',
                 order_id INTEGER NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
                 UNIQUE (np_communication_id, order_id)
             );
 
@@ -135,6 +136,24 @@ final class CheatDetectionTestDatabase
     {
         $statement = $database->prepare('INSERT INTO player (account_id, online_id, status) VALUES (?, ?, ?)');
         $statement->execute([$accountId, $onlineId, $status]);
+    }
+
+    /**
+     * Adds a trophy (or names an existing one) and returns its id.
+     */
+    public static function addTrophy(PDO $database, string $npCommunicationId, int $orderId, string $name = ''): int
+    {
+        $database
+            ->prepare('INSERT OR IGNORE INTO trophy (np_communication_id, order_id) VALUES (?, ?)')
+            ->execute([$npCommunicationId, $orderId]);
+        $database
+            ->prepare('UPDATE trophy SET name = ? WHERE np_communication_id = ? AND order_id = ?')
+            ->execute([$name, $npCommunicationId, $orderId]);
+
+        $statement = $database->prepare('SELECT id FROM trophy WHERE np_communication_id = ? AND order_id = ?');
+        $statement->execute([$npCommunicationId, $orderId]);
+
+        return (int) $statement->fetchColumn();
     }
 
     /**
