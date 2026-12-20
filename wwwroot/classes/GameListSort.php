@@ -9,6 +9,7 @@ enum GameListSort: string
     case Added = 'added';
     case Completion = 'completion';
     case Difficulty = 'difficulty';
+    case Name = 'name';
     case Owners = 'owners';
     case Rarity = 'rarity';
     case ReleaseNewest = 'release';

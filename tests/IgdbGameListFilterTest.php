@@ -120,6 +120,10 @@ final class IgdbGameListFilterTest extends TestCase
             ['Shooter Only', 'Shooter Racer', 'Shooter Racer Adventure', 'Not Linked'],
             $this->names(['sort' => 'release-oldest'])
         );
+        $this->assertSame(
+            ['Not Linked', 'Shooter Only', 'Shooter Racer', 'Shooter Racer Adventure'],
+            $this->names(['sort' => 'name'])
+        );
 
         $games = new GameListService($this->database, new SearchQueryHelper())
             ->getGames(GameListFilter::fromArray(['sort' => 'release']));

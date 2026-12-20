@@ -278,6 +278,7 @@ final readonly class GameListFilter
             GameListSort::Owners,
             GameListSort::Rarity,
             GameListSort::Difficulty,
+            GameListSort::Name,
             GameListSort::ReleaseNewest,
             GameListSort::ReleaseOldest => $sort,
             GameListSort::Search => ($search !== '' || $sortSpecified) ? GameListSort::Search : GameListSort::Added,

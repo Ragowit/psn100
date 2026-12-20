@@ -9,7 +9,7 @@ use PSN100\GameAvailabilityStatus;
 
 /**
  * Values offered by the IGDB filter form on /game. Only values that at least one listed
- * trophy list has are offered, most common first.
+ * trophy list has are offered: listed values by name, search results most common first.
  */
 final readonly class IgdbFilterOptionRepository
 {
@@ -33,7 +33,14 @@ final readonly class IgdbFilterOptionRepository
     #[\NoDiscard]
     public function findAll(IgdbRelation $relation): array
     {
-        return $this->fetch($relation, '', [], [], self::MAX_LISTED_OPTIONS);
+        $options = $this->fetch($relation, '', [], [], self::MAX_LISTED_OPTIONS);
+        usort(
+            $options,
+            static fn(IgdbFilterOption $a, IgdbFilterOption $b): int => [strtolower($a->name), $a->id]
+                <=> [strtolower($b->name), $b->id]
+        );
+
+        return $options;
     }
 
     /**

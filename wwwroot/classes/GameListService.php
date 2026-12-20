@@ -297,6 +297,7 @@ final readonly class GameListService
     {
         return match ($filter->getSort()) {
             GameListSort::Completion => 'ORDER BY difficulty DESC, owners DESC, `name`',
+            GameListSort::Name => 'ORDER BY `name`, tt.id',
             GameListSort::Owners => 'ORDER BY owners DESC, `name`',
             GameListSort::Rarity => 'ORDER BY rarity_points DESC, owners DESC, `name`',
             GameListSort::Difficulty => 'ORDER BY in_game_rarity_points DESC, owners DESC, `name`',
