@@ -127,6 +127,7 @@ final readonly class IgdbGameInfoService
             <<<'SQL'
             SELECT
                 ge.relation,
+                e.id,
                 e.`name`
             FROM
                 igdb_game_entity ge
@@ -143,13 +144,16 @@ final readonly class IgdbGameInfoService
 
         $valuesByRelation = [];
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $valuesByRelation[(int) $row['relation']][] = (string) $row['name'];
+            $valuesByRelation[(int) $row['relation']][] = new IgdbGameInfoValue(
+                (int) $row['id'],
+                (string) $row['name']
+            );
         }
 
         $groups = [];
         foreach (IgdbRelation::displayLabels() as $relation => $label) {
             if (($valuesByRelation[$relation] ?? []) !== []) {
-                $groups[] = new IgdbGameInfoGroup($label, $valuesByRelation[$relation]);
+                $groups[] = new IgdbGameInfoGroup(IgdbRelation::from($relation), $label, $valuesByRelation[$relation]);
             }
         }
 

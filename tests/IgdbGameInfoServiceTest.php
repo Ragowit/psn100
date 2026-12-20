@@ -50,8 +50,8 @@ final class IgdbGameInfoServiceTest extends TestCase
             ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises'],
             array_map(static fn($group): string => $group->label, $info->groups ?? [])
         );
-        $this->assertSame(['Role-playing (RPG)', 'Adventure'], $info?->groups[0]->values);
-        $this->assertSame(['FromSoftware', 'Japan Studio'], $info?->groups[1]->values);
+        $this->assertSame(['Role-playing (RPG)', 'Adventure'], $info?->groups[0]->values());
+        $this->assertSame(['FromSoftware', 'Japan Studio'], $info?->groups[1]->values());
     }
 
     public function testShowsPlatformDateOnlyWhenItDiffersFromFirstRelease(): void

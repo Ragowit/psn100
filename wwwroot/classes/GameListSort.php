@@ -11,6 +11,8 @@ enum GameListSort: string
     case Difficulty = 'difficulty';
     case Owners = 'owners';
     case Rarity = 'rarity';
+    case ReleaseNewest = 'release';
+    case ReleaseOldest = 'release-oldest';
     case Search = 'search';
 
     #[\NoDiscard]

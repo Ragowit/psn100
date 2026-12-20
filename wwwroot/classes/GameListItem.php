@@ -25,6 +25,7 @@ final readonly class GameListItem
         private int $silver,
         private int $bronze,
         private int $progress,
+        private ?string $firstReleaseDate,
     ) {
     }
 
@@ -48,8 +49,26 @@ final readonly class GameListItem
             (int) ($row['gold'] ?? 0),
             (int) ($row['silver'] ?? 0),
             (int) ($row['bronze'] ?? 0),
-            (int) ($row['progress'] ?? 0)
+            (int) ($row['progress'] ?? 0),
+            self::parseReleaseDate($row['first_release_date'] ?? null)
         );
+    }
+
+    /**
+     * IGDB's first release date (Y-m-d), when the list is linked and IGDB has one.
+     */
+    public function getFirstReleaseDate(): ?string
+    {
+        return $this->firstReleaseDate;
+    }
+
+    private static function parseReleaseDate(mixed $value): ?string
+    {
+        if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}/', $value) !== 1) {
+            return null;
+        }
+
+        return substr($value, 0, 10);
     }
 
     public function getId(): int

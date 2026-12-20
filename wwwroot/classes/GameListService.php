@@ -6,6 +6,9 @@ namespace PSN100;
 
 use PDO;
 use PDOStatement;
+use PSN100\Igdb\IgdbGameListCondition;
+use PSN100\Igdb\IgdbGameListFilter;
+use PSN100\Igdb\IgdbRelation;
 
 final readonly class GameListService
 {
@@ -111,6 +114,48 @@ final readonly class GameListService
                 $bindPrefix
             );
         }
+
+        $this->buildIgdbCondition($filter)->bind($statement);
+    }
+
+    private function buildIgdbCondition(GameListFilter $filter): IgdbGameListCondition
+    {
+        return IgdbGameListCondition::build($filter->getIgdbFilter(), 'tt.np_communication_id');
+    }
+
+    /**
+     * Names of the IGDB values the list is filtered on, for the heading above it.
+     *
+     * @return list<array{label: string, names: list<string>, exact: bool}>
+     */
+    public function describeIgdbFilter(IgdbGameListFilter $filter): array
+    {
+        $descriptions = [];
+        foreach ($filter->getIdsByRelation() as $relationValue => $ids) {
+            $relation = IgdbRelation::from($relationValue);
+            $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+            $query = $this->database->prepare(
+                "SELECT id, `name` FROM igdb_entity WHERE type = ? AND id IN ({$placeholders})"
+            );
+            $query->bindValue(1, $relation->entityType()->value, PDO::PARAM_INT);
+            foreach ($ids as $index => $id) {
+                $query->bindValue($index + 2, $id, PDO::PARAM_INT);
+            }
+            $query->execute();
+
+            $namesById = [];
+            foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $namesById[(int) $row['id']] = (string) $row['name'];
+            }
+
+            $descriptions[] = [
+                'label' => $relation->displayLabel(),
+                'names' => array_map(static fn(int $id): string => $namesById[$id] ?? ('#' . $id), $ids),
+                'exact' => $filter->isExact($relation),
+            ];
+        }
+
+        return $descriptions;
     }
 
     private function buildCountQuery(GameListFilter $filter): string
@@ -155,6 +200,11 @@ final readonly class GameListService
             'ttm.in_game_rarity_points AS in_game_rarity_points',
             'ttp.progress',
         ];
+
+        if ($filter->isReleaseSort()) {
+            $columns[] = '(SELECT ig.first_release_date FROM igdb_link il JOIN igdb_game ig ON ig.id = il.igdb_game_id'
+                . ' WHERE il.np_communication_id = tt.np_communication_id) AS first_release_date';
+        }
 
         if ($includeTotalCount) {
             $columns[] = 'COUNT(*) OVER() AS total_games';
@@ -219,6 +269,10 @@ final readonly class GameListService
             $conditions[] = 'ttp.progress IS NULL';
         }
 
+        foreach ($this->buildIgdbCondition($filter)->conditions as $igdbCondition) {
+            $conditions[] = $igdbCondition;
+        }
+
         $platformCondition = $this->buildPlatformCondition($filter);
         if ($platformCondition !== null) {
             $conditions[] = $platformCondition;
@@ -246,6 +300,9 @@ final readonly class GameListService
             GameListSort::Owners => 'ORDER BY owners DESC, `name`',
             GameListSort::Rarity => 'ORDER BY rarity_points DESC, owners DESC, `name`',
             GameListSort::Difficulty => 'ORDER BY in_game_rarity_points DESC, owners DESC, `name`',
+            GameListSort::ReleaseNewest => 'ORDER BY first_release_date IS NULL, first_release_date DESC, `name`,'
+                . ' tt.id',
+            GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, `name`, tt.id',
             GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
             default => 'ORDER BY id DESC',
         };

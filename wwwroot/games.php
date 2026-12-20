@@ -8,6 +8,7 @@ use PSN100\GameListPage;
 use PSN100\GameListService;
 use PSN100\GameListSort;
 use PSN100\Html;
+use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\PlayerPlatformFilterOptions;
 use PSN100\PlayerPlatformFilterRenderer;
 use PSN100\PsnOnlineIdValidator;
@@ -30,6 +31,12 @@ $platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
     $filter->isPlatformSelected(...)
 );
 $platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
+$igdbFilter = $filter->getIgdbFilter();
+$igdbFilterDescriptions = $igdbFilter->isEmpty() ? [] : $gameListService->describeIgdbFilter($igdbFilter);
+$igdbClearParameters = $filter->getQueryParametersForPagination();
+foreach (IgdbGameListFilter::parameterNames() as $igdbParameterName) {
+    unset($igdbClearParameters[$igdbParameterName]);
+}
 
 require_once("header.php");
 ?>
@@ -45,6 +52,14 @@ require_once("header.php");
                 <div class="input-group d-flex justify-content-end">
                     <input type="hidden" name="page" value="<?= $gameListPage->getCurrentPage(); ?>">
                     <input type="hidden" name="search" value="<?= Html::escape($filter->getSearch()); ?>">
+                    <?php
+                    foreach ($igdbFilter->toQueryParameters() as $igdbParameterName => $igdbParameterValue) {
+                        ?>
+                        <input type="hidden" name="<?= Html::escape($igdbParameterName); ?>"
+                            value="<?= Html::escape($igdbParameterValue); ?>">
+                        <?php
+                    }
+                    ?>
                     <input type="text" name="player" class="form-control rounded-start" minlength="3" maxlength="16"
                         pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
                         placeholder="View as player..." value="<?= Html::escape($filter->getPlayer() ?? ''); ?>"
@@ -104,11 +119,46 @@ require_once("header.php");
                             ($filter->isSort(GameListSort::Rarity) ? ' selected' : '');
                         ?>>Rarity
                             Points</option>
+                        <option value="<?= GameListSort::ReleaseNewest->value; ?>"<?=
+                            ($filter->isSort(GameListSort::ReleaseNewest) ? ' selected' : '');
+                        ?>>Newest Release</option>
+                        <option value="<?= GameListSort::ReleaseOldest->value; ?>"<?=
+                            ($filter->isSort(GameListSort::ReleaseOldest) ? ' selected' : '');
+                        ?>>Oldest Release</option>
                     </select>
                 </div>
             </form>
         </div>
     </div>
+
+    <?php
+    if ($igdbFilterDescriptions !== []) {
+        ?>
+        <div class="row">
+            <div class="col-12">
+                <div class="bg-body-tertiary p-3 rounded mb-3">
+                    <?php
+                    foreach ($igdbFilterDescriptions as $igdbFilterDescription) {
+                        ?>
+                        <div>
+                            <strong><?= Html::escape($igdbFilterDescription['label']); ?>:</strong>
+                            <?= implode(', ', array_map(Html::escape(...), $igdbFilterDescription['names'])); ?>
+                            <?= $igdbFilterDescription['exact']
+                                ? '<span class="badge text-bg-secondary">exact</span>'
+                                : ''; ?>
+                        </div>
+                        <?php
+                    }
+                    ?>
+                    <small><a href="/game?<?= Html::escape(http_build_query($igdbClearParameters)); ?>">Clear IGDB
+                        filter</a> &bull; Data from <a href="https://www.igdb.com/" target="_blank"
+                        rel="noopener noreferrer">IGDB</a></small>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+    ?>
 
     <div class="row">
         <?php
@@ -181,7 +231,13 @@ require_once("header.php");
                         <!-- rarity points / status -->
                         <div>
                             <?php
-                            if ($game->shouldShowRarityPoints() && $filter->isSort(GameListSort::Rarity)) {
+                            if ($filter->isReleaseSort()) {
+                                $releaseDate = $game->getFirstReleaseDate();
+                                echo $releaseDate === null
+                                    ? 'Release date unknown'
+                                    : 'Released <time datetime="' . $releaseDate . '">' . $releaseDate . '</time>';
+                                echo ' ';
+                            } elseif ($game->shouldShowRarityPoints() && $filter->isSort(GameListSort::Rarity)) {
                                 echo number_format($rarityPoints) . ' Rarity Points';
                             } elseif ($game->shouldShowRarityPoints() && $filter->isSort(GameListSort::Difficulty)) {
                                 echo number_format($inGameRarityPoints) . ' Difficulty Points';
