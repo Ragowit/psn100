@@ -443,14 +443,6 @@ if ($igdbGameInfo !== null) {
         ];
     }
 
-    if ($igdbGameInfo->playStationStoreUrl !== null) {
-        $igdbRows[] = [
-            'Store',
-            '<a href="' . Html::escape($igdbGameInfo->playStationStoreUrl) . '" target="_blank"'
-                . ' rel="noopener noreferrer">PlayStation Store</a>',
-        ];
-    }
-
     $igdbColumns = $igdbRows === [] ? [] : array_chunk($igdbRows, (int) ceil(count($igdbRows) / 2));
     ?>
     <div class="bg-body-tertiary p-3 rounded mb-3">
@@ -474,8 +466,18 @@ if ($igdbGameInfo !== null) {
             }
             ?>
         </div>
-        <div class="text-end">
-            <small><a href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Wrong IGDB game?</a> &bull;
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <small>
+                <?php
+                if ($igdbGameInfo->playStationStoreUrl !== null) {
+                    ?>
+                    <a href="<?= Html::escape($igdbGameInfo->playStationStoreUrl); ?>" target="_blank"
+                        rel="noopener noreferrer">PlayStation Store</a>
+                    <?php
+                }
+                ?>
+            </small>
+            <small class="ms-auto"><a href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Wrong IGDB game?</a> &bull;
             <?php
             if ($igdbGameInfo->url !== '') {
                 ?>
