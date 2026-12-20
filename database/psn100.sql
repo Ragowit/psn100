@@ -119,6 +119,19 @@ CREATE TABLE `igdb_link` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `igdb_match_attempt`
+--
+CREATE TABLE `igdb_match_attempt` (
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `result` tinyint UNSIGNED NOT NULL,
+  `matching_games` tinyint UNSIGNED NOT NULL DEFAULT '0',
+  `attempted_at` datetime NOT NULL,
+  CONSTRAINT `chk_igdb_match_attempt_result` CHECK (`result` IN (1, 2, 3, 4))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `igdb_release_date`
 --
 CREATE TABLE `igdb_release_date` (
@@ -680,6 +693,13 @@ ALTER TABLE `igdb_link`
   ADD KEY `idx_igdb_link_game` (`igdb_game_id`);
 
 --
+-- Indexes for table `igdb_match_attempt`
+--
+ALTER TABLE `igdb_match_attempt`
+  ADD PRIMARY KEY (`np_communication_id`),
+  ADD KEY `idx_igdb_match_attempt_attempted` (`attempted_at`);
+
+--
 -- Indexes for table `igdb_release_date`
 --
 ALTER TABLE `igdb_release_date`
@@ -995,6 +1015,12 @@ ALTER TABLE `igdb_game_entity`
 --
 ALTER TABLE `igdb_link`
   ADD CONSTRAINT `fk_igdb_link_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `igdb_match_attempt`
+--
+ALTER TABLE `igdb_match_attempt`
+  ADD CONSTRAINT `fk_igdb_match_attempt_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `igdb_rejection`

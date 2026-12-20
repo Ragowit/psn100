@@ -93,7 +93,7 @@ final class IgdbClient
                     $endpoint,
                     $response->statusCode,
                     mb_substr($response->body, 0, 300)
-                ));
+                ), $response->statusCode);
             }
 
             $rows = $this->decode($response->body);
