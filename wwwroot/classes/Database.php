@@ -79,7 +79,9 @@ class Database extends PDO
     private static function buildMissingConfigurationMessage(): string
     {
         return 'Database connection is not configured. Set DB_HOST, DB_NAME, DB_USER, and DB_PASSWORD '
-            . 'environment variables. When using the PHP built-in server, pass -d variables_order=EGPCS '
+            . 'environment variables or put them in ' . DatabaseConfig::DEFAULT_ENV_FILE
+            . ' (or the file named by PSN100_DATABASE_ENV_FILE). When using the PHP built-in server, pass '
+            . '-d variables_order=EGPCS '
             . 'or rely on getenv() by exporting the variables in your shell.';
     }
 }
