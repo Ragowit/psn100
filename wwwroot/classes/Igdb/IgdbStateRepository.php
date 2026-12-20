@@ -7,10 +7,12 @@ namespace PSN100\Igdb;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use Throwable;
 
 /**
- * Small key/value store for the IGDB sync: the cached access token and the
- * times of the last incremental and full refresh.
+ * Small key/value store for the IGDB sync: the cached access token, the
+ * times of the last incremental and full refresh, and the stored filter
+ * values for /game (IgdbFilterOptionRepository).
  */
 final readonly class IgdbStateRepository
 {
@@ -33,14 +35,34 @@ final readonly class IgdbStateRepository
         return is_string($value) ? $value : null;
     }
 
+    /**
+     * Replaces the value in one transaction, so readers never find it missing.
+     */
     public function set(string $name, string $value): void
     {
-        $this->delete($name);
+        $ownTransaction = !$this->database->inTransaction();
+        if ($ownTransaction) {
+            $this->database->beginTransaction();
+        }
 
-        $query = $this->database->prepare('INSERT INTO igdb_state (`name`, `value`) VALUES (:name, :value)');
-        $query->bindValue(':name', $name, PDO::PARAM_STR);
-        $query->bindValue(':value', $value, PDO::PARAM_STR);
-        $query->execute();
+        try {
+            $this->delete($name);
+
+            $query = $this->database->prepare('INSERT INTO igdb_state (`name`, `value`) VALUES (:name, :value)');
+            $query->bindValue(':name', $name, PDO::PARAM_STR);
+            $query->bindValue(':value', $value, PDO::PARAM_STR);
+            $query->execute();
+
+            if ($ownTransaction) {
+                $this->database->commit();
+            }
+        } catch (Throwable $exception) {
+            if ($ownTransaction) {
+                $this->database->rollBack();
+            }
+
+            throw $exception;
+        }
     }
 
     public function delete(string $name): void

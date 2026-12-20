@@ -138,6 +138,25 @@ final class IgdbSyncServiceTest extends TestCase
         $this->assertFalse($this->links->find('NPWR00001_00')?->missingOnIgdb ?? true);
     }
 
+    public function testUnusableGameRowIsSkippedInsteadOfFailingTheRun(): void
+    {
+        $this->links->save('NPWR00001_00', 7334, IgdbLinkSource::Admin);
+        $this->links->save('NPWR00002_00', 999, IgdbLinkSource::Admin);
+        $transport = new IgdbSyncServiceTestTransport([
+            7334 => IgdbTestDatabase::apiGameRow(7334),
+            999 => ['id' => 999, 'name' => ''],
+        ]);
+
+        $this->assertSame(1, $this->createService($transport)->syncUnfetched());
+
+        $this->assertSame('Bloodborne', $this->links->find('NPWR00001_00')?->igdbGameName);
+        $this->assertTrue($this->links->find('NPWR00002_00')?->missingOnIgdb === true);
+        $this->assertStringContainsString(
+            'IGDB has no usable game with ID 999.',
+            (string) $this->database->query('SELECT message FROM log')->fetchColumn()
+        );
+    }
+
     public function testSyncChangedOnlyRefetchesChangedGames(): void
     {
         $this->links->save('NPWR00001_00', 1, IgdbLinkSource::Admin);

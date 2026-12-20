@@ -11,6 +11,7 @@ use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbRelation;
+use PSN100\Igdb\IgdbStateRepository;
 use PSN100\IpRateLimitService;
 use PSN100\JsonResponseEmitter;
 
@@ -60,6 +61,48 @@ final class IgdbFilterOptionsTest extends TestCase
         $this->assertSame(
             [['id' => 100, 'name' => 'Insomniac Games', 'count' => 1]],
             $this->serialize($this->repository()->findAll(IgdbRelation::Publisher))
+        );
+    }
+
+    public function testListedValuesAreReadFromTheStoredCountsWhileFresh(): void
+    {
+        $now = 1_800_000_000;
+        $repository = new IgdbFilterOptionRepository($this->database, null, static function () use (&$now): int {
+            return $now;
+        });
+
+        $this->assertSame(4, $repository->refreshListedOptions(), 'Genres, themes, game modes and perspectives.');
+
+        // A new list with a new genre is not counted until the next refresh.
+        $this->addEntity(IgdbEntityType::Genre, 12, 'Role-playing (RPG)');
+        $this->addTitle('NPWR00005_00', 4, 0);
+        $this->addRelations(4, IgdbRelation::Genre, [12]);
+
+        $stored = [['id' => 10, 'name' => 'Racing', 'count' => 2], ['id' => 5, 'name' => 'Shooter', 'count' => 3]];
+        $this->assertSame($stored, $this->serialize($repository->findAll(IgdbRelation::Genre)));
+        $this->assertSame([], $this->serialize($repository->findAll(IgdbRelation::Theme)));
+
+        $now += IgdbFilterOptionRepository::LISTED_OPTIONS_MAX_AGE_SECONDS + 1;
+        $this->assertSame(
+            [$stored[0], ['id' => 12, 'name' => 'Role-playing (RPG)', 'count' => 1], $stored[1]],
+            $this->serialize($repository->findAll(IgdbRelation::Genre)),
+            'Stale stored values are counted live.'
+        );
+
+        $repository->refreshListedOptions();
+        $this->assertCount(3, $repository->findAll(IgdbRelation::Genre));
+    }
+
+    public function testDamagedStoredValuesAreCountedLive(): void
+    {
+        new IgdbStateRepository($this->database)->set(
+            'filter_options:genre',
+            '{"refreshed_at":' . time() . ',"options":[{"id":"5","name":"Shooter","count":3}]}'
+        );
+
+        $this->assertSame(
+            [['id' => 10, 'name' => 'Racing', 'count' => 2], ['id' => 5, 'name' => 'Shooter', 'count' => 3]],
+            $this->serialize($this->repository()->findAll(IgdbRelation::Genre))
         );
     }
 

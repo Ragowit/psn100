@@ -36,7 +36,14 @@ final readonly class IgdbGameFetcher
             ));
 
             foreach ($rows as $row) {
-                $game = $this->parser->parse($row);
+                try {
+                    $game = $this->parser->parse($row);
+                } catch (IgdbApiException) {
+                    // A row without id or name can never be stored. Leaving it out marks the game
+                    // as missing (and logs it) instead of failing the whole run again and again.
+                    continue;
+                }
+
                 $games[$game->id] = $game;
             }
         }

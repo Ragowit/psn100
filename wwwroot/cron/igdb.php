@@ -9,6 +9,7 @@ use PSN100\Igdb\CurlIgdbHttpTransport;
 use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbConfig;
+use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbGameFetcher;
 use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbLinkRepository;
@@ -52,5 +53,6 @@ $entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {
             new IgdbRejectionRepository($database),
             $logger,
         ),
+        filterOptions: new IgdbFilterOptionRepository($database, $state),
     );
 });

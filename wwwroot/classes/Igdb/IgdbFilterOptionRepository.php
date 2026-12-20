@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace PSN100\Igdb;
 
+use Closure;
+use JsonException;
 use PDO;
 use PSN100\GameAvailabilityStatus;
 
 /**
  * Values offered by the IGDB filter form on /game. Only values that at least one listed
  * trophy list has are offered: listed values by name, search results most common first.
+ *
+ * Counting the listed values reads every IGDB link, which is too slow for every visit to
+ * /game, so the IGDB cron job stores them in igdb_state (refreshListedOptions()). Missing
+ * or stale stored values are counted live.
  */
 final readonly class IgdbFilterOptionRepository
 {
@@ -21,8 +27,26 @@ final readonly class IgdbFilterOptionRepository
 
     private const int MAX_LISTED_OPTIONS = 100;
 
-    public function __construct(private PDO $database)
-    {
+    /** The cron job refreshes the stored values every 10 minutes; older ones are counted live. */
+    public const int LISTED_OPTIONS_MAX_AGE_SECONDS = 3600;
+
+    private const string STATE_KEY_PREFIX = 'filter_options:';
+
+    private IgdbStateRepository $state;
+
+    /** @var Closure(): int */
+    private Closure $clock;
+
+    /**
+     * @param (Closure(): int)|null $clock current Unix time
+     */
+    public function __construct(
+        private PDO $database,
+        ?IgdbStateRepository $state = null,
+        ?Closure $clock = null,
+    ) {
+        $this->state = $state ?? new IgdbStateRepository($database);
+        $this->clock = $clock ?? time(...);
     }
 
     /**
@@ -33,6 +57,37 @@ final readonly class IgdbFilterOptionRepository
     #[\NoDiscard]
     public function findAll(IgdbRelation $relation): array
     {
+        return $this->readListedOptions($relation) ?? $this->countListedOptions($relation);
+    }
+
+    /**
+     * Counts the values of every relation with a short value list and stores them for findAll().
+     *
+     * @return int relations stored
+     */
+    public function refreshListedOptions(): int
+    {
+        $stored = 0;
+        foreach (IgdbRelation::cases() as $relation) {
+            if (!$relation->hasShortValueList()) {
+                continue;
+            }
+
+            $this->state->set(self::stateKey($relation), json_encode([
+                'refreshed_at' => ($this->clock)(),
+                'options' => $this->countListedOptions($relation),
+            ], JSON_THROW_ON_ERROR));
+            $stored++;
+        }
+
+        return $stored;
+    }
+
+    /**
+     * @return list<IgdbFilterOption>
+     */
+    private function countListedOptions(IgdbRelation $relation): array
+    {
         $options = $this->fetch($relation, '', [], [], self::MAX_LISTED_OPTIONS);
         usort(
             $options,
@@ -41,6 +96,55 @@ final readonly class IgdbFilterOptionRepository
         );
 
         return $options;
+    }
+
+    /**
+     * @return list<IgdbFilterOption>|null null when nothing usable is stored
+     */
+    private function readListedOptions(IgdbRelation $relation): ?array
+    {
+        $json = $this->state->get(self::stateKey($relation));
+        if ($json === null) {
+            return null;
+        }
+
+        try {
+            $data = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        $refreshedAt = is_array($data) ? ($data['refreshed_at'] ?? null) : null;
+        $rows = is_array($data) ? ($data['options'] ?? null) : null;
+        if (
+            !is_int($refreshedAt)
+            || ($this->clock)() - $refreshedAt > self::LISTED_OPTIONS_MAX_AGE_SECONDS
+            || !is_array($rows)
+            || !array_is_list($rows)
+        ) {
+            return null;
+        }
+
+        $options = [];
+        foreach ($rows as $row) {
+            if (
+                !is_array($row)
+                || !is_int($row['id'] ?? null)
+                || !is_string($row['name'] ?? null)
+                || !is_int($row['count'] ?? null)
+            ) {
+                return null;
+            }
+
+            $options[] = new IgdbFilterOption($row['id'], $row['name'], $row['count']);
+        }
+
+        return $options;
+    }
+
+    private static function stateKey(IgdbRelation $relation): string
+    {
+        return self::STATE_KEY_PREFIX . $relation->queryKey();
     }
 
     /**

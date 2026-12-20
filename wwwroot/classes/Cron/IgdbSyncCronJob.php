@@ -8,6 +8,7 @@ use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use PSN100\Igdb\IgdbAutoMatcher;
+use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbStateRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
@@ -22,7 +23,8 @@ use Throwable;
  * visitors suggested. Once a day it
  * refetches linked games that changed on IGDB, and once a week it refetches
  * every linked game (company renames and similar edits don't always touch the
- * game's own updated_at) and drops games nothing links to any more.
+ * game's own updated_at) and drops games nothing links to any more. Last, it
+ * counts the genres, themes and so on that the filter on /game lists.
  *
  * Like the other cron jobs it retries failed steps until they succeed, with a
  * growing pause so an IGDB outage doesn't hammer the API.
@@ -56,6 +58,7 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
         ?Closure $clock = null,
         private ?IgdbSubmissionResolver $submissionResolver = null,
         private ?IgdbAutoMatcher $autoMatcher = null,
+        private ?IgdbFilterOptionRepository $filterOptions = null,
     ) {
         $this->sleeper = $sleeper ?? static function (int $seconds): void {
             sleep($seconds);
@@ -77,6 +80,16 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
             $this->executeWithRetry('visitor submissions', fn(): int => $resolver->resolvePending());
         }
 
+        $this->refreshLinkedGames();
+
+        if ($this->filterOptions !== null) {
+            $filterOptions = $this->filterOptions;
+            $this->executeWithRetry('filter options', fn(): int => $filterOptions->refreshListedOptions());
+        }
+    }
+
+    private function refreshLinkedGames(): void
+    {
         $now = ($this->clock)();
         $lastFull = $this->state->getTime(IgdbStateRepository::LAST_FULL_SYNC);
         if ($lastFull === null || $lastFull->add(new DateInterval(self::FULL_SYNC_INTERVAL)) <= $now) {

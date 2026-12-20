@@ -6,6 +6,7 @@ use PSN100\Cron\IgdbSyncCronJob;
 use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbConfig;
+use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbGameFetcher;
 use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbHttpResponse;
@@ -158,6 +159,20 @@ final class IgdbSyncCronJobTest extends TestCase
         $this->assertStringContainsString('where id = (1)', $transport->bodies[1]);
     }
 
+    public function testStoresFilterOptionsAfterBothKindsOfRun(): void
+    {
+        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT, owners INTEGER, status INTEGER)');
+        $filterOptions = new IgdbFilterOptionRepository($this->database, $this->state);
+        $now = new DateTimeImmutable('2026-12-20 12:00:00');
+
+        $this->createJob(new IgdbSyncCronJobTestTransport(), $now, filterOptions: $filterOptions)->run();
+        $this->assertTrue($this->state->get('filter_options:genre') !== null, 'Stored after a full refresh.');
+
+        $this->state->delete('filter_options:genre');
+        $this->createJob(new IgdbSyncCronJobTestTransport(), $now->modify('+10 minutes'), filterOptions: $filterOptions)->run();
+        $this->assertTrue($this->state->get('filter_options:genre') !== null, 'Stored after an ordinary run.');
+    }
+
     public function testRetryLoopHasNoAttemptCap(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/IgdbSyncCronJob.php');
@@ -175,7 +190,8 @@ final class IgdbSyncCronJobTest extends TestCase
         IgdbSyncCronJobTestTransport $transport,
         DateTimeImmutable $now,
         ?IgdbSubmissionResolver $resolver = null,
-        ?IgdbAutoMatcher $matcher = null
+        ?IgdbAutoMatcher $matcher = null,
+        ?IgdbFilterOptionRepository $filterOptions = null
     ): IgdbSyncCronJob {
         $client = new IgdbClient(
             new IgdbConfig('id', 'secret'),
@@ -202,6 +218,7 @@ final class IgdbSyncCronJobTest extends TestCase
             static fn(): DateTimeImmutable => $now,
             $resolver,
             $matcher,
+            $filterOptions,
         );
     }
 }

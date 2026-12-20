@@ -72,7 +72,7 @@ final readonly class IgdbSyncService
         $newlyMissing = $this->links->markMissing($missing, new DateTimeImmutable('now'));
         if ($newlyMissing !== [] && $this->logger !== null) {
             $this->logger->log(sprintf(
-                'IGDB has no game with ID %s. Check the IGDB ID on the trophy lists linked to it.',
+                'IGDB has no usable game with ID %s. Check the IGDB ID on the trophy lists linked to it.',
                 implode(', ', $newlyMissing)
             ));
         }
