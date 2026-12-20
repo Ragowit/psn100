@@ -8,11 +8,14 @@ use PSN100\GameListPage;
 use PSN100\GameListService;
 use PSN100\GameListSort;
 use PSN100\Html;
+use PSN100\Igdb\IgdbFilterFormBuilder;
+use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\PlayerPlatformFilterOptions;
 use PSN100\PlayerPlatformFilterRenderer;
 use PSN100\PsnOnlineIdValidator;
 use PSN100\SearchQueryHelper;
+use PSN100\StaticAsset;
 
 $title = "Games ~ PSN 100%";
 
@@ -37,6 +40,7 @@ $igdbClearParameters = $filter->getQueryParametersForPagination();
 foreach (IgdbGameListFilter::parameterNames() as $igdbParameterName) {
     unset($igdbClearParameters[$igdbParameterName]);
 }
+$igdbFilterGroups = new IgdbFilterFormBuilder(new IgdbFilterOptionRepository($database))->build($igdbFilter);
 
 require_once("header.php");
 ?>
@@ -48,17 +52,12 @@ require_once("header.php");
         </div>
 
         <div class="col-8 col-lg-4">
-            <form>
+            <form id="game-list-form">
                 <div class="input-group d-flex justify-content-end">
                     <input type="hidden" name="page" value="<?= $gameListPage->getCurrentPage(); ?>">
                     <input type="hidden" name="search" value="<?= Html::escape($filter->getSearch()); ?>">
                     <?php
-                    foreach ($igdbFilter->toQueryParameters() as $igdbParameterName => $igdbParameterValue) {
-                        ?>
-                        <input type="hidden" name="<?= Html::escape($igdbParameterName); ?>"
-                            value="<?= Html::escape($igdbParameterValue); ?>">
-                        <?php
-                    }
+                    // The IGDB filter checkboxes further down belong to this form (form="game-list-form").
                     ?>
                     <input type="text" name="player" class="form-control rounded-start" minlength="3" maxlength="16"
                         pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
@@ -131,34 +130,131 @@ require_once("header.php");
         </div>
     </div>
 
-    <?php
-    if ($igdbFilterDescriptions !== []) {
-        ?>
-        <div class="row">
-            <div class="col-12">
-                <div class="bg-body-tertiary p-3 rounded mb-3">
-                    <?php
-                    foreach ($igdbFilterDescriptions as $igdbFilterDescription) {
-                        ?>
-                        <div>
-                            <strong><?= Html::escape($igdbFilterDescription['label']); ?>:</strong>
-                            <?= implode(', ', array_map(Html::escape(...), $igdbFilterDescription['names'])); ?>
-                            <?= $igdbFilterDescription['exact']
-                                ? '<span class="badge text-bg-secondary">exact</span>'
-                                : ''; ?>
-                        </div>
+    <div class="row">
+        <div class="col-12">
+            <div class="bg-body-tertiary p-3 rounded mb-3">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                    <div>
                         <?php
-                    }
-                    ?>
-                    <small><a href="/game?<?= Html::escape(http_build_query($igdbClearParameters)); ?>">Clear IGDB
-                        filter</a> &bull; Data from <a href="https://www.igdb.com/" target="_blank"
-                        rel="noopener noreferrer">IGDB</a></small>
+                        if ($igdbFilterDescriptions === []) {
+                            ?>
+                            <span class="text-body-secondary">Filter by genre, developer, series and more.</span>
+                            <?php
+                        }
+
+                        foreach ($igdbFilterDescriptions as $igdbFilterDescription) {
+                            ?>
+                            <div>
+                                <strong><?= Html::escape($igdbFilterDescription['label']); ?>:</strong>
+                                <?= implode(', ', array_map(Html::escape(...), $igdbFilterDescription['names'])); ?>
+                                <?= $igdbFilterDescription['exact']
+                                    ? '<span class="badge text-bg-secondary">exact</span>'
+                                    : ''; ?>
+                            </div>
+                            <?php
+                        }
+                        ?>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#igdb-filter-panel" aria-expanded="false"
+                            aria-controls="igdb-filter-panel"><?= $igdbFilterDescriptions === []
+                                ? 'IGDB filter'
+                                : 'Edit IGDB filter'; ?></button>
+                        <?php
+                        if ($igdbFilterDescriptions !== []) {
+                            ?>
+                            <a class="btn btn-link btn-sm"
+                                href="/game?<?= Html::escape(http_build_query($igdbClearParameters)); ?>">Clear</a>
+                            <?php
+                        }
+                        ?>
+                    </div>
                 </div>
+
+                <div class="collapse" id="igdb-filter-panel">
+                    <div class="row g-3 mt-0">
+                        <?php
+                        foreach ($igdbFilterGroups as $igdbFilterGroup) {
+                            $igdbKey = Html::escape($igdbFilterGroup->relation->queryKey());
+                            $igdbLabel = Html::escape($igdbFilterGroup->label());
+                            $igdbField = Html::escape($igdbFilterGroup->fieldName());
+                            ?>
+                            <div class="col-md-6 col-xl-3">
+                                <fieldset>
+                                    <legend class="fs-6 fw-bold mb-1"><?= $igdbLabel; ?></legend>
+                                    <?php
+                                    if ($igdbFilterGroup->isSearchable()) {
+                                        ?>
+                                        <input type="search" class="form-control form-control-sm mb-1"
+                                            autocomplete="off"
+                                            minlength="2" maxlength="100"
+                                            placeholder="Search <?= strtolower($igdbLabel); ?>..."
+                                            aria-label="Search <?= strtolower($igdbLabel); ?>"
+                                            data-igdb-search="<?= $igdbKey; ?>">
+                                        <div class="list-group list-group-flush small mb-1"
+                                            data-igdb-results="<?= $igdbKey; ?>" aria-live="polite"></div>
+                                        <?php
+                                    }
+                                    ?>
+                                    <div class="overflow-auto" style="max-height: 12rem;"
+                                        data-igdb-options="<?= $igdbKey; ?>"
+                                        data-igdb-field="<?= $igdbField; ?>">
+                                        <?php
+                                        foreach ($igdbFilterGroup->options as $igdbOption) {
+                                            $igdbOptionId = 'igdb-' . $igdbKey . '-' . $igdbOption->id;
+                                            $igdbChecked = $igdbFilterGroup->isSelected($igdbOption) ? ' checked' : '';
+                                            ?>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" form="game-list-form"
+                                                    name="<?= $igdbField; ?>" value="<?= $igdbOption->id; ?>"
+                                                    id="<?= $igdbOptionId; ?>"<?= $igdbChecked; ?>>
+                                                <label class="form-check-label" for="<?= $igdbOptionId; ?>">
+                                                    <?= Html::escape($igdbOption->name); ?>
+                                                    <span class="text-body-secondary">(<?=
+                                                        number_format($igdbOption->titleCount); ?>)</span>
+                                                </label>
+                                            </div>
+                                            <?php
+                                        }
+
+                                        if ($igdbFilterGroup->options === [] && !$igdbFilterGroup->isSearchable()) {
+                                            ?>
+                                            <p class="text-body-secondary small mb-0">No games with this data yet.</p>
+                                            <?php
+                                        }
+                                        ?>
+                                    </div>
+                                    <div class="form-check form-switch mt-1">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                            form="game-list-form" name="<?= IgdbGameListFilter::EXACT_PARAMETER; ?>[]"
+                                            value="<?= $igdbKey; ?>" id="igdb-exact-<?= $igdbKey; ?>"<?=
+                                                $igdbFilterGroup->exact ? ' checked' : ''; ?>>
+                                        <label class="form-check-label small" for="igdb-exact-<?= $igdbKey; ?>">
+                                            Exactly these, nothing more
+                                        </label>
+                                    </div>
+                                </fieldset>
+                            </div>
+                            <?php
+                        }
+                        ?>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary btn-sm" form="game-list-form" name="page"
+                            value="1">Apply filter</button>
+                        <small class="text-body-secondary">Games must have every checked value. The numbers count
+                            games with the value.</small>
+                    </div>
+                </div>
+
+                <small class="d-block mt-2">Data from <a href="https://www.igdb.com/" target="_blank"
+                    rel="noopener noreferrer">IGDB</a></small>
             </div>
         </div>
-        <?php
-    }
-    ?>
+    </div>
+    <script src="<?= Html::escape(StaticAsset::url('/js/igdb-game-filter.js')); ?>" defer></script>
 
     <div class="row">
         <?php

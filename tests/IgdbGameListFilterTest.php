@@ -73,10 +73,12 @@ final class IgdbGameListFilterTest extends TestCase
             'genre' => '10, 5,5,abc,0,-3',
             'developer' => '100',
             'exact' => 'genre,unknown',
-            'theme' => ['1'],
+            'theme' => ['x' => ['1']],
         ]);
 
         $this->assertSame([IgdbRelation::Genre->value => [10, 5], IgdbRelation::Developer->value => [100]], $filter->getIdsByRelation());
+        $listForm = IgdbGameListFilter::fromArray(['genre' => ['10', '5', 'abc'], 'mode' => ['2'], 'exact' => ['mode', 'genre']]);
+        $this->assertSame(['genre' => '10,5', 'mode' => '2', 'exact' => 'genre,mode'], $listForm->toQueryParameters());
         $this->assertTrue($filter->isExact(IgdbRelation::Genre));
         $this->assertFalse($filter->isExact(IgdbRelation::Developer));
         $this->assertSame(['genre' => '10,5', 'developer' => '100', 'exact' => 'genre'], $filter->toQueryParameters());

@@ -87,4 +87,18 @@ enum IgdbRelation: int
     {
         return self::displayLabels()[$this->value];
     }
+
+    /**
+     * Whether IGDB keeps a short, fixed list of values for this relation (a few dozen at most),
+     * so every value can be listed in the filter form. Companies, series and franchises are
+     * searched instead.
+     */
+    #[\NoDiscard]
+    public function hasShortValueList(): bool
+    {
+        return match ($this) {
+            self::Genre, self::Theme, self::GameMode, self::PlayerPerspective => true,
+            self::Developer, self::Publisher, self::Series, self::Franchise => false,
+        };
+    }
 }
