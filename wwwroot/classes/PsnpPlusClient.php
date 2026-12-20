@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use ErrorException;
 use JsonException;
 use RuntimeException;
 
@@ -144,11 +145,18 @@ class PsnpPlusClient
      */
     private function loadCachedList(): ?array
     {
-        if ($this->cacheFilePath === null || !is_file($this->cacheFilePath)) {
+        $path = $this->cacheFilePath;
+        if ($path === null || !is_file($path)) {
             return null;
         }
 
-        $json = @file_get_contents($this->cacheFilePath);
+        try {
+            $json = PhpWarningCapture::run(static fn (): string|false => file_get_contents($path));
+        } catch (ErrorException) {
+            // An unreadable cache is treated like a missing one.
+            return null;
+        }
+
         if ($json === false) {
             return null;
         }
@@ -180,10 +188,24 @@ class PsnpPlusClient
         ]);
 
         http_clear_last_response_headers();
-        $json = @file_get_contents(self::DATA_URL, false, $context);
 
-        if ($json === false || !HttpResponseHeaders::isFinalStatusSuccessful(http_get_last_response_headers())) {
+        try {
+            $json = PhpWarningCapture::run(
+                static fn (): string|false => file_get_contents(self::DATA_URL, false, $context)
+            );
+        } catch (ErrorException $exception) {
+            throw new RuntimeException('Unable to download PSNP+ data: ' . $exception->getMessage(), 0, $exception);
+        }
+
+        if ($json === false) {
             throw new RuntimeException('Unable to download PSNP+ data.');
+        }
+
+        $headers = http_get_last_response_headers();
+        if (!HttpResponseHeaders::isFinalStatusSuccessful($headers)) {
+            throw new RuntimeException(
+                'Unable to download PSNP+ data: ' . (HttpResponseHeaders::finalStatusLine($headers) ?? 'unknown status')
+            );
         }
 
         return $json;
@@ -202,7 +224,7 @@ class PsnpPlusClient
             return null;
         }
 
-        $configuration = @include $configurationFile;
+        $configuration = include $configurationFile;
         if (!is_array($configuration)) {
             return null;
         }
@@ -248,30 +270,48 @@ class PsnpPlusClient
             throw new RuntimeException('PSNP+ cache directory does not exist.');
         }
 
-        $temporaryPath = tempnam($directory, 'psnp-plus-cache-');
+        try {
+            // tempnam() falls back to the system temp directory with a notice when
+            // $directory is not writable; treat that as a failure.
+            $temporaryPath = PhpWarningCapture::run(
+                static fn (): string|false => tempnam($directory, 'psnp-plus-cache-')
+            );
+        } catch (ErrorException $exception) {
+            throw new RuntimeException('Unable to create PSNP+ cache file: ' . $exception->getMessage(), 0, $exception);
+        }
+
         if ($temporaryPath === false) {
             throw new RuntimeException('Unable to create PSNP+ cache file.');
         }
 
-        $bytesWritten = @file_put_contents($temporaryPath, $contents);
-        if ($bytesWritten === false) {
-            @unlink($temporaryPath);
-            throw new RuntimeException('Unable to write PSNP+ cache file.');
-        }
+        try {
+            $bytesWritten = PhpWarningCapture::run(
+                static fn (): int|false => file_put_contents($temporaryPath, $contents)
+            );
+            if ($bytesWritten === false || $bytesWritten !== strlen($contents)) {
+                throw new RuntimeException('Failed to write the full PSNP+ cache file.');
+            }
 
-        if ($bytesWritten !== strlen($contents)) {
-            @unlink($temporaryPath);
-            throw new RuntimeException('Failed to write the full PSNP+ cache file.');
-        }
+            if (!PhpWarningCapture::run(static fn (): bool => chmod($temporaryPath, 0644))) {
+                throw new RuntimeException('Unable to set permissions on PSNP+ cache file.');
+            }
 
-        if (@chmod($temporaryPath, 0644) === false) {
-            @unlink($temporaryPath);
-            throw new RuntimeException('Unable to set permissions on PSNP+ cache file.');
+            if (!PhpWarningCapture::run(static fn (): bool => rename($temporaryPath, $path))) {
+                throw new RuntimeException('Unable to replace PSNP+ cache file.');
+            }
+        } catch (ErrorException $exception) {
+            $this->removeTemporaryFile($temporaryPath);
+            throw new RuntimeException('Unable to write PSNP+ cache file: ' . $exception->getMessage(), 0, $exception);
+        } catch (RuntimeException $exception) {
+            $this->removeTemporaryFile($temporaryPath);
+            throw $exception;
         }
+    }
 
-        if (@rename($temporaryPath, $path) === false) {
-            @unlink($temporaryPath);
-            throw new RuntimeException('Unable to replace PSNP+ cache file.');
+    private function removeTemporaryFile(string $path): void
+    {
+        if (is_file($path)) {
+            unlink($path);
         }
     }
 }

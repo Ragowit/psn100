@@ -82,6 +82,33 @@ final class PsnpPlusClientTest extends TestCase
         $this->assertSame([789 => [5]], $client->getTrophiesByPsnprofilesId());
     }
 
+    public function testDownloadToPathReportsWhyTheCacheCouldNotBeReplaced(): void
+    {
+        // Renaming a file onto an existing directory fails with a PHP warning.
+        $cachePath = $this->temporaryDirectory . '/cache.json';
+        mkdir($cachePath);
+
+        $client = new class ($cachePath) extends PsnpPlusClient {
+            protected function downloadListJson(): string
+            {
+                return json_encode(['list' => []], JSON_THROW_ON_ERROR);
+            }
+        };
+
+        try {
+            $client->downloadToPath($cachePath);
+            $this->fail('Expected RuntimeException.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Unable to write PSNP+ cache file: rename(', $exception->getMessage());
+            $this->assertTrue($exception->getPrevious() instanceof ErrorException);
+        } finally {
+            rmdir($cachePath);
+        }
+
+        $leftovers = glob($this->temporaryDirectory . '/psnp-plus-cache-*');
+        $this->assertSame([], $leftovers === false ? [] : $leftovers, 'Temporary file should be removed.');
+    }
+
     public function testCacheOnlyClientDoesNotDownloadWhenCacheIsMissing(): void
     {
         $client = new class ($this->temporaryDirectory . '/missing.json', false) extends PsnpPlusClient {
