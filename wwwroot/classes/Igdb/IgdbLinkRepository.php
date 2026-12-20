@@ -92,10 +92,11 @@ final readonly class IgdbLinkRepository
     }
 
     /**
-     * Links the list unless it already has a link (e.g. an admin set one
-     * meanwhile). Returns false when a link was already there.
+     * Links the list unless someone claimed it meanwhile: it already has a
+     * link (e.g. set by an admin) or a visitor submission waiting for review.
+     * Returns false when the list was claimed.
      */
-    public function insertIfUnlinked(string $npCommunicationId, int $igdbGameId, IgdbLinkSource $source): bool
+    public function insertIfUnclaimed(string $npCommunicationId, int $igdbGameId, IgdbLinkSource $source): bool
     {
         if ($igdbGameId <= 0) {
             throw new \InvalidArgumentException('IGDB ID must be a positive integer.');
@@ -104,10 +105,17 @@ final readonly class IgdbLinkRepository
         $query = $this->database->prepare(
             <<<'SQL'
             INSERT INTO igdb_link (np_communication_id, igdb_game_id, source)
-            VALUES (:np_communication_id, :igdb_game_id, :source)
+            SELECT tt.np_communication_id, :igdb_game_id, :source
+            FROM trophy_title tt
+            WHERE
+                tt.np_communication_id = :np_communication_id
+                AND NOT EXISTS (
+                    SELECT 1 FROM igdb_submission s WHERE s.np_communication_id = :submission_np
+                )
             SQL
         );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':submission_np', $npCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':igdb_game_id', $igdbGameId, PDO::PARAM_INT);
         $query->bindValue(':source', $source->value, PDO::PARAM_INT);
 
@@ -121,7 +129,7 @@ final readonly class IgdbLinkRepository
             throw $exception;
         }
 
-        return true;
+        return $query->rowCount() === 1;
     }
 
     public function remove(string $npCommunicationId): void

@@ -30,6 +30,9 @@ final class IgdbAutoMatcherTestTransport implements IgdbHttpTransport
     /** @var list<string> */
     public array $bodies = [];
 
+    /** @var (Closure(): void)|null */
+    public ?Closure $beforeAnswer = null;
+
     /**
      * @param array<string, list<array<string, mixed>>> $gamesBySearch
      */
@@ -44,6 +47,10 @@ final class IgdbAutoMatcherTestTransport implements IgdbHttpTransport
         }
 
         $this->bodies[] = $body;
+        if ($this->beforeAnswer !== null) {
+            ($this->beforeAnswer)();
+        }
+
         if ($this->status !== 200) {
             return new IgdbHttpResponse($this->status, 'Syntax Error');
         }
@@ -126,6 +133,34 @@ final class IgdbAutoMatcherTest extends TestCase
 
         $this->assertSame(null, $this->links->find('NPWR00001_00'));
         $this->assertSame([IgdbMatchResult::Ambiguous->value, 2], $this->attempt('NPWR00001_00'));
+    }
+
+    public function testAFullResultPageIsNeverASafeMatch(): void
+    {
+        $this->addTitle('NPWR00001_00', 'Star Wars', 'PS4');
+        $games = [$this->game(1, 'Star Wars', [48])];
+        for ($id = 2; $id <= 50; $id++) {
+            $games[] = $this->game($id, 'Star Wars Part ' . $id, [48]);
+        }
+
+        $this->createMatcher(new IgdbAutoMatcherTestTransport(['Star Wars' => $games]))->matchDue();
+
+        $this->assertSame(null, $this->links->find('NPWR00001_00'));
+        $this->assertSame([IgdbMatchResult::Ambiguous->value, 1], $this->attempt('NPWR00001_00'));
+    }
+
+    public function testASuggestionSentDuringTheSearchWins(): void
+    {
+        $this->addTitle('NPWR00001_00', 'Bloodborne', 'PS4');
+        $transport = new IgdbAutoMatcherTestTransport(['Bloodborne' => [$this->game(7334, 'Bloodborne', [48])]]);
+        $transport->beforeAnswer = function (): void {
+            new IgdbSubmissionRepository($this->database)
+                ->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(9), null, 'a');
+        };
+
+        $this->assertSame(0, $this->createMatcher($transport)->matchDue());
+
+        $this->assertSame(null, $this->links->find('NPWR00001_00'));
     }
 
     public function testIgnoresOtherPlatformsEditionsAndAddOns(): void

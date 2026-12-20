@@ -134,8 +134,12 @@ final readonly class IgdbAutoMatcher
         $linked = 0;
         foreach ($searchable as $index => $platformIds) {
             $candidate = $chunk[$index];
-            $gameIds = $this->exactMatches($candidate->name, $platformIds, $resultsByIndex[$index] ?? []);
-            $result = $this->decide($candidate, $gameIds);
+            $games = $resultsByIndex[$index] ?? [];
+            $gameIds = $this->exactMatches($candidate->name, $platformIds, $games);
+            // A full page may hide another game with the same name, so it is never a safe match.
+            $result = $gameIds !== [] && count($games) >= self::RESULTS_PER_QUERY
+                ? IgdbMatchResult::Ambiguous
+                : $this->decide($candidate, $gameIds);
             $this->matches->record($candidate->npCommunicationId, $result, count($gameIds), $now);
             if ($result === IgdbMatchResult::Linked) {
                 $linked++;
@@ -162,8 +166,8 @@ final readonly class IgdbAutoMatcher
             return IgdbMatchResult::Rejected;
         }
 
-        if (!$this->links->insertIfUnlinked($candidate->npCommunicationId, $gameIds[0], IgdbLinkSource::Automatic)) {
-            // Linked by someone else since the list was picked; theirs stands.
+        if (!$this->links->insertIfUnclaimed($candidate->npCommunicationId, $gameIds[0], IgdbLinkSource::Automatic)) {
+            // Linked or suggested by someone else since the list was picked; theirs stands.
             return IgdbMatchResult::NoMatch;
         }
 
