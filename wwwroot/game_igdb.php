@@ -22,8 +22,9 @@ if (!isset($gameId)) {
 $gameService = new GameService($database);
 $game = $gameService->getGame((int) $gameId);
 if ($game === null) {
-    header('Location: /game/', true, 303);
-    die();
+    http_response_code(404);
+    require __DIR__ . '/404.php';
+    exit();
 }
 
 $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));

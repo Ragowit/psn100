@@ -67,11 +67,12 @@ final class TrophyRouteHandlerTest extends TestCase
         );
     }
 
-    public function testHandleRedirectsWhenTrophySegmentIsUnknown(): void
+    public function testHandleReturnsNotFoundWhenTrophySegmentIsUnknown(): void
     {
         $result = $this->handler->handle(['missing-trophy', 'player42']);
 
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/trophy/', $result->getRedirect());
+        $this->assertTrue($result->isNotFound());
+        $this->assertFalse($result->shouldRedirect());
+        $this->assertSame(404, $result->getStatusCode());
     }
 }

@@ -72,9 +72,20 @@ final class GameRouteHandlerTest extends TestCase
         );
     }
 
-    public function testHandleRedirectsWhenGameSegmentIsUnknown(): void
+    public function testHandleReturnsNotFoundWhenGameSegmentIsUnknown(): void
     {
         $result = $this->handler->handle(['missing-game', 'player42']);
+
+        $this->assertTrue($result->isNotFound());
+        $this->assertFalse($result->shouldRedirect());
+        $this->assertSame(404, $result->getStatusCode());
+    }
+
+    public function testHandleStillRedirectsWhenGameSegmentIsMissing(): void
+    {
+        $handler = new GameRouteHandler($this->gameRepository, 'game_history.php', '/game/');
+
+        $result = $handler->handle([]);
 
         $this->assertTrue($result->shouldRedirect());
         $this->assertSame('/game/', $result->getRedirect());

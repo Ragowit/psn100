@@ -26,8 +26,9 @@ try {
         isset($player) ? (string) $player : null
     );
 } catch (TrophyNotFoundException) {
-    header("Location: /trophy/", true, 303);
-    die();
+    http_response_code(404);
+    require __DIR__ . '/404.php';
+    exit();
 } catch (TrophyPlayerNotFoundException $exception) {
     $slug = $utility->slugify($exception->getTrophyName());
     header("Location: /trophy/" . $exception->getTrophyId() . '-' . $slug, true, 303);
