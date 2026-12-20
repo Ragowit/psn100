@@ -31,9 +31,10 @@ try {
         $_GET ?? [],
         isset($player) ? (string) $player : null
     );
-} catch (GameNotFoundException $exception) {
-    header("Location: /game/", true, 303);
-    die();
+} catch (GameNotFoundException) {
+    http_response_code(404);
+    require __DIR__ . '/404.php';
+    exit();
 } catch (GameLeaderboardPlayerNotFoundException $exception) {
     $slug = $utility->slugify($exception->getGameName());
     header("Location: /game/" . $exception->getGameId() . "-" . $slug, true, 303);

@@ -32,13 +32,13 @@ final readonly class PlayerRouteHandler implements RouteHandlerInterface
         $accountId = $this->playerRepository->findAccountIdByOnlineId($onlineId);
 
         if ($accountId === null) {
-            return RouteResult::redirect('/player/');
+            return RouteResult::notFound();
         }
 
         $player = $this->playerRepository->fetchPlayerByAccountId($accountId);
 
         if ($player === []) {
-            return RouteResult::redirect('/player/');
+            return RouteResult::notFound();
         }
 
         $viewSegment = (string) (array_first($segments) ?? '');

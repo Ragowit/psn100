@@ -37,7 +37,7 @@ final readonly class GameRouteHandler implements RouteHandlerInterface
         $segments = array_slice($segments, 1);
 
         if ($gameId === null) {
-            return RouteResult::redirect($this->redirectPath);
+            return RouteResult::notFound();
         }
 
         $playerSegment = array_first($segments);

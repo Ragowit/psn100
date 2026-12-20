@@ -30,7 +30,7 @@ final readonly class TrophyRouteHandler implements RouteHandlerInterface
         $segments = array_slice($segments, 1);
 
         if ($trophyId === null) {
-            return RouteResult::redirect('/trophy/');
+            return RouteResult::notFound();
         }
 
         $playerSegment = array_first($segments);

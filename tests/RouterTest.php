@@ -270,11 +270,18 @@ final class RouterTest extends TestCase
         );
     }
 
-    public function testDispatchRedirectsUnknownPlayerToListing(): void
+    public function testDispatchReturnsNotFoundForUnknownPlayer(): void
     {
         $result = $this->router->dispatch('/player/Unknown');
 
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/player/', $result->getRedirect());
+        $this->assertTrue($result->isNotFound());
+        $this->assertFalse($result->shouldRedirect());
+    }
+
+    public function testDispatchReturnsNotFoundForUnknownGameAndTrophy(): void
+    {
+        $this->assertTrue($this->router->dispatch('/game/999999-missing')->isNotFound());
+        $this->assertTrue($this->router->dispatch('/game-history/999999')->isNotFound());
+        $this->assertTrue($this->router->dispatch('/trophy/999999-missing')->isNotFound());
     }
 }
