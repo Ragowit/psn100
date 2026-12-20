@@ -215,25 +215,12 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 continue;
             }
 
-            try {
-                $level = 0;
-                $level = $user->trophySummary();
-            } catch (Exception $e) {
-                // Wait 5 minutes to not hammer Sony
-                $this->workerScanCoordinator->setWaitingScanProgress(
-                    (int) $worker['id'],
-                    'Encountered a problem while scanning. Waiting 1 minute before retrying.'
-                );
-                sleep(60 * 1);
-
-                // Something is odd with PSN, break out and try again later.
-                break;
-            }
-
             $trophySummaryAccess = $this->privacyService->resolveTrophySummaryLevel($user, (int) $worker['id']);
 
             if ($trophySummaryAccess->shouldAbortScan()) {
-                break;
+                // PSN answered oddly; the privacy service has already waited a minute. Log in again and
+                // pick the next player instead of ending the worker, which left it idle until cron restarted it.
+                continue;
             }
 
             $privateUser = $trophySummaryAccess->isPrivateProfile();

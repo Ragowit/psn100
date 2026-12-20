@@ -116,6 +116,18 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
         $this->assertStringContainsString("=== 1213", $source);
     }
 
+    public function testAbortedScanKeepsTheWorkerLoopRunning(): void
+    {
+        $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php');
+
+        // The only way out of the loop is the code-change check; PSN hiccups pick the next player.
+        $this->assertFalse(str_contains($source, 'break;'));
+        $this->assertSame(1, preg_match(
+            '/shouldAbortScan\(\)\) \{\s*(?:\/\/[^\n]*\s*)*continue;/',
+            $source
+        ));
+    }
+
     public function testTitleLoopDoesNotRunInsideLongLivedDatabaseTransaction(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php');
