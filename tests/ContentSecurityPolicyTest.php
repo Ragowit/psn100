@@ -13,15 +13,38 @@ final class ContentSecurityPolicyTest extends TestCase
 
     public function testValueAllowsSelfHostedAssetsAndInlineStylesButNoInlineScripts(): void
     {
-        $policy = ContentSecurityPolicy::value();
+        $policy = ContentSecurityPolicy::value('AAAAAAAAAAAAAAAAAAAAAAAA');
 
         $this->assertStringContainsString("default-src 'self'", $policy);
-        $this->assertStringContainsString("script-src 'self'; ", $policy);
+        $this->assertStringContainsString("script-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAAAA'; ", $policy);
+        $this->assertSame(1, substr_count($policy, "'unsafe-inline'"));
         $this->assertStringContainsString("style-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringContainsString("img-src 'self' data: https:", $policy);
         $this->assertStringContainsString("connect-src 'self'", $policy);
         $this->assertFalse(str_contains($policy, 'cdn.jsdelivr.net'));
         $this->assertFalse(str_contains($policy, 'Report-Only'));
+    }
+
+    public function testGeneratedNoncesAreAcceptedAndUnique(): void
+    {
+        $first = ContentSecurityPolicy::generateNonce();
+        $second = ContentSecurityPolicy::generateNonce();
+
+        $this->assertSame(24, strlen($first));
+        $this->assertFalse($first === $second);
+        $this->assertStringContainsString("'nonce-{$first}'", ContentSecurityPolicy::value($first));
+    }
+
+    public function testRejectsNonceThatCouldBreakOutOfTheHeader(): void
+    {
+        foreach (['', 'short', "AAAAAAAAAAAAAAAA'; script-src *", "AAAAAAAAAAAAAAAA\r\nX: y"] as $nonce) {
+            try {
+                ContentSecurityPolicy::value($nonce);
+                $this->fail('Expected InvalidArgumentException for nonce: ' . $nonce);
+            } catch (InvalidArgumentException) {
+                $this->assertTrue(true);
+            }
+        }
     }
 
     /**

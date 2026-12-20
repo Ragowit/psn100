@@ -16,7 +16,7 @@ header("Expires: 0");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
-header(ContentSecurityPolicy::HEADER_NAME . ': ' . ContentSecurityPolicy::value());
+header(ContentSecurityPolicy::HEADER_NAME . ': ' . ContentSecurityPolicy::value(ContentSecurityPolicy::generateNonce()));
 
 $applicationBootstrapper = ApplicationBootstrapper::bootstrap();
 $applicationContainer = $applicationBootstrapper->getApplicationContainer();
