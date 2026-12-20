@@ -16,6 +16,7 @@ class ScanLogRenderer {
             this.fallbackDisplayCount,
         );
         this.intervalId = null;
+        this.requestInFlight = false;
     }
 
     initialize() {
@@ -25,12 +26,24 @@ class ScanLogRenderer {
 
         this.renderData(this.initialData);
         this.updateSummary(this.baseScannedPlayers, this.baseNewPlayers);
+        // A background tab does not need fresh rows. Stop polling while the page is
+        // hidden and catch up at once when it is shown again.
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.stopPolling();
+                return;
+            }
+
+            this.fetchLatestScanLog();
+            this.startPolling();
+        });
+
         this.fetchLatestScanLog();
         this.startPolling();
     }
 
     startPolling() {
-        if (this.pollIntervalMs <= 0) {
+        if (this.pollIntervalMs <= 0 || document.hidden) {
             return;
         }
 
@@ -313,6 +326,13 @@ class ScanLogRenderer {
     }
 
     fetchLatestScanLog() {
+        // Skip a tick while the previous request is still running, so a slow server
+        // does not pile up parallel requests (and use up the poll rate limit).
+        if (this.requestInFlight) {
+            return;
+        }
+
+        this.requestInFlight = true;
         const url = new URL('scan_log_poll.php', window.location.href);
         url.searchParams.set('limit', String(this.fetchLimit));
 
@@ -351,6 +371,9 @@ class ScanLogRenderer {
             })
             .catch(() => {
                 // Ignore polling errors to avoid interrupting the page.
+            })
+            .finally(() => {
+                this.requestInFlight = false;
             });
     }
 }
