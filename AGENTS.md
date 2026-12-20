@@ -151,6 +151,9 @@ updating if a cron run gives up.
   it; it exists because Cloudflare copies the nonce from the header onto the scripts it
   injects at the edge (JavaScript detections). Do not cache HTML responses at the edge,
   or every visitor would share one nonce.
+- Cloudflare Web Analytics is allowed: `https://static.cloudflareinsights.com` in
+  `script-src` and `https://cloudflareinsights.com` in `connect-src`. Remove both if
+  Web Analytics is turned off for the zone.
 - Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
   `/js/changelog-date-grouping.js`; homepage queue polling uses
   `/js/player-queue-manager.js`; about-page scan log polling uses

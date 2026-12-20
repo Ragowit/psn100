@@ -16,11 +16,14 @@ final class ContentSecurityPolicyTest extends TestCase
         $policy = ContentSecurityPolicy::value('AAAAAAAAAAAAAAAAAAAAAAAA');
 
         $this->assertStringContainsString("default-src 'self'", $policy);
-        $this->assertStringContainsString("script-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAAAA'; ", $policy);
+        $this->assertStringContainsString(
+            "script-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAAAA' https://static.cloudflareinsights.com; ",
+            $policy
+        );
         $this->assertSame(1, substr_count($policy, "'unsafe-inline'"));
         $this->assertStringContainsString("style-src 'self' 'unsafe-inline'", $policy);
         $this->assertStringContainsString("img-src 'self' data: https:", $policy);
-        $this->assertStringContainsString("connect-src 'self'", $policy);
+        $this->assertStringContainsString("connect-src 'self' https://cloudflareinsights.com; ", $policy);
         $this->assertFalse(str_contains($policy, 'cdn.jsdelivr.net'));
         $this->assertFalse(str_contains($policy, 'Report-Only'));
     }

@@ -13,6 +13,9 @@ final readonly class ContentSecurityPolicy
      * same-origin files), but Cloudflare reads it from this header and adds it to the
      * scripts it injects at the edge (e.g. JavaScript detections), so they keep working
      * without 'unsafe-inline'.
+     *
+     * Cloudflare Web Analytics (enabled by default on free zones) loads its beacon from
+     * static.cloudflareinsights.com and reports to cloudflareinsights.com.
      */
     #[\NoDiscard]
     public static function value(string $nonce): string
@@ -22,11 +25,11 @@ final readonly class ContentSecurityPolicy
         }
 
         return "default-src 'self'; "
-            . "script-src 'self' 'nonce-{$nonce}'; "
+            . "script-src 'self' 'nonce-{$nonce}' https://static.cloudflareinsights.com; "
             . "style-src 'self' 'unsafe-inline'; "
             . "img-src 'self' data: https:; "
             . "font-src 'self'; "
-            . "connect-src 'self'; "
+            . "connect-src 'self' https://cloudflareinsights.com; "
             . "frame-ancestors 'self'; "
             . "base-uri 'self'; "
             . "form-action 'self'";
