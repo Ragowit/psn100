@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use PSN100\Igdb\IgdbGameListFilter;
+
 final readonly class GameListFilter
 {
     private function __construct(
@@ -20,7 +22,8 @@ final readonly class GameListFilter
         /**
          * @var array<string, string>
          */
-        private array $originalParameters
+        private array $originalParameters,
+        private IgdbGameListFilter $igdbFilter
     ) {
     }
 
@@ -52,8 +55,19 @@ final readonly class GameListFilter
             $page,
             $uncompletedOnly,
             $platformFilters,
-            $originalParameters
+            $originalParameters,
+            IgdbGameListFilter::fromArray($queryParameters)
         );
+    }
+
+    public function getIgdbFilter(): IgdbGameListFilter
+    {
+        return $this->igdbFilter;
+    }
+
+    public function isReleaseSort(): bool
+    {
+        return $this->sort === GameListSort::ReleaseNewest || $this->sort === GameListSort::ReleaseOldest;
     }
 
     public function getPlayer(): ?string
@@ -188,6 +202,11 @@ final readonly class GameListFilter
             }
         }
 
+        foreach (IgdbGameListFilter::parameterNames() as $name) {
+            unset($parameters[$name]);
+        }
+        $parameters = [...$parameters, ...$this->igdbFilter->toQueryParameters()];
+
         unset($parameters['page']);
 
         return $parameters;
@@ -258,7 +277,9 @@ final readonly class GameListFilter
             GameListSort::Completion,
             GameListSort::Owners,
             GameListSort::Rarity,
-            GameListSort::Difficulty => $sort,
+            GameListSort::Difficulty,
+            GameListSort::ReleaseNewest,
+            GameListSort::ReleaseOldest => $sort,
             GameListSort::Search => ($search !== '' || $sortSpecified) ? GameListSort::Search : GameListSort::Added,
             null => $search !== '' ? GameListSort::Search : GameListSort::Added,
         };

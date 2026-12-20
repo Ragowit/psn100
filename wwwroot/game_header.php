@@ -9,6 +9,7 @@ use PSN100\Game\GamePlayerProgress;
 use PSN100\GameAvailabilityStatus;
 use PSN100\GameMessageSanitizer;
 use PSN100\Html;
+use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\Platform;
 
 /** @var GameDetails $game */
@@ -425,9 +426,20 @@ if ($igdbGameInfo !== null) {
     }
 
     foreach ($igdbGameInfo->groups as $igdbGroup) {
+        // Each value lists the games that share it; [exact] lists games with exactly this set.
+        $igdbLinks = [];
+        foreach ($igdbGroup->entries as $igdbEntry) {
+            $igdbQuery = http_build_query(IgdbGameListFilter::queryFor($igdbGroup->relation, [$igdbEntry->id]));
+            $igdbLinks[] = '<a href="/game?' . Html::escape($igdbQuery) . '">'
+                . Html::escape($igdbEntry->name) . '</a>';
+        }
+        $igdbExactQuery = http_build_query(
+            IgdbGameListFilter::queryFor($igdbGroup->relation, $igdbGroup->ids(), true)
+        );
         $igdbRows[] = [
             Html::escape($igdbGroup->label),
-            implode(', ', array_map(Html::escape(...), $igdbGroup->values)),
+            implode(', ', $igdbLinks) . ' <a class="link-secondary small" href="/game?' . Html::escape($igdbExactQuery)
+                . '" title="Games with exactly these ' . Html::escape(strtolower($igdbGroup->label)) . '">[exact]</a>',
         ];
     }
 

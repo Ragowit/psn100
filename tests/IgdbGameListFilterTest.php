@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+use PSN100\GameListFilter;
+use PSN100\GameListService;
+use PSN100\GameListSort;
+use PSN100\Igdb\IgdbEntityType;
+use PSN100\Igdb\IgdbGameListFilter;
+use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbLinkSource;
+use PSN100\Igdb\IgdbRelation;
+use PSN100\SearchQueryHelper;
+
+require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/IgdbTestDatabase.php';
+
+final class IgdbGameListFilterTest extends TestCase
+{
+    private PDO $database;
+
+    private int $nextTitleId = 1;
+
+    protected function setUp(): void
+    {
+        $this->database = IgdbTestDatabase::create();
+        $this->database->exec(
+            <<<'SQL'
+            CREATE TABLE trophy_title (
+                id INTEGER PRIMARY KEY,
+                np_communication_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                icon_url TEXT NOT NULL DEFAULT '',
+                platform TEXT NOT NULL DEFAULT 'PS4',
+                platinum INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                bronze INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE trophy_title_meta (
+                np_communication_id TEXT PRIMARY KEY,
+                status INTEGER NOT NULL DEFAULT 0,
+                owners INTEGER NOT NULL DEFAULT 0,
+                difficulty INTEGER NOT NULL DEFAULT 0,
+                rarity_points INTEGER NOT NULL DEFAULT 0,
+                in_game_rarity_points INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE player (online_id TEXT PRIMARY KEY, account_id TEXT, status INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE trophy_title_player (
+                np_communication_id TEXT NOT NULL,
+                account_id TEXT NOT NULL,
+                progress INTEGER NOT NULL DEFAULT 0
+            );
+            SQL
+        );
+        $this->nextTitleId = 1;
+
+        // Genres: 5 Shooter, 10 Racing, 31 Adventure. Developer 100.
+        $this->addEntity(IgdbEntityType::Genre, 5, 'Shooter');
+        $this->addEntity(IgdbEntityType::Genre, 10, 'Racing');
+        $this->addEntity(IgdbEntityType::Genre, 31, 'Adventure');
+        $this->addEntity(IgdbEntityType::Company, 100, 'Studio');
+
+        $this->addGame('NPWR00001_00', 'Shooter Racer', 1, '2020-05-01', [5, 10], [100]);
+        $this->addGame('NPWR00002_00', 'Shooter Racer Adventure', 2, '2022-01-01', [5, 10, 31], []);
+        $this->addGame('NPWR00003_00', 'Shooter Only', 3, '2018-03-03', [5], [100]);
+        $this->addGame('NPWR00004_00', 'Not Linked', null, null, [], []);
+    }
+
+    public function testParsesIdsPerRelationAndExactFlags(): void
+    {
+        $filter = IgdbGameListFilter::fromArray([
+            'genre' => '10, 5,5,abc,0,-3',
+            'developer' => '100',
+            'exact' => 'genre,unknown',
+            'theme' => ['1'],
+        ]);
+
+        $this->assertSame([IgdbRelation::Genre->value => [10, 5], IgdbRelation::Developer->value => [100]], $filter->getIdsByRelation());
+        $this->assertTrue($filter->isExact(IgdbRelation::Genre));
+        $this->assertFalse($filter->isExact(IgdbRelation::Developer));
+        $this->assertSame(['genre' => '10,5', 'developer' => '100', 'exact' => 'genre'], $filter->toQueryParameters());
+        $this->assertTrue(IgdbGameListFilter::fromArray(['genre' => 'x', 'exact' => 'genre'])->isEmpty());
+        $this->assertCount(20, IgdbGameListFilter::fromArray(['genre' => implode(',', range(1, 30))])->getIdsByRelation()[1]);
+        $this->assertSame(
+            ['mode' => '1,2', 'exact' => 'mode'],
+            IgdbGameListFilter::queryFor(IgdbRelation::GameMode, [1, 2], true)
+        );
+    }
+
+    public function testFiltersOnOneValue(): void
+    {
+        $this->assertSame(
+            ['Shooter Only', 'Shooter Racer Adventure', 'Shooter Racer'],
+            $this->names(['genre' => '5'])
+        );
+        $this->assertSame(['Shooter Only', 'Shooter Racer'], $this->names(['developer' => '100']));
+    }
+
+    public function testRequiresEveryValueAndExactAllowsNothingElse(): void
+    {
+        $this->assertSame(['Shooter Racer Adventure', 'Shooter Racer'], $this->names(['genre' => '5,10']));
+        $this->assertSame(['Shooter Racer'], $this->names(['genre' => '5,10', 'exact' => 'genre']));
+        $this->assertSame(['Shooter Only'], $this->names(['genre' => '5', 'exact' => 'genre']));
+        $this->assertSame(
+            ['Shooter Racer', 'Shooter Only'],
+            $this->names(['genre' => '5', 'developer' => '100', 'sort' => 'release'])
+        );
+    }
+
+    public function testSortsByReleaseDateWithUnknownDatesLast(): void
+    {
+        $this->assertSame(
+            ['Shooter Racer Adventure', 'Shooter Racer', 'Shooter Only', 'Not Linked'],
+            $this->names(['sort' => 'release'])
+        );
+        $this->assertSame(
+            ['Shooter Only', 'Shooter Racer', 'Shooter Racer Adventure', 'Not Linked'],
+            $this->names(['sort' => 'release-oldest'])
+        );
+
+        $games = new GameListService($this->database, new SearchQueryHelper())
+            ->getGames(GameListFilter::fromArray(['sort' => 'release']));
+        $this->assertSame('2022-01-01', $games[0]->getFirstReleaseDate());
+        $this->assertSame(null, $games[3]->getFirstReleaseDate());
+    }
+
+    public function testKeepsFilterInPaginationAndDescribesIt(): void
+    {
+        $filter = GameListFilter::fromArray(['genre' => '10,5', 'exact' => 'genre', 'page' => '2', 'sort' => 'release']);
+
+        $this->assertTrue($filter->isSort(GameListSort::ReleaseNewest));
+        $this->assertSame(
+            ['sort' => 'release', 'genre' => '10,5', 'exact' => 'genre'],
+            $filter->getQueryParametersForPagination()
+        );
+        $this->assertSame(
+            [['label' => 'Genres', 'names' => ['Racing', 'Shooter'], 'exact' => true]],
+            new GameListService($this->database, new SearchQueryHelper())->describeIgdbFilter($filter->getIgdbFilter())
+        );
+        $this->assertSame(2, new GameListService($this->database, new SearchQueryHelper())->countGames(
+            GameListFilter::fromArray(['genre' => '5,10'])
+        ));
+    }
+
+    /**
+     * @param array<string, string> $query
+     * @return list<string>
+     */
+    private function names(array $query): array
+    {
+        $games = new GameListService($this->database, new SearchQueryHelper())->getGames(GameListFilter::fromArray($query));
+
+        return array_values(array_map(static fn($game): string => $game->getName(), $games));
+    }
+
+    private function addEntity(IgdbEntityType $type, int $id, string $name): void
+    {
+        $this->database->prepare('INSERT INTO igdb_entity (type, id, name) VALUES (?, ?, ?)')
+            ->execute([$type->value, $id, $name]);
+    }
+
+    /**
+     * @param list<int> $genres
+     * @param list<int> $developers
+     */
+    private function addGame(string $np, string $name, ?int $igdbId, ?string $release, array $genres, array $developers): void
+    {
+        $id = $this->nextTitleId++;
+        $this->database->prepare('INSERT INTO trophy_title (id, np_communication_id, name) VALUES (?, ?, ?)')
+            ->execute([$id, $np, $name]);
+        $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id) VALUES (?)')->execute([$np]);
+        if ($igdbId === null) {
+            return;
+        }
+
+        new IgdbLinkRepository($this->database)->save($np, $igdbId, IgdbLinkSource::Admin);
+        $this->database->prepare(
+            "INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES (?, ?, '', ?, '')"
+        )->execute([$igdbId, $name, $release]);
+        foreach ([[IgdbRelation::Genre, $genres], [IgdbRelation::Developer, $developers]] as [$relation, $ids]) {
+            foreach ($ids as $position => $entityId) {
+                $this->database->prepare(
+                    'INSERT INTO igdb_game_entity (igdb_game_id, relation, entity_type, entity_id, position) VALUES (?, ?, ?, ?, ?)'
+                )->execute([$igdbId, $relation->value, $relation->entityType()->value, $entityId, $position]);
+            }
+        }
+    }
+}

@@ -51,4 +51,40 @@ enum IgdbRelation: int
             self::Franchise->value => 'Franchises',
         ];
     }
+
+    /**
+     * Query parameter that filters the game list on this relation, e.g. "genre".
+     */
+    #[\NoDiscard]
+    public function queryKey(): string
+    {
+        return match ($this) {
+            self::Genre => 'genre',
+            self::Theme => 'theme',
+            self::GameMode => 'mode',
+            self::PlayerPerspective => 'perspective',
+            self::Developer => 'developer',
+            self::Publisher => 'publisher',
+            self::Series => 'series',
+            self::Franchise => 'franchise',
+        };
+    }
+
+    #[\NoDiscard]
+    public static function tryFromQueryKey(string $key): ?self
+    {
+        foreach (self::cases() as $relation) {
+            if ($relation->queryKey() === $key) {
+                return $relation;
+            }
+        }
+
+        return null;
+    }
+
+    #[\NoDiscard]
+    public function displayLabel(): string
+    {
+        return self::displayLabels()[$this->value];
+    }
 }
