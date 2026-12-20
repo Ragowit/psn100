@@ -201,6 +201,21 @@ final class IgdbSubmissionQueueTest extends TestCase
         $this->assertSame(1942, $entries[0]->proposals[0]->igdbGameId);
     }
 
+    public function testRejectAlsoClearsPendingVotesForTheSameId(): void
+    {
+        $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'a');
+        $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
+        $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'b');
+
+        $this->createPage()->handlePost([
+            'action' => IgdbSubmissionAdminAction::Reject->value,
+            'np_communication_id' => 'NPWR00001_00',
+            'igdb_game_id' => '7334',
+        ]);
+
+        $this->assertSame([], new IgdbSubmissionQueue($this->database)->findOpen());
+    }
+
     public function testUnlinkRemovesLinkAndSubmissions(): void
     {
         $this->links->save('NPWR00002_00', 42, IgdbLinkSource::Automatic);

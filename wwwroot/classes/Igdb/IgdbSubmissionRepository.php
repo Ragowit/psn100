@@ -189,15 +189,22 @@ final readonly class IgdbSubmissionRepository
     }
 
     /**
-     * Deletes the submissions for a list that named this game (by resolved id).
+     * Deletes the submissions for a list that named this game, whether already
+     * looked up (resolved id) or still waiting with the same numeric id.
      */
     public function deleteProposals(string $npCommunicationId, int $igdbGameId): int
     {
         $query = $this->database->prepare(
-            'DELETE FROM igdb_submission WHERE np_communication_id = :np AND proposed_igdb_id = :igdb_game_id'
+            <<<'SQL'
+            DELETE FROM igdb_submission
+            WHERE
+                np_communication_id = :np
+                AND (proposed_igdb_id = :igdb_game_id OR igdb_reference = :id_reference)
+            SQL
         );
         $query->bindValue(':np', $npCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':igdb_game_id', $igdbGameId, PDO::PARAM_INT);
+        $query->bindValue(':id_reference', IgdbReference::forId($igdbGameId)->toStorage(), PDO::PARAM_STR);
         $query->execute();
 
         return $query->rowCount();
