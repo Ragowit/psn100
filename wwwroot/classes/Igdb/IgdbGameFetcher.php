@@ -46,7 +46,8 @@ final readonly class IgdbGameFetcher
 
     /**
      * Games among $ids where the game itself, one of its release dates, involved
-     * companies, websites or store entries changed after $since.
+     * companies or store entries (external_games) changed after $since. Websites
+     * have no updated_at, so their changes arrive with the weekly full refresh.
      *
      * @param list<int> $ids
      * @return list<int>
@@ -63,7 +64,6 @@ final readonly class IgdbGameFetcher
                 ['games', 'id'],
                 ['release_dates', 'game'],
                 ['involved_companies', 'game'],
-                ['websites', 'game'],
                 ['external_games', 'game'],
             ];
 
