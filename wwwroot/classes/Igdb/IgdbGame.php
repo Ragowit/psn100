@@ -14,6 +14,7 @@ final readonly class IgdbGame
     /**
      * @param list<IgdbGameRelation> $relations
      * @param array<int, DateTimeImmutable> $releaseDates earliest release per IGDB platform id
+     * @param ?string $playStationStoreUrl normalized by IgdbStoreLink
      */
     public function __construct(
         public int $id,
@@ -23,6 +24,7 @@ final readonly class IgdbGame
         public DateTimeImmutable $updatedAt,
         public array $relations,
         public array $releaseDates,
+        public ?string $playStationStoreUrl = null,
     ) {
     }
 }

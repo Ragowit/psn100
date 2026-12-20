@@ -49,6 +49,7 @@ final readonly class IgdbGameInfoService
                 g.id,
                 g.`name`,
                 g.url,
+                g.playstation_store_url,
                 g.first_release_date
             FROM
                 igdb_link l
@@ -74,6 +75,10 @@ final readonly class IgdbGameInfoService
             $firstReleaseDate,
             $this->findPlatformReleaseDates($igdbGameId, $platforms, $firstReleaseDate),
             $this->findGroups($igdbGameId),
+            // Checked again on the way out, so only store.playstation.com links are ever rendered.
+            is_string($row['playstation_store_url'] ?? null)
+                ? IgdbStoreLink::normalize($row['playstation_store_url'])
+                : null,
         );
     }
 

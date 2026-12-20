@@ -26,13 +26,18 @@ final readonly class IgdbGameRepository
 
             $insertGame = $this->database->prepare(
                 <<<'SQL'
-                INSERT INTO igdb_game (id, `name`, url, first_release_date, igdb_updated_at)
-                VALUES (:id, :name, :url, :first_release_date, :igdb_updated_at)
+                INSERT INTO igdb_game (id, `name`, url, playstation_store_url, first_release_date, igdb_updated_at)
+                VALUES (:id, :name, :url, :playstation_store_url, :first_release_date, :igdb_updated_at)
                 SQL
             );
             $insertGame->bindValue(':id', $game->id, PDO::PARAM_INT);
             $insertGame->bindValue(':name', $game->name, PDO::PARAM_STR);
             $insertGame->bindValue(':url', $game->url, PDO::PARAM_STR);
+            $insertGame->bindValue(
+                ':playstation_store_url',
+                $game->playStationStoreUrl,
+                $game->playStationStoreUrl === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+            );
             if ($game->firstReleaseDate === null) {
                 $insertGame->bindValue(':first_release_date', null, PDO::PARAM_NULL);
             } else {

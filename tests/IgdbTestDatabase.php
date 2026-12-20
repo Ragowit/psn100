@@ -26,6 +26,7 @@ final class IgdbTestDatabase
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
                 url TEXT NOT NULL,
+                playstation_store_url TEXT NULL,
                 first_release_date TEXT NULL,
                 igdb_updated_at TEXT NOT NULL,
                 fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -131,6 +132,13 @@ final class IgdbTestDatabase
                 ['id' => 2, 'platform' => 48, 'date' => 1427155200], // PS4 2015-03-24 (earliest wins)
                 ['id' => 3, 'platform' => 167, 'date' => 1605139200], // PS5 2020-11-12
                 ['id' => 4, 'platform' => 6], // no date: ignored
+            ],
+            'websites' => [
+                ['id' => 51, 'type' => 1, 'url' => 'https://www.bloodborne.com'],
+                ['id' => 52, 'type' => 23, 'url' => 'https://store.playstation.com/en-us/concept/10000253?smcid=igdb'],
+            ],
+            'external_games' => [
+                ['id' => 61, 'external_game_source' => 36, 'url' => 'https://store.playstation.com/en-us/product/other'],
             ],
         ];
     }
