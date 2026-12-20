@@ -132,16 +132,15 @@ require_once("header.php");
 
     <div class="row">
         <div class="col-12">
-            <div class="bg-body-tertiary p-3 rounded mb-3">
-                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+            <?php
+            // Without an active filter only the toggle button shows; the panel itself starts collapsed.
+            $igdbFilterActive = $igdbFilterDescriptions !== [];
+            ?>
+            <div class="<?= $igdbFilterActive ? 'bg-body-tertiary p-3 rounded mb-3' : 'mb-3'; ?>">
+                <div class="d-flex flex-wrap align-items-start gap-2 <?=
+                    $igdbFilterActive ? 'justify-content-between' : 'justify-content-end'; ?>">
                     <div>
                         <?php
-                        if ($igdbFilterDescriptions === []) {
-                            ?>
-                            <span class="text-body-secondary">Filter by genre, developer, series and more.</span>
-                            <?php
-                        }
-
                         foreach ($igdbFilterDescriptions as $igdbFilterDescription) {
                             ?>
                             <div>
@@ -158,11 +157,11 @@ require_once("header.php");
                     <div class="d-flex align-items-center gap-2">
                         <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse"
                             data-bs-target="#igdb-filter-panel" aria-expanded="false"
-                            aria-controls="igdb-filter-panel"><?= $igdbFilterDescriptions === []
-                                ? 'IGDB filter'
-                                : 'Edit IGDB filter'; ?></button>
+                            aria-controls="igdb-filter-panel"><?= $igdbFilterActive
+                                ? 'Edit filter'
+                                : 'Filter by genre, developer &amp; more'; ?></button>
                         <?php
-                        if ($igdbFilterDescriptions !== []) {
+                        if ($igdbFilterActive) {
                             ?>
                             <a class="btn btn-link btn-sm"
                                 href="/game?<?= Html::escape(http_build_query($igdbClearParameters)); ?>">Clear</a>
@@ -173,6 +172,7 @@ require_once("header.php");
                 </div>
 
                 <div class="collapse" id="igdb-filter-panel">
+                    <div class="<?= $igdbFilterActive ? 'mt-3' : 'bg-body-tertiary p-3 rounded mt-2'; ?>">
                     <div class="row g-3 mt-0">
                         <?php
                         foreach ($igdbFilterGroups as $igdbFilterGroup) {
@@ -247,10 +247,24 @@ require_once("header.php");
                         <small class="text-body-secondary">Games must have every checked value. The numbers count
                             games with the value.</small>
                     </div>
+                    <?php
+                    if (!$igdbFilterActive) {
+                        ?>
+                        <small class="d-block mt-2">Data from <a href="https://www.igdb.com/" target="_blank"
+                            rel="noopener noreferrer">IGDB</a></small>
+                        <?php
+                    }
+                    ?>
+                    </div>
                 </div>
-
-                <small class="d-block mt-2">Data from <a href="https://www.igdb.com/" target="_blank"
-                    rel="noopener noreferrer">IGDB</a></small>
+                <?php
+                if ($igdbFilterActive) {
+                    ?>
+                    <small class="d-block mt-2">Data from <a href="https://www.igdb.com/" target="_blank"
+                        rel="noopener noreferrer">IGDB</a></small>
+                    <?php
+                }
+                ?>
             </div>
         </div>
     </div>
