@@ -99,6 +99,10 @@
                     signal: controller.signal,
                 });
                 const payload = await response.json();
+                if (term !== searchInput.value.trim()) {
+                    return;
+                }
+
                 if (!response.ok || payload.status !== 'ok' || !Array.isArray(payload.options)) {
                     showMessage(results, typeof payload.message === 'string' ? payload.message : 'Search failed.');
                     return;
@@ -115,11 +119,12 @@
         };
 
         searchInput.addEventListener('input', () => {
+            // Results for an older term must not stay selectable while the new search waits.
             window.clearTimeout(timerId);
+            controller?.abort();
+            results.replaceChildren();
             const term = searchInput.value.trim();
             if (term.length < MIN_LENGTH) {
-                controller?.abort();
-                results.replaceChildren();
                 return;
             }
 
