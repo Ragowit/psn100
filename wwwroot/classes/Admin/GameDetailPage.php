@@ -9,7 +9,7 @@ use PSN100\GameAvailabilityStatus;
 use PSN100\GameStatusService;
 use PSN100\Html;
 use PSN100\HttpMethod;
-use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbLinkManager;
 use PSN100\Igdb\IgdbLinkSource;
 use Throwable;
 
@@ -19,7 +19,7 @@ final readonly class GameDetailPage
         private GameDetailService $gameDetailService,
         private GameStatusService $gameStatusService,
         private GameDetailFormParser $formParser = new GameDetailFormParser(),
-        private ?IgdbLinkRepository $igdbLinkRepository = null,
+        private ?IgdbLinkManager $igdbLinkManager = null,
     ) {
     }
 
@@ -211,13 +211,13 @@ final readonly class GameDetailPage
         }
 
         $npCommunicationId = $gameDetail->getNpCommunicationId();
-        if ($this->igdbLinkRepository === null || $npCommunicationId === null) {
+        if ($this->igdbLinkManager === null || $npCommunicationId === null) {
             return [$gameDetail, null, '<p>IGDB links are not available for this game.</p>'];
         }
 
         $rawIgdbId = $postData['igdb_id'] ?? null;
         if (!is_string($rawIgdbId) || trim($rawIgdbId) === '') {
-            $this->igdbLinkRepository->remove($npCommunicationId);
+            $this->igdbLinkManager->unlink($npCommunicationId);
 
             return [$gameDetail, sprintf('<p>IGDB link removed from game ID %d.</p>', $gameId), null];
         }
@@ -227,7 +227,7 @@ final readonly class GameDetailPage
             return [$gameDetail, null, '<p>IGDB ID must be a positive whole number.</p>'];
         }
 
-        $currentLink = $this->igdbLinkRepository->find($npCommunicationId);
+        $currentLink = $this->igdbLinkManager->findLink($npCommunicationId);
         if (
             $currentLink !== null
             && $currentLink->igdbGameId === $igdbId
@@ -236,7 +236,7 @@ final readonly class GameDetailPage
             return [$gameDetail, sprintf('<p>Game ID %d is already linked to IGDB ID %d.</p>', $gameId, $igdbId), null];
         }
 
-        $this->igdbLinkRepository->save($npCommunicationId, $igdbId, IgdbLinkSource::Admin);
+        $this->igdbLinkManager->link($npCommunicationId, $igdbId, IgdbLinkSource::Admin);
 
         return [
             $gameDetail,

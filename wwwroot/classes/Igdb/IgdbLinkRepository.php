@@ -60,7 +60,10 @@ final readonly class IgdbLinkRepository
             throw new \InvalidArgumentException('IGDB ID must be a positive integer.');
         }
 
-        $this->database->beginTransaction();
+        $ownTransaction = !$this->database->inTransaction();
+        if ($ownTransaction) {
+            $this->database->beginTransaction();
+        }
 
         try {
             $this->remove($npCommunicationId);
@@ -76,9 +79,14 @@ final readonly class IgdbLinkRepository
             $query->bindValue(':source', $source->value, PDO::PARAM_INT);
             $query->execute();
 
-            $this->database->commit();
+            if ($ownTransaction) {
+                $this->database->commit();
+            }
         } catch (\Throwable $exception) {
-            $this->database->rollBack();
+            if ($ownTransaction) {
+                $this->database->rollBack();
+            }
+
             throw $exception;
         }
     }

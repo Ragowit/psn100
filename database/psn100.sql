@@ -130,12 +130,45 @@ CREATE TABLE `igdb_release_date` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `igdb_rejection`
+--
+CREATE TABLE `igdb_rejection` (
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `igdb_game_id` int UNSIGNED NOT NULL,
+  `rejected_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `igdb_state`
 --
 CREATE TABLE `igdb_state` (
   `name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_submission`
+--
+CREATE TABLE `igdb_submission` (
+  `id` bigint UNSIGNED NOT NULL,
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `kind` tinyint UNSIGNED NOT NULL,
+  `igdb_reference` varchar(210) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '',
+  `reported_igdb_id` int UNSIGNED DEFAULT NULL,
+  `proposed_igdb_id` int UNSIGNED DEFAULT NULL,
+  `igdb_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
+  `igdb_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
+  `igdb_platforms` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL,
+  `lookup_status` tinyint UNSIGNED NOT NULL DEFAULT '0',
+  `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `chk_igdb_submission_kind` CHECK (`kind` IN (1, 2)),
+  CONSTRAINT `chk_igdb_submission_lookup` CHECK (`lookup_status` IN (0, 1, 2, 3))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -653,10 +686,24 @@ ALTER TABLE `igdb_release_date`
   ADD PRIMARY KEY (`igdb_game_id`,`platform_id`);
 
 --
+-- Indexes for table `igdb_rejection`
+--
+ALTER TABLE `igdb_rejection`
+  ADD PRIMARY KEY (`np_communication_id`,`igdb_game_id`);
+
+--
 -- Indexes for table `igdb_state`
 --
 ALTER TABLE `igdb_state`
   ADD PRIMARY KEY (`name`);
+
+--
+-- Indexes for table `igdb_submission`
+--
+ALTER TABLE `igdb_submission`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `u_igdb_submission_np_ip` (`np_communication_id`,`ip_address`),
+  ADD KEY `idx_igdb_submission_lookup` (`lookup_status`,`id`);
 
 --
 -- Indexes for table `ip_rate_limit`
@@ -874,6 +921,12 @@ ALTER TABLE `cheat_rule`
   MODIFY `id` int UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `igdb_submission`
+--
+ALTER TABLE `igdb_submission`
+  MODIFY `id` bigint UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `log`
 --
 ALTER TABLE `log`
@@ -944,10 +997,22 @@ ALTER TABLE `igdb_link`
   ADD CONSTRAINT `fk_igdb_link_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
 
 --
+-- Constraints for table `igdb_rejection`
+--
+ALTER TABLE `igdb_rejection`
+  ADD CONSTRAINT `fk_igdb_rejection_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
+
+--
 -- Constraints for table `igdb_release_date`
 --
 ALTER TABLE `igdb_release_date`
   ADD CONSTRAINT `fk_igdb_release_date_game` FOREIGN KEY (`igdb_game_id`) REFERENCES `igdb_game` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `igdb_submission`
+--
+ALTER TABLE `igdb_submission`
+  ADD CONSTRAINT `fk_igdb_submission_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `player_cheat_finding`

@@ -11,14 +11,14 @@ use PSN100\CommaSeparatedValues;
 use PSN100\GameMessageSanitizer;
 use PSN100\GameStatusService;
 use PSN100\Html;
-use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbLinkManager;
 
 require_once __DIR__ . '/bootstrap.php';
 
 $gameDetailService = new GameDetailService($database);
 $gameStatusService = new GameStatusService($database);
-$igdbLinkRepository = new IgdbLinkRepository($database);
-$gameDetailPage = new GameDetailPage($gameDetailService, $gameStatusService, igdbLinkRepository: $igdbLinkRepository);
+$igdbLinkManager = IgdbLinkManager::create($database);
+$gameDetailPage = new GameDetailPage($gameDetailService, $gameStatusService, igdbLinkManager: $igdbLinkManager);
 $statusOptions = $gameDetailPage->getStatusOptions();
 $platformOptions = $gameDetailPage->getPlatformOptions();
 $pageResult = $gameDetailPage->handle($_SERVER ?? [], $_GET ?? [], $_POST ?? []);
@@ -28,7 +28,7 @@ $success = $pageResult->getSuccessMessage();
 $error = $pageResult->getErrorMessage();
 
 $gameNpCommunicationId = $gameDetail?->getNpCommunicationId();
-$igdbLink = $gameNpCommunicationId === null ? null : $igdbLinkRepository->find($gameNpCommunicationId);
+$igdbLink = $gameNpCommunicationId === null ? null : $igdbLinkManager->findLink($gameNpCommunicationId);
 
 $requestedGameId = (string) ($_GET['game'] ?? '');
 $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
@@ -154,7 +154,7 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                         value="<?= $igdbLink === null ? '' : $igdbLink->igdbGameId; ?>">
                     <input type="submit" value="Save IGDB ID"><br>
                     <small>The number shown as "IGDB ID" on the game's page at igdb.com. Leave empty to remove the
-                        link.</small>
+                        link. A removed or replaced IGDB ID is remembered as rejected for this game.</small>
                 </form>
                 <?php if ($igdbLink !== null) { ?>
                     <p class="mt-2">

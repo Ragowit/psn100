@@ -11,7 +11,11 @@ use PSN100\Igdb\IgdbHttpResponse;
 use PSN100\Igdb\IgdbHttpTransport;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
+use PSN100\Igdb\IgdbReference;
 use PSN100\Igdb\IgdbStateRepository;
+use PSN100\Igdb\IgdbSubmissionKind;
+use PSN100\Igdb\IgdbSubmissionRepository;
+use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
 
@@ -108,6 +112,20 @@ final class IgdbSyncCronJobTest extends TestCase
         $this->assertSame('3', (string) $this->database->query("SELECT COUNT(*) FROM log WHERE message LIKE 'IGDB sync%'")->fetchColumn());
     }
 
+    public function testLooksUpVisitorSubmissionsEveryRun(): void
+    {
+        $submissions = new IgdbSubmissionRepository($this->database);
+        $submissions->create('NPWR00002_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(9), null, 'a');
+        $transport = new IgdbSyncCronJobTestTransport();
+        $client = new IgdbClient(new IgdbConfig('id', 'secret'), $transport, $this->state, static function (float $s): void {
+        });
+        $job = $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'), new IgdbSubmissionResolver($client, $submissions));
+
+        $job->run();
+
+        $this->assertSame([], $submissions->findPendingLookups(10), 'The submission was looked up (IGDB returned nothing).');
+    }
+
     public function testRetryLoopHasNoAttemptCap(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/IgdbSyncCronJob.php');
@@ -121,8 +139,11 @@ final class IgdbSyncCronJobTest extends TestCase
         return count(array_filter($transport->bodies, static fn(string $b): bool => str_contains($b, 'updated_at >')));
     }
 
-    private function createJob(IgdbSyncCronJobTestTransport $transport, DateTimeImmutable $now): IgdbSyncCronJob
-    {
+    private function createJob(
+        IgdbSyncCronJobTestTransport $transport,
+        DateTimeImmutable $now,
+        ?IgdbSubmissionResolver $resolver = null
+    ): IgdbSyncCronJob {
         $client = new IgdbClient(
             new IgdbConfig('id', 'secret'),
             $transport,
@@ -146,6 +167,7 @@ final class IgdbSyncCronJobTest extends TestCase
                 $this->sleeps[] = $seconds;
             },
             static fn(): DateTimeImmutable => $now,
+            $resolver,
         );
     }
 }

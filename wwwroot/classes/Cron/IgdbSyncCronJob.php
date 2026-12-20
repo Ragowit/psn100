@@ -8,6 +8,7 @@ use Closure;
 use DateInterval;
 use DateTimeImmutable;
 use PSN100\Igdb\IgdbStateRepository;
+use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
 use Throwable;
@@ -15,7 +16,8 @@ use Throwable;
 /**
  * Keeps the IGDB data on the game pages current.
  *
- * Every run fetches games that were linked since the last run. Once a day it
+ * Every run fetches games that were linked since the last run and looks up
+ * the IGDB games visitors suggested. Once a day it
  * refetches linked games that changed on IGDB, and once a week it refetches
  * every linked game (company renames and similar edits don't always touch the
  * game's own updated_at) and drops games nothing links to any more.
@@ -50,6 +52,7 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
         private ?Psn100Logger $logger = null,
         ?Closure $sleeper = null,
         ?Closure $clock = null,
+        private ?IgdbSubmissionResolver $submissionResolver = null,
     ) {
         $this->sleeper = $sleeper ?? static function (int $seconds): void {
             sleep($seconds);
@@ -60,6 +63,11 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
     public function run(): void
     {
         $this->executeWithRetry('new links', fn(): int => $this->syncService->syncUnfetched());
+
+        if ($this->submissionResolver !== null) {
+            $resolver = $this->submissionResolver;
+            $this->executeWithRetry('visitor submissions', fn(): int => $resolver->resolvePending());
+        }
 
         $now = ($this->clock)();
         $lastFull = $this->state->getTime(IgdbStateRepository::LAST_FULL_SYNC);
