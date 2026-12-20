@@ -37,6 +37,21 @@ final class GameDetailFormParserTest extends TestCase
         $this->assertSame(null, $this->parser->parseGameId(null));
     }
 
+    public function testParseIgdbIdAcceptsPositiveWholeNumbers(): void
+    {
+        $this->assertSame(7334, $this->parser->parseIgdbId(' 7334 '));
+        $this->assertSame(4294967295, $this->parser->parseIgdbId('4294967295'));
+    }
+
+    public function testParseIgdbIdRejectsInvalidValues(): void
+    {
+        foreach (['0', '-1', '12a', '1.5', '4294967296', 'https://www.igdb.com/games/x', ''] as $value) {
+            $this->assertSame(null, $this->parser->parseIgdbId($value), 'Rejects ' . $value);
+        }
+
+        $this->assertSame(null, $this->parser->parseIgdbId(7334));
+    }
+
     public function testParseNpCommunicationIdTrimsAndRejectsEmpty(): void
     {
         $this->assertSame('NPWR10853_00', $this->parser->parseNpCommunicationId(' NPWR10853_00 '));

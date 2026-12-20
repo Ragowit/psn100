@@ -8,6 +8,7 @@ enum GameDetailAction: string
 {
     case UpdateStatus = 'update-status';
     case UpdateDetail = 'update-detail';
+    case UpdateIgdbLink = 'update-igdb-link';
 
     #[\NoDiscard]
     public static function tryFromMixed(mixed $value): ?self

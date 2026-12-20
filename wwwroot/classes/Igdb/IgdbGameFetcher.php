@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PSN100\Igdb;
+
+use DateTimeImmutable;
+
+/**
+ * Builds the IGDB queries used by the sync. IGDB returns at most 500 rows per
+ * request, so ids are sent in chunks of 500.
+ */
+final readonly class IgdbGameFetcher
+{
+    private const int PAGE_SIZE = 500;
+
+    public function __construct(
+        private IgdbClient $client,
+        private IgdbGameParser $parser = new IgdbGameParser(),
+    ) {
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return array<int, IgdbGame> keyed by IGDB id; ids IGDB doesn't know are left out
+     */
+    public function fetchGames(array $ids): array
+    {
+        $games = [];
+        foreach (array_chunk($this->normalizeIds($ids), self::PAGE_SIZE) as $chunk) {
+            $rows = $this->client->query('games', sprintf(
+                'fields %s; where id = (%s); limit %d;',
+                IgdbGameParser::FIELDS,
+                implode(',', $chunk),
+                self::PAGE_SIZE
+            ));
+
+            foreach ($rows as $row) {
+                $game = $this->parser->parse($row);
+                $games[$game->id] = $game;
+            }
+        }
+
+        return $games;
+    }
+
+    /**
+     * Games among $ids where the game itself, one of its release dates or one
+     * of its involved companies changed after $since.
+     *
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    public function findChangedGameIds(array $ids, DateTimeImmutable $since): array
+    {
+        $changed = [];
+        $timestamp = $since->getTimestamp();
+
+        foreach (array_chunk($this->normalizeIds($ids), self::PAGE_SIZE) as $chunk) {
+            $idList = implode(',', $chunk);
+
+            $queries = [
+                ['games', 'id'],
+                ['release_dates', 'game'],
+                ['involved_companies', 'game'],
+            ];
+
+            foreach ($queries as [$endpoint, $field]) {
+                $where = sprintf('%s = (%s) & updated_at > %d', $field, $idList, $timestamp);
+                foreach ($this->queryAllPages($endpoint, $field, $where) as $id) {
+                    $changed[$id] = true;
+                }
+            }
+        }
+
+        $result = array_keys($changed);
+        sort($result);
+
+        return $result;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function queryAllPages(string $endpoint, string $field, string $where): array
+    {
+        $values = [];
+        $offset = 0;
+
+        while (true) {
+            $rows = $this->client->query($endpoint, sprintf(
+                'fields %s; where %s; sort id asc; limit %d; offset %d;',
+                $field,
+                $where,
+                self::PAGE_SIZE,
+                $offset
+            ));
+
+            foreach ($rows as $row) {
+                $value = $row[$field] ?? null;
+                if (is_int($value) && $value > 0) {
+                    $values[] = $value;
+                }
+            }
+
+            if (count($rows) < self::PAGE_SIZE) {
+                return $values;
+            }
+
+            $offset += self::PAGE_SIZE;
+        }
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    private function normalizeIds(array $ids): array
+    {
+        $filtered = array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
+        sort($filtered);
+
+        return $filtered;
+    }
+}

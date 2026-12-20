@@ -7,6 +7,7 @@ namespace PSN100;
 use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
+use PSN100\Igdb\IgdbGameInfoService;
 use RuntimeException;
 
 final readonly class GameLeaderboardPageContext
@@ -36,7 +37,7 @@ final readonly class GameLeaderboardPageContext
         }
 
         $leaderboardService = new GameLeaderboardService($database);
-        $gameHeaderService = new GameHeaderService($database);
+        $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 
         try {
             $page = GameLeaderboardPage::create(

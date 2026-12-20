@@ -8,6 +8,7 @@ separate install package; this file only covers what the app needs from it.
 
 - [ ] `database/psn100.sql` and `database/histograms.sql` are imported
 - [ ] `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` reach both php-fpm and cron
+- [ ] `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` reach cron (see [IGDB](#igdb))
 - [ ] `composer install` has been run in `wwwroot/` (admin/cron PSN scanning)
 - [ ] nginx routes, blocks and protects paths as below
 - [ ] At least one `admin_user` row exists
@@ -70,9 +71,30 @@ under `/cron/`, and nginx blocks the path as well.
 | `wwwroot/cron/hourly.php` | Hourly |
 | `wwwroot/cron/daily.php` | Daily |
 | `wwwroot/cron/weekly.php` | Weekly |
+| `wwwroot/cron/igdb.php` | Every 10 minutes, wrapped in `flock -n` |
 
 Cron jobs retry forever on purpose (see [AGENTS.md](AGENTS.md)), so use `flock` or similar
 to avoid overlapping runs.
+
+## IGDB
+
+Game pages show genres, release dates, companies and similar data from
+[IGDB](https://www.igdb.com/) for trophy lists that are linked to an IGDB game. Admins set
+the link under *Game Details*. The website only reads local tables; `cron/igdb.php` is the
+only code that calls IGDB:
+
+- every run it fetches games that were linked since the last run
+- once a day it refetches linked games that changed on IGDB
+- once a week it refetches every linked game and removes games nothing links to
+
+It needs a Twitch application's credentials in `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET`
+(cron only; php-fpm doesn't need them) and outbound HTTPS to `id.twitch.tv` and
+`api.igdb.com`. The access token is cached in `igdb_state`. Without the credentials the
+script exits with an error. Failed IGDB calls are logged to `log` and retried with a
+growing pause, like the other cron jobs.
+
+New installs get the tables from `database/psn100.sql`; existing databases run
+`database/migrations/igdb/01_create_tables.sql` (rollback: `99_rollback.sql`).
 
 ## Verification
 

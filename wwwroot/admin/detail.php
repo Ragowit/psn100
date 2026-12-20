@@ -11,12 +11,14 @@ use PSN100\CommaSeparatedValues;
 use PSN100\GameMessageSanitizer;
 use PSN100\GameStatusService;
 use PSN100\Html;
+use PSN100\Igdb\IgdbLinkRepository;
 
 require_once __DIR__ . '/bootstrap.php';
 
 $gameDetailService = new GameDetailService($database);
 $gameStatusService = new GameStatusService($database);
-$gameDetailPage = new GameDetailPage($gameDetailService, $gameStatusService);
+$igdbLinkRepository = new IgdbLinkRepository($database);
+$gameDetailPage = new GameDetailPage($gameDetailService, $gameStatusService, igdbLinkRepository: $igdbLinkRepository);
 $statusOptions = $gameDetailPage->getStatusOptions();
 $platformOptions = $gameDetailPage->getPlatformOptions();
 $pageResult = $gameDetailPage->handle($_SERVER ?? [], $_GET ?? [], $_POST ?? []);
@@ -24,6 +26,9 @@ $pageResult = $gameDetailPage->handle($_SERVER ?? [], $_GET ?? [], $_POST ?? [])
 $gameDetail = $pageResult->getGameDetail();
 $success = $pageResult->getSuccessMessage();
 $error = $pageResult->getErrorMessage();
+
+$gameNpCommunicationId = $gameDetail?->getNpCommunicationId();
+$igdbLink = $gameNpCommunicationId === null ? null : $igdbLinkRepository->find($gameNpCommunicationId);
 
 $requestedGameId = (string) ($_GET['game'] ?? '');
 $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
@@ -137,6 +142,39 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                     </select><br><br>
                     <input type="submit" value="Submit">
                 </form>
+
+                <h2 class="h5 mt-4">IGDB</h2>
+                <form method="post" autocomplete="off">
+                    <?php AdminBootstrap::renderCsrfField(); ?>
+                    <input type="hidden" name="action"
+                        value="<?= Html::escape(GameDetailAction::UpdateIgdbLink->value); ?>">
+                    <input type="hidden" name="game" value="<?= $gameDetail->getId(); ?>">
+                    <label for="igdb_id">IGDB ID:</label><br>
+                    <input type="text" id="igdb_id" name="igdb_id" inputmode="numeric" style="width: 200px;"
+                        value="<?= $igdbLink === null ? '' : $igdbLink->igdbGameId; ?>">
+                    <input type="submit" value="Save IGDB ID"><br>
+                    <small>The number shown as "IGDB ID" on the game's page at igdb.com. Leave empty to remove the
+                        link.</small>
+                </form>
+                <?php if ($igdbLink !== null) { ?>
+                    <p class="mt-2">
+                        Linked by <?= Html::escape($igdbLink->source->label()); ?>
+                        on <?= Html::escape($igdbLink->linkedAt->format('Y-m-d H:i')); ?>.
+                        <?php if ($igdbLink->missingOnIgdb) { ?>
+                            <strong class="text-danger">IGDB has no game with this ID.</strong>
+                        <?php } elseif ($igdbLink->isFetched()) { ?>
+                            IGDB name:
+                            <?php if (($igdbLink->igdbGameUrl ?? '') !== '') { ?>
+                                <a href="<?= Html::escape((string) $igdbLink->igdbGameUrl); ?>" target="_blank"
+                                    rel="noopener noreferrer"><?= Html::escape((string) $igdbLink->igdbGameName); ?></a>
+                            <?php } else { ?>
+                                <?= Html::escape((string) $igdbLink->igdbGameName); ?>
+                            <?php } ?>
+                        <?php } else { ?>
+                            Waiting for the next IGDB sync.
+                        <?php } ?>
+                    </p>
+                <?php } ?>
             <?php } ?>
 
             <?php

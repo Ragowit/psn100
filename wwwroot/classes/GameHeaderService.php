@@ -11,13 +11,15 @@ use PSN100\Game\GameHeaderParent;
 use PSN100\Game\GameHeaderStack;
 use PSN100\Game\GameObsoleteReplacement;
 use PSN100\Game\GameReplacedTitle;
+use PSN100\Igdb\IgdbGameInfoService;
 use RuntimeException;
 
 readonly class GameHeaderService
 {
     public function __construct(
         private PDO $database,
-        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient(allowRemoteFetch: false)
+        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient(allowRemoteFetch: false),
+        private ?IgdbGameInfoService $igdbGameInfoService = null,
     ) {
     }
 
@@ -56,13 +58,23 @@ readonly class GameHeaderService
 
         $replacedTitles = $this->fetchReplacedTitles($game->getId());
 
+        $igdbGameInfo = null;
+        if ($this->igdbGameInfoService !== null && $npCommunicationId !== '') {
+            $igdbGameInfo = $this->igdbGameInfoService->findForTrophyTitle(
+                $npCommunicationId,
+                $parentNpCommunicationId,
+                $game->getPlatform()
+            );
+        }
+
         return new GameHeaderData(
             $parentGame,
             $stacks,
             $unobtainableTrophyCount,
             $obsoleteReplacements,
             $psnpPlusNote,
-            $replacedTitles
+            $replacedTitles,
+            $igdbGameInfo
         );
     }
 
