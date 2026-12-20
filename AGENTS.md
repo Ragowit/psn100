@@ -141,7 +141,19 @@ updating if a cron run gives up.
 ### Security headers
 
 - `init.php` sends an enforced `Content-Security-Policy` header (via
-  `ContentSecurityPolicy`) alongside existing security headers.
+  `ContentSecurityPolicy`) alongside existing security headers. `script-src` is
+  `'self'` without `'unsafe-inline'`, so templates must not use inline `<script>`
+  blocks or `on*=` attributes (`ContentSecurityPolicyTest` checks this). Controls that
+  submit their form on change carry `data-auto-submit` (`/js/auto-submit.js`, loaded by
+  `footer.php`); forms that ask first carry `data-confirm="Question?"`
+  (`/js/form-confirm.js`). `<script type="application/json">` data blocks are fine.
+- `script-src` also carries a fresh per-request `'nonce-…'`. Our templates do not use
+  it; it exists because Cloudflare copies the nonce from the header onto the scripts it
+  injects at the edge (JavaScript detections). Do not cache HTML responses at the edge,
+  or every visitor would share one nonce.
+- Cloudflare Web Analytics is allowed: `https://static.cloudflareinsights.com` in
+  `script-src` and `https://cloudflareinsights.com` in `connect-src`. Remove both if
+  Web Analytics is turned off for the zone.
 - Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
   `/js/changelog-date-grouping.js`; homepage queue polling uses
   `/js/player-queue-manager.js`; about-page scan log polling uses

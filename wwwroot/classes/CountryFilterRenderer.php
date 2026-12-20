@@ -30,7 +30,7 @@ final readonly class CountryFilterRenderer
     {$hiddenInputsHtml}
     <label class="visually-hidden" for="countryFilter">Country</label>
     <select class="form-select form-select-sm w-auto" id="countryFilter" name="country"
-        onchange="this.form.submit()">
+        data-auto-submit>
         <option value=""{$allSelected}>{$allLabel}</option>
 {$optionItems}
     </select>

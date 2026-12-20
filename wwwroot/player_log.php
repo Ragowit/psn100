@@ -66,7 +66,7 @@ require_once("header.php");
                     <div class="input-group d-flex justify-content-end">
                         <?= $platformFilterRenderer->renderDropdownControls($platformFilterOptions); ?>
 
-                        <select class="form-select" name="sort" onChange="this.form.submit()">
+                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
                             <option disabled>Sort by...</option>
                             <option value="<?= PlayerLogSort::Date->value; ?>"<?=
                                 $playerLogFilter->isSort(PlayerLogSort::Date) ? ' selected' : '';

@@ -78,7 +78,7 @@ require_once("header.php");
                                         type="checkbox"<?=
                                             ($playerGamesFilter->isCompletedSelected() ? " checked" : "")
                                         ?>
-                                        value="true" onChange="this.form.submit()" id="filterCompletedGames"
+                                        value="true" data-auto-submit id="filterCompletedGames"
                                         name="completed">
                                     <label class="form-check-label" for="filterCompletedGames">
                                         100% (All)
@@ -89,7 +89,7 @@ require_once("header.php");
                                 <div class="form-check">
                                     <input class="form-check-input"
                                         type="checkbox"<?= ($playerGamesFilter->isBaseSelected() ? " checked" : "") ?>
-                                        value="true" onChange="this.form.submit()" id="filterBase" name="base">
+                                        value="true" data-auto-submit id="filterBase" name="base">
                                     <label class="form-check-label" for="filterBase">
                                         100% (Base)
                                     </label>
@@ -102,7 +102,7 @@ require_once("header.php");
                                         type="checkbox"<?=
                                             ($playerGamesFilter->isUncompletedSelected() ? " checked" : "")
                                         ?>
-                                        value="true" onChange="this.form.submit()" id="filterUncompletedGames"
+                                        value="true" data-auto-submit id="filterUncompletedGames"
                                         name="uncompleted">
                                     <label class="form-check-label" for="filterUncompletedGames">
                                         Uncompleted Games
@@ -111,7 +111,7 @@ require_once("header.php");
                             </li>
                         </ul>
 
-                        <select class="form-select" name="sort" onChange="this.form.submit()">
+                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
                             <option disabled>Sort by...</option>
                             <option value="<?= PlayerGamesSort::Search->value; ?>"<?=
                                 ($playerGamesFilter->isSort(PlayerGamesSort::Search) ? ' selected' : '');

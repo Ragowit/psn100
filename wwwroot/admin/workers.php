@@ -45,6 +45,7 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
         <title>Admin ~ Workers</title>
         <script src="<?= Html::escape(StaticAsset::url('/js/localized-date-formatter.js')); ?>" defer></script>
         <script src="<?= Html::escape(StaticAsset::url('/js/admin-worker-credentials.js')); ?>" defer></script>
+        <script src="<?= Html::escape(StaticAsset::url('/js/form-confirm.js')); ?>" defer></script>
     </head>
     <body>
         <div class="container py-4">
@@ -53,7 +54,7 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
             </div>
 
             <div class="mb-4 d-flex justify-content-end">
-                <form method="post" onsubmit="return confirm('Restart all workers?');">
+                <form method="post" data-confirm="Restart all workers?">
                     <?php AdminBootstrap::renderCsrfField(); ?>
                     <input type="hidden" name="action"
                         value="<?= Html::escape(WorkerAction::RestartAllWorkers->value); ?>">
@@ -265,9 +266,9 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                     <td>
                                         <form
                                             method="post"
-                                            onsubmit="return confirm('Restart worker #<?=
+                                            data-confirm="Restart worker #<?=
                                                 Html::escape((string) $worker->getId());
-                                            ?>?');"
+                                            ?>?"
                                         >
                                             <?php AdminBootstrap::renderCsrfField(); ?>
                                             <input type="hidden" name="action"

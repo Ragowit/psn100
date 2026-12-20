@@ -74,7 +74,7 @@ HTML;
                         class="form-check-input"
                         type="checkbox"{$checkedAttribute}
                         value="true"
-                        onChange="this.form.submit()"
+                        data-auto-submit
                         id="{$inputId}"
                         name="{$inputName}"
                     >
