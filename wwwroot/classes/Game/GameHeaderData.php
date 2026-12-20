@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Game;
 
+use PSN100\Igdb\IgdbGameInfo;
+
 final readonly class GameHeaderData
 {
     /**
@@ -18,6 +20,7 @@ final readonly class GameHeaderData
         private ?string $psnpPlusNote,
         /** @var GameReplacedTitle[] */
         private array $replacedTitles = [],
+        private ?IgdbGameInfo $igdbGameInfo = null,
     ) {
     }
 
@@ -88,5 +91,10 @@ final readonly class GameHeaderData
     public function hasPsnpPlusNote(): bool
     {
         return $this->psnpPlusNote !== null;
+    }
+
+    public function getIgdbGameInfo(): ?IgdbGameInfo
+    {
+        return $this->igdbGameInfo;
     }
 }

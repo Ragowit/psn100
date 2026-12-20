@@ -58,6 +58,26 @@ final readonly class GameDetailFormParser
         return (int) $trimmed;
     }
 
+    /**
+     * Accepts a positive IGDB game id, as shown on the game's IGDB page.
+     */
+    #[\NoDiscard]
+    public function parseIgdbId(mixed $value): ?int
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '' || strlen($trimmed) > 10 || !ctype_digit($trimmed)) {
+            return null;
+        }
+
+        $id = (int) $trimmed;
+
+        return $id > 0 && $id <= 4294967295 ? $id : null;
+    }
+
     #[\NoDiscard]
     public function parseAction(mixed $value): ?GameDetailAction
     {

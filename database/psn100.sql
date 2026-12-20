@@ -65,6 +65,82 @@ CREATE TABLE `cheat_rule` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `igdb_entity`
+--
+CREATE TABLE `igdb_entity` (
+  `type` tinyint UNSIGNED NOT NULL,
+  `id` int UNSIGNED NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  CONSTRAINT `chk_igdb_entity_type` CHECK (`type` BETWEEN 1 AND 7)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_game`
+--
+CREATE TABLE `igdb_game` (
+  `id` int UNSIGNED NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `first_release_date` date DEFAULT NULL,
+  `igdb_updated_at` datetime NOT NULL,
+  `fetched_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_game_entity`
+--
+CREATE TABLE `igdb_game_entity` (
+  `igdb_game_id` int UNSIGNED NOT NULL,
+  `relation` tinyint UNSIGNED NOT NULL,
+  `entity_type` tinyint UNSIGNED NOT NULL,
+  `entity_id` int UNSIGNED NOT NULL,
+  `position` smallint UNSIGNED NOT NULL DEFAULT '0',
+  CONSTRAINT `chk_igdb_game_entity_relation` CHECK (`relation` BETWEEN 1 AND 8)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_link`
+--
+CREATE TABLE `igdb_link` (
+  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `igdb_game_id` int UNSIGNED NOT NULL,
+  `source` tinyint UNSIGNED NOT NULL,
+  `linked_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `missing_at` datetime DEFAULT NULL,
+  CONSTRAINT `chk_igdb_link_source` CHECK (`source` IN (1, 2, 3))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_release_date`
+--
+CREATE TABLE `igdb_release_date` (
+  `igdb_game_id` int UNSIGNED NOT NULL,
+  `platform_id` smallint UNSIGNED NOT NULL,
+  `release_date` date NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `igdb_state`
+--
+CREATE TABLE `igdb_state` (
+  `name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `ip_rate_limit`
 --
 CREATE TABLE `ip_rate_limit` (
@@ -545,6 +621,44 @@ ALTER TABLE `cheat_rule`
   ADD KEY `idx_cheat_rule_active` (`is_active`,`np_communication_id`);
 
 --
+-- Indexes for table `igdb_entity`
+--
+ALTER TABLE `igdb_entity`
+  ADD PRIMARY KEY (`type`,`id`);
+
+--
+-- Indexes for table `igdb_game`
+--
+ALTER TABLE `igdb_game`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Indexes for table `igdb_game_entity`
+--
+ALTER TABLE `igdb_game_entity`
+  ADD PRIMARY KEY (`igdb_game_id`,`relation`,`entity_id`),
+  ADD KEY `idx_igdb_game_entity_entity` (`entity_type`,`entity_id`);
+
+--
+-- Indexes for table `igdb_link`
+--
+ALTER TABLE `igdb_link`
+  ADD PRIMARY KEY (`np_communication_id`),
+  ADD KEY `idx_igdb_link_game` (`igdb_game_id`);
+
+--
+-- Indexes for table `igdb_release_date`
+--
+ALTER TABLE `igdb_release_date`
+  ADD PRIMARY KEY (`igdb_game_id`,`platform_id`);
+
+--
+-- Indexes for table `igdb_state`
+--
+ALTER TABLE `igdb_state`
+  ADD PRIMARY KEY (`name`);
+
+--
 -- Indexes for table `ip_rate_limit`
 --
 ALTER TABLE `ip_rate_limit`
@@ -816,6 +930,24 @@ ALTER TABLE `trophy_title_history`
 --
 -- Constraints for dumped tables
 --
+
+--
+-- Constraints for table `igdb_game_entity`
+--
+ALTER TABLE `igdb_game_entity`
+  ADD CONSTRAINT `fk_igdb_game_entity_game` FOREIGN KEY (`igdb_game_id`) REFERENCES `igdb_game` (`id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `igdb_link`
+--
+ALTER TABLE `igdb_link`
+  ADD CONSTRAINT `fk_igdb_link_np` FOREIGN KEY (`np_communication_id`) REFERENCES `trophy_title` (`np_communication_id`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `igdb_release_date`
+--
+ALTER TABLE `igdb_release_date`
+  ADD CONSTRAINT `fk_igdb_release_date_game` FOREIGN KEY (`igdb_game_id`) REFERENCES `igdb_game` (`id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `player_cheat_finding`

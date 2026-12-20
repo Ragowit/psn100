@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * In-memory SQLite schema shared by the IGDB tests.
+ */
+final class IgdbTestDatabase
+{
+    public static function create(): PDO
+    {
+        $database = new PDO('sqlite::memory:');
+        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+        $database->exec(
+            <<<SQL
+            CREATE TABLE igdb_link (
+                np_communication_id TEXT PRIMARY KEY,
+                igdb_game_id INTEGER NOT NULL,
+                source INTEGER NOT NULL,
+                linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                missing_at TEXT NULL
+            );
+
+            CREATE TABLE igdb_game (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                first_release_date TEXT NULL,
+                igdb_updated_at TEXT NOT NULL,
+                fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE igdb_entity (
+                type INTEGER NOT NULL,
+                id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                PRIMARY KEY (type, id)
+            );
+
+            CREATE TABLE igdb_game_entity (
+                igdb_game_id INTEGER NOT NULL,
+                relation INTEGER NOT NULL,
+                entity_type INTEGER NOT NULL,
+                entity_id INTEGER NOT NULL,
+                position INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (igdb_game_id, relation, entity_id)
+            );
+
+            CREATE TABLE igdb_release_date (
+                igdb_game_id INTEGER NOT NULL,
+                platform_id INTEGER NOT NULL,
+                release_date TEXT NOT NULL,
+                PRIMARY KEY (igdb_game_id, platform_id)
+            );
+
+            CREATE TABLE igdb_state (
+                name TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL
+            );
+            SQL
+        );
+
+        return $database;
+    }
+
+    /**
+     * A games-endpoint row as IGDB returns it for IgdbGameParser::FIELDS.
+     *
+     * @return array<string, mixed>
+     */
+    public static function apiGameRow(int $id, string $name = 'Bloodborne'): array
+    {
+        return [
+            'id' => $id,
+            'name' => $name,
+            'slug' => 'bloodborne',
+            'url' => 'https://www.igdb.com/games/bloodborne',
+            'first_release_date' => 1427155200, // 2015-03-24
+            'updated_at' => 1765000000,
+            'genres' => [['id' => 12, 'name' => 'Role-playing (RPG)'], ['id' => 31, 'name' => 'Adventure']],
+            'themes' => [['id' => 1, 'name' => 'Action'], ['id' => 19, 'name' => 'Horror']],
+            'game_modes' => [['id' => 1, 'name' => 'Single player'], ['id' => 2, 'name' => 'Multiplayer']],
+            'player_perspectives' => [['id' => 2, 'name' => 'Third person']],
+            'involved_companies' => [
+                ['id' => 100, 'developer' => true, 'publisher' => false, 'company' => ['id' => 1012, 'name' => 'FromSoftware']],
+                ['id' => 101, 'developer' => false, 'publisher' => true, 'company' => ['id' => 10100, 'name' => 'Sony Interactive Entertainment']],
+                ['id' => 102, 'developer' => true, 'publisher' => true, 'company' => ['id' => 2000, 'name' => 'Japan Studio']],
+            ],
+            'collections' => [['id' => 3, 'name' => 'Bloodborne']],
+            'franchise' => ['id' => 7, 'name' => 'Soulsborne'],
+            'franchises' => [['id' => 7, 'name' => 'Soulsborne'], ['id' => 8, 'name' => 'FromSoftware Action RPGs']],
+            'release_dates' => [
+                ['id' => 1, 'platform' => 48, 'date' => 1427241600], // PS4 2015-03-25
+                ['id' => 2, 'platform' => 48, 'date' => 1427155200], // PS4 2015-03-24 (earliest wins)
+                ['id' => 3, 'platform' => 167, 'date' => 1605139200], // PS5 2020-11-12
+                ['id' => 4, 'platform' => 6], // no date: ignored
+            ],
+        ];
+    }
+}

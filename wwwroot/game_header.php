@@ -392,3 +392,81 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
         </div>
     </div>
 </div>
+
+<?php
+$igdbGameInfo = $gameHeaderData->getIgdbGameInfo();
+if ($igdbGameInfo !== null) {
+    // Each row is [label, value as HTML]. Values are escaped here.
+    $igdbRows = [];
+
+    $releaseParts = [];
+    $igdbFirstRelease = $igdbGameInfo->firstReleaseDate;
+    if ($igdbFirstRelease !== null) {
+        $releaseParts[] = '<time datetime="' . $igdbFirstRelease->format('Y-m-d') . '">'
+            . $igdbFirstRelease->format('Y-m-d') . '</time>';
+    }
+
+    $platformReleaseTexts = [];
+    foreach ($igdbGameInfo->platformReleaseDates as $platformReleaseDate) {
+        $platformReleaseTexts[] = Html::escape($platformReleaseDate->platform) . ': <time datetime="'
+            . $platformReleaseDate->date->format('Y-m-d') . '">'
+            . $platformReleaseDate->date->format('Y-m-d') . '</time>';
+    }
+
+    if ($platformReleaseTexts !== []) {
+        $releaseParts[] = $igdbFirstRelease === null
+            ? implode(', ', $platformReleaseTexts)
+            : '(' . implode(', ', $platformReleaseTexts) . ')';
+    }
+
+    if ($releaseParts !== []) {
+        $igdbRows[] = ['Release date', implode(' ', $releaseParts)];
+    }
+
+    foreach ($igdbGameInfo->groups as $igdbGroup) {
+        $igdbRows[] = [
+            Html::escape($igdbGroup->label),
+            implode(', ', array_map(Html::escape(...), $igdbGroup->values)),
+        ];
+    }
+
+    $igdbColumns = $igdbRows === [] ? [] : array_chunk($igdbRows, (int) ceil(count($igdbRows) / 2));
+    ?>
+    <div class="bg-body-tertiary p-3 rounded mb-3">
+        <div class="row">
+            <?php
+            foreach ($igdbColumns as $igdbColumn) {
+                ?>
+                <div class="col-12 col-lg-6">
+                    <dl class="row mb-0">
+                        <?php
+                        foreach ($igdbColumn as [$igdbLabel, $igdbValue]) {
+                            ?>
+                            <dt class="col-sm-4"><?= $igdbLabel; ?></dt>
+                            <dd class="col-sm-8"><?= $igdbValue; ?></dd>
+                            <?php
+                        }
+                        ?>
+                    </dl>
+                </div>
+                <?php
+            }
+            ?>
+        </div>
+        <div class="text-end">
+            <?php
+            if ($igdbGameInfo->url !== '') {
+                ?>
+                <small><a href="<?= Html::escape($igdbGameInfo->url); ?>" target="_blank"
+                    rel="noopener noreferrer">Data from IGDB</a></small>
+                <?php
+            } else {
+                ?>
+                <small>Data from IGDB</small>
+                <?php
+            }
+            ?>
+        </div>
+    </div>
+    <?php
+}

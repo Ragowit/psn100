@@ -11,6 +11,7 @@ use PSN100\GamePlayerProgressService;
 use PSN100\GameService;
 use PSN100\HistoryIconType;
 use PSN100\Html;
+use PSN100\Igdb\IgdbGameInfoService;
 
 if (!isset($gameId)) {
     header('Location: /game/', true, 303);
@@ -19,7 +20,7 @@ if (!isset($gameId)) {
 
 $gameService = new GameService($database);
 $gameHistoryService = new GameHistoryService($database);
-$gameHeaderService = new GameHeaderService($database);
+$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 
 try {
     $gameHistoryPage = new GameHistoryPage(

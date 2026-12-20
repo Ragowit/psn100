@@ -8,6 +8,7 @@ use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Game\GamePlayerProgress;
+use PSN100\Igdb\IgdbGameInfoService;
 use RuntimeException;
 
 final readonly class GameRecentPlayersPageContext
@@ -37,7 +38,7 @@ final readonly class GameRecentPlayersPageContext
         }
 
         $recentPlayersService = new GameRecentPlayersService($database);
-        $gameHeaderService = new GameHeaderService($database);
+        $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 
         try {
             $page = GameRecentPlayersPage::create(

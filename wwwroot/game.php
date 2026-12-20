@@ -11,6 +11,7 @@ use PSN100\GameService;
 use PSN100\GameTrophyFilter;
 use PSN100\GameTrophySort;
 use PSN100\Html;
+use PSN100\Igdb\IgdbGameInfoService;
 use PSN100\TrophyRarityFormatter;
 
 if (!isset($gameId)) {
@@ -19,7 +20,7 @@ if (!isset($gameId)) {
 }
 
 $gameService = new GameService($database);
-$gameHeaderService = new GameHeaderService($database);
+$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 
 try {
     $gamePage = new GamePage(

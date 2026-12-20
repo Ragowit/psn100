@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PSN100\Igdb;
+
+/**
+ * How an IGDB game relates to an igdb_entity row (igdb_game_entity.relation).
+ */
+enum IgdbRelation: int
+{
+    case Genre = 1;
+    case Theme = 2;
+    case GameMode = 3;
+    case PlayerPerspective = 4;
+    case Developer = 5;
+    case Publisher = 6;
+    case Series = 7;
+    case Franchise = 8;
+
+    #[\NoDiscard]
+    public function entityType(): IgdbEntityType
+    {
+        return match ($this) {
+            self::Genre => IgdbEntityType::Genre,
+            self::Theme => IgdbEntityType::Theme,
+            self::GameMode => IgdbEntityType::GameMode,
+            self::PlayerPerspective => IgdbEntityType::PlayerPerspective,
+            self::Developer, self::Publisher => IgdbEntityType::Company,
+            self::Series => IgdbEntityType::Collection,
+            self::Franchise => IgdbEntityType::Franchise,
+        };
+    }
+
+    /**
+     * Order and labels used on the game page.
+     *
+     * @return array<int, string> relation value => label
+     */
+    #[\NoDiscard]
+    public static function displayLabels(): array
+    {
+        return [
+            self::Genre->value => 'Genres',
+            self::Developer->value => 'Developers',
+            self::Publisher->value => 'Publishers',
+            self::GameMode->value => 'Game modes',
+            self::Theme->value => 'Themes',
+            self::PlayerPerspective->value => 'Player perspectives',
+            self::Series->value => 'Series',
+            self::Franchise->value => 'Franchises',
+        ];
+    }
+}

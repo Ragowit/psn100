@@ -9,6 +9,8 @@ use PSN100\GameAvailabilityStatus;
 use PSN100\GameStatusService;
 use PSN100\Html;
 use PSN100\HttpMethod;
+use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbLinkSource;
 use Throwable;
 
 final readonly class GameDetailPage
@@ -17,6 +19,7 @@ final readonly class GameDetailPage
         private GameDetailService $gameDetailService,
         private GameStatusService $gameStatusService,
         private GameDetailFormParser $formParser = new GameDetailFormParser(),
+        private ?IgdbLinkRepository $igdbLinkRepository = null,
     ) {
     }
 
@@ -61,6 +64,8 @@ final readonly class GameDetailPage
 
                 if ($action === GameDetailAction::UpdateStatus) {
                     [$gameDetail, $success, $error] = $this->handleStatusUpdate($postData);
+                } elseif ($action === GameDetailAction::UpdateIgdbLink) {
+                    [$gameDetail, $success, $error] = $this->handleIgdbLinkUpdate($postData);
                 } else {
                     [$gameDetail, $success, $error] = $this->handleDetailUpdate($postData);
                 }
@@ -185,6 +190,62 @@ final readonly class GameDetailPage
         return [
             $gameDetail,
             $this->formatStatusSuccessMessage($gameId, $statusText),
+            null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $postData
+     * @return array{0: ?GameDetail, 1: ?string, 2: ?string}
+     */
+    private function handleIgdbLinkUpdate(array $postData): array
+    {
+        $gameId = $this->formParser->parseGameId($postData['game'] ?? null);
+        if ($gameId === null) {
+            return [null, null, '<p>Invalid game ID provided.</p>'];
+        }
+
+        $gameDetail = $this->gameDetailService->getGameDetail($gameId);
+        if ($gameDetail === null) {
+            return [null, null, '<p>Unable to find the requested game.</p>'];
+        }
+
+        $npCommunicationId = $gameDetail->getNpCommunicationId();
+        if ($this->igdbLinkRepository === null || $npCommunicationId === null) {
+            return [$gameDetail, null, '<p>IGDB links are not available for this game.</p>'];
+        }
+
+        $rawIgdbId = $postData['igdb_id'] ?? null;
+        if (!is_string($rawIgdbId) || trim($rawIgdbId) === '') {
+            $this->igdbLinkRepository->remove($npCommunicationId);
+
+            return [$gameDetail, sprintf('<p>IGDB link removed from game ID %d.</p>', $gameId), null];
+        }
+
+        $igdbId = $this->formParser->parseIgdbId($rawIgdbId);
+        if ($igdbId === null) {
+            return [$gameDetail, null, '<p>IGDB ID must be a positive whole number.</p>'];
+        }
+
+        $currentLink = $this->igdbLinkRepository->find($npCommunicationId);
+        if (
+            $currentLink !== null
+            && $currentLink->igdbGameId === $igdbId
+            && $currentLink->source === IgdbLinkSource::Admin
+        ) {
+            return [$gameDetail, sprintf('<p>Game ID %d is already linked to IGDB ID %d.</p>', $gameId, $igdbId), null];
+        }
+
+        $this->igdbLinkRepository->save($npCommunicationId, $igdbId, IgdbLinkSource::Admin);
+
+        return [
+            $gameDetail,
+            sprintf(
+                '<p>Game ID %d is linked to IGDB ID %d. The IGDB data appears on the game page after the next IGDB '
+                . 'sync.</p>',
+                $gameId,
+                $igdbId
+            ),
             null,
         ];
     }
