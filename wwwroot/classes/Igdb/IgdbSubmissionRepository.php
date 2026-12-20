@@ -136,6 +136,33 @@ final readonly class IgdbSubmissionRepository
         $query->execute();
     }
 
+    /**
+     * Wrong-link reports whose proposed game turned out to be the linked game
+     * (named by URL, so it couldn't be caught when sent) become plain
+     * "no IGDB game fits" reports.
+     */
+    public function clearReportsNamingTheLinkedGame(): int
+    {
+        $query = $this->database->prepare(
+            <<<'SQL'
+            UPDATE igdb_submission
+            SET
+                igdb_reference = '',
+                proposed_igdb_id = NULL,
+                igdb_name = NULL,
+                igdb_url = NULL,
+                igdb_platforms = NULL,
+                lookup_status = :not_needed
+            WHERE kind = :wrong_link AND proposed_igdb_id = reported_igdb_id
+            SQL
+        );
+        $query->bindValue(':not_needed', IgdbLookupStatus::NotNeeded->value, PDO::PARAM_INT);
+        $query->bindValue(':wrong_link', IgdbSubmissionKind::WrongLink->value, PDO::PARAM_INT);
+        $query->execute();
+
+        return $query->rowCount();
+    }
+
     public function markNotFound(int $submissionId): void
     {
         $query = $this->database->prepare('UPDATE igdb_submission SET lookup_status = :status WHERE id = :id');

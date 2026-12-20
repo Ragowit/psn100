@@ -81,6 +81,22 @@ final readonly class IgdbSubmissionQueue
             $existing = $groups[$np]['proposals'][$key] ?? null;
             $reference = IgdbReference::fromStorage((string) $row['igdb_reference']);
 
+            $existingIsResolved = $existing?->lookupStatus === IgdbLookupStatus::Found;
+            if ($existing !== null && $existingIsResolved && $status !== IgdbLookupStatus::Found) {
+                // A newer vote for an already looked-up game: keep the known name and buttons.
+                $groups[$np]['proposals'][$key] = new IgdbSubmissionProposal(
+                    $existing->igdbGameId,
+                    $existing->reference,
+                    $existing->igdbName,
+                    $existing->igdbUrl,
+                    $existing->igdbPlatforms,
+                    $existing->lookupStatus,
+                    $existing->count + 1,
+                    $existing->rejectedBefore,
+                );
+                continue;
+            }
+
             $groups[$np]['proposals'][$key] = new IgdbSubmissionProposal(
                 $proposedId,
                 $reference?->toDisplay() ?? (string) $row['igdb_reference'],

@@ -91,6 +91,8 @@ final readonly class IgdbSubmissionResolver
             );
         }
 
+        $this->submissions->clearReportsNamingTheLinkedGame();
+
         return count($pending);
     }
 

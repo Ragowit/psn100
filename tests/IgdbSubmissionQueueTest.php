@@ -125,6 +125,48 @@ final class IgdbSubmissionQueueTest extends TestCase
         $this->assertSame(1, $entries[1]->noMatchReports);
     }
 
+    public function testNewerPendingVoteKeepsResolvedGameDetails(): void
+    {
+        $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'a');
+        $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
+        $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'b');
+
+        $proposal = new IgdbSubmissionQueue($this->database)->findOpen()[0]->proposals[0];
+
+        $this->assertSame(2, $proposal->count);
+        $this->assertSame(IgdbLookupStatus::Found, $proposal->lookupStatus);
+        $this->assertSame('Bloodborne', $proposal->igdbName);
+        $this->assertSame('https://www.igdb.com/games/bloodborne', $proposal->igdbUrl);
+    }
+
+    public function testResolverTurnsReportNamingTheLinkedGameIntoNoMatchReport(): void
+    {
+        $this->links->save('NPWR00001_00', 7334, IgdbLinkSource::Admin);
+        $this->submissions->create(
+            'NPWR00001_00',
+            IgdbSubmissionKind::WrongLink,
+            IgdbReference::tryParse('https://www.igdb.com/games/bloodborne'),
+            7334,
+            'a'
+        );
+
+        $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
+
+        $entry = new IgdbSubmissionQueue($this->database)->findOpen()[0];
+        $this->assertSame([], $entry->proposals);
+        $this->assertSame(1, $entry->noMatchReports);
+    }
+
+    public function testRejectingTheLinkedGameDoesNothing(): void
+    {
+        $this->links->save('NPWR00001_00', 7334, IgdbLinkSource::Admin);
+
+        IgdbLinkManager::create($this->database)->rejectProposal('NPWR00001_00', 7334);
+
+        $this->assertFalse(new IgdbRejectionRepository($this->database)->isRejected('NPWR00001_00', 7334));
+        $this->assertSame(7334, $this->links->find('NPWR00001_00')?->igdbGameId);
+    }
+
     public function testAcceptLinksAndClearsSubmissions(): void
     {
         $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'a');

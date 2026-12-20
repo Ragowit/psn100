@@ -78,6 +78,11 @@ final readonly class IgdbLinkManager
     public function rejectProposal(string $npCommunicationId, int $igdbGameId): void
     {
         $this->inTransaction(function () use ($npCommunicationId, $igdbGameId): void {
+            if ($this->links->find($npCommunicationId)?->igdbGameId === $igdbGameId) {
+                // Rejecting the linked game is "Remove current link", not a proposal.
+                return;
+            }
+
             $this->rejections->add($npCommunicationId, $igdbGameId);
             $this->submissions->deleteProposals($npCommunicationId, $igdbGameId);
         });
