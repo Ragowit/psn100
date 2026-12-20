@@ -51,10 +51,10 @@ final class IgdbFilterOptionsTest extends TestCase
         $this->addRelations(3, IgdbRelation::Publisher, [100]);
     }
 
-    public function testListsValuesByTitleCountWithoutMergedTitles(): void
+    public function testListsValuesByNameWithoutMergedTitles(): void
     {
         $this->assertSame(
-            [['id' => 5, 'name' => 'Shooter', 'count' => 3], ['id' => 10, 'name' => 'Racing', 'count' => 2]],
+            [['id' => 10, 'name' => 'Racing', 'count' => 2], ['id' => 5, 'name' => 'Shooter', 'count' => 3]],
             $this->serialize($this->repository()->findAll(IgdbRelation::Genre))
         );
         $this->assertSame(
@@ -105,7 +105,7 @@ final class IgdbFilterOptionsTest extends TestCase
             array_map(static fn($group): string => $group->label(), $groups)
         );
         // Adventure only belongs to a merged list, so it is added because it is selected.
-        $this->assertSame([31, 5, 10], array_map(static fn(IgdbFilterOption $o): int => $o->id, $groups[0]->options));
+        $this->assertSame([31, 10, 5], array_map(static fn(IgdbFilterOption $o): int => $o->id, $groups[0]->options));
         $this->assertTrue($groups[0]->isSelected($groups[0]->options[0]));
         $this->assertFalse($groups[0]->isSelected($groups[0]->options[1]));
         $this->assertFalse($groups[0]->isSearchable());

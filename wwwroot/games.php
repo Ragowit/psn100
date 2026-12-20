@@ -107,23 +107,24 @@ require_once("header.php");
                             ($filter->isSort(GameListSort::Completion) ? ' selected' : '');
                         ?>>Completion
                             Rate</option>
-                        <option value="<?= GameListSort::Difficulty->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Difficulty) ? ' selected' : '');
-                        ?>>Difficulty
-                            Points</option>
+                        <option value="<?= GameListSort::Name->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Name) ? ' selected' : '');
+                        ?>>Name</option>
                         <option value="<?= GameListSort::Owners->value; ?>"<?=
                             ($filter->isSort(GameListSort::Owners) ? ' selected' : '');
                         ?>>Owners</option>
+                        <option value="<?= GameListSort::Difficulty->value; ?>"<?=
+                            ($filter->isSort(GameListSort::Difficulty) ? ' selected' : '');
+                        ?>>Points (Difficulty)</option>
                         <option value="<?= GameListSort::Rarity->value; ?>"<?=
                             ($filter->isSort(GameListSort::Rarity) ? ' selected' : '');
-                        ?>>Rarity
-                            Points</option>
+                        ?>>Points (Rarity)</option>
                         <option value="<?= GameListSort::ReleaseNewest->value; ?>"<?=
                             ($filter->isSort(GameListSort::ReleaseNewest) ? ' selected' : '');
-                        ?>>Newest Release</option>
+                        ?>>Release (Newest)</option>
                         <option value="<?= GameListSort::ReleaseOldest->value; ?>"<?=
                             ($filter->isSort(GameListSort::ReleaseOldest) ? ' selected' : '');
-                        ?>>Oldest Release</option>
+                        ?>>Release (Oldest)</option>
                     </select>
                 </div>
             </form>
