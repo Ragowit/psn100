@@ -25,7 +25,8 @@ mysql psn100 < database/histograms.sql   # optional optimizer histograms
 cd wwwroot && composer install
 ```
 
-The app reads `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from the environment. With
+The app reads `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from the environment, or from
+`/etc/psn100/database.env` when they are not set (see DEPLOYMENT.md). With
 PHP's built-in server, pass `-d variables_order=EGPCS` so `$_ENV` is populated. See
 [AGENTS.md](AGENTS.md) for a dev router script and other local details, and
 [DEPLOYMENT.md](DEPLOYMENT.md) for production (admin access, cron, verification).

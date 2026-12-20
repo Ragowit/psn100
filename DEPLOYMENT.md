@@ -7,7 +7,8 @@ separate install package; this file only covers what the app needs from it.
 ## Checklist
 
 - [ ] `database/psn100.sql` and `database/histograms.sql` are imported
-- [ ] `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` reach both php-fpm and cron
+- [ ] `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` reach both php-fpm and cron, as environment
+  variables or in `/etc/psn100/database.env` (see [Database credentials](#database-credentials))
 - [ ] `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` reach cron (see [IGDB](#igdb))
 - [ ] `composer install` has been run in `wwwroot/` (admin/cron PSN scanning)
 - [ ] nginx routes, blocks and protects paths as below
@@ -75,6 +76,15 @@ under `/cron/`, and nginx blocks the path as well.
 
 Cron jobs retry forever on purpose (see [AGENTS.md](AGENTS.md)), so use `flock` or similar
 to avoid overlapping runs.
+
+## Database credentials
+
+`DatabaseConfig` takes `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from the environment
+and reads any that are missing from `/etc/psn100/database.env` (another path can be set in
+`PSN100_DATABASE_ENV_FILE`). One `KEY=value` per line; the value is used exactly as written, so
+don't quote it. Lines starting with `#` are ignored. Keep the file `root:psn100` mode `0640`, so
+php-fpm and cron (both running as `psn100`) can read it and nobody else can, and make sure
+php-fpm's `open_basedir`, if set, includes it. The file is not meant to be sourced by a shell.
 
 ## IGDB
 

@@ -116,4 +116,68 @@ final class DatabaseConfigTest extends TestCase
 
         return (string) $propertyReflection->getValue($config);
     }
+
+    public function testFromEnvironmentReadsMissingValuesFromEnvFile(): void
+    {
+        $this->clearDatabaseEnvironment();
+        $file = $this->writeEnvFile(
+            "# psn100 database\nDB_HOST=localhost \nDB_NAME=psn100_database\nDB_USER=app\n"
+            . "DB_PASSWORD= p@ss=word#1 \r\nOTHER=ignored\n"
+        );
+
+        try {
+            $config = DatabaseConfig::fromEnvironment(['DB_HOST' => 'db.from.env'], $file);
+        } finally {
+            unlink($file);
+        }
+
+        $this->assertTrue($config->isComplete());
+        $this->assertSame('mysql:host=db.from.env;dbname=psn100_database;charset=utf8mb4', $config->getDsn());
+        $this->assertSame('app', $config->getUser());
+        $this->assertSame(' p@ss=word#1 ', $config->getPassword(), 'The password is taken exactly as written.');
+    }
+
+    public function testEnvFileIsFoundThroughEnvironmentVariable(): void
+    {
+        $this->clearDatabaseEnvironment();
+        $file = $this->writeEnvFile("DB_HOST=h\nDB_NAME=n\nDB_USER=u\nDB_PASSWORD=p\n");
+        putenv('PSN100_DATABASE_ENV_FILE=' . $file);
+
+        try {
+            $config = DatabaseConfig::fromEnvironment();
+        } finally {
+            putenv('PSN100_DATABASE_ENV_FILE');
+            unlink($file);
+        }
+
+        $this->assertTrue($config->isComplete());
+        $this->assertSame('p', $config->getPassword());
+    }
+
+    public function testMissingEnvFileLeavesConfigurationIncomplete(): void
+    {
+        $this->clearDatabaseEnvironment();
+
+        $config = DatabaseConfig::fromEnvironment([], sys_get_temp_dir() . '/psn100-missing-' . bin2hex(random_bytes(4)));
+
+        $this->assertFalse($config->isComplete());
+    }
+
+    private function clearDatabaseEnvironment(): void
+    {
+        foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as $name) {
+            putenv($name);
+        }
+    }
+
+    private function writeEnvFile(string $contents): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'psn100-db-env-');
+        if ($file === false) {
+            throw new RuntimeException('Could not create a temporary file.');
+        }
+        file_put_contents($file, $contents);
+
+        return $file;
+    }
 }
