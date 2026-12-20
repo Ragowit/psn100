@@ -111,7 +111,7 @@ require_once("header.php");
                             <?php
                             foreach ($recentPlayers as $index => $recentPlayer) {
                                 $rank = $index + 1;
-                                $countryName = $recentPlayer->getCountryName($utility);
+                                $countryName = Html::escape($recentPlayer->getCountryName($utility));
                                 $paramsAvatar = $recentPlayer->getAvatarQueryParameters($filter);
                                 $paramsCountry = $recentPlayer->getCountryQueryParameters($filter);
                                 ?>

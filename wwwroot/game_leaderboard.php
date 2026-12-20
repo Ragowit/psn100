@@ -121,7 +121,7 @@ require_once("header.php");
                             <?php
                             $rank = $offset;
                             foreach ($rows as $row) {
-                                $countryName = $row->getCountryName($utility);
+                                $countryName = Html::escape($row->getCountryName($utility));
                                 $paramsAvatar = $row->getAvatarQueryParameters($filter);
                                 $paramsCountry = $row->getCountryQueryParameters($filter);
                                 $playerName = $row->getOnlineId();
