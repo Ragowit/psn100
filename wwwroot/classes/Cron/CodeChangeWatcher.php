@@ -28,7 +28,7 @@ final class CodeChangeWatcher
     private int $pendingSince = 0;
 
     /**
-     * @param list<string> $directories directories whose *.php files are watched (recursively)
+     * @param list<string> $directories directories whose *.php files are watched (recursively), or single files
      * @param int $checkIntervalSeconds minimum time between two scans of the directories
      * @param int $settleSeconds how long the changed code must stay the same, so a running upload has finished
      * @param (Closure(): int)|null $clock returns the current Unix time
@@ -56,7 +56,14 @@ final class CodeChangeWatcher
     {
         $wwwroot = dirname(__DIR__, 2);
 
-        return new self([$wwwroot . '/classes', $wwwroot . '/cron']);
+        // Composer rewrites vendor/composer/installed.php on every install or update, so watching it
+        // catches dependency updates without scanning all of vendor/.
+        return new self([
+            $wwwroot . '/classes',
+            $wwwroot . '/cron',
+            $wwwroot . '/autoload.php',
+            $wwwroot . '/vendor/composer/installed.php',
+        ]);
     }
 
     /**
@@ -96,6 +103,11 @@ final class CodeChangeWatcher
         $entries = [];
 
         foreach ($this->directories as $directory) {
+            if (is_file($directory)) {
+                $entries[] = $directory . "\0" . filesize($directory) . "\0" . filemtime($directory);
+                continue;
+            }
+
             if (!is_dir($directory)) {
                 continue;
             }

@@ -115,6 +115,30 @@ final class CodeChangeWatcherTest extends TestCase
         $this->assertFalse($watcher->hasChanged());
     }
 
+    public function testSingleWatchedFileCountsWhateverItsExtension(): void
+    {
+        $this->writeFile('notes.txt', 1_000, 'v1');
+        $now = 2_000;
+        $watcher = new CodeChangeWatcher(
+            [$this->directory . '/Cron', $this->directory . '/notes.txt', $this->directory . '/missing.php'],
+            60,
+            30,
+            function () use (&$now): int {
+                return $now;
+            }
+        );
+
+        $this->writeFile('Other.php', 1_500, '<?php // outside the watched paths');
+        $now = 2_100;
+        $this->assertFalse($watcher->hasChanged(), 'Other.php is not watched');
+
+        $this->writeFile('notes.txt', 1_000, 'version 2');
+        $now = 2_200;
+        $this->assertFalse($watcher->hasChanged(), 'change first seen');
+        $now = 2_300;
+        $this->assertTrue($watcher->hasChanged());
+    }
+
     public function testEmptyDirectoryListIsRejected(): void
     {
         try {
