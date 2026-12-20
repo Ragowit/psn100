@@ -45,8 +45,8 @@ final readonly class IgdbGameFetcher
     }
 
     /**
-     * Games among $ids where the game itself, one of its release dates or one
-     * of its involved companies changed after $since.
+     * Games among $ids where the game itself, one of its release dates, involved
+     * companies, websites or store entries changed after $since.
      *
      * @param list<int> $ids
      * @return list<int>
@@ -63,6 +63,8 @@ final readonly class IgdbGameFetcher
                 ['games', 'id'],
                 ['release_dates', 'game'],
                 ['involved_companies', 'game'],
+                ['websites', 'game'],
+                ['external_games', 'game'],
             ];
 
             foreach ($queries as [$endpoint, $field]) {

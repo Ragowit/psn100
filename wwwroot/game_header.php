@@ -443,6 +443,14 @@ if ($igdbGameInfo !== null) {
         ];
     }
 
+    if ($igdbGameInfo->playStationStoreUrl !== null) {
+        $igdbRows[] = [
+            'Store',
+            '<a href="' . Html::escape($igdbGameInfo->playStationStoreUrl) . '" target="_blank"'
+                . ' rel="noopener noreferrer">PlayStation Store</a>',
+        ];
+    }
+
     $igdbColumns = $igdbRows === [] ? [] : array_chunk($igdbRows, (int) ceil(count($igdbRows) / 2));
     ?>
     <div class="bg-body-tertiary p-3 rounded mb-3">

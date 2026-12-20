@@ -16,7 +16,8 @@ final readonly class IgdbGameParser
         . 'genres.name,themes.name,game_modes.name,player_perspectives.name,'
         . 'involved_companies.developer,involved_companies.publisher,involved_companies.company.name,'
         . 'collections.name,franchise.name,franchises.name,'
-        . 'release_dates.date,release_dates.platform';
+        . 'release_dates.date,release_dates.platform,'
+        . IgdbStoreLink::FIELDS;
 
     private const string URL_PREFIX = 'https://www.igdb.com/games/';
 
@@ -53,6 +54,7 @@ final readonly class IgdbGameParser
             $this->parseDate($row['updated_at'] ?? null) ?? new DateTimeImmutable('@0'),
             $this->unique($relations),
             $this->parseReleaseDates($row['release_dates'] ?? null),
+            IgdbStoreLink::playStationStoreUrl($row),
         );
     }
 

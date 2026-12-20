@@ -96,7 +96,11 @@ final class IgdbSyncCronJobTest extends TestCase
 
         $this->state->setTime(IgdbStateRepository::LAST_CHANGED_SYNC, $now->modify('-25 hours'));
         $this->createJob($transport, $now)->run();
-        $this->assertSame(3, $this->countChangedQueries($transport), 'games, release_dates and involved_companies.');
+        $this->assertSame(
+            5,
+            $this->countChangedQueries($transport),
+            'games, release_dates, involved_companies, websites and external_games.'
+        );
         $this->assertStringContainsString(
             'updated_at > ' . $now->modify('-26 hours')->getTimestamp(),
             implode("\n", $transport->bodies),
