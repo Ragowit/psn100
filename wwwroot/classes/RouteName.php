@@ -11,6 +11,7 @@ enum RouteName: string
     case Changelog = 'changelog';
     case Game = 'game';
     case GameHistory = 'game-history';
+    case GameIgdb = 'game-igdb';
     case GameLeaderboard = 'game-leaderboard';
     case GameRecentPlayers = 'game-recent-players';
     case Leaderboard = 'leaderboard';

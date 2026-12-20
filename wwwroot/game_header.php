@@ -395,6 +395,7 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
 
 <?php
 $igdbGameInfo = $gameHeaderData->getIgdbGameInfo();
+$igdbPageSlug = $game->getId() . '-' . $utility->slugify($game->getName());
 if ($igdbGameInfo !== null) {
     // Each row is [label, value as HTML]. Values are escaped here.
     $igdbRows = [];
@@ -454,19 +455,27 @@ if ($igdbGameInfo !== null) {
             ?>
         </div>
         <div class="text-end">
+            <small><a href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Wrong IGDB game?</a> &bull;
             <?php
             if ($igdbGameInfo->url !== '') {
                 ?>
-                <small><a href="<?= Html::escape($igdbGameInfo->url); ?>" target="_blank"
+                <a href="<?= Html::escape($igdbGameInfo->url); ?>" target="_blank"
                     rel="noopener noreferrer">Data from IGDB</a></small>
                 <?php
             } else {
                 ?>
-                <small>Data from IGDB</small>
+                Data from IGDB</small>
                 <?php
             }
             ?>
         </div>
+    </div>
+    <?php
+} elseif (!isset($igdbSubmissionPage)) {
+    ?>
+    <div class="text-end mb-3">
+        <small><a class="link-secondary" href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Missing game
+            info? Suggest the IGDB game</a></small>
     </div>
     <?php
 }

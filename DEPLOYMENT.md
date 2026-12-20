@@ -93,8 +93,13 @@ It needs a Twitch application's credentials in `IGDB_CLIENT_ID` and `IGDB_CLIENT
 script exits with an error. Failed IGDB calls are logged to `log` and retried with a
 growing pause, like the other cron jobs.
 
+Visitors can suggest the IGDB game for a list without a link, or report a wrong link, on
+`/game-igdb/<game>`; the cron job looks up the named games on IGDB, and admins review them under
+*IGDB Suggestions* (`/admin/igdb.php`). A replaced or removed IGDB game is remembered in
+`igdb_rejection` for that list.
+
 New installs get the tables from `database/psn100.sql`; existing databases run
-`database/migrations/igdb/01_create_tables.sql` (rollback: `99_rollback.sql`).
+`database/migrations/igdb/01_create_tables.sql` and `02_submissions.sql` (rollback: `99_rollback.sql`).
 
 ## Verification
 

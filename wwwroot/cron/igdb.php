@@ -12,6 +12,8 @@ use PSN100\Igdb\IgdbGameFetcher;
 use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbStateRepository;
+use PSN100\Igdb\IgdbSubmissionRepository;
+use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
 
@@ -34,5 +36,10 @@ $entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {
         $logger,
     );
 
-    return new IgdbSyncCronJob($syncService, $state, $logger);
+    return new IgdbSyncCronJob(
+        $syncService,
+        $state,
+        $logger,
+        submissionResolver: new IgdbSubmissionResolver($client, new IgdbSubmissionRepository($database)),
+    );
 });

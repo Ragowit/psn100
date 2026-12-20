@@ -60,6 +60,29 @@ final class IgdbTestDatabase
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
+            CREATE TABLE igdb_submission (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                np_communication_id TEXT NOT NULL,
+                kind INTEGER NOT NULL,
+                igdb_reference TEXT NOT NULL DEFAULT '',
+                reported_igdb_id INTEGER NULL,
+                proposed_igdb_id INTEGER NULL,
+                igdb_name TEXT NULL,
+                igdb_url TEXT NULL,
+                igdb_platforms TEXT NULL,
+                lookup_status INTEGER NOT NULL DEFAULT 0,
+                ip_address TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (np_communication_id, ip_address)
+            );
+
+            CREATE TABLE igdb_rejection (
+                np_communication_id TEXT NOT NULL,
+                igdb_game_id INTEGER NOT NULL,
+                rejected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (np_communication_id, igdb_game_id)
+            );
+
             CREATE TABLE log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 message TEXT NOT NULL
