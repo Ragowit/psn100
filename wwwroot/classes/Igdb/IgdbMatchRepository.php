@@ -6,6 +6,7 @@ namespace PSN100\Igdb;
 
 use DateTimeImmutable;
 use PDO;
+use PSN100\GameAvailabilityStatus;
 
 /**
  * Picks trophy lists for automatic IGDB matching and remembers each attempt,
@@ -13,9 +14,6 @@ use PDO;
  */
 final readonly class IgdbMatchRepository
 {
-    /** trophy_title_meta.status for lists merged into another list. */
-    private const int STATUS_MERGED = 2;
-
     public function __construct(private PDO $database)
     {
     }
@@ -53,7 +51,7 @@ final readonly class IgdbMatchRepository
             LIMIT :limit
             SQL
         );
-        $query->bindValue(':merged', self::STATUS_MERGED, PDO::PARAM_INT);
+        $query->bindValue(':merged', GameAvailabilityStatus::MERGED->value, PDO::PARAM_INT);
         $query->bindValue(':retry_before', $retryBefore->format('Y-m-d H:i:s'), PDO::PARAM_STR);
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         $query->execute();
