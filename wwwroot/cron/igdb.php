@@ -6,11 +6,14 @@ use PSN100\Cron\CronJobEntryPoint;
 use PSN100\Cron\CronJobInterface;
 use PSN100\Cron\IgdbSyncCronJob;
 use PSN100\Igdb\CurlIgdbHttpTransport;
+use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbConfig;
 use PSN100\Igdb\IgdbGameFetcher;
 use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbMatchRepository;
+use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbStateRepository;
 use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
@@ -29,10 +32,11 @@ $entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {
     $state = new IgdbStateRepository($database);
     $logger = new Psn100Logger($database);
     $client = new IgdbClient($config, new CurlIgdbHttpTransport(), $state);
+    $links = new IgdbLinkRepository($database);
     $syncService = new IgdbSyncService(
         new IgdbGameFetcher($client),
         new IgdbGameRepository($database),
-        new IgdbLinkRepository($database),
+        $links,
         $logger,
     );
 
@@ -41,5 +45,12 @@ $entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {
         $state,
         $logger,
         submissionResolver: new IgdbSubmissionResolver($client, new IgdbSubmissionRepository($database)),
+        autoMatcher: new IgdbAutoMatcher(
+            $client,
+            new IgdbMatchRepository($database),
+            $links,
+            new IgdbRejectionRepository($database),
+            $logger,
+        ),
     );
 });

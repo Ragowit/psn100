@@ -91,6 +91,39 @@ final readonly class IgdbLinkRepository
         }
     }
 
+    /**
+     * Links the list unless it already has a link (e.g. an admin set one
+     * meanwhile). Returns false when a link was already there.
+     */
+    public function insertIfUnlinked(string $npCommunicationId, int $igdbGameId, IgdbLinkSource $source): bool
+    {
+        if ($igdbGameId <= 0) {
+            throw new \InvalidArgumentException('IGDB ID must be a positive integer.');
+        }
+
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO igdb_link (np_communication_id, igdb_game_id, source)
+            VALUES (:np_communication_id, :igdb_game_id, :source)
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':igdb_game_id', $igdbGameId, PDO::PARAM_INT);
+        $query->bindValue(':source', $source->value, PDO::PARAM_INT);
+
+        try {
+            $query->execute();
+        } catch (\PDOException $exception) {
+            if ($exception->getCode() === '23000') {
+                return false;
+            }
+
+            throw $exception;
+        }
+
+        return true;
+    }
+
     public function remove(string $npCommunicationId): void
     {
         $query = $this->database->prepare('DELETE FROM igdb_link WHERE np_communication_id = :np_communication_id');

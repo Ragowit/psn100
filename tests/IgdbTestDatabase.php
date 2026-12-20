@@ -76,6 +76,13 @@ final class IgdbTestDatabase
                 UNIQUE (np_communication_id, ip_address)
             );
 
+            CREATE TABLE igdb_match_attempt (
+                np_communication_id TEXT PRIMARY KEY,
+                result INTEGER NOT NULL,
+                matching_games INTEGER NOT NULL DEFAULT 0,
+                attempted_at TEXT NOT NULL
+            );
+
             CREATE TABLE igdb_rejection (
                 np_communication_id TEXT NOT NULL,
                 igdb_game_id INTEGER NOT NULL,

@@ -83,7 +83,8 @@ Game pages show genres, release dates, companies and similar data from
 the link under *Game Details*. The website only reads local tables; `cron/igdb.php` is the
 only code that calls IGDB:
 
-- every run it fetches games that were linked since the last run
+- every run it links up to 200 unlinked lists that have a safe automatic match (see below)
+  and fetches games that were linked since the last run
 - once a day it refetches linked games that changed on IGDB
 - once a week it refetches every linked game and removes games nothing links to
 
@@ -98,8 +99,17 @@ Visitors can suggest the IGDB game for a list without a link, or report a wrong 
 *IGDB Suggestions* (`/admin/igdb.php`). A replaced or removed IGDB game is remembered in
 `igdb_rejection` for that list.
 
+Automatic matches: a list is linked (source *Automatic match*) only when exactly one IGDB game
+carries the list's name, or one of its alternative names, on one of the list's platforms,
+ignoring marks such as "™" and tags such as "(PS4)". Editions, DLC, bundles and similar entries
+don't count, and a game in `igdb_rejection` for the list is never linked automatically. Merged
+lists and lists with open visitor submissions are skipped. Every attempt is stored in
+`igdb_match_attempt`; lists without a safe match are tried again after 30 days, most owned first.
+Removing an automatic link under *Game Details* or *IGDB Suggestions* rejects that game for the list.
+
 New installs get the tables from `database/psn100.sql`; existing databases run
-`database/migrations/igdb/01_create_tables.sql` and `02_submissions.sql` (rollback: `99_rollback.sql`).
+`database/migrations/igdb/01_create_tables.sql`, `02_submissions.sql` and `03_match_attempts.sql`
+(rollback: `99_rollback.sql`).
 
 ## Verification
 
