@@ -113,6 +113,9 @@ updating if a cron run gives up.
 - Run the full suite with `php tests/run.php` (custom runner, no PHPUnit). It does not
   need MySQL — DB-backed tests use in-memory SQLite, so `php8.6-sqlite3` must be
   installed. The suite takes about 15 seconds.
+- `tests/run.php` turns every PHP warning, notice and deprecation into a test error
+  (except ones silenced with `@`). Fix the cause; do not silence it. A
+  `#[\NoDiscard]` call whose result is unused needs `(void)`.
 - The code uses PHP 8.5+ syntax (e.g. the pipe operator), so older PHP fails with a
   parse error. On an Ubuntu 24.04 sandbox without PHP 8.6 (e.g. Claude Code cloud
   sessions, which ship PHP 8.3), run `scripts/install-php86-sandbox.sh` first. It

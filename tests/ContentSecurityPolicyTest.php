@@ -42,7 +42,7 @@ final class ContentSecurityPolicyTest extends TestCase
     {
         foreach (['', 'short', "AAAAAAAAAAAAAAAA'; script-src *", "AAAAAAAAAAAAAAAA\r\nX: y"] as $nonce) {
             try {
-                ContentSecurityPolicy::value($nonce);
+                (void) ContentSecurityPolicy::value($nonce);
                 $this->fail('Expected InvalidArgumentException for nonce: ' . $nonce);
             } catch (InvalidArgumentException) {
                 $this->assertTrue(true);

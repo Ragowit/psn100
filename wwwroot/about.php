@@ -115,7 +115,7 @@ require_once("header.php");
                                 <?php
                                 foreach ($initialScanLogPlayers as $player) {
                                         $countryCode = $player->getCountryCode();
-                                        $countryName = $player->getCountryName();
+                                        $countryName = Html::escape($player->getCountryName());
                                         $onlineId = $player->getOnlineId();
                                         $lastUpdatedDate = $player->getLastUpdatedDate();
                                         $statusLabel = $player->getStatusLabel();
