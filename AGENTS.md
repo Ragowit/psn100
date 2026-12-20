@@ -141,7 +141,12 @@ updating if a cron run gives up.
 ### Security headers
 
 - `init.php` sends an enforced `Content-Security-Policy` header (via
-  `ContentSecurityPolicy`) alongside existing security headers.
+  `ContentSecurityPolicy`) alongside existing security headers. `script-src` is
+  `'self'` without `'unsafe-inline'`, so templates must not use inline `<script>`
+  blocks or `on*=` attributes (`ContentSecurityPolicyTest` checks this). Controls that
+  submit their form on change carry `data-auto-submit` (`/js/auto-submit.js`, loaded by
+  `footer.php`); forms that ask first carry `data-confirm="Question?"`
+  (`/js/form-confirm.js`). `<script type="application/json">` data blocks are fine.
 - Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
   `/js/changelog-date-grouping.js`; homepage queue polling uses
   `/js/player-queue-manager.js`; about-page scan log polling uses

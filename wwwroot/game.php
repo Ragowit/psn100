@@ -93,7 +93,7 @@ require_once("header.php");
                                             type="checkbox"<?=
                                                 ($gameTrophyFilter->shouldShowUnearnedOnly() ? " checked" : "")
                                             ?>
-                                            value="true" onChange="this.form.submit()" id="filterUnearnedTrophies"
+                                            value="true" data-auto-submit id="filterUnearnedTrophies"
                                             name="unearned">
                                         <label class="form-check-label" for="filterUnearnedTrophies">
                                             Unearned Trophies
@@ -104,7 +104,7 @@ require_once("header.php");
                             <?php
                         }
                         ?>
-                        <select class="form-select" name="sort" onChange="this.form.submit()">
+                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
                             <option disabled>Sort by...</option>
                             <option value="<?= GameTrophySort::Default->value; ?>"<?=
                                 ($sort === GameTrophySort::Default ? " selected" : "");

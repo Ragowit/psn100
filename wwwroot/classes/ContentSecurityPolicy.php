@@ -12,7 +12,7 @@ final readonly class ContentSecurityPolicy
     public static function value(): string
     {
         return "default-src 'self'; "
-            . "script-src 'self' 'unsafe-inline'; "
+            . "script-src 'self'; "
             . "style-src 'self' 'unsafe-inline'; "
             . "img-src 'self' data: https:; "
             . "font-src 'self'; "
