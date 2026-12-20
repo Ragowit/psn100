@@ -11,6 +11,7 @@ enum IpRateLimitBucket: string
     case PlayerReport = 'player_report';
     case ScanLogPoll = 'scan_log_poll';
     case IgdbSubmission = 'igdb_submission';
+    case IgdbFilterSearch = 'igdb_filter_search';
 
     private const int QUEUE_POLL_MAX_REQUESTS = 120;
     private const int QUEUE_POLL_WINDOW_SECONDS = 120;
@@ -22,6 +23,8 @@ enum IpRateLimitBucket: string
     private const int SCAN_LOG_POLL_WINDOW_SECONDS = 60;
     private const int IGDB_SUBMISSION_MAX_REQUESTS = 5;
     private const int IGDB_SUBMISSION_WINDOW_SECONDS = 60;
+    private const int IGDB_FILTER_SEARCH_MAX_REQUESTS = 60;
+    private const int IGDB_FILTER_SEARCH_WINDOW_SECONDS = 60;
 
     /**
      * @return array{0: int, 1: int}
@@ -48,6 +51,10 @@ enum IpRateLimitBucket: string
             self::IgdbSubmission => [
                 self::IGDB_SUBMISSION_MAX_REQUESTS,
                 self::IGDB_SUBMISSION_WINDOW_SECONDS,
+            ],
+            self::IgdbFilterSearch => [
+                self::IGDB_FILTER_SEARCH_MAX_REQUESTS,
+                self::IGDB_FILTER_SEARCH_WINDOW_SECONDS,
             ],
         };
     }

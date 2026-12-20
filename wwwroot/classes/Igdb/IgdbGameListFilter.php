@@ -7,7 +7,8 @@ namespace PSN100\Igdb;
 /**
  * IGDB filters for the game list, read from query parameters such as
  * "genre=5,31" (games with both genres) and "exact=genre" (games with exactly
- * those genres, nothing less or more).
+ * those genres, nothing less or more). The list form ("genre[]=5&genre[]=31"),
+ * which the filter form on /game sends, is read the same way.
  */
 final readonly class IgdbGameListFilter
 {
@@ -133,6 +134,17 @@ final readonly class IgdbGameListFilter
      */
     private static function parseList(mixed $value): array
     {
+        if (is_array($value)) {
+            $parts = [];
+            foreach ($value as $item) {
+                if (is_string($item) || is_int($item)) {
+                    array_push($parts, ...self::parseList($item));
+                }
+            }
+
+            return $parts;
+        }
+
         if (!is_string($value) && !is_int($value)) {
             return [];
         }
