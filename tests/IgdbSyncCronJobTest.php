@@ -150,7 +150,7 @@ final class IgdbSyncCronJobTest extends TestCase
         $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'), matcher: $matcher)->run();
 
         $this->assertCount(2, $transport->bodies);
-        $this->assertStringContainsString('query games "m0"', $transport->bodies[0]);
+        $this->assertStringContainsString('search "Some Game";', $transport->bodies[0]);
         $this->assertStringContainsString('where id = (1)', $transport->bodies[1]);
     }
 

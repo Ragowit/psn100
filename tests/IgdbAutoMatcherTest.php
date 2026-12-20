@@ -23,7 +23,7 @@ require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/IgdbTestDatabase.php';
 
 /**
- * Answers multiquery requests from a map of search term => IGDB games.
+ * Answers games searches from a map of search term => IGDB games.
  */
 final class IgdbAutoMatcherTestTransport implements IgdbHttpTransport
 {
@@ -55,14 +55,10 @@ final class IgdbAutoMatcherTestTransport implements IgdbHttpTransport
             return new IgdbHttpResponse($this->status, 'Syntax Error');
         }
 
-        preg_match_all('/query games "(m\d+)" \{ search "((?:[^"\\\\]|\\\\.)*)";/', $body, $matches, PREG_SET_ORDER);
-        $parts = [];
-        foreach ($matches as [, $name, $search]) {
-            $search = stripslashes($search);
-            $parts[] = ['name' => $name, 'result' => $this->gamesBySearch[$search] ?? []];
-        }
+        preg_match('/^search "((?:[^"\\\\]|\\\\.)*)";/', $body, $matches);
+        $search = stripslashes($matches[1] ?? '');
 
-        return new IgdbHttpResponse(200, json_encode($parts, JSON_THROW_ON_ERROR));
+        return new IgdbHttpResponse(200, json_encode($this->gamesBySearch[$search] ?? [], JSON_THROW_ON_ERROR));
     }
 }
 
@@ -220,7 +216,7 @@ final class IgdbAutoMatcherTest extends TestCase
         $this->assertSame(['NPWR00006_00', 'NPWR00005_00', 'NPWR00004_00'], $due, 'Untried lists first.');
     }
 
-    public function testSendsTenSearchesPerRequestAndEscapesQuotes(): void
+    public function testSearchesOncePerListAndEscapesQuotes(): void
     {
         for ($i = 1; $i <= 11; $i++) {
             $this->addTitle(sprintf('NPWR%05d_00', $i), $i === 1 ? 'Say "Hi" \\ Bye' : 'Game ' . $i, 'PS4');
@@ -231,7 +227,7 @@ final class IgdbAutoMatcherTest extends TestCase
 
         $this->createMatcher($transport)->matchDue();
 
-        $this->assertCount(2, $transport->bodies);
+        $this->assertCount(11, $transport->bodies);
         $this->assertStringContainsString('search "Say \\"Hi\\" \\\\ Bye";', $transport->bodies[0]);
         $this->assertSame(42, $this->links->find('NPWR00001_00')?->igdbGameId);
         $this->assertSame('11', (string) $this->database->query('SELECT COUNT(*) FROM igdb_match_attempt')->fetchColumn());

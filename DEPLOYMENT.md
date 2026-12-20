@@ -83,7 +83,7 @@ Game pages show genres, release dates, companies and similar data from
 the link under *Game Details*. The website only reads local tables; `cron/igdb.php` is the
 only code that calls IGDB:
 
-- every run it links up to 200 unlinked lists that have a safe automatic match (see below)
+- every run it tries up to 100 unlinked lists and links those with a safe automatic match (see below)
   and fetches games that were linked since the last run
 - once a day it refetches linked games that changed on IGDB
 - once a week it refetches every linked game and removes games nothing links to

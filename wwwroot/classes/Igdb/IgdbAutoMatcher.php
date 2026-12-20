@@ -21,10 +21,8 @@ use PSN100\Psn100Logger;
  */
 final readonly class IgdbAutoMatcher
 {
-    private const int BATCH_SIZE = 200;
-
-    /** IGDB multiquery accepts up to 10 queries per request. */
-    private const int QUERIES_PER_REQUEST = 10;
+    /** One IGDB request per list, about 0.3 s each, so a run takes well under a minute. */
+    private const int BATCH_SIZE = 100;
 
     private const int RESULTS_PER_QUERY = 50;
 
@@ -67,86 +65,60 @@ final readonly class IgdbAutoMatcher
         $due = $this->matches->findDue(self::BATCH_SIZE, $now->sub(new DateInterval(self::RETRY_INTERVAL)));
 
         $linked = 0;
-        foreach (array_chunk($due, self::QUERIES_PER_REQUEST) as $chunk) {
-            $linked += $this->matchChunk($chunk, $now);
-        }
-
-        return $linked;
-    }
-
-    /**
-     * @param list<IgdbMatchCandidate> $chunk
-     */
-    private function matchChunk(array $chunk, DateTimeImmutable $now): int
-    {
-        $queries = [];
-        $searchable = [];
-        foreach ($chunk as $index => $candidate) {
-            $platformIds = $this->platformIds($candidate->platforms);
-            $term = IgdbTitleName::searchTerm($candidate->name);
-            if ($platformIds === [] || IgdbTitleName::key($term) === '') {
-                $this->matches->record($candidate->npCommunicationId, IgdbMatchResult::NoMatch, 0, $now);
-                continue;
-            }
-
-            $searchable[$index] = $platformIds;
-            $queries[] = sprintf(
-                'query games "m%d" { search "%s"; fields name,alternative_names.name,platforms,game_type,'
-                . 'version_parent; where platforms = (%s); limit %d; };',
-                $index,
-                $this->escape($term),
-                implode(',', $platformIds),
-                self::RESULTS_PER_QUERY
-            );
-        }
-
-        if ($queries === []) {
-            return 0;
-        }
-
-        try {
-            $parts = $this->client->query('multiquery', implode("\n", $queries));
-        } catch (IgdbApiException $exception) {
-            if ($exception->getCode() !== 400) {
-                throw $exception;
-            }
-
-            // IGDB refused the query itself (e.g. a name it can't parse). Retrying
-            // won't help, so try these lists again after the retry interval.
-            $this->logger?->log('IGDB automatic match skipped ' . count($searchable) . ' lists: '
-                . $exception->getMessage());
-            foreach (array_keys($searchable) as $index) {
-                $this->matches->record($chunk[$index]->npCommunicationId, IgdbMatchResult::NoMatch, 0, $now);
-            }
-
-            return 0;
-        }
-
-        $resultsByIndex = [];
-        foreach ($parts as $part) {
-            $name = $part['name'] ?? null;
-            $result = $part['result'] ?? null;
-            if (is_string($name) && preg_match('/^m(\d+)$/', $name, $matches) === 1 && is_array($result)) {
-                $resultsByIndex[(int) $matches[1]] = $result;
-            }
-        }
-
-        $linked = 0;
-        foreach ($searchable as $index => $platformIds) {
-            $candidate = $chunk[$index];
-            $games = $resultsByIndex[$index] ?? [];
-            $gameIds = $this->exactMatches($candidate->name, $platformIds, $games);
-            // A full page may hide another game with the same name, so it is never a safe match.
-            $result = $gameIds !== [] && count($games) >= self::RESULTS_PER_QUERY
-                ? IgdbMatchResult::Ambiguous
-                : $this->decide($candidate, $gameIds);
-            $this->matches->record($candidate->npCommunicationId, $result, count($gameIds), $now);
+        foreach ($due as $candidate) {
+            $result = $this->match($candidate, $now);
             if ($result === IgdbMatchResult::Linked) {
                 $linked++;
             }
         }
 
         return $linked;
+    }
+
+    private function match(IgdbMatchCandidate $candidate, DateTimeImmutable $now): IgdbMatchResult
+    {
+        $platformIds = $this->platformIds($candidate->platforms);
+        $term = IgdbTitleName::searchTerm($candidate->name);
+        if ($platformIds === [] || IgdbTitleName::key($term) === '') {
+            $this->matches->record($candidate->npCommunicationId, IgdbMatchResult::NoMatch, 0, $now);
+
+            return IgdbMatchResult::NoMatch;
+        }
+
+        // One search per request: IGDB's multiquery answers searches with an empty list.
+        try {
+            $games = $this->client->query('games', sprintf(
+                'search "%s"; fields name,alternative_names.name,platforms,game_type,version_parent; '
+                . 'where platforms = (%s); limit %d;',
+                $this->escape($term),
+                implode(',', $platformIds),
+                self::RESULTS_PER_QUERY
+            ));
+        } catch (IgdbApiException $exception) {
+            if ($exception->getCode() !== 400) {
+                throw $exception;
+            }
+
+            // IGDB refused the query itself (e.g. a name it can't parse). Retrying
+            // won't help, so try this list again after the retry interval.
+            $this->logger?->log(sprintf(
+                'IGDB automatic match skipped %s: %s',
+                $candidate->npCommunicationId,
+                $exception->getMessage()
+            ));
+            $this->matches->record($candidate->npCommunicationId, IgdbMatchResult::NoMatch, 0, $now);
+
+            return IgdbMatchResult::NoMatch;
+        }
+
+        $gameIds = $this->exactMatches($candidate->name, $platformIds, $games);
+        // A full page may hide another game with the same name, so it is never a safe match.
+        $result = $gameIds !== [] && count($games) >= self::RESULTS_PER_QUERY
+            ? IgdbMatchResult::Ambiguous
+            : $this->decide($candidate, $gameIds);
+        $this->matches->record($candidate->npCommunicationId, $result, count($gameIds), $now);
+
+        return $result;
     }
 
     /**
