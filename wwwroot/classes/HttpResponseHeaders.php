@@ -19,16 +19,28 @@ final readonly class HttpResponseHeaders
     #[\NoDiscard]
     public static function isFinalStatusSuccessful(?array $headers): bool
     {
-        $statusLines = array_filter(
-            $headers ?? [],
-            static fn (string $header): bool => str_starts_with($header, 'HTTP/'),
-        );
-        $statusLine = array_last($statusLines);
+        $statusLine = self::finalStatusLine($headers);
 
         if ($statusLine === null) {
             return true;
         }
 
         return preg_match('/^HTTP\/\S+\s+2\d\d\b/', $statusLine) === 1;
+    }
+
+    /**
+     * The status line of the final response in the chain, e.g. "HTTP/1.1 503 Service Unavailable".
+     *
+     * @param list<string>|null $headers Result of http_get_last_response_headers().
+     */
+    #[\NoDiscard]
+    public static function finalStatusLine(?array $headers): ?string
+    {
+        $statusLines = array_filter(
+            $headers ?? [],
+            static fn (string $header): bool => str_starts_with($header, 'HTTP/'),
+        );
+
+        return array_last($statusLines);
     }
 }

@@ -43,4 +43,19 @@ final class HttpResponseHeadersTest extends TestCase
         $this->assertTrue(HttpResponseHeaders::isFinalStatusSuccessful(null));
         $this->assertTrue(HttpResponseHeaders::isFinalStatusSuccessful([]));
     }
+
+    public function testFinalStatusLineIsTheLastStatusInTheChain(): void
+    {
+        $this->assertSame(
+            'HTTP/1.1 404 Not Found',
+            HttpResponseHeaders::finalStatusLine([
+                'HTTP/1.1 302 Found',
+                'Location: /moved',
+                'HTTP/1.1 404 Not Found',
+                'Content-Type: text/html',
+            ])
+        );
+        $this->assertSame(null, HttpResponseHeaders::finalStatusLine(['Content-Type: text/html']));
+        $this->assertSame(null, HttpResponseHeaders::finalStatusLine(null));
+    }
 }

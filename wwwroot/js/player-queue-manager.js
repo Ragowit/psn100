@@ -1,3 +1,5 @@
+const REQUEST_TIMEOUT_MS = 15000;
+
 class PlayerQueueManager {
     constructor({
         playerInputId,
@@ -99,62 +101,55 @@ class PlayerQueueManager {
     }
 
     sendPostRequest(url, body, onSuccess) {
-        const request = new XMLHttpRequest();
-
-        request.onreadystatechange = () => {
-            this.handleCompletedRequest(request, onSuccess);
-        };
-
-        request.onerror = () => this.handleError();
-
-        request.open('POST', url, true);
-        request.setRequestHeader('Accept', 'application/json');
-        request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        request.send(body.toString());
+        return this.request(url, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body,
+        }, onSuccess);
     }
 
     sendRequest(url, onSuccess, onDone = () => {}) {
-        const request = new XMLHttpRequest();
-
-        request.onreadystatechange = () => {
-            if (request.readyState === XMLHttpRequest.DONE) {
-                onDone();
-            }
-
-            this.handleCompletedRequest(request, onSuccess);
-        };
-
-        request.onerror = () => this.handleError();
-
-        request.open('GET', url, true);
-        request.setRequestHeader('Accept', 'application/json');
-        request.send();
+        return this.request(url, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+        }, onSuccess).finally(onDone);
     }
 
-    handleCompletedRequest(request, onSuccess) {
-        if (request.readyState !== XMLHttpRequest.DONE) {
-            return;
-        }
+    async request(url, options, onSuccess) {
+        let status;
+        let responseText;
 
-        const response = this.parseResponse(request.responseText);
-
-        if (response !== null) {
-            if (request.status >= 200 && request.status < 300) {
-                onSuccess(response);
-                return;
-            }
-
-            this.updateQueueResult(response);
-            this.stopPolling(true);
-            return;
-        }
-
-        if (request.status >= 200 && request.status < 300) {
+        try {
+            const response = await fetch(url, {
+                ...options,
+                credentials: 'same-origin',
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            });
+            status = response.status;
+            responseText = await response.text();
+        } catch (error) {
+            // Network failure or timeout.
             this.handleError();
             return;
         }
 
-        this.handleError();
+        const parsed = this.parseResponse(responseText);
+
+        if (parsed === null) {
+            this.handleError();
+            return;
+        }
+
+        if (status >= 200 && status < 300) {
+            onSuccess(parsed);
+            return;
+        }
+
+        this.updateQueueResult(parsed);
+        this.stopPolling(true);
     }
 
     parseResponse(responseText) {
