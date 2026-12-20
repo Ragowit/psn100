@@ -13,6 +13,7 @@ class PlayerQueueManager {
         this.pollInterval = pollInterval;
         this.timerId = null;
         this.pollToken = null;
+        this.pollInFlight = false;
     }
 
     initialize() {
@@ -61,6 +62,13 @@ class PlayerQueueManager {
     }
 
     checkQueuePosition(player) {
+        // Skip a tick while the previous poll is still running, so a slow server does
+        // not pile up parallel requests (and use up the poll rate limit).
+        if (this.pollInFlight) {
+            return;
+        }
+
+        this.pollInFlight = true;
         const url = new URL('check_queue_position.php', window.location.href);
         url.searchParams.set('q', player);
 
@@ -74,6 +82,8 @@ class PlayerQueueManager {
             if (!response.shouldPoll) {
                 this.stopPolling(true);
             }
+        }, () => {
+            this.pollInFlight = false;
         });
     }
 
@@ -103,10 +113,14 @@ class PlayerQueueManager {
         request.send(body.toString());
     }
 
-    sendRequest(url, onSuccess) {
+    sendRequest(url, onSuccess, onDone = () => {}) {
         const request = new XMLHttpRequest();
 
         request.onreadystatechange = () => {
+            if (request.readyState === XMLHttpRequest.DONE) {
+                onDone();
+            }
+
             this.handleCompletedRequest(request, onSuccess);
         };
 
