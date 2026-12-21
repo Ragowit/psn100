@@ -78,6 +78,7 @@ final class PlayerAdvisorServiceTest extends TestCase
             'CREATE TABLE trophy_title_player (
                 np_communication_id TEXT NOT NULL,
                 account_id INTEGER NOT NULL,
+                progress INTEGER NOT NULL DEFAULT 0,
                 last_updated_date TEXT NOT NULL,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
                 in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
@@ -160,6 +161,31 @@ final class PlayerAdvisorServiceTest extends TestCase
         $count = $this->service->countAdvisableTrophies(42, $filter);
 
         $this->assertSame(1, $count);
+    }
+
+    public function testCompletedGamesAreSkipped(): void
+    {
+        $this->database->exec(
+            <<<'SQL'
+            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform) VALUES
+                ('NPWR-1', 'Started Game', 'game-1.png', 'PS5'),
+                ('NPWR-2', 'Completed Game', 'game-2.png', 'PS5');
+            INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR-1', 0), ('NPWR-2', 0);
+            INSERT INTO trophy (id, np_communication_id, order_id, type, name, detail, icon_url) VALUES
+                (1, 'NPWR-1', 1, 'bronze', 'Left', 'Not earned', 'trophy-1.png'),
+                (2, 'NPWR-2', 1, 'bronze', 'Skipped', 'Not read', 'trophy-2.png');
+            INSERT INTO trophy_meta (trophy_id, rarity_percent, status) VALUES (1, 10.0, 0), (2, 20.0, 0);
+            INSERT INTO trophy_title_player (np_communication_id, account_id, progress, last_updated_date) VALUES
+                ('NPWR-1', 42, 99, '2024-01-01 10:00:00'),
+                ('NPWR-2', 42, 100, '2024-01-01 11:00:00')
+            SQL
+        );
+
+        $filter = PlayerAdvisorFilter::fromArray([]);
+        $trophies = $this->service->getAdvisableTrophies(42, $filter, 0);
+
+        $this->assertSame(1, $this->service->countAdvisableTrophies(42, $filter));
+        $this->assertSame([1], array_map(static fn(PlayerAdvisableTrophy $t): int => $t->getTrophyId(), $trophies));
     }
 
     public function testGetAdvisableTrophiesReturnsOrderedTrophyCollection(): void

@@ -10,6 +10,12 @@ final readonly class PlayerAdvisorService
 {
     public const int PAGE_SIZE = 50;
 
+    /**
+     * A game at 100 % has no obtainable trophy left, so the queries skip its trophies instead of
+     * reading every one of them. New trophies lower the progress of all owners (TrophyCalculator).
+     */
+    private const int COMPLETED_PROGRESS = 100;
+
     public function __construct(
         private PDO $database,
         private Utility $utility,
@@ -20,6 +26,7 @@ final readonly class PlayerAdvisorService
     {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
+        $completedProgress = self::COMPLETED_PROGRESS;
 
         $sql = <<<SQL
             SELECT COUNT(*)
@@ -32,6 +39,7 @@ final readonly class PlayerAdvisorService
                 te.trophy_id = t.id
                 AND te.account_id = :account_id
             WHERE ttp.account_id = :account_id
+                AND ttp.progress < {$completedProgress}
                 AND ttm.status = {$normalGameStatus}
                 AND tm.status = {$obtainableStatus}
                 AND (te.account_id IS NULL OR te.earned = 0)
@@ -57,6 +65,7 @@ final readonly class PlayerAdvisorService
     ): array {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
+        $completedProgress = self::COMPLETED_PROGRESS;
 
         $sql = <<<SQL
             SELECT
@@ -84,6 +93,7 @@ final readonly class PlayerAdvisorService
                 te.trophy_id = t.id
                 AND te.account_id = :account_id
             WHERE ttp.account_id = :account_id
+                AND ttp.progress < {$completedProgress}
                 AND ttm.status = {$normalGameStatus}
                 AND tm.status = {$obtainableStatus}
                 AND (te.account_id IS NULL OR te.earned = 0)
