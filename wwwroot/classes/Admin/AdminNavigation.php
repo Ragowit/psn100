@@ -40,6 +40,7 @@ final readonly class AdminNavigation
             new AdminNavigationItem('Delete Player', '/admin/delete-player.php'),
             new AdminNavigationItem('Game Details', '/admin/detail.php'),
             new AdminNavigationItem('Game Merge', '/admin/merge.php'),
+            new AdminNavigationItem('IGDB Status', '/admin/igdb-status.php'),
             new AdminNavigationItem('IGDB Suggestions', '/admin/igdb.php'),
             new AdminNavigationItem('Logs', '/admin/log.php'),
             new AdminNavigationItem('Player Queue', '/admin/queue.php'),

@@ -22,12 +22,12 @@ use PSN100\Psn100Logger;
 final readonly class IgdbAutoMatcher
 {
     /** One IGDB request per list, about 0.3 s each, so a run takes well under a minute. */
-    private const int BATCH_SIZE = 100;
+    public const int BATCH_SIZE = 100;
 
     private const int RESULTS_PER_QUERY = 50;
 
     /** How long to wait before trying a list without a safe match again. */
-    private const string RETRY_INTERVAL = 'P30D';
+    public const string RETRY_INTERVAL = 'P30D';
 
     /** IGDB game types that can stand for a whole trophy list. */
     private const array ALLOWED_GAME_TYPES = [
