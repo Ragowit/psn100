@@ -63,6 +63,7 @@ final class PlayerAdvisorPageTest extends TestCase
             CREATE TABLE trophy_title_player (
                 np_communication_id TEXT NOT NULL,
                 account_id INTEGER NOT NULL,
+                progress INTEGER NOT NULL DEFAULT 0,
                 last_updated_date TEXT NOT NULL
             );
 
