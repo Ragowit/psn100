@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\GameCardImageLoading;
 use PSN100\GameListFilter;
 use PSN100\GameListItem;
 use PSN100\GameListPage;
@@ -274,7 +275,7 @@ require_once("header.php");
     <div class="row">
         <?php
         /** @var GameListItem $game */
-        foreach ($games as $game) {
+        foreach ($games as $gameIndex => $game) {
             $gameLink = $game->getRelativeUrl($utility, $playerName);
             $cardClass = $game->getCardBackgroundClass();
             $iconPath = $game->getIconPath();
@@ -294,7 +295,8 @@ require_once("header.php");
                                 <div class="d-flex justify-content-center align-items-center"
                                     style="min-height: 11.5rem;">
                                     <a href="/game/<?= $gameLink; ?>">
-                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
+                                        <img <?= GameCardImageLoading::forIndex($gameIndex)->value; ?>
+                                            class="card-img object-fit-scale" style="height: 11.5rem;"
                                             src="/img/title/<?= Html::escape($iconPath); ?>"
                                             alt="<?= Html::escape($game->getName()); ?>">
                                         <div class="card-img-overlay d-flex align-items-end p-2">
