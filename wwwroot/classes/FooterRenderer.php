@@ -17,6 +17,7 @@ final readonly class FooterRenderer
         $creatorProfileUrl = Html::escape($viewModel->getCreatorProfileUrl());
         $creatorName = Html::escape($viewModel->getCreatorName());
         $contributorsUrl = Html::escape($viewModel->getContributorsUrl());
+        $privacyUrl = Html::escape($viewModel->getPrivacyUrl());
 
         return <<<HTML
         <footer class="container">
@@ -32,7 +33,9 @@ final readonly class FooterRenderer
                 <div class="col-6 text-center">
                     PSN100 is not affiliated with Sony or PlayStation in any way.<br>
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                        href="{$issuesUrl}">Issues</a>
+                        href="{$issuesUrl}">Issues</a> -
+                    <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                        href="{$privacyUrl}">Privacy</a>
                 </div>
                 <div class="col-3 text-end">
                     Created and maintained by

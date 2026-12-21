@@ -18,7 +18,8 @@ final class FooterRendererTest extends TestCase
             'https://example.com/issues?issue=<1>',
             'Rago & Co',
             '"/player/<Rago>"',
-            "https://example.com/contributors?name='Rago'"
+            "https://example.com/contributors?name='Rago'",
+            '"/privacy"'
         );
 
         $renderer = new FooterRenderer();
@@ -34,6 +35,7 @@ final class FooterRendererTest extends TestCase
         $this->assertStringContainsString('>Rago &amp; Co</a>', $html);
         $this->assertStringContainsString('href="&quot;/player/&lt;Rago&gt;&quot;"', $html);
         $this->assertStringContainsString('href="https://example.com/contributors?name=&#039;Rago&#039;"', $html);
+        $this->assertStringContainsString('href="&quot;/privacy&quot;">Privacy</a>', $html);
         $this->assertStringContainsString('PSN100 is not affiliated with Sony or PlayStation in any way.', $html);
     }
 }
