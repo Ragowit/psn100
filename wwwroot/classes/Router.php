@@ -46,6 +46,7 @@ class Router
             ),
             RouteName::Leaderboard->value => new LeaderboardRouteHandler(),
             RouteName::Player->value => new PlayerRouteHandler($playerRepository),
+            RouteName::Privacy->value => new SimpleRouteHandler('privacy.php', '/privacy/'),
             RouteName::Trophy->value => new TrophyRouteHandler($trophyRepository),
         ];
     }

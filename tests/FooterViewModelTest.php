@@ -17,7 +17,8 @@ final class FooterViewModelTest extends TestCase
             'https://example.com/issues',
             'Ragowit',
             '/player/Ragowit',
-            'https://example.com/contributors'
+            'https://example.com/contributors',
+            '/privacy'
         );
 
         $this->assertSame('2019-2024', $viewModel->getYearRangeLabel());
@@ -28,6 +29,7 @@ final class FooterViewModelTest extends TestCase
         $this->assertSame('Ragowit', $viewModel->getCreatorName());
         $this->assertSame('/player/Ragowit', $viewModel->getCreatorProfileUrl());
         $this->assertSame('https://example.com/contributors', $viewModel->getContributorsUrl());
+        $this->assertSame('/privacy', $viewModel->getPrivacyUrl());
     }
 
     public function testGetYearRangeLabelReturnsSingleYearWhenStartYearAtOrAboveCurrent(): void
@@ -41,7 +43,8 @@ final class FooterViewModelTest extends TestCase
             'issues-url',
             'creator',
             'profile-url',
-            'contributors-url'
+            'contributors-url',
+            'privacy-url'
         );
 
         $this->assertSame('2025', $viewModel->getYearRangeLabel());
@@ -61,5 +64,6 @@ final class FooterViewModelTest extends TestCase
         $this->assertSame('Ragowit', $viewModel->getCreatorName());
         $this->assertSame('/player/Ragowit', $viewModel->getCreatorProfileUrl());
         $this->assertSame('https://github.com/ragowit/psn100/graphs/contributors', $viewModel->getContributorsUrl());
+        $this->assertSame('/privacy', $viewModel->getPrivacyUrl());
     }
 }

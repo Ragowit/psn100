@@ -16,5 +16,6 @@ enum RouteName: string
     case GameRecentPlayers = 'game-recent-players';
     case Leaderboard = 'leaderboard';
     case Player = 'player';
+    case Privacy = 'privacy';
     case Trophy = 'trophy';
 }

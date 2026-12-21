@@ -119,6 +119,14 @@ final class RouterTest extends TestCase
         $this->assertSame('about.php', $result->getInclude());
     }
 
+    public function testDispatchRoutesToPrivacyPage(): void
+    {
+        $result = $this->router->dispatch('/privacy/');
+
+        $this->assertTrue($result->shouldInclude());
+        $this->assertSame('privacy.php', $result->getInclude());
+    }
+
     public function testDispatchRedirectsSimplePageWhenExtraSegmentsPresent(): void
     {
         $result = $this->router->dispatch('/about/more');

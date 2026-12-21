@@ -15,7 +15,8 @@ final readonly class FooterViewModel
         private string $issuesUrl,
         private string $creatorName,
         private string $creatorProfileUrl,
-        private string $contributorsUrl
+        private string $contributorsUrl,
+        private string $privacyUrl
     ) {
     }
 
@@ -33,7 +34,8 @@ final readonly class FooterViewModel
             'https://github.com/Ragowit/psn100/issues',
             'Ragowit',
             '/player/Ragowit',
-            'https://github.com/ragowit/psn100/graphs/contributors'
+            'https://github.com/ragowit/psn100/graphs/contributors',
+            '/privacy'
         );
     }
 
@@ -79,5 +81,10 @@ final readonly class FooterViewModel
     public function getContributorsUrl(): string
     {
         return $this->contributorsUrl;
+    }
+
+    public function getPrivacyUrl(): string
+    {
+        return $this->privacyUrl;
     }
 }
