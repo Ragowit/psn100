@@ -1,0 +1,7 @@
+# Player subpages that are slow to build or change on every visit.
+# Player profiles, games and trophies may still be crawled.
+User-agent: *
+Disallow: /player/*/advisor
+Disallow: /player/*/log
+Disallow: /player/*/random
+Disallow: /player/*/report
