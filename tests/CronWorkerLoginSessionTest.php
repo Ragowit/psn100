@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Exception\TransferException;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Cron\CronWorkerLoginSession;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\Psn100Logger;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/PsnClientStubs.php';
 
 final class CronWorkerLoginSessionTest extends TestCase
 {
@@ -125,6 +128,43 @@ final class CronWorkerLoginSessionTest extends TestCase
         $statement = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1');
         $message = $statement !== false ? $statement->fetchColumn() : false;
         $this->assertSame("Can't login with worker 1", $message !== false ? (string) $message : '');
+    }
+
+    public function testAuthenticateRetriesSoonAfterNetworkFailure(): void
+    {
+        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
+            new TransferException('cURL error 6: Could not resolve host')
+        ))->authenticate(1);
+
+        $this->assertSame([60], $this->sleptSeconds);
+        $this->assertSame('0', (string) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
+    }
+
+    public function testAuthenticateWaitsLongAfterRejectedLogin(): void
+    {
+        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
+            new UnauthorizedHttpException('Bad credentials')
+        ))->authenticate(1);
+
+        $this->assertSame([60 * 30], $this->sleptSeconds);
+    }
+
+    private function createAuthenticatorFailingOnceWith(Exception $failure): PlayStationWorkerAuthenticator
+    {
+        $attempts = 0;
+
+        return new PlayStationWorkerAuthenticator(
+            static fn (): array => [],
+            static function () use (&$attempts, $failure): object {
+                $attempts++;
+
+                if ($attempts === 1) {
+                    throw $failure;
+                }
+
+                return self::createAuthenticatedClientStub();
+            },
+        );
     }
 
     private function createLoginSession(PlayStationWorkerAuthenticator $authenticator): CronWorkerLoginSession

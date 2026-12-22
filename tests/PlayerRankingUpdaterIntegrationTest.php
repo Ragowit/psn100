@@ -133,6 +133,37 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
         $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
     }
 
+    public function testRecalculateFinishesWhileABackupLockIsHeld(): void
+    {
+        $database = $this->createMysqlDatabase();
+        if ($database === null) {
+            return;
+        }
+
+        $this->seedPlayers($database);
+
+        $backup = $this->createAdditionalMysqlConnection();
+        if ($backup === null) {
+            return;
+        }
+
+        $backup->exec('LOCK INSTANCE FOR BACKUP');
+        $database->exec('SET SESSION lock_wait_timeout = 1');
+
+        try {
+            (new PlayerRankingUpdater(
+                $database,
+                sleeper: static function (int $seconds): void {
+                    throw new RuntimeException('The ranking run must not wait for the backup.');
+                },
+            ))->recalculate();
+        } finally {
+            $backup->exec('UNLOCK INSTANCE');
+        }
+
+        $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
+    }
+
     public function testRecalculateRecoversFromOrphanedPreviousTable(): void
     {
         $database = $this->createMysqlDatabase();

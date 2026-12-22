@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\DatabaseConnectionLoss;
 use PSN100\GameAvailabilityStatus;
 use PSN100\TrophyMetaStatus;
 use PSN100\TrophyRarityName;
@@ -44,7 +45,7 @@ final readonly class DailyCronJob implements CronJobInterface
         SQL;
 
     /**
-     * Freeze the top-10k account set once so later player_ranking swaps cannot
+     * Freeze the top-10k account set once so later player_ranking updates cannot
      * move an account into another batch window and double-count owners.
      *
      * batch_position is a dense ROW_NUMBER() so later trophy_earned scans can
@@ -349,6 +350,11 @@ final readonly class DailyCronJob implements CronJobInterface
             try {
                 return $operation(...$arguments);
             } catch (Throwable $exception) {
+                if (DatabaseConnectionLoss::isCause($exception)) {
+                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
+                    throw $exception;
+                }
+
                 ($this->sleeper)($this->retryDelaySeconds);
             }
         }

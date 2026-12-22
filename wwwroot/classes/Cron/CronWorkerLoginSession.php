@@ -10,7 +10,9 @@ use PDO;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
 use PSN100\Psn100Logger;
+use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
 use TypeError;
 
 /**
@@ -62,6 +64,17 @@ final readonly class CronWorkerLoginSession
                 );
                 $this->pause(60);
             } catch (Exception $exception) {
+                if (PsnHttpExceptionClassifier::isTransient($exception) && !$this->isRejectedLogin($exception)) {
+                    // A short network problem, not bad credentials: do not idle the worker for half an hour.
+                    $this->workerScanCoordinator->setWaitingScanProgress(
+                        (int) $worker['id'],
+                        'Encountered a login problem. Waiting 1 minute before retrying.'
+                    );
+                    $this->pause(60);
+
+                    continue;
+                }
+
                 $this->logger->log("Can't login with worker " . $worker['id']);
 
                 $this->workerScanCoordinator->releaseWorkerFromCurrentScan((int) $worker['id']);
@@ -102,6 +115,12 @@ final readonly class CronWorkerLoginSession
         }
 
         return $worker;
+    }
+
+    private function isRejectedLogin(Exception $exception): bool
+    {
+        return $exception instanceof UnauthorizedHttpException
+            || PsnHttpExceptionClassifier::determineStatusCode($exception) === 401;
     }
 
     private function pause(int $seconds): void

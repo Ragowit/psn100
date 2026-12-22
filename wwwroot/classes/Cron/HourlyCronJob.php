@@ -6,6 +6,7 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
+use PSN100\DatabaseConnectionLoss;
 use Throwable;
 
 final readonly class HourlyCronJob implements CronJobInterface
@@ -30,7 +31,7 @@ final readonly class HourlyCronJob implements CronJobInterface
         SQL;
 
     /**
-     * Freeze the top-10k account set once so later player_ranking swaps (every
+     * Freeze the top-10k account set once so later player_ranking updates (every
      * 5th minute) cannot change which players qualify while title batches run.
      *
      * account_id is unique in player_ranking; RANK() ties may share the same
@@ -285,6 +286,11 @@ final readonly class HourlyCronJob implements CronJobInterface
 
                 return;
             } catch (Throwable $exception) {
+                if (DatabaseConnectionLoss::isCause($exception)) {
+                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
+                    throw $exception;
+                }
+
                 ($this->sleeper)($this->retryDelaySeconds);
             }
         }

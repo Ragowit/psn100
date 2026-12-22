@@ -7,6 +7,7 @@ namespace PSN100\Cron;
 use Exception;
 use PDO;
 use PSN100\PlayerStatus;
+use PSN100\PsnHttpExceptionClassifier;
 use TypeError;
 
 /**
@@ -91,7 +92,18 @@ final readonly class PlayerScanPrivacyService
                 );
 
                 return PlayerScanTrophySummaryAccessResult::abortScan();
-            } catch (Exception) {
+            } catch (Exception $exception) {
+                if (PsnHttpExceptionClassifier::isTransient($exception)) {
+                    // A timeout or a rejected worker token is not a private profile. Marking it as one
+                    // would drop the player from the leaderboards until the next monthly retry.
+                    $this->pauseBeforeRetryingScan(
+                        $workerId,
+                        'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+                    );
+
+                    return PlayerScanTrophySummaryAccessResult::abortScan();
+                }
+
                 $this->markAsPrivateByAccountId((string) $user->accountId(), (string) $user->onlineId());
 
                 return PlayerScanTrophySummaryAccessResult::privateProfile();

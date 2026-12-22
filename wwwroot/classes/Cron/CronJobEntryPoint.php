@@ -54,7 +54,7 @@ final readonly class CronJobEntryPoint
     {
         $this->bootstrapper->bootstrap($loadComposerAutoload);
 
-        $this->bootstrapper->run(static function (\PDO $database) use ($factory): CronJobInterface {
+        $this->bootstrapper->runWithReconnect(static function (\PDO $database) use ($factory): CronJobInterface {
             $job = $factory($database);
 
             if (!$job instanceof CronJobInterface) {

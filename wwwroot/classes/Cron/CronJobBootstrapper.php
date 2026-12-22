@@ -4,23 +4,47 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use PSN100\Database;
+use PSN100\DatabaseConnectionLoss;
+
 final class CronJobBootstrapper
 {
     private string $projectRoot;
 
+    private const int INITIAL_RECONNECT_DELAY_SECONDS = 3;
+    private const int MAX_RECONNECT_DELAY_SECONDS = 60;
+
     private ?\PDO $database = null;
+
+    /** @var \Closure(): \PDO */
+    private readonly \Closure $connector;
+
+    /** @var \Closure(int): mixed */
+    private readonly \Closure $sleeper;
 
     private function __construct(
         string $projectRoot,
         private readonly CronJobApplication $application,
+        ?\Closure $connector,
+        ?\Closure $sleeper,
     ) {
+        $this->connector = $connector ?? static fn (): \PDO => Database::fromEnvironment($_ENV);
+        $this->sleeper = $sleeper ?? sleep(...);
         $this->projectRoot = rtrim($projectRoot, '/\\');
     }
 
+    /**
+     * @param (\Closure(): \PDO)|null $connector
+     * @param (\Closure(int): mixed)|null $sleeper
+     */
     #[\NoDiscard]
-    public static function create(string $projectRoot, ?CronJobApplication $application = null): self
-    {
-        return new self($projectRoot, $application ?? CronJobApplication::create());
+    public static function create(
+        string $projectRoot,
+        ?CronJobApplication $application = null,
+        ?\Closure $connector = null,
+        ?\Closure $sleeper = null,
+    ): self {
+        return new self($projectRoot, $application ?? CronJobApplication::create(), $connector, $sleeper);
     }
 
     public function bootstrap(bool $loadComposerAutoload = false): void
@@ -57,6 +81,53 @@ final class CronJobBootstrapper
         $this->application->run(static function () use ($jobFactory, $database): CronJobInterface {
             return $jobFactory($database);
         });
+    }
+
+    /**
+     * Run a job that can safely start over: when its database connection is lost, connect
+     * again and rerun it from the beginning on the new connection, for as long as it takes.
+     *
+     * @param callable(\PDO): CronJobInterface $jobFactory
+     */
+    public function runWithReconnect(callable $jobFactory): void
+    {
+        while (true) {
+            try {
+                $this->run($jobFactory);
+
+                return;
+            } catch (\Throwable $exception) {
+                if (!DatabaseConnectionLoss::isCause($exception)) {
+                    throw $exception;
+                }
+
+                error_log(sprintf(
+                    'Cron job lost its database connection: %s. Reconnecting and starting over.',
+                    $exception->getMessage()
+                ));
+                $this->database = $this->reconnect();
+            }
+        }
+    }
+
+    private function reconnect(): \PDO
+    {
+        $delay = self::INITIAL_RECONNECT_DELAY_SECONDS;
+
+        while (true) {
+            ($this->sleeper)($delay);
+
+            try {
+                return ($this->connector)();
+            } catch (\Throwable $exception) {
+                $delay = min($delay * 2, self::MAX_RECONNECT_DELAY_SECONDS);
+                error_log(sprintf(
+                    'Cron job could not reconnect to the database: %s. Retrying in %d seconds.',
+                    $exception->getMessage(),
+                    $delay
+                ));
+            }
+        }
     }
 
     public function getDatabase(): \PDO
