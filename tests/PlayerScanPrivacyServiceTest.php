@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanTrophySummaryAccessResult;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\PlayerStatus;
-use GuzzleHttp\Exception\TransferException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';

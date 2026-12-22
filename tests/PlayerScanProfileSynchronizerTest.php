@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerScanProfileSynchronizer;
+use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanProfileSyncResult;
+use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\Psn100Logger;
-use GuzzleHttp\Exception\TransferException;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';

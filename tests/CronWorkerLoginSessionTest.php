@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Exception\TransferException;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Cron\CronWorkerLoginSession;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\Psn100Logger;
-use GuzzleHttp\Exception\TransferException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';

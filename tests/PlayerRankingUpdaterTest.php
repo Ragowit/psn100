@@ -262,7 +262,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $this->assertStringContainsString('skipped because another run is in progress', $messages[0]);
         $this->assertSame(['SELECT GET_LOCK(:lock_name, 0)'], $database->statements);
     }
-
 }
 
 final class PlayerRankingUpdaterFailingLogDatabase extends PDO
