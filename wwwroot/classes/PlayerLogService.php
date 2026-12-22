@@ -53,10 +53,11 @@ readonly class PlayerLogService
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
         $unobtainableStatus = TrophyMetaStatus::Unobtainable->value;
 
+        // Everything read from trophy_earned must be in idx_te_account_trophy. Any other column, such
+        // as progress, costs one random row read per earned trophy: many seconds for large accounts.
         $sql = <<<SQL
             SELECT
                 te.earned,
-                te.progress,
                 te.earned_date,
                 t.id AS trophy_id,
                 t.type AS trophy_type,
