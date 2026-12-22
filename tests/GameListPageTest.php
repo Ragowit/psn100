@@ -100,6 +100,40 @@ final class GameListPageTest extends TestCase
         $this->assertSame('Game 01', $page->getGames()[4]->getName());
     }
 
+    public function testTotalMatchesTheListForEachFilter(): void
+    {
+        $this->insertGame(1, 'Completed PS5 Game');
+        $this->insertGame(2, 'Open PS5 Game');
+        $this->insertGame(3, 'PS4 Game Without Trophies');
+        $this->insertGame(4, 'Merged Game');
+        $this->database->exec("UPDATE trophy_title SET platform = 'PS5' WHERE id IN (1, 2)");
+        $this->database->exec('UPDATE trophy_title SET bronze = 0 WHERE id = 3');
+        $this->database->exec(
+            'UPDATE trophy_title_meta SET status = 2 WHERE np_communication_id ='
+            . ' (SELECT np_communication_id FROM trophy_title WHERE id = 4)'
+        );
+        $this->database->exec("INSERT INTO player VALUES ('Hunter', '100', 0)");
+        $this->database->exec(
+            "INSERT INTO trophy_title_player SELECT np_communication_id, '100', 100 FROM trophy_title WHERE id = 1"
+        );
+
+        $expectedTotals = [
+            [[], 3],
+            [['sort' => 'completion'], 2],
+            [['ps5' => 'true'], 2],
+            [['player' => 'Hunter'], 3],
+            [['player' => 'Hunter', 'filter' => 'true'], 2],
+            [['player' => 'Hunter', 'filter' => 'true', 'ps5' => 'true'], 1],
+        ];
+
+        foreach ($expectedTotals as [$query, $expectedTotal]) {
+            $page = new GameListPage($this->gameListService, GameListFilter::fromArray($query));
+
+            $this->assertSame($expectedTotal, $page->getTotalGames());
+            $this->assertCount($expectedTotal, $page->getGames());
+        }
+    }
+
     public function testCurrentPageDefaultsToOneWhenNoGamesExist(): void
     {
         $page = new GameListPage(

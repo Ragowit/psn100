@@ -81,8 +81,14 @@ final readonly class GameListService
 
     public function getGamesPage(GameListFilter $filter): GameListPageResult
     {
-        $sql = $this->buildListQuery($filter, true);
-        $statement = $this->database->prepare($sql);
+        $totalGames = $this->fetchCount($filter);
+        if ($totalGames <= $this->getOffset($filter)) {
+            return new GameListPageResult([], $totalGames);
+        }
+
+        // Counting separately lets MySQL stop reading as soon as the page is full.
+        $statement = $this->database->prepare($this->buildListQuery($filter));
+        $this->bindPlayer($statement, $filter);
         $this->bindCommonParameters($statement, $filter, true);
         $statement->bindValue(':offset', $this->getOffset($filter), PDO::PARAM_INT);
         $statement->bindValue(':limit', self::PAGE_LIMIT, PDO::PARAM_INT);
@@ -90,23 +96,18 @@ final readonly class GameListService
 
         $games = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        $totalGames = 0;
-        if ($games !== []) {
-            $totalGames = (int) (array_first($games)['total_games'] ?? 0);
-        } elseif ($this->getOffset($filter) > 0) {
-            $totalGames = $this->fetchCount($filter);
-        }
-
         $items = array_map(GameListItem::fromArray(...), $games);
 
         return new GameListPageResult($items, $totalGames);
     }
 
+    private function bindPlayer(PDOStatement $statement, GameListFilter $filter): void
+    {
+        $statement->bindValue(':online_id', $filter->getPlayer() ?? '', PDO::PARAM_STR);
+    }
+
     private function bindCommonParameters(PDOStatement $statement, GameListFilter $filter, bool $bindPrefix): void
     {
-        $player = $filter->getPlayer() ?? '';
-        $statement->bindValue(':online_id', $player, PDO::PARAM_STR);
-
         if ($filter->shouldApplySearch()) {
             $this->searchQueryHelper->bindSearchParameters(
                 $statement,
@@ -158,30 +159,29 @@ final readonly class GameListService
         return $descriptions;
     }
 
+    /**
+     * Only joins the tables the conditions use. The unfiltered list then counts straight from
+     * an index on trophy_title_meta, whose foreign key guarantees the title exists.
+     */
     private function buildCountQuery(GameListFilter $filter): string
     {
         $conditions = $this->buildConditions($filter);
+        $joins = '';
 
-        return sprintf(
-            <<<'SQL'
-            SELECT
-                COUNT(*)
-            FROM
-                trophy_title tt
-                JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-            LEFT JOIN player p ON p.online_id = :online_id
-            LEFT JOIN trophy_title_player ttp ON
-                ttp.np_communication_id = tt.np_communication_id
-                AND ttp.progress = 100
-                AND ttp.account_id = p.account_id
-            WHERE
-                %s
-            SQL,
-            $conditions
-        );
+        if (preg_match('/\btt\./', $conditions) === 1) {
+            $joins .= ' JOIN trophy_title tt ON tt.np_communication_id = ttm.np_communication_id';
+        }
+
+        if ($filter->shouldFilterUncompleted()) {
+            $joins .= ' LEFT JOIN player p ON p.online_id = :online_id'
+                . ' LEFT JOIN trophy_title_player ttp ON ttp.np_communication_id = ttm.np_communication_id'
+                . ' AND ttp.progress = 100 AND ttp.account_id = p.account_id';
+        }
+
+        return "SELECT COUNT(*) FROM trophy_title_meta ttm{$joins} WHERE {$conditions}";
     }
 
-    private function buildListQuery(GameListFilter $filter, bool $includeTotalCount = false): string
+    private function buildListQuery(GameListFilter $filter): string
     {
         $columns = [
             'tt.np_communication_id',
@@ -204,10 +204,6 @@ final readonly class GameListService
         if ($filter->isReleaseSort()) {
             $columns[] = '(SELECT ig.first_release_date FROM igdb_link il JOIN igdb_game ig ON ig.id = il.igdb_game_id'
                 . ' WHERE il.np_communication_id = tt.np_communication_id) AS first_release_date';
-        }
-
-        if ($includeTotalCount) {
-            $columns[] = 'COUNT(*) OVER() AS total_games';
         }
 
         $columns = $this->searchQueryHelper->addFulltextSelectColumns(
@@ -285,6 +281,9 @@ final readonly class GameListService
     {
         $sql = $this->buildCountQuery($filter);
         $statement = $this->database->prepare($sql);
+        if ($filter->shouldFilterUncompleted()) {
+            $this->bindPlayer($statement, $filter);
+        }
         $this->bindCommonParameters($statement, $filter, false);
         $statement->execute();
 
