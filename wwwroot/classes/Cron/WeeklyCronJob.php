@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\DatabaseConnectionLoss;
 use PSN100\PlayerStatus;
 use Throwable;
 
@@ -75,6 +76,11 @@ final readonly class WeeklyCronJob implements CronJobInterface
 
                 return;
             } catch (Throwable $exception) {
+                if (DatabaseConnectionLoss::isCause($exception)) {
+                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
+                    throw $exception;
+                }
+
                 ($this->sleeper)($this->retryDelaySeconds);
             }
         }
