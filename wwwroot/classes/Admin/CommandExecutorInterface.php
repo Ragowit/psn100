@@ -7,7 +7,7 @@ namespace PSN100\Admin;
 interface CommandExecutorInterface
 {
     /**
-     * @param array<int, string> $command
+     * @param list<string> $command
      */
     public function run(array $command): CommandExecutionResult;
 }

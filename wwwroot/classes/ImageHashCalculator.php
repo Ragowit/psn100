@@ -192,7 +192,7 @@ final readonly class ImageHashCalculator
     {
         $hex = '';
         foreach (str_split($bin, 4) as $chunk) {
-            $hex .= $chunk |> bindec(...) |> dechex(...);
+            $hex .= dechex((int) bindec($chunk));
         }
         return $hex;
     }

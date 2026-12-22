@@ -72,7 +72,7 @@ class TrophyMergeRequestHandler
     }
 
     /**
-     * @return int[]
+     * @return list<int>
      */
     private function parseChildTrophyIds(string $childTrophies): array
     {

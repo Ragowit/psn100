@@ -33,7 +33,7 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
     }
 
     /**
-     * @param array<int, string> $command
+     * @param list<string> $command
      */
     #[\Override]
     public function run(array $command): CommandExecutionResult
@@ -141,7 +141,7 @@ final readonly class WorkerRestartRequestExecutor implements CommandExecutorInte
     /**
      * Maps the pkill commands built by WorkerService to a helper request; anything else is null.
      *
-     * @param array<int, string> $command
+     * @param list<string> $command
      */
     public static function resolveTarget(array $command): ?string
     {

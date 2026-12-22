@@ -103,13 +103,14 @@ final readonly class IgdbGameRepository
      */
     public function deleteUnlinked(): int
     {
-        $query = $this->database->query(
+        $query = $this->database->prepare(
             <<<'SQL'
             SELECT g.id
             FROM igdb_game g
             WHERE NOT EXISTS (SELECT 1 FROM igdb_link l WHERE l.igdb_game_id = g.id)
             SQL
         );
+        $query->execute();
         $ids = array_map(intval(...), $query->fetchAll(PDO::FETCH_COLUMN));
 
         foreach ($ids as $id) {

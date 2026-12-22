@@ -13,6 +13,7 @@ use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
+use Tustin\PlayStation\Client;
 use TypeError;
 
 /**
@@ -35,7 +36,7 @@ final readonly class CronWorkerLoginSession
     }
 
     /**
-     * @return array{client: object, worker: array<string, mixed>}
+     * @return array{client: Client, worker: array<string, mixed>}
      */
     public function authenticate(int $workerId): array
     {

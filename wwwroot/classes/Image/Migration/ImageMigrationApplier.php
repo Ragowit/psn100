@@ -221,11 +221,13 @@ final readonly class ImageMigrationApplier
      */
     private function keyRange(ImageReferenceColumn $column): array
     {
-        $row = $this->repository->database()->query(sprintf(
+        $query = $this->repository->database()->prepare(sprintf(
             'SELECT MIN(%1$s) AS low, MAX(%1$s) AS high FROM %2$s',
             $column->chunkColumn(),
             $column->table,
-        ))->fetch(PDO::FETCH_ASSOC);
+        ));
+        $query->execute();
+        $row = $query->fetch(PDO::FETCH_ASSOC);
 
         if (!is_array($row) || $row['low'] === null) {
             return [null, null];

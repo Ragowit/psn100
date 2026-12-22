@@ -31,7 +31,10 @@ final readonly class AdminUserRepository
     #[\NoDiscard('Check whether any admin account exists before treating the install as configured.')]
     public function hasAnyAdmin(): bool
     {
-        return (int) $this->database->query(self::SQL_ADMIN_COUNT)->fetchColumn() > 0;
+        $statement = $this->database->prepare(self::SQL_ADMIN_COUNT);
+        $statement->execute();
+
+        return (int) $statement->fetchColumn() > 0;
     }
 
     #[\NoDiscard('The credential verification result must be checked before granting admin access.')]

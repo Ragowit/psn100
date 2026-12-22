@@ -61,7 +61,12 @@ final readonly class GdImageProcessor implements ImageProcessorInterface
     #[\Override]
     public function getColorAt(\GdImage $image, int $x, int $y): int
     {
-        return imagecolorat($image, $x, $y);
+        $color = @imagecolorat($image, $x, $y);
+        if ($color === false) {
+            throw new \OutOfBoundsException(sprintf('Pixel %d,%d is outside the image.', $x, $y));
+        }
+
+        return $color;
     }
 
     #[\Override]

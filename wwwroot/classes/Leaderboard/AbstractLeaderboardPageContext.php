@@ -18,7 +18,7 @@ abstract class AbstractLeaderboardPageContext
     private array $filterParameters;
 
     /**
-     * @var array<string, string>
+     * @var array<string, int|string>
      */
     private array $currentPageParameters;
 
@@ -76,7 +76,7 @@ abstract class AbstractLeaderboardPageContext
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, int|string>
      */
     final public function getCurrentPageQueryParameters(): array
     {

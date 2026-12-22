@@ -9,6 +9,9 @@ use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
 use Tustin\Haste\Exception\NotFoundHttpException;
+use Tustin\PlayStation\Model\Trophy\Trophy;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
+use Tustin\PlayStation\Model\User;
 
 /**
  * Fetches earned trophy progress for one title during player scans and recalculates
@@ -29,6 +32,8 @@ final readonly class PlayerScanTrophyProgressSynchronizer
     }
 
     /**
+     * @param User $user
+     * @param UserTrophyTitle $trophyTitle
      * @param list<string> $mergeParentsToRecompute
      */
     public function synchronizeTrophyProgress(
@@ -54,9 +59,10 @@ final readonly class PlayerScanTrophyProgressSynchronizer
                 )
             );
 
+            /** @var Trophy $trophy */
             foreach ($groupTrophies as $trophy) {
                 $trophyEarned = $trophy->earned();
-                $progress = (clone($trophy))->progress();
+                $progress = (clone $trophy)->progress();
                 if ($trophyEarned || ($progress !== '' && (int) $progress > 0)) {
                     $this->earnedTrophyPersister->persistEarnedTrophy(
                         $npCommunicationId,

@@ -36,10 +36,12 @@ final readonly class ImageMigrationHistoryPruner
      */
     public function prune(bool $apply, ?int $limitTitles = null): array
     {
-        $titleIds = $this->database->query(
+        $query = $this->database->prepare(
             'SELECT trophy_title_id FROM trophy_title_history GROUP BY trophy_title_id HAVING COUNT(*) > 1 ORDER BY '
             . 'trophy_title_id'
-        )->fetchAll(PDO::FETCH_COLUMN);
+        );
+        $query->execute();
+        $titleIds = $query->fetchAll(PDO::FETCH_COLUMN);
 
         $titles = 0;
         $snapshots = 0;
@@ -99,6 +101,7 @@ final readonly class ImageMigrationHistoryPruner
         );
         $query->bindValue(':title_id', $titleId, PDO::PARAM_INT);
         $query->execute();
+        /** @var list<array<string, mixed>> $rows */
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
         $ids = array_map(static fn (array $row): int => (int) $row['id'], $rows);

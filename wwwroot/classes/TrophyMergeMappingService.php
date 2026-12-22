@@ -57,12 +57,16 @@ SQL
 
         $parentTrophyByName = [];
 
-        while ($parentTrophy = $parentTrophies->fetch(PDO::FETCH_ASSOC)) {
+        /** @var list<array{np_communication_id: string, group_id: string, order_id: int|string, name: string}> $parentRows */
+        $parentRows = $parentTrophies->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($parentRows as $parentTrophy) {
             $name = $this->normalizeTrophyName((string) $parentTrophy['name']);
             $parentTrophyByName[$name][] = $parentTrophy;
         }
 
-        while ($childTrophy = $childTrophies->fetch(PDO::FETCH_ASSOC)) {
+        /** @var list<array{np_communication_id: string, group_id: string, order_id: int|string, name: string}> $childRows */
+        $childRows = $childTrophies->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($childRows as $childTrophy) {
             $childName = $this->normalizeTrophyName((string) $childTrophy['name']);
             $parentTrophy = $parentTrophyByName[$childName] ?? [];
 
@@ -128,11 +132,15 @@ SQL
 
         $parentTrophiesByIcon = [];
 
-        while ($parentTrophy = $parentTrophies->fetch(PDO::FETCH_ASSOC)) {
+        /** @var list<array{np_communication_id: string, group_id: string, order_id: int|string, icon_url: string|null}> $parentRows */
+        $parentRows = $parentTrophies->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($parentRows as $parentTrophy) {
             $parentTrophiesByIcon[(string) $parentTrophy['icon_url']][] = $parentTrophy;
         }
 
-        while ($childTrophy = $childTrophies->fetch(PDO::FETCH_ASSOC)) {
+        /** @var list<array{np_communication_id: string, group_id: string, order_id: int|string, name: string, icon_url: string, counter: int|string}> $childRows */
+        $childRows = $childTrophies->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($childRows as $childTrophy) {
             $parentTrophy = $parentTrophiesByIcon[(string) $childTrophy['icon_url']] ?? [];
 
             if ((int) $childTrophy['counter'] === 1 && count($parentTrophy) === 1) {

@@ -298,21 +298,17 @@ final readonly class PsnGameLookupService
     private function buildLookupQueryVariants(?NpServiceName $preferredNpServiceName): array
     {
         $queryVariants = [];
-        $addVariant = static function (array $variant) use (&$queryVariants): void {
+
+        foreach ([$preferredNpServiceName, NpServiceName::Trophy, NpServiceName::Trophy2, null] as $npServiceName) {
+            $variant = ['npLanguage' => 'en-US'];
+            if ($npServiceName !== null) {
+                $variant['npServiceName'] = $npServiceName->value;
+            }
+
             if (!in_array($variant, $queryVariants, true)) {
                 $queryVariants[] = $variant;
             }
-        };
-
-        if ($preferredNpServiceName instanceof NpServiceName) {
-            $addVariant(['npLanguage' => 'en-US', 'npServiceName' => $preferredNpServiceName->value]);
-        } else {
-            $addVariant(['npLanguage' => 'en-US']);
         }
-
-        $addVariant(['npLanguage' => 'en-US', 'npServiceName' => NpServiceName::Trophy->value]);
-        $addVariant(['npLanguage' => 'en-US', 'npServiceName' => NpServiceName::Trophy2->value]);
-        $addVariant(['npLanguage' => 'en-US']);
 
         return $queryVariants;
     }

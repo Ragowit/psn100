@@ -188,12 +188,13 @@ final readonly class ImageMigrationRepository
             $this->database->exec('SET SESSION group_concat_max_len = 1048576');
         }
 
-        $rows = $this->database->query(
+        $rows = $this->database->prepare(
             "SELECT GROUP_CONCAT(DISTINCT filename) AS filenames FROM ({$source}) AS used
             WHERE filename IS NOT NULL AND filename <> '' AND filename <> '.png'
             GROUP BY np, grp, ord
             HAVING COUNT(DISTINCT filename) > 1"
         );
+        $rows->execute();
 
         $sets = [];
         foreach ($rows as $row) {
@@ -328,11 +329,12 @@ final readonly class ImageMigrationRepository
                 continue;
             }
 
-            $rows = $this->database->query(sprintf(
+            $rows = $this->database->prepare(sprintf(
                 'SELECT %1$s AS filename, COUNT(*) AS uses FROM %2$s WHERE %1$s IS NOT NULL GROUP BY %1$s',
                 $column->column,
                 $column->table,
             ));
+            $rows->execute();
             foreach ($rows as $row) {
                 $filename = (string) $row['filename'];
                 $counts[$filename] = ($counts[$filename] ?? 0) + (int) $row['uses'];

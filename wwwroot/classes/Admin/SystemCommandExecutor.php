@@ -7,7 +7,7 @@ namespace PSN100\Admin;
 final readonly class SystemCommandExecutor implements CommandExecutorInterface
 {
     /**
-     * @param array<int, string> $command
+     * @param list<string> $command
      */
     #[\Override]
     public function run(array $command): CommandExecutionResult

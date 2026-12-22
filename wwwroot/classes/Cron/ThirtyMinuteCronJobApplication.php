@@ -19,7 +19,7 @@ final readonly class ThirtyMinuteCronJobApplication
     }
 
     /**
-     * @param array<int, string>|string[] $argv
+     * @param list<string> $argv
      */
     #[\NoDiscard]
     public static function fromGlobals(string $rootDirectory, array $argv = []): self

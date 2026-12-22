@@ -8,6 +8,9 @@ use Exception;
 use PDO;
 use RuntimeException;
 use Throwable;
+use Tustin\PlayStation\Client;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
+use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
@@ -49,6 +52,7 @@ final readonly class GameRescanPsnAccessor
 
     /**
      * @param callable(int, Throwable): void|null $onLoginFailure
+     * @return Client
      */
     public function loginToWorker(?callable $onLoginFailure = null): object
     {
@@ -58,6 +62,10 @@ final readonly class GameRescanPsnAccessor
         );
     }
 
+    /**
+     * @param Client $client
+     * @return User|null
+     */
     public function findAccessibleUserWithGame(object $client, string $npCommunicationId): ?object
     {
         // Page owners in batches (idx_npcid_lupdate serves the sort) so popular
@@ -101,6 +109,10 @@ final readonly class GameRescanPsnAccessor
         }
     }
 
+    /**
+     * @param User $user
+     * @return UserTrophyTitle|null
+     */
     public function findTrophyTitleForUser(object $user, string $npCommunicationId): ?object
     {
         foreach ($user->trophyTitles() as $trophyTitle) {

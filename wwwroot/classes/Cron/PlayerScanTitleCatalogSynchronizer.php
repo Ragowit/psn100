@@ -17,6 +17,8 @@ use PSN100\TrophyMetaRepository;
 use PSN100\TrophyTitleNameFormatter;
 use PSN100\TrophyType;
 use Throwable;
+use Tustin\PlayStation\Client;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Persists trophy catalog rows for a single title during player scans.
@@ -27,7 +29,7 @@ use Throwable;
 final readonly class PlayerScanTitleCatalogSynchronizer
 {
     /**
-     * @param null|\Closure(string, object): array<string, mixed> $trophyDataFetcher
+     * @param null|\Closure(string, Client): array<string, mixed> $trophyDataFetcher
      */
     public function __construct(
         private PDO $database,
@@ -45,6 +47,11 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     ) {
     }
 
+    /**
+     * @param UserTrophyTitle $trophyTitle
+     * @param Client $client
+     * @param Client $verificationClient
+     */
     public function synchronizeCatalog(
         object $trophyTitle,
         object $client,
@@ -390,12 +397,16 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         );
     }
 
+    /**
+     * @param UserTrophyTitle $trophyTitle
+     */
     public function formatPlatformListFromTitle(object $trophyTitle): string
     {
         return $this->titleHeaderSynchronizer()->formatPlatformListFromTitle($trophyTitle);
     }
 
     /**
+     * @param Client $client
      * @return array<string, mixed>
      */
     private function fetchTrophyData(string $npCommunicationId, object $client): array

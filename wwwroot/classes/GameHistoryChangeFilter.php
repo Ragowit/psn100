@@ -209,16 +209,14 @@ final readonly class GameHistoryChangeFilter
                 $isNewRow = !array_key_exists($trophyKey, $previousTrophies);
 
                 if ($isNewRow) {
-                    foreach (array_keys($changedFields) as $field) {
-                        if ($field === 'progress_target_value') {
-                            if ($trophyChange['progress_target_value'] !== null) {
-                                $changedFields[$field] = true;
-                            }
-                        } else {
-                            if ($this->hasNonEmptyString($trophyChange[$field] ?? null)) {
-                                $changedFields[$field] = true;
-                            }
+                    foreach (['name', 'detail', 'icon_url'] as $field) {
+                        if ($this->hasNonEmptyString($trophyChange[$field] ?? null)) {
+                            $changedFields[$field] = true;
                         }
+                    }
+
+                    if ($trophyChange['progress_target_value'] !== null) {
+                        $changedFields['progress_target_value'] = true;
                     }
                 }
 

@@ -227,8 +227,8 @@ final readonly class PsnImageAnalyzer
     /**
      * Largest absolute mean channel difference of any window that is at least half full.
      *
-     * @param array<int, list<float>> $sums
-     * @param array<int, list<int>> $pixels
+     * @param array<int, array<int, float>> $sums
+     * @param array<int, array<int, int>> $pixels
      * @return array{float, float} On black, on white.
      */
     private static function maxWindowColorDifference(array $sums, array $pixels, int $minimumPixels): array
@@ -270,8 +270,8 @@ final readonly class PsnImageAnalyzer
     }
 
     /**
-     * @param list<float> $sums
-     * @param list<int> $blockPixels
+     * @param array<int, float> $sums
+     * @param array<int, int> $blockPixels
      */
     private static function maxBlockAverage(array $sums, array $blockPixels): float
     {
@@ -331,11 +331,8 @@ final readonly class PsnImageAnalyzer
         for ($y = 0; $y < self::DHASH_HEIGHT; $y++) {
             $nibble = 0;
             for ($x = 0; $x < self::DHASH_WIDTH - 1; $x++) {
-                $bit = $this->luminance(imagecolorat(
-                    $sample,
-                    $x,
-                    $y
-                )) > $this->luminance(imagecolorat($sample, $x + 1, $y))
+                $bit = $this->luminance($this->imageProcessor->getColorAt($sample, $x, $y))
+                    > $this->luminance($this->imageProcessor->getColorAt($sample, $x + 1, $y))
                     ? 1
                     : 0;
                 $nibble = ($nibble << 1) | $bit;

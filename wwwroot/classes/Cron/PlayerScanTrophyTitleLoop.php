@@ -8,6 +8,9 @@ use Exception;
 use PDO;
 use PSN100\Psn100Logger;
 use Throwable;
+use Tustin\PlayStation\Client;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
+use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
@@ -35,9 +38,11 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
+     * @param Client $client
+     * @param User $user
      * @param array<string, mixed> $player
      * @param array<string, mixed> $worker
-     * @param callable(): object $verificationClientFactory
+     * @param callable(): Client $verificationClientFactory
      * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry
@@ -406,6 +411,9 @@ final readonly class PlayerScanTrophyTitleLoop
         return PlayerScanTrophyTitleLoopResult::proceedToFinalize();
     }
 
+    /**
+     * @param User $user
+     */
     private function fetchTotalEarnedTrophies(object $user): int
     {
         $trophySummary = $user->trophySummary();
@@ -456,13 +464,14 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param array<int, object> $trophyTitles
+     * @param array<int, UserTrophyTitle> $trophyTitles
      * @param array<string, string> $gameLastUpdatedDate
      */
     public function determineScanStartIndex(array $trophyTitles, array $gameLastUpdatedDate): int
     {
         $index = array_find_key(
             $trophyTitles,
+            /** @param UserTrophyTitle $trophyTitle */
             function (object $trophyTitle) use ($gameLastUpdatedDate): bool {
                 $npid = $trophyTitle->npCommunicationId();
 

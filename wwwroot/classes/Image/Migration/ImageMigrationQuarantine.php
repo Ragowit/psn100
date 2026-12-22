@@ -172,11 +172,12 @@ final readonly class ImageMigrationQuarantine
     {
         $referenced = [];
         foreach (ImageReferenceColumn::forType($type) as $column) {
-            $rows = $this->repository->database()->query(sprintf(
+            $rows = $this->repository->database()->prepare(sprintf(
                 'SELECT DISTINCT %1$s FROM %2$s WHERE %1$s IS NOT NULL',
                 $column->column,
                 $column->table,
             ));
+            $rows->execute();
             while (($filename = $rows->fetchColumn()) !== false) {
                 $referenced[(string) $filename] = true;
             }

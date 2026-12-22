@@ -182,7 +182,10 @@ final readonly class TrophyService
         }
         $query->execute();
 
-        return $query->fetchAll(PDO::FETCH_ASSOC);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+
+        return $rows;
     }
 
     /**
@@ -214,7 +217,7 @@ final readonly class TrophyService
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
 
-        /** @var array<int, array<string, mixed>> $achievers */
+        /** @var list<array<string, mixed>> $achievers */
         $achievers = $query->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(TrophyAchiever::fromArray(...), $achievers);

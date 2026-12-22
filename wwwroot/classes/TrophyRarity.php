@@ -45,7 +45,7 @@ final readonly class TrophyRarity
         $parts = [];
 
         if (!$this->unobtainable || $includePercentWhenUnobtainable) {
-            if ($this->hasPercentage()) {
+            if ($this->percentage !== null && $this->percentage !== '') {
                 $parts[] = Html::escape($this->percentage) . '%';
             }
         }

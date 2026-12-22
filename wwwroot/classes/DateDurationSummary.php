@@ -61,6 +61,11 @@ final readonly class DateDurationSummary
             \IntlListFormatter::WIDTH_WIDE,
         );
 
-        return $formatter->format($parts);
+        $formatted = $formatter->format($parts);
+        if ($formatted === false) {
+            throw new \RuntimeException('Unable to format duration: ' . $formatter->getErrorMessage());
+        }
+
+        return $formatted;
     }
 }

@@ -23,6 +23,10 @@ final readonly class TrophyStatusInputParser
     public function parseTrophyIds(string $input): array
     {
         $values = preg_split('/[\s,]+/', trim($input));
+        if ($values === false) {
+            throw new InvalidArgumentException('Unable to read the trophy IDs.');
+        }
+
         $ids = [];
 
         foreach ($values as $value) {
