@@ -10,6 +10,7 @@ use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
 use PSN100\TrophyTitleNameFormatter;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Synchronizes trophy title header rows and ensures trophy_title_meta exists.
@@ -29,6 +30,9 @@ final readonly class PlayerScanTitleHeaderSynchronizer
     ) {
     }
 
+    /**
+     * @param UserTrophyTitle $trophyTitle
+     */
     public function sync(object $trophyTitle): PlayerScanTitleHeaderSyncResult
     {
         $npid = (string) $trophyTitle->npCommunicationId();
@@ -107,6 +111,9 @@ final readonly class PlayerScanTitleHeaderSynchronizer
         );
     }
 
+    /**
+     * @param UserTrophyTitle $trophyTitle
+     */
     public function formatPlatformListFromTitle(object $trophyTitle): string
     {
         $platforms = [];

@@ -150,7 +150,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * }|null
      */
@@ -191,14 +191,14 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * } $newTitle
      * @return list<array{
      *     id: int,
      *     np_communication_id: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     is_clone: bool,
      *     matches_by_order: bool,
      *     status: int,
@@ -255,7 +255,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     id: int,
      *     np_communication_id: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     is_clone: bool,
      *     matches_by_order: bool,
      *     status: int,
@@ -264,7 +264,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     id: int,
      *     np_communication_id: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     is_clone: bool,
      *     matches_by_order: bool,
      *     status: int,
@@ -287,14 +287,14 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * } $newTitle
      * @param list<array{
      *     id: int,
      *     np_communication_id: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     is_clone: bool,
      *     matches_by_order: bool,
      *     status: int,
@@ -304,7 +304,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * }>
      */
@@ -342,7 +342,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * }> $games
      * @return array{
@@ -350,7 +350,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      *     np_communication_id: string,
      *     name: string,
      *     platform: ?string,
-     *     platforms: string[],
+     *     platforms: list<string>,
      *     status: int,
      * }|null
      */
@@ -449,8 +449,8 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param string[] $clonePlatforms
-     * @param string[] $newPlatforms
+     * @param list<string> $clonePlatforms
+     * @param list<string> $newPlatforms
      */
     private function shouldCopyPlatforms(array $clonePlatforms, array $newPlatforms): bool
     {
@@ -462,7 +462,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @param string[] $platforms
+     * @param list<string> $platforms
      */
     private function hasPs5OrPsvr2(array $platforms): bool
     {
@@ -470,7 +470,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     private function parsePlatforms(?string $platforms): array
     {

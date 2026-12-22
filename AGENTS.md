@@ -133,7 +133,7 @@ updating if a cron run gives up.
   in text, or inside `<?= ... ?>` blocks. Never inside other attribute values.
   Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
   root. CI runs `phpcs` in the `coding-standard` job.
-- Static analysis: PHPStan level 6 on `wwwroot/classes`, configured in
+- Static analysis: PHPStan level 8 on `wwwroot/classes`, configured in
   `phpstan.neon.dist` (needs `composer install` in `wwwroot/` for the PSN client
   types). Run `phpstan analyse --memory-limit=2G` from the repo root. CI runs it in
   the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate

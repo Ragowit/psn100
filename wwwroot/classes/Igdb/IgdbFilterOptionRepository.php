@@ -272,13 +272,16 @@ final readonly class IgdbFilterOptionRepository
         }
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
         return array_map(
             static fn(array $row): IgdbFilterOption => new IgdbFilterOption(
                 (int) $row['id'],
                 (string) $row['name'],
                 (int) $row['title_count']
             ),
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            $rows
         );
     }
 }

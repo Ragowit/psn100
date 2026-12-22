@@ -53,7 +53,7 @@ final readonly class PlayerCountryResolver
     ): string {
         $country = $countryFromNpId;
 
-        if (PlayerCountryCode::isUnknown($country)) {
+        if ($country === null || PlayerCountryCode::isUnknown($country)) {
             $storedCountry = $this->fetchStoredCountryByAccountId($accountId);
 
             if (is_string($storedCountry) && $storedCountry !== '') {
@@ -74,7 +74,7 @@ final readonly class PlayerCountryResolver
             $this->updatePlayerCountry($accountId, $country);
         }
 
-        return PlayerCountryCode::orUnknown(is_string($country) ? $country : null);
+        return PlayerCountryCode::orUnknown($country);
     }
 
     public function fetchStoredCountryByAccountId(string $accountId): ?string

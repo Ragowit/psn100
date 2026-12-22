@@ -8,6 +8,7 @@ use Exception;
 use PDO;
 use PSN100\PlayerStatus;
 use PSN100\PsnHttpExceptionClassifier;
+use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
@@ -65,6 +66,9 @@ final readonly class PlayerScanPrivacyService
         $query->execute();
     }
 
+    /**
+     * @param User $user
+     */
     public function resolveTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {
         try {

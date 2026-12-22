@@ -80,7 +80,7 @@ SQL
     }
 
     /**
-     * @param list<string> $parentIds
+     * @param non-empty-list<string> $parentIds
      */
     private function resolveMergeParent(string $childNpCommunicationId, array $parentIds): string
     {
@@ -91,7 +91,7 @@ SQL
 
         sort($parentIds, SORT_STRING);
 
-        return array_first($parentIds);
+        return $parentIds[0];
     }
 
     private function getParentFromMeta(string $childNpCommunicationId): ?string

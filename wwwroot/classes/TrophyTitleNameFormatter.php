@@ -41,7 +41,7 @@ final readonly class TrophyTitleNameFormatter
         ];
 
         foreach ($prefixPatterns as $pattern) {
-            $name = preg_replace($pattern, '', $name, 1);
+            $name = preg_replace($pattern, '', $name, 1) ?? $name;
         }
 
         $suffixPatterns = [

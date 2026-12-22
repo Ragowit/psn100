@@ -7,7 +7,7 @@ namespace PSN100;
 final readonly class PlayerAdvisableTrophy
 {
     /**
-     * @param string[] $platforms
+     * @param list<string> $platforms
      */
     private function __construct(
         private int $trophyId,
@@ -175,7 +175,7 @@ final readonly class PlayerAdvisableTrophy
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     public function getPlatforms(): array
     {

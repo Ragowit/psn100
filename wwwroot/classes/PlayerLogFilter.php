@@ -9,7 +9,7 @@ final readonly class PlayerLogFilter
     private function __construct(
         private PlayerLogSort $sort,
         private int $page,
-        /** @var array<int, string> */
+        /** @var list<string> */
         private array $platforms,
     ) {
     }
@@ -61,7 +61,7 @@ final readonly class PlayerLogFilter
     }
 
     /**
-     * @return array<int, string>
+     * @return list<string>
      */
     public function getPlatforms(): array
     {

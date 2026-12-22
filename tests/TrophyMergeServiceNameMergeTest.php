@@ -132,6 +132,11 @@ final class ChildTrophyStatement extends PDOStatement
 
         return $this->childTrophies[$this->index++];
     }
+
+    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
+    {
+        return $this->childTrophies;
+    }
 }
 
 final class ParentTrophyStatement extends PDOStatement
@@ -168,6 +173,11 @@ final class ParentTrophyStatement extends PDOStatement
         }
 
         return $this->parentTrophies[$this->index++];
+    }
+
+    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
+    {
+        return $this->parentTrophies;
     }
 }
 

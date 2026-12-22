@@ -227,8 +227,9 @@ final readonly class IgdbSubmissionRepository
 
     public function countTrophyTitlesWithSubmissions(): int
     {
-        return (int) $this->database->query(
-            'SELECT COUNT(DISTINCT np_communication_id) FROM igdb_submission'
-        )->fetchColumn();
+        $query = $this->database->prepare('SELECT COUNT(DISTINCT np_communication_id) FROM igdb_submission');
+        $query->execute();
+
+        return (int) $query->fetchColumn();
     }
 }

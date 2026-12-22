@@ -146,7 +146,7 @@ final readonly class IgdbLinkRepository
      */
     public function findUnfetchedGameIds(): array
     {
-        $query = $this->database->query(
+        $query = $this->database->prepare(
             <<<'SQL'
             SELECT DISTINCT
                 l.igdb_game_id
@@ -160,8 +160,12 @@ final readonly class IgdbLinkRepository
                 l.igdb_game_id
             SQL
         );
+        $query->execute();
 
-        return array_map(intval(...), $query->fetchAll(PDO::FETCH_COLUMN));
+        /** @var list<int|string> $gameIds */
+        $gameIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_map(intval(...), $gameIds);
     }
 
     /**
@@ -169,11 +173,15 @@ final readonly class IgdbLinkRepository
      */
     public function findLinkedGameIds(): array
     {
-        $query = $this->database->query(
+        $query = $this->database->prepare(
             'SELECT DISTINCT igdb_game_id FROM igdb_link ORDER BY igdb_game_id'
         );
+        $query->execute();
 
-        return array_map(intval(...), $query->fetchAll(PDO::FETCH_COLUMN));
+        /** @var list<int|string> $gameIds */
+        $gameIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_map(intval(...), $gameIds);
     }
 
     /**

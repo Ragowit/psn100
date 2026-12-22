@@ -8,6 +8,7 @@ use PSN100\Cron\ThirtyMinuteCronJob;
 use PSN100\PlayStationClientFactory;
 use RuntimeException;
 use Throwable;
+use Tustin\PlayStation\Client;
 use TypeError;
 
 /**
@@ -36,7 +37,7 @@ final readonly class PlayStationWorkerAuthenticator
     private \Closure $workerFetcher;
 
     /**
-     * @var \Closure(): object
+     * @var \Closure(): Client
      */
     private \Closure $clientFactory;
 
@@ -88,7 +89,9 @@ final readonly class PlayStationWorkerAuthenticator
         );
     }
 
-  /** @return object Authenticated PlayStation API client. */
+    /**
+     * @return Client Authenticated PlayStation API client.
+     */
     public function authenticateWorker(Worker $worker): object
     {
         $refreshToken = $worker->getRefreshToken();
@@ -105,7 +108,9 @@ final readonly class PlayStationWorkerAuthenticator
         return $client;
     }
 
-  /** @return object Authenticated PlayStation API client. */
+    /**
+     * @return Client Authenticated PlayStation API client.
+     */
     public function authenticateWithNextAvailableWorker(): object
     {
         foreach (($this->workerFetcher)() as $worker) {
@@ -123,7 +128,9 @@ final readonly class PlayStationWorkerAuthenticator
         throw new RuntimeException('Unable to login to any worker accounts.');
     }
 
-    /** @return object Authenticated PlayStation API client for a worker other than the excluded worker. */
+    /**
+     * @return Client Authenticated PlayStation API client for a worker other than the excluded worker.
+     */
     public function authenticateWithDifferentWorker(int $excludedWorkerId): object
     {
         foreach (($this->workerFetcher)() as $worker) {
@@ -144,10 +151,10 @@ final readonly class PlayStationWorkerAuthenticator
         ));
     }
 
-  /**
-   * @param callable(int, Throwable): void|null $onLoginFailure
-   * @return object Authenticated PlayStation API client.
-   */
+    /**
+     * @param callable(int, Throwable): void|null $onLoginFailure
+     * @return Client Authenticated PlayStation API client.
+     */
     public function authenticateWithRetry(
         int $retryDelaySeconds = 300,
         ?callable $onLoginFailure = null,

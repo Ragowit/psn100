@@ -165,7 +165,10 @@ SQL
         $query->bindValue(':np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
-        return array_map(intval(...), $query->fetchAll(PDO::FETCH_COLUMN));
+        /** @var list<int|string> $accountIds */
+        $accountIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_map(intval(...), $accountIds);
     }
 
     private function getGameNpCommunicationId(int $gameId): string

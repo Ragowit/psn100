@@ -11,6 +11,7 @@ use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
 use PSN100\TrophyMetaRepository;
 use Tustin\PlayStation\Client;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Refreshes trophy title, group, and trophy catalog rows during admin game rescans.
@@ -28,7 +29,8 @@ final readonly class GameRescanCatalogUpdater
     }
 
     /**
-     * @return list<mixed>
+     * @param UserTrophyTitle $trophyTitle
+     * @return list<PsnTrophyGroupApiAdapter>
      */
     public function updateFromPsn(
         Client $client,
@@ -311,10 +313,7 @@ final readonly class GameRescanCatalogUpdater
             }
         }
 
-        return array_map(
-            static fn (array $data) => $data['group'],
-            $groupData
-        );
+        return array_column($groupData, 'group');
     }
 
     public static function isSetVersionAtLeastCurrent(string $newVersion, ?string $currentVersion): bool
@@ -329,6 +328,7 @@ final readonly class GameRescanCatalogUpdater
     }
 
     /**
+     * @param UserTrophyTitle $trophyTitle
      * @param array<int, string> $existingPlatforms
      */
     private function buildPlatformList(object $trophyTitle, array $existingPlatforms): string

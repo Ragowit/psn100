@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PSN100\Psn100Logger;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
+use Tustin\PlayStation\Model\User;
 
 /**
  * Validates and refreshes PSN trophy title payloads during player scans.
@@ -21,6 +23,11 @@ final readonly class PlayerScanTrophyTitleRefresher
     ) {
     }
 
+    /**
+     * @param User $user
+     * @param UserTrophyTitle $trophyTitle
+     * @return UserTrophyTitle|null
+     */
     public function ensureTrophyTitleIcon(
         object $user,
         object $trophyTitle,
@@ -60,6 +67,11 @@ final readonly class PlayerScanTrophyTitleRefresher
         return null;
     }
 
+    /**
+     * @param User $user
+     * @param UserTrophyTitle $trophyTitle
+     * @return UserTrophyTitle|null
+     */
     public function ensureValidTrophyTitleLastUpdatedDate(
         object $user,
         object $trophyTitle,
@@ -111,6 +123,11 @@ final readonly class PlayerScanTrophyTitleRefresher
         sleep(60);
     }
 
+    /**
+     * @param User $user
+     * @param UserTrophyTitle $fallbackTitle
+     * @return UserTrophyTitle
+     */
     private function refetchTrophyTitleByNpCommunicationId(
         object $user,
         string $npCommunicationId,

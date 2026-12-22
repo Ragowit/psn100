@@ -72,6 +72,7 @@ final readonly class TrophyCatalogSynchronizer
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
+        /** @var array{name: ?string, detail: ?string, icon_url: ?string, set_version: ?string}|false $row */
         $row = $query->fetch(PDO::FETCH_ASSOC);
 
         return $row === false ? null : $row;
@@ -115,6 +116,7 @@ final readonly class TrophyCatalogSynchronizer
         $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
         $query->execute();
 
+        /** @var array{name: ?string, detail: ?string, icon_url: ?string}|false $row */
         $row = $query->fetch(PDO::FETCH_ASSOC);
 
         return $row === false ? null : $row;

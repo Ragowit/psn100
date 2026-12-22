@@ -9,6 +9,7 @@ use PSN100\AvatarSize;
 use PSN100\HttpResponseHeaders;
 use PSN100\ImageHashCalculator;
 use RuntimeException;
+use Tustin\PlayStation\Model\User;
 
 /**
  * Downloads PSN profile avatars, deduplicates them via perceptual hash, and caches
@@ -37,6 +38,9 @@ final readonly class PlayerAvatarSynchronizer
     ) {
     }
 
+    /**
+     * @param User $user
+     */
     public function synchronizeFromPsnUser(object $user): string
     {
         $avatarUrls = $user->avatarUrls();

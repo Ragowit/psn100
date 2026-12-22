@@ -168,7 +168,7 @@ final class LogEntryFormatter
     }
 
     /**
-     * @param array<string, mixed> $game
+     * @param array{id: int|string, name?: string} $game
      */
     private function buildGameHistoryLink(array $game, string $displayText): string
     {
@@ -176,7 +176,7 @@ final class LogEntryFormatter
     }
 
     /**
-     * @param array<string, mixed> $game
+     * @param array{id: int|string, name?: string} $game
      */
     private function buildGameLink(array $game, string $displayText): string
     {
@@ -184,7 +184,7 @@ final class LogEntryFormatter
     }
 
     /**
-     * @param array<string, mixed> $game
+     * @param array{id: int|string, name?: string} $game
      */
     private function buildGroupLink(array $game, string $groupId): string
     {
@@ -198,7 +198,7 @@ final class LogEntryFormatter
     }
 
     /**
-     * @param array{id?: int|string, name?: string} $game
+     * @param array{id: int|string, name?: string} $game
      */
     private function buildGamePath(array $game, string $prefix): string
     {

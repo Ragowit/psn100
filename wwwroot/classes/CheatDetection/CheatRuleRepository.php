@@ -245,9 +245,12 @@ final readonly class CheatRuleRepository
         }
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
         return array_map(
             CheatRule::fromRow(...),
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            $rows
         );
     }
 

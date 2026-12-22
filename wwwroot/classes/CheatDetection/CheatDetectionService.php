@@ -61,9 +61,12 @@ final readonly class CheatDetectionService
 
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
         return array_map(
             static fn(array $row): CheatFinding => CheatFinding::fromRow($rule, $row),
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            $rows
         );
     }
 }

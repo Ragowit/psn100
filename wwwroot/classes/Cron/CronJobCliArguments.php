@@ -7,7 +7,7 @@ namespace PSN100\Cron;
 final readonly class CronJobCliArguments
 {
     /**
-     * @param array<string, mixed> $arguments
+     * @param array<int|string, mixed> $arguments
      */
     private function __construct(private array $arguments)
     {

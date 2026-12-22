@@ -10,7 +10,7 @@ final readonly class PlayerAdvisorFilter
         private int $page,
         private PlayerAdvisorSort $sort,
         /**
-         * @var array<int, string>
+         * @var list<string>
          */
         private array $platforms,
     ) {
@@ -59,7 +59,7 @@ final readonly class PlayerAdvisorFilter
     }
 
     /**
-     * @return array<int, string>
+     * @return list<string>
      */
     public function getPlatforms(): array
     {

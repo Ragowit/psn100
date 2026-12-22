@@ -23,7 +23,7 @@ final readonly class DeletePlayerService
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
 
-        /** @var array{account_id?: string, online_id?: string|null}|false $player */
+        /** @var array{account_id: int|string, online_id: string|null}|false $player */
         $player = $query->fetch(PDO::FETCH_ASSOC);
 
         if ($player === false) {
@@ -45,7 +45,7 @@ final readonly class DeletePlayerService
         $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
         $query->execute();
 
-        /** @var array{account_id?: string, online_id?: string|null}|false $player */
+        /** @var array{account_id: int|string, online_id: string|null}|false $player */
         $player = $query->fetch(PDO::FETCH_ASSOC);
 
         if ($player === false) {

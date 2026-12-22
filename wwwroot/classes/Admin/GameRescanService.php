@@ -17,6 +17,7 @@ use PSN100\TrophyMetaRepository;
 use RuntimeException;
 use Throwable;
 use Tustin\PlayStation\Client;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 final class GameRescanService
 {
@@ -191,7 +192,8 @@ final class GameRescanService
     }
 
     /**
-     * @param list<object> $trophyGroups
+     * @param UserTrophyTitle $trophyTitle
+     * @param list<PsnTrophyGroupApiAdapter> $trophyGroups
      */
     private function recalculateTrophies(
         object $trophyTitle,

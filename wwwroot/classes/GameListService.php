@@ -94,6 +94,7 @@ final readonly class GameListService
         $statement->bindValue(':limit', self::PAGE_LIMIT, PDO::PARAM_INT);
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $games */
         $games = $statement->fetchAll(PDO::FETCH_ASSOC);
 
         $items = array_map(GameListItem::fromArray(...), $games);

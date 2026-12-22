@@ -33,7 +33,7 @@ final readonly class AboutPagePlayerArraySerializer
     /**
      * @param array<int, AboutPagePlayer> $players
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
     public static function serializeCollection(array $players): array
     {

@@ -107,12 +107,15 @@ final readonly class CheatDetectionDryRunService
         $statement->bindValue(':status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+
         return array_map(
             static fn(array $row): array => [
                 'account_id' => (int) $row['account_id'],
                 'online_id' => (string) $row['online_id'],
             ],
-            $statement->fetchAll(PDO::FETCH_ASSOC)
+            $rows
         );
     }
 

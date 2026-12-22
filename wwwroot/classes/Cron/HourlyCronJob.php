@@ -206,7 +206,10 @@ final readonly class HourlyCronJob implements CronJobInterface
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         $query->execute();
 
-        return $query->fetchAll(PDO::FETCH_COLUMN);
+        /** @var list<string> $npCommunicationIds */
+        $npCommunicationIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return $npCommunicationIds;
     }
 
     /**
