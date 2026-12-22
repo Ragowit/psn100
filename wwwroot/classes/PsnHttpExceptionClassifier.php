@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use GuzzleHttp\Exception\TransferException;
 use Throwable;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 /**
  * Resolves HTTP status codes and retry policy from PlayStation API exceptions.
@@ -67,6 +69,29 @@ final readonly class PsnHttpExceptionClassifier
         }
 
         return false;
+    }
+
+    /**
+     * True for failures that say nothing about the requested player: the request never got an
+     * answer (timeout, DNS, dropped connection), our own token was rejected, or Sony was
+     * overloaded or broken. Callers should wait and try again instead of acting on them.
+     */
+    public static function isTransient(Throwable $exception): bool
+    {
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof UnauthorizedHttpException) {
+                return true;
+            }
+
+            if ($current instanceof TransferException && self::findResponse($current) === null) {
+                return true;
+            }
+        }
+
+        $statusCode = self::determineStatusCode($exception);
+
+        return $statusCode !== null
+            && (in_array($statusCode, [401, 408, 429], true) || ($statusCode >= 500 && $statusCode <= 599));
     }
 
     public static function findResponse(Throwable $exception): ?object

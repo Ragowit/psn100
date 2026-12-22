@@ -16,10 +16,7 @@ use PSN100\TrophyMetaRepository;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/ImageHashCalculatorTest.php';
-
-if (!class_exists('Tustin\\PlayStation\\Client')) {
-    eval('namespace Tustin\\PlayStation; final class Client {}');
-}
+require_once __DIR__ . '/PsnClientStubs.php';
 
 final class GameRescanCatalogUpdaterTest extends TestCase
 {

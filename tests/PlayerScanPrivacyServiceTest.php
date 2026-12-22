@@ -6,8 +6,11 @@ use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanTrophySummaryAccessResult;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\PlayerStatus;
+use GuzzleHttp\Exception\TransferException;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/PsnClientStubs.php';
 
 final class PlayerScanPrivacyServiceTest extends TestCase
 {
@@ -142,6 +145,45 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         $this->assertSame((string) PlayerStatus::PRIVATE_PROFILE->value, (string) $status);
         $this->assertSame('0', (string) $queueCount);
         $this->assertSame(2, $user->attempts);
+    }
+
+    public function testResolveTrophySummaryLevelDoesNotMarkPrivateWhenPsnCannotBeReached(): void
+    {
+        $this->database->exec(
+            "INSERT INTO player (account_id, online_id, status) VALUES (300, 'open-player', 0)"
+        );
+        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('open-player')");
+
+        $failures = [
+            new TransferException('cURL error 28: Operation timed out'),
+            new UnauthorizedHttpException('Access token expired'),
+        ];
+
+        foreach ($failures as $failure) {
+            $user = new class ($failure) {
+                public function __construct(private readonly Exception $failure)
+                {
+                }
+
+                public function trophySummary(): object
+                {
+                    throw $this->failure;
+                }
+            };
+
+            $result = $this->service->resolveTrophySummaryLevel($user, 1);
+
+            $this->assertTrue($result->shouldAbortScan());
+            $this->assertFalse($result->isPrivateProfile());
+            $this->assertSame(
+                (string) PlayerStatus::NORMAL->value,
+                (string) $this->database->query('SELECT status FROM player WHERE account_id = 300')->fetchColumn()
+            );
+            $this->assertSame(
+                '1',
+                (string) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn()
+            );
+        }
     }
 
     public function testTrophySummaryAccessResultHelpers(): void

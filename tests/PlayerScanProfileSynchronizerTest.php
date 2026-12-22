@@ -6,12 +6,20 @@ use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\Psn100Logger;
+use GuzzleHttp\Exception\TransferException;
+use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/PsnClientStubs.php';
 
 final class PlayerScanProfileSynchronizerTest extends TestCase
 {
     private PlayerScanProfileSynchronizer $synchronizer;
+
+    private PDO $database;
+
+    /** @var list<int> */
+    private array $sleptSeconds = [];
 
     protected function setUp(): void
     {
@@ -30,12 +38,51 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
             )'
         );
 
+        $this->database = $database;
+        $this->sleptSeconds = [];
         $logger = new Psn100Logger($database);
 
         $this->synchronizer = new PlayerScanProfileSynchronizer(
             $database,
             $logger,
             new WorkerScanCoordinator($database),
+            sleeper: function (int $seconds): void {
+                $this->sleptSeconds[] = $seconds;
+            },
+        );
+    }
+
+    public function testKeepsQueueEntryWhenPsnCannotBeReached(): void
+    {
+        $result = $this->synchronizeWithFailingLookup(new TransferException('cURL error 28: Operation timed out'));
+
+        $this->assertTrue($result->shouldSkipPlayer());
+        $this->assertSame([60], $this->sleptSeconds);
+        $this->assertSame('1', (string) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+    }
+
+    public function testRemovesQueueEntryWhenPsnRefusesTheLookup(): void
+    {
+        $result = $this->synchronizeWithFailingLookup(new RuntimeException('Forbidden', 403));
+
+        $this->assertTrue($result->shouldSkipPlayer());
+        $this->assertSame([], $this->sleptSeconds);
+        $this->assertSame('0', (string) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+    }
+
+    private function synchronizeWithFailingLookup(Exception $failure): PlayerScanProfileSyncResult
+    {
+        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('player')");
+        $client = new Client();
+        $client->onGet = static function () use ($failure): never {
+            throw $failure;
+        };
+
+        return $this->synchronizer->synchronizeProfile(
+            $client,
+            ['online_id' => 'player', 'account_id' => '100'],
+            1,
+            'player'
         );
     }
 

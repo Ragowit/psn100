@@ -26,6 +26,8 @@ use TypeError;
  */
 final readonly class PlayerScanProfileSynchronizer
 {
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
+
     private const int MAX_INVALID_API_RESPONSE_ATTEMPTS = 2;
 
     private PlayerAvatarSynchronizer $avatarSynchronizer;
@@ -41,6 +43,7 @@ final readonly class PlayerScanProfileSynchronizer
         ?PlayerCountryResolver $countryResolver = null,
         ?PlayerScanPrivacyService $privacyService = null,
         ?PlayerRepository $playerRepository = null,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
         $this->avatarSynchronizer = $avatarSynchronizer ?? new PlayerAvatarSynchronizer(
             $database,
@@ -243,6 +246,18 @@ final readonly class PlayerScanProfileSynchronizer
 
                 return PlayerScanProfileSyncResult::skipPlayer();
             } catch (Exception $exception) {
+                if (PsnHttpExceptionClassifier::isTransient($exception)) {
+                    // PSN could not be reached, so nothing is known about this player. Keep the queue
+                    // entry; the next round logs in again and picks the same player.
+                    $this->workerScanCoordinator->setWaitingScanProgress(
+                        $workerId,
+                        'Could not reach the PlayStation API. Waiting 1 minute before retrying.'
+                    );
+                    ($this->sleeper)(60);
+
+                    return PlayerScanProfileSyncResult::skipPlayer();
+                }
+
                 $this->handlePlayerNotFoundDuringProfileSync($player, $exception);
 
                 return PlayerScanProfileSyncResult::skipPlayer();
@@ -366,7 +381,7 @@ final readonly class PlayerScanProfileSynchronizer
             )
         );
 
-        sleep(60);
+        ($this->sleeper)(60);
     }
 
     /**
