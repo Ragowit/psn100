@@ -32,6 +32,17 @@ final readonly class SessionManager
         session_start();
     }
 
+    /**
+     * Save the session and let go of its lock, so the visitor's other requests do not wait for
+     * this one. Call it before long work that no longer writes to the session.
+     */
+    public static function release(): void
+    {
+        if (self::isActive()) {
+            session_write_close();
+        }
+    }
+
     public static function isActive(): bool
     {
         return session_status() === PHP_SESSION_ACTIVE;
