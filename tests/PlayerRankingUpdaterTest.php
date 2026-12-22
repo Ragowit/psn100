@@ -9,12 +9,87 @@ require_once __DIR__ . '/TestCase.php';
 
 final class PlayerRankingUpdaterTest extends TestCase
 {
-    public function testUsesDropTableIfExistsForOrphanCleanup(): void
+    public function testRecalculateRanksActivePlayersAndWritesOnlyWhatChanged(): void
     {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/PlayerRankingUpdater.php');
-        $this->assertTrue(is_string($source));
-        $this->assertStringContainsString("DROP TABLE IF EXISTS %s", $source);
-        $this->assertStringContainsString("PREVIOUS_TABLE = 'player_ranking_old'", $source);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase();
+        $updater = new PlayerRankingUpdater($database);
+        $updater->recalculate();
+
+        $rows = 'SELECT account_id, ranking, ranking_country, rarity_ranking FROM player_ranking ORDER BY ranking';
+        $this->assertSame(
+            [[1, 1, 1, 3], [2, 2, 1, 2], [3, 3, 2, 1]],
+            $database->query($rows)->fetchAll(PDO::FETCH_NUM)
+        );
+
+        // Player 2 becomes private and player 4 becomes active in last place; player 1 is unaffected.
+        $database->exec('CREATE TABLE written (account_id INTEGER)');
+        $database->exec(
+            'CREATE TRIGGER ranking_written AFTER INSERT ON player_ranking
+            BEGIN INSERT INTO written VALUES (NEW.account_id); END'
+        );
+        $database->exec('UPDATE player SET status = 3 WHERE account_id = 2');
+        $database->exec('UPDATE player SET status = 0 WHERE account_id = 4');
+        $updater->recalculate();
+
+        $this->assertSame(
+            [[1, 1, 1, 2], [3, 2, 1, 1], [4, 3, 2, 3]],
+            $database->query($rows)->fetchAll(PDO::FETCH_NUM)
+        );
+
+        $database->exec('DELETE FROM written');
+        $updater->recalculate();
+        $this->assertSame(0, (int) $database->query('SELECT COUNT(*) FROM written')->fetchColumn());
+    }
+
+    public function testRecalculateDropsTablesLeftByTheFormerTableSwap(): void
+    {
+        $database = new PlayerRankingUpdaterSqliteTestDatabase();
+        $database->exec('CREATE TABLE player_ranking_old (account_id INTEGER)');
+        $database->exec("INSERT INTO information_schema.tables VALUES ('main', 'player_ranking_old')");
+
+        (new PlayerRankingUpdater($database))->recalculate();
+
+        $this->assertSame(
+            0,
+            (int) $database->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'player_ranking_old'")
+                ->fetchColumn()
+        );
+        $this->assertSame(3, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
+    }
+
+    public function testRecalculateRunsNoDdlOnPermanentTables(): void
+    {
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql');
+
+        (new PlayerRankingUpdater($database))->recalculate();
+
+        foreach ($database->statements as $statement) {
+            $this->assertSame(
+                0,
+                preg_match('/^\s*(?:RENAME|TRUNCATE|ALTER|ANALYZE|(?:CREATE|DROP)(?! TEMPORARY))\b/i', $statement),
+                'A backup lock would block: ' . $statement
+            );
+        }
+    }
+
+    public function testFailedApplyLeavesTheRankingUntouchedAndIsRetried(): void
+    {
+        $database = new PlayerRankingUpdaterSqliteTestDatabase();
+        $updater = new PlayerRankingUpdater($database);
+        $updater->recalculate();
+        $database->exec('UPDATE player SET status = 3 WHERE account_id = 2');
+        $database->remainingFailures['REPLACE INTO player_ranking'] = 1;
+        $rankedWhileWaiting = null;
+
+        (new PlayerRankingUpdater(
+            $database,
+            sleeper: static function (int $seconds) use ($database, &$rankedWhileWaiting): void {
+                $rankedWhileWaiting = (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn();
+            },
+        ))->recalculate();
+
+        $this->assertSame(3, $rankedWhileWaiting);
+        $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
     }
 
     public function testUsesMysqlAdvisoryLock(): void
@@ -24,16 +99,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $this->assertStringContainsString('SELECT GET_LOCK(:lock_name, 0)', $source);
         $this->assertStringContainsString('SELECT RELEASE_LOCK(:lock_name)', $source);
         $this->assertStringContainsString('psn100:player_ranking_recalc', $source);
-    }
-
-    public function testRecalculateUsesSeparateBuildSwapAndCleanupPhases(): void
-    {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/PlayerRankingUpdater.php');
-        $this->assertTrue(is_string($source));
-        $this->assertStringContainsString("'build'", $source);
-        $this->assertStringContainsString("'swap'", $source);
-        $this->assertStringContainsString("'cleanup'", $source);
-        $this->assertStringContainsString('cleanupOrphanedTables();', $source);
     }
 
     public function testExecuteWithRetryHasNoMaxAttempts(): void
@@ -61,7 +126,8 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testRecalculateRetriesUntilBuildPhaseSucceeds(): void
     {
-        $database = new PlayerRankingUpdaterRetryTestDatabase();
+        $database = new PlayerRankingUpdaterSqliteTestDatabase();
+        $database->remainingFailures['INSERT INTO tmp_player_ranking'] = 2;
         $logDatabase = new PDO('sqlite::memory:');
         $logDatabase->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL)');
         $logger = new Psn100Logger($logDatabase);
@@ -91,7 +157,7 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testAcquireLockReturnsFalseWhenMysqlLockIsUnavailable(): void
     {
-        $database = new PlayerRankingUpdaterLockTestDatabase(0);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql', 0);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
 
@@ -100,7 +166,7 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testAcquireLockReturnsTrueWhenMysqlLockIsAvailable(): void
     {
-        $database = new PlayerRankingUpdaterLockTestDatabase(1);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql', 1);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
 
@@ -109,7 +175,7 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testAcquireLockThrowsWhenGetLockReturnsNull(): void
     {
-        $database = new PlayerRankingUpdaterLockTestDatabase(null);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql', null);
         $updater = new PlayerRankingUpdater($database);
         $method = new ReflectionMethod($updater, 'acquireLock');
 
@@ -123,7 +189,7 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testRecalculateRetriesLockAcquisitionWhenGetLockReturnsNull(): void
     {
-        $database = new PlayerRankingUpdaterLockTestDatabase(1, 2);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql', 1, 2);
         $logDatabase = new PDO('sqlite::memory:');
         $logDatabase->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL)');
         $logger = new Psn100Logger($logDatabase);
@@ -151,7 +217,8 @@ final class PlayerRankingUpdaterTest extends TestCase
 
     public function testRecalculateContinuesRetryingWhenDatabaseLoggingFails(): void
     {
-        $database = new PlayerRankingUpdaterRetryTestDatabase();
+        $database = new PlayerRankingUpdaterSqliteTestDatabase();
+        $database->remainingFailures['INSERT INTO tmp_player_ranking'] = 2;
         $logDatabase = new PlayerRankingUpdaterFailingLogDatabase();
         $logger = new Psn100Logger($logDatabase);
         $sleepCalls = [];
@@ -171,55 +238,9 @@ final class PlayerRankingUpdaterTest extends TestCase
         $this->assertSame([1, 1], $sleepCalls);
     }
 
-    public function testRecalculateRetriesAnalysisBeforeSwappingUnderTheNamedLock(): void
-    {
-        $database = new PlayerRankingUpdaterLockTestDatabase(1, analysisResults: [
-            [['Msg_type' => 'error', 'Msg_text' => 'Unable to gather statistics']],
-            [['Msg_type' => 'status', 'Msg_text' => 'Operation failed']],
-            [],
-            [
-                ['Msg_type' => 'note', 'Msg_text' => 'Updating statistics'],
-                ['Msg_type' => 'status', 'Msg_text' => 'OK'],
-            ],
-        ]);
-        $logDatabase = new PDO('sqlite::memory:');
-        $logDatabase->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL)');
-        $sleepCalls = [];
-        $updater = new PlayerRankingUpdater(
-            $database,
-            logger: new Psn100Logger($logDatabase),
-            sleeper: function (int $seconds) use ($database, &$sleepCalls): void {
-                $sleepCalls[] = $seconds;
-                $this->assertTrue(count($sleepCalls) <= 3, 'Expected analysis to succeed on its fourth attempt.');
-                $this->assertFalse(in_array('rename', $database->operations, true));
-                $this->assertFalse(in_array('release lock', $database->operations, true));
-            },
-        );
-
-        $updater->recalculate();
-
-        $this->assertSame([3, 6, 12], $sleepCalls);
-        $this->assertSame([
-            'acquire lock',
-            'populate',
-            'ANALYZE TABLE player_ranking_new',
-            'ANALYZE TABLE player_ranking_new',
-            'ANALYZE TABLE player_ranking_new',
-            'ANALYZE TABLE player_ranking_new',
-            'rename',
-            'release lock',
-        ], $database->operations);
-        $messages = $logDatabase->query('SELECT message FROM log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
-        $this->assertCount(3, $messages);
-        $this->assertStringContainsString('analyze failed (attempt 1)', $messages[0]);
-        $this->assertStringContainsString('Unable to gather statistics', $messages[0]);
-        $this->assertStringContainsString('Operation failed', $messages[1]);
-        $this->assertStringContainsString('no result rows', $messages[2]);
-    }
-
     public function testRecalculateSkipsWhenLockIsAlreadyHeld(): void
     {
-        $database = new PlayerRankingUpdaterLockTestDatabase(0);
+        $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql', 0);
         $logDatabase = new PDO('sqlite::memory:');
         $logDatabase->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL)');
         $logger = new Psn100Logger($logDatabase);
@@ -239,216 +260,9 @@ final class PlayerRankingUpdaterTest extends TestCase
         $messages = $query->fetchAll(PDO::FETCH_COLUMN);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString('skipped because another run is in progress', $messages[0]);
-        $this->assertSame(['acquire lock'], $database->operations);
+        $this->assertSame(['SELECT GET_LOCK(:lock_name, 0)'], $database->statements);
     }
 
-    public function testSwapPhaseRetriesSafelyAfterRenameCommittedButClientLostConnection(): void
-    {
-        $database = new PlayerRankingUpdaterSwapTestDatabase();
-        $sleepCalls = [];
-
-        $updater = new PlayerRankingUpdater(
-            $database,
-            retryDelaySeconds: 1,
-            maxRetryDelaySeconds: 1,
-            sleeper: static function (int $seconds) use (&$sleepCalls): void {
-                $sleepCalls[] = $seconds;
-            },
-        );
-
-        $updater->recalculate();
-
-        $this->assertSame([1], $sleepCalls);
-        $this->assertSame(1, $database->getRenameAttempts());
-        $this->assertFalse($database->hasTable('player_ranking_new'));
-        $this->assertFalse($database->hasTable('player_ranking_old'));
-        $this->assertTrue($database->hasTable('player_ranking'));
-    }
-
-    public function testIsRankingSwapAlreadyCompleteDetectsCommittedSwap(): void
-    {
-        $database = new PlayerRankingUpdaterSwapStateTestDatabase([
-            'player_ranking' => true,
-            'player_ranking_old' => true,
-        ]);
-        $updater = new PlayerRankingUpdater($database);
-        $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-
-        $this->assertTrue($method->invoke($updater));
-    }
-
-    public function testIsRankingSwapAlreadyCompleteDetectsCommittedSwapAfterOldTableDropped(): void
-    {
-        $database = new PlayerRankingUpdaterSwapStateTestDatabase([
-            'player_ranking' => true,
-        ]);
-        $updater = new PlayerRankingUpdater($database);
-        $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-
-        $this->assertTrue($method->invoke($updater));
-    }
-
-    public function testIsRankingSwapAlreadyCompleteIsFalseWhenTemporaryTableExists(): void
-    {
-        $database = new PlayerRankingUpdaterSwapStateTestDatabase([
-            'player_ranking' => true,
-            'player_ranking_new' => true,
-        ]);
-        $updater = new PlayerRankingUpdater($database);
-        $method = new ReflectionMethod($updater, 'isRankingSwapAlreadyComplete');
-
-        $this->assertFalse($method->invoke($updater));
-    }
-}
-
-final class PlayerRankingUpdaterSwapStateTestDatabase extends PDO
-{
-    /**
-     * @param array<string, bool> $tables
-     */
-    public function __construct(private array $tables)
-    {
-    }
-
-    public function getAttribute($attribute): mixed
-    {
-        if ($attribute === PDO::ATTR_DRIVER_NAME) {
-            return 'mysql';
-        }
-
-        return parent::getAttribute($attribute);
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'information_schema.tables')) {
-            return new PlayerRankingUpdaterTableExistsStatement($this->tables);
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
-}
-
-final class PlayerRankingUpdaterTableExistsStatement extends PDOStatement
-{
-    private ?string $tableName = null;
-
-    /**
-     * @param array<string, bool> $tables
-     */
-    public function __construct(private array $tables)
-    {
-    }
-
-    public function bindValue($param, $value, $type = PDO::PARAM_STR): bool
-    {
-        if ($param === ':table_name' && is_string($value)) {
-            $this->tableName = $value;
-        }
-
-        return true;
-    }
-
-    public function execute(?array $params = null): bool
-    {
-        return true;
-    }
-
-    public function fetchColumn(int $column = 0): mixed
-    {
-        if ($this->tableName === null) {
-            return 0;
-        }
-
-        return ($this->tables[$this->tableName] ?? false) ? 1 : 0;
-    }
-}
-
-final class PlayerRankingUpdaterSwapTestDatabase extends PDO
-{
-    /** @var array<string, true> */
-    private array $tables = [
-        'player_ranking' => true,
-    ];
-
-    private int $renameAttempts = 0;
-
-    public function __construct()
-    {
-    }
-
-    public function getAttribute($attribute): mixed
-    {
-        if ($attribute === PDO::ATTR_DRIVER_NAME) {
-            return 'sqlite';
-        }
-
-        return parent::getAttribute($attribute);
-    }
-
-    public function getRenameAttempts(): int
-    {
-        return $this->renameAttempts;
-    }
-
-    public function hasTable(string $tableName): bool
-    {
-        return isset($this->tables[$tableName]);
-    }
-
-    public function exec(string $statement): int|false
-    {
-        if (str_contains($statement, 'CREATE TABLE IF NOT EXISTS player_ranking_new')) {
-            $this->tables['player_ranking_new'] = true;
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'TRUNCATE TABLE player_ranking_new')) {
-            return 0;
-        }
-
-        if (str_contains($statement, 'INSERT INTO player_ranking_new')) {
-            return 0;
-        }
-
-        if (str_contains($statement, 'RENAME TABLE')) {
-            $this->renameAttempts++;
-
-            if (!isset($this->tables['player_ranking_new'])) {
-                throw new RuntimeException('player_ranking_new must exist before RENAME TABLE.');
-            }
-
-            unset($this->tables['player_ranking_new']);
-            $this->tables['player_ranking_old'] = true;
-            $this->tables['player_ranking'] = true;
-
-            if ($this->renameAttempts === 1) {
-                throw new RuntimeException('Connection lost after RENAME TABLE.');
-            }
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'DROP TABLE IF EXISTS player_ranking_old')) {
-            unset($this->tables['player_ranking_old']);
-
-            return 0;
-        }
-
-        throw new RuntimeException('Unexpected exec call: ' . $statement);
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'information_schema.tables')) {
-            return new PlayerRankingUpdaterTableExistsStatement(
-                array_fill_keys(array_keys($this->tables), true)
-            );
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
 }
 
 final class PlayerRankingUpdaterFailingLogDatabase extends PDO
@@ -460,212 +274,6 @@ final class PlayerRankingUpdaterFailingLogDatabase extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         throw new RuntimeException('Simulated log insert failure.');
-    }
-}
-
-final class PlayerRankingUpdaterRetryTestDatabase extends PDO
-{
-    private int $populateAttempts = 0;
-
-    /** @var array<string, true> */
-    private array $tables = [
-        'player_ranking' => true,
-    ];
-
-    public function __construct()
-    {
-    }
-
-    public function getAttribute($attribute): mixed
-    {
-        if ($attribute === PDO::ATTR_DRIVER_NAME) {
-            return 'sqlite';
-        }
-
-        return parent::getAttribute($attribute);
-    }
-
-    public function exec(string $statement): int|false
-    {
-        if (str_contains($statement, 'CREATE TABLE IF NOT EXISTS player_ranking_new')) {
-            $this->tables['player_ranking_new'] = true;
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'TRUNCATE TABLE player_ranking_new')) {
-            return 0;
-        }
-
-        if (str_contains($statement, 'INSERT INTO player_ranking_new')) {
-            $this->populateAttempts++;
-
-            if ($this->populateAttempts === 1) {
-                throw new RuntimeException('Simulated populate failure.');
-            }
-
-            if ($this->populateAttempts === 2) {
-                return false;
-            }
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'RENAME TABLE')) {
-            unset($this->tables['player_ranking_new']);
-            $this->tables['player_ranking_old'] = true;
-            $this->tables['player_ranking'] = true;
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'DROP TABLE IF EXISTS player_ranking_old')) {
-            unset($this->tables['player_ranking_old']);
-
-            return 0;
-        }
-
-        return 0;
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'information_schema.tables')) {
-            return new PlayerRankingUpdaterTableExistsStatement(
-                array_fill_keys(array_keys($this->tables), true)
-            );
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
-}
-
-final class PlayerRankingUpdaterLockTestDatabase extends PDO
-{
-    private int $lockAttempts = 0;
-
-    /** @var list<string> */
-    public array $operations = [];
-
-    /** @var array<string, true> */
-    private array $tables = [
-        'player_ranking' => true,
-    ];
-
-    /** @param list<list<array{Msg_type: string, Msg_text: string}>> $analysisResults */
-    public function __construct(
-        private readonly mixed $lockResult,
-        private readonly ?int $failuresBeforeSuccess = null,
-        private array $analysisResults = [],
-    ) {
-    }
-
-    public function getAttribute($attribute): mixed
-    {
-        if ($attribute === PDO::ATTR_DRIVER_NAME) {
-            return 'mysql';
-        }
-
-        return parent::getAttribute($attribute);
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'GET_LOCK')) {
-            $this->operations[] = 'acquire lock';
-
-            return new PlayerRankingUpdaterLockTestStatement($this->resolveLockResult());
-        }
-
-        if (str_contains($query, 'RELEASE_LOCK')) {
-            $this->operations[] = 'release lock';
-
-            return new PlayerRankingUpdaterLockTestStatement(1);
-        }
-
-        if (str_contains($query, 'information_schema.tables')) {
-            return new PlayerRankingUpdaterTableExistsStatement(
-                array_fill_keys(array_keys($this->tables), true)
-            );
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
-
-    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
-    {
-        if ($query !== 'ANALYZE TABLE player_ranking_new') {
-            throw new RuntimeException('Unexpected query call: ' . $query);
-        }
-
-        $this->operations[] = $query;
-
-        return new PlayerRankingUpdaterAnalyzeTestStatement(
-            array_shift($this->analysisResults) ?? [['Msg_type' => 'status', 'Msg_text' => 'OK']]
-        );
-    }
-
-    private function resolveLockResult(): mixed
-    {
-        $this->lockAttempts++;
-
-        if (
-            $this->failuresBeforeSuccess !== null
-            && $this->lockAttempts <= $this->failuresBeforeSuccess
-        ) {
-            return null;
-        }
-
-        return $this->lockResult;
-    }
-
-    public function exec(string $statement): int|false
-    {
-        if (str_contains($statement, 'CREATE TABLE IF NOT EXISTS player_ranking_new')) {
-            $this->tables['player_ranking_new'] = true;
-
-            return 0;
-        }
-
-        if (
-            str_contains($statement, 'DROP TABLE IF EXISTS')
-            || str_contains($statement, 'TRUNCATE TABLE')
-            || str_contains($statement, 'INSERT INTO player_ranking_new')
-        ) {
-            if (str_contains($statement, 'DROP TABLE IF EXISTS player_ranking_old')) {
-                unset($this->tables['player_ranking_old']);
-            }
-
-            if (str_contains($statement, 'INSERT INTO player_ranking_new')) {
-                $this->operations[] = 'populate';
-            }
-
-            return 0;
-        }
-
-        if (str_contains($statement, 'RENAME TABLE')) {
-            $this->operations[] = 'rename';
-            unset($this->tables['player_ranking_new']);
-            $this->tables['player_ranking_old'] = true;
-            $this->tables['player_ranking'] = true;
-
-            return 0;
-        }
-
-        throw new RuntimeException('Unexpected exec call: ' . $statement);
-    }
-}
-
-final class PlayerRankingUpdaterAnalyzeTestStatement extends PDOStatement
-{
-    /** @param list<array{Msg_type: string, Msg_text: string}> $results */
-    public function __construct(private readonly array $results)
-    {
-    }
-
-    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
-    {
-        return $this->results;
     }
 }
 
@@ -688,5 +296,86 @@ final class PlayerRankingUpdaterLockTestStatement extends PDOStatement
     public function fetchColumn(int $column = 0): mixed
     {
         return $this->lockResult;
+    }
+}
+
+/**
+ * SQLite database with the tables the updater needs. It answers the MySQL lock functions and
+ * can fail chosen statements a number of times.
+ */
+final class PlayerRankingUpdaterSqliteTestDatabase extends PDO
+{
+    /** @var list<string> */
+    public array $statements = [];
+
+    /** @var array<string, int> Statement prefix => failures left. */
+    public array $remainingFailures = [];
+
+    public function __construct(
+        private readonly string $driverName = 'sqlite',
+        private readonly mixed $lockResult = 1,
+        private int $nullLockResults = 0,
+    ) {
+        parent::__construct('sqlite::memory:');
+        parent::exec(
+            <<<'SQL'
+            CREATE TABLE player (
+                account_id INTEGER PRIMARY KEY, country TEXT, status INTEGER, points INTEGER, platinum INTEGER,
+                gold INTEGER, silver INTEGER, rarity_points INTEGER, in_game_rarity_points INTEGER
+            );
+            INSERT INTO player VALUES
+                (1, 'se', 0, 300, 1, 1, 1, 10, 10),
+                (2, 'us', 0, 200, 1, 1, 1, 20, 10),
+                (3, 'us', 0, 100, 1, 1, 1, 30, 10),
+                (4, 'us', 99, 50, 1, 1, 1, 5, 10);
+            CREATE TABLE player_ranking (
+                account_id INTEGER PRIMARY KEY, ranking INTEGER, ranking_country INTEGER, rarity_ranking INTEGER,
+                rarity_ranking_country INTEGER, in_game_rarity_ranking INTEGER, in_game_rarity_ranking_country INTEGER
+            );
+            ATTACH ':memory:' AS information_schema;
+            CREATE TABLE information_schema.tables (table_schema TEXT, table_name TEXT);
+            SQL
+        );
+    }
+
+    public function getAttribute(int $attribute): mixed
+    {
+        return $attribute === PDO::ATTR_DRIVER_NAME ? $this->driverName : parent::getAttribute($attribute);
+    }
+
+    public function exec(string $statement): int|false
+    {
+        $this->statements[] = $statement;
+
+        foreach ($this->remainingFailures as $prefix => $failuresLeft) {
+            if ($failuresLeft > 0 && str_starts_with(ltrim($statement), $prefix)) {
+                $this->remainingFailures[$prefix]--;
+
+                throw new RuntimeException('Simulated failure.');
+            }
+        }
+
+        if (str_starts_with($statement, 'SET SESSION')) {
+            return 0;
+        }
+
+        return parent::exec(str_replace('DROP TEMPORARY TABLE', 'DROP TABLE', $statement));
+    }
+
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        $this->statements[] = $query;
+
+        if (str_contains($query, 'GET_LOCK')) {
+            return new PlayerRankingUpdaterLockTestStatement(
+                $this->nullLockResults-- > 0 ? null : $this->lockResult
+            );
+        }
+
+        if (str_contains($query, 'RELEASE_LOCK')) {
+            return new PlayerRankingUpdaterLockTestStatement(1);
+        }
+
+        return parent::prepare(str_replace('DATABASE()', "'main'", $query), $options);
     }
 }

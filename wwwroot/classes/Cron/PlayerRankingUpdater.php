@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\DatabaseConnectionLoss;
 use PSN100\PlayerStatus;
 use PSN100\Psn100Logger;
 use RuntimeException;
@@ -12,16 +13,64 @@ use Throwable;
 
 final readonly class PlayerRankingUpdater
 {
-    private const string TEMPORARY_TABLE = 'player_ranking_new';
-    private const string PRIMARY_TABLE = 'player_ranking';
-    private const string PREVIOUS_TABLE = 'player_ranking_old';
+    /** Left behind by the former build-and-rename approach if it was interrupted. */
+    private const array LEGACY_TABLES = ['player_ranking_new', 'player_ranking_old'];
     private const string TOTALS_TABLE = 'player_ranking_total';
     private const string LOCK_NAME = 'psn100:player_ranking_recalc';
     private const int DEFAULT_RETRY_DELAY_SECONDS = 3;
     private const int DEFAULT_MAX_RETRY_DELAY_SECONDS = 60;
     private const \Closure DEFAULT_SLEEPER = sleep(...);
-    private const string INSERT_TEMPLATE = <<<'SQL'
-INSERT INTO %s (
+    private const string CREATE_BUILD_TABLE_QUERY = <<<'SQL'
+        CREATE TEMPORARY TABLE tmp_player_ranking (
+            account_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+            ranking MEDIUMINT UNSIGNED NOT NULL,
+            ranking_country MEDIUMINT UNSIGNED NOT NULL,
+            rarity_ranking MEDIUMINT UNSIGNED NOT NULL,
+            rarity_ranking_country MEDIUMINT UNSIGNED NOT NULL,
+            in_game_rarity_ranking MEDIUMINT UNSIGNED NOT NULL,
+            in_game_rarity_ranking_country MEDIUMINT UNSIGNED NOT NULL
+        )
+        SQL;
+    private const string DELETE_UNRANKED_QUERY = <<<'SQL'
+        DELETE FROM player_ranking
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM tmp_player_ranking n
+            WHERE n.account_id = player_ranking.account_id
+        )
+        SQL;
+    private const string REPLACE_CHANGED_QUERY = <<<'SQL'
+        REPLACE INTO player_ranking (
+            account_id,
+            ranking,
+            ranking_country,
+            rarity_ranking,
+            rarity_ranking_country,
+            in_game_rarity_ranking,
+            in_game_rarity_ranking_country
+        )
+        SELECT
+            n.account_id,
+            n.ranking,
+            n.ranking_country,
+            n.rarity_ranking,
+            n.rarity_ranking_country,
+            n.in_game_rarity_ranking,
+            n.in_game_rarity_ranking_country
+        FROM
+            tmp_player_ranking n
+            LEFT JOIN player_ranking r ON r.account_id = n.account_id
+        WHERE
+            r.account_id IS NULL
+            OR r.ranking <> n.ranking
+            OR r.ranking_country <> n.ranking_country
+            OR r.rarity_ranking <> n.rarity_ranking
+            OR r.rarity_ranking_country <> n.rarity_ranking_country
+            OR r.in_game_rarity_ranking <> n.in_game_rarity_ranking
+            OR r.in_game_rarity_ranking_country <> n.in_game_rarity_ranking_country
+        SQL;
+    private const string POPULATE_BUILD_TABLE_QUERY = <<<'SQL'
+INSERT INTO tmp_player_ranking (
     account_id,
     ranking,
     ranking_country,
@@ -66,6 +115,12 @@ SQL . PlayerStatus::NORMAL->value;
     ) {
     }
 
+    /**
+     * Rank every player in a session-only table, then write just the rows that changed to
+     * player_ranking in one transaction. Nothing here needs DDL on a permanent table, so a
+     * running backup (LOCK INSTANCE FOR BACKUP) or a slow leaderboard query cannot hold up
+     * the update, and readers never wait for a table swap.
+     */
     public function recalculate(): void
     {
         if (!$this->waitForLock()) {
@@ -75,35 +130,10 @@ SQL . PlayerStatus::NORMAL->value;
         }
 
         try {
-            $this->executeWithRetry(
-                function (): void {
-                    $this->cleanupOrphanedTables();
-                    $this->createTemporaryTable();
-                    $this->clearTemporaryTable();
-                    $this->populateTemporaryTable();
-                },
-                'build'
-            );
-
-            if ($this->usesMysql()) {
-                $this->executeWithRetry($this->analyzeTemporaryTable(...), 'analyze');
-            }
-
-            $this->executeWithRetry(
-                function (): void {
-                    $this->swapRankingTablesIfNeeded();
-                },
-                'swap'
-            );
-
-            $this->executeWithRetry(
-                function (): void {
-                    $this->dropPreviousRankingTable();
-                },
-                'cleanup'
-            );
-
+            $this->executeWithRetry($this->buildRankings(...), 'build');
+            $this->executeWithRetry($this->applyRankings(...), 'apply');
             $this->executeWithRetry($this->refreshTotals(...), 'totals');
+            $this->executeWithRetry($this->dropLegacyTables(...), 'cleanup');
         } finally {
             $this->releaseLock();
         }
@@ -119,6 +149,11 @@ SQL . PlayerStatus::NORMAL->value;
 
                 return;
             } catch (Throwable $exception) {
+                if (DatabaseConnectionLoss::isCause($exception)) {
+                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
+                    throw $exception;
+                }
+
                 $attempt++;
                 $delay = $this->calculateRetryDelay($attempt);
                 $this->log(sprintf(
@@ -143,87 +178,57 @@ SQL . PlayerStatus::NORMAL->value;
         );
     }
 
-    private function cleanupOrphanedTables(): void
+    private function buildRankings(): void
     {
-        $this->database->exec(sprintf('DROP TABLE IF EXISTS %s', self::PREVIOUS_TABLE));
-    }
+        if ($this->usesMysql()) {
+            // Read the player table without locking the rows the scan workers want to update.
+            $this->database->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        }
 
-    private function createTemporaryTable(): void
-    {
-        $sql = sprintf(
-            'CREATE TABLE IF NOT EXISTS %s LIKE %s',
-            self::TEMPORARY_TABLE,
-            self::PRIMARY_TABLE
+        $this->database->exec(
+            $this->usesMysql()
+                ? 'DROP TEMPORARY TABLE IF EXISTS tmp_player_ranking'
+                : 'DROP TABLE IF EXISTS temp.tmp_player_ranking'
         );
-
-        $this->database->exec($sql);
+        $this->database->exec(self::CREATE_BUILD_TABLE_QUERY);
+        $this->database->exec(self::POPULATE_BUILD_TABLE_QUERY);
     }
 
-    private function clearTemporaryTable(): void
+    private function applyRankings(): void
     {
-        $sql = sprintf('TRUNCATE TABLE %s', self::TEMPORARY_TABLE);
-        $this->database->exec($sql);
+        $this->inTransaction(function (): void {
+            $this->database->exec(self::DELETE_UNRANKED_QUERY);
+            $this->database->exec(self::REPLACE_CHANGED_QUERY);
+        });
     }
 
-    private function populateTemporaryTable(): void
+    /**
+     * Only drops tables that exist: DROP TABLE waits for a running backup even when there is
+     * nothing to drop.
+     */
+    private function dropLegacyTables(): void
     {
-        $sql = sprintf(self::INSERT_TEMPLATE, self::TEMPORARY_TABLE);
-        if ($this->database->exec($sql) === false) {
-            throw new RuntimeException('Unable to populate ' . self::TEMPORARY_TABLE);
-        }
-    }
-
-    private function analyzeTemporaryTable(): void
-    {
-        $sql = 'ANALYZE TABLE ' . self::TEMPORARY_TABLE;
-        $statement = $this->database->query($sql);
-        if ($statement === false) {
-            throw new RuntimeException($sql . ' failed: ' . ($this->database->errorInfo()[2] ?? 'unknown error'));
-        }
-
-        $results = $statement->fetchAll(PDO::FETCH_ASSOC);
-        $success = false;
-        foreach ($results as $result) {
-            if ($result['Msg_type'] === 'error') {
-                throw new RuntimeException($sql . ' failed: ' . $result['Msg_text']);
-            }
-
-            if ($result['Msg_type'] === 'status' && $result['Msg_text'] === 'OK') {
-                $success = true;
+        foreach (self::LEGACY_TABLES as $table) {
+            if ($this->tableExists($table)) {
+                $this->database->exec('DROP TABLE IF EXISTS ' . $table);
             }
         }
-
-        if (!$success) {
-            $messages = implode(', ', array_column($results, 'Msg_text'));
-            throw new RuntimeException($sql . ' returned no OK status: ' . ($messages ?: 'no result rows'));
-        }
     }
 
-    private function swapRankingTablesIfNeeded(): void
+    private function inTransaction(\Closure $operation): void
     {
-        if ($this->isRankingSwapAlreadyComplete()) {
-            return;
+        $this->database->beginTransaction();
+
+        try {
+            $operation();
+            $this->database->commit();
+        } catch (Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+
+            throw $exception;
         }
-
-        $this->cleanupOrphanedTables();
-        $this->swapRankingTables();
-    }
-
-    private function isRankingSwapAlreadyComplete(): bool
-    {
-        $hasPrimary = $this->tableExists(self::PRIMARY_TABLE);
-        $hasTemporary = $this->tableExists(self::TEMPORARY_TABLE);
-        $hasPrevious = $this->tableExists(self::PREVIOUS_TABLE);
-
-        if (!$hasTemporary && $hasPrevious) {
-            return true;
-        }
-
-        if (!$hasTemporary && !$hasPrevious && $hasPrimary) {
-            return true;
-        }
-
-        return false;
     }
 
     private function tableExists(string $tableName): bool
@@ -245,25 +250,6 @@ SQL . PlayerStatus::NORMAL->value;
         return (int) ($statement->fetchColumn() ?? 0) > 0;
     }
 
-    private function swapRankingTables(): void
-    {
-        $renameSql = sprintf(
-            'RENAME TABLE %s TO %s, %s TO %s',
-            self::PRIMARY_TABLE,
-            self::PREVIOUS_TABLE,
-            self::TEMPORARY_TABLE,
-            self::PRIMARY_TABLE
-        );
-
-        $this->database->exec($renameSql);
-    }
-
-    private function dropPreviousRankingTable(): void
-    {
-        $dropSql = sprintf('DROP TABLE IF EXISTS %s', self::PREVIOUS_TABLE);
-        $this->database->exec($dropSql);
-    }
-
     /**
      * Store the number of ranked players per country so the leaderboards can read
      * their total instead of counting every ranked player on each page view. The
@@ -280,9 +266,7 @@ SQL . PlayerStatus::NORMAL->value;
         $normalStatus = PlayerStatus::NORMAL->value;
         $totalsTable = self::TOTALS_TABLE;
 
-        $this->database->beginTransaction();
-
-        try {
+        $this->inTransaction(function () use ($normalStatus, $totalsTable): void {
             $this->database->exec("DELETE FROM {$totalsTable}");
             $this->database->exec(
                 <<<SQL
@@ -299,14 +283,7 @@ SQL . PlayerStatus::NORMAL->value;
                     p.country
                 SQL
             );
-            $this->database->commit();
-        } catch (Throwable $exception) {
-            if ($this->database->inTransaction()) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
+        });
     }
 
     private function waitForLock(): bool
@@ -317,6 +294,11 @@ SQL . PlayerStatus::NORMAL->value;
             try {
                 return $this->acquireLock();
             } catch (Throwable $exception) {
+                if (DatabaseConnectionLoss::isCause($exception)) {
+                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
+                    throw $exception;
+                }
+
                 $attempt++;
                 $delay = $this->calculateRetryDelay($attempt);
                 $this->log(sprintf(

@@ -113,7 +113,7 @@ final readonly class TrophyService
         $remaining = self::FIRST_ACHIEVER_LIMIT - count($achievers);
 
         if ($remaining > 0) {
-            // Separate reads let the ranking swap proceed between queries. Exclude players
+            // Separate reads keep each query short. Exclude players
             // already selected in case a trophy timestamp changes before the fallback.
             $achievers = array_merge($achievers, $this->fetchFirstAchieverRows(
                 $trophyId,
