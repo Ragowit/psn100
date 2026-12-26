@@ -60,13 +60,19 @@ final readonly class DeletePlayerService
 
     /**
      * With $optOut the player is also remembered as opted out, so later scans don't add them
-     * again. A cheater flag set by hand is then kept, because opting out and in again must
-     * not clear it.
+     * again. That, or $keepCheatRecord, keeps the record of why the player is tagged as a
+     * cheater: a flag set by hand and the findings of auto rules. Being deleted and added again
+     * must not clear the tag, even if the games are hidden by then.
      *
      * @return array<string, int>
      */
-    public function deletePlayerByAccountId(string $accountId, bool $optOut = false): array
-    {
+    public function deletePlayerByAccountId(
+        string $accountId,
+        bool $optOut = false,
+        bool $keepCheatRecord = false,
+    ): array {
+        $keepCheatRecord = $keepCheatRecord || $optOut;
+
         if (!$this->database->beginTransaction()) {
             throw new RuntimeException('Failed to start database transaction.');
         }
@@ -104,10 +110,14 @@ final readonly class DeletePlayerService
                 $accountId
             );
             $counts['player_cheat_finding'] = $this->deleteByAccountId(
-                'DELETE FROM player_cheat_finding WHERE account_id = :account_id',
+                $keepCheatRecord
+                    ? "DELETE FROM player_cheat_finding
+                        WHERE account_id = :account_id
+                            AND rule_id NOT IN (SELECT id FROM cheat_rule WHERE is_active = 1 AND mode = 'auto')"
+                    : 'DELETE FROM player_cheat_finding WHERE account_id = :account_id',
                 $accountId
             );
-            if (!$optOut) {
+            if (!$keepCheatRecord) {
                 $counts['player_cheat_manual_flag'] = $this->deleteByAccountId(
                     'DELETE FROM player_cheat_manual_flag WHERE account_id = :account_id',
                     $accountId

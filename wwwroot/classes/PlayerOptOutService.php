@@ -67,24 +67,6 @@ final readonly class PlayerOptOutService
             return;
         }
 
-        // Opting out and in again must not clear a flag that was set by hand. Flags set by
-        // a cheat rule come back by themselves when the scan runs the rules.
-        $query = $this->database->prepare(
-            <<<'SQL'
-            UPDATE player
-            SET `status` = :flagged_status
-            WHERE account_id = :account_id
-                AND EXISTS (
-                    SELECT 1
-                    FROM player_cheat_manual_flag m
-                    WHERE m.account_id = player.account_id
-                )
-            SQL
-        );
-        $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-
         $query = $this->database->prepare('DELETE FROM player_opt_out WHERE account_id = :account_id');
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();

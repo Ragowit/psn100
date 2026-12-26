@@ -20,7 +20,6 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         'trophy_title_player',
         'player_ranking',
         'player_report',
-        'player_cheat_finding',
         'player_cheat_manual_flag',
     ];
 
@@ -48,6 +47,10 @@ final class PlayerScanPrivacyServiceTest extends TestCase
             )'
         );
         $this->database->exec('CREATE TABLE log (message TEXT NOT NULL)');
+
+        $this->database->exec('CREATE TABLE cheat_rule (id INTEGER PRIMARY KEY, mode TEXT, is_active INTEGER)');
+        $this->database->exec("INSERT INTO cheat_rule VALUES (1, 'auto', 1), (2, 'review', 1)");
+        $this->database->exec('CREATE TABLE player_cheat_finding (account_id INTEGER, rule_id INTEGER)');
 
         foreach (self::ACCOUNT_TABLES as $table) {
             $this->database->exec("CREATE TABLE {$table} (account_id INTEGER NOT NULL)");
@@ -103,6 +106,26 @@ final class PlayerScanPrivacyServiceTest extends TestCase
 
         $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
         $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM trophy_earned')->fetchColumn());
+    }
+
+    public function testCheatersAreDeletedTooButTheRecordOfTheTagIsKept(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->database->exec('UPDATE player SET status = 1');
+        $this->database->exec('INSERT INTO player_cheat_finding (account_id, rule_id) VALUES (400, 1)');
+        $this->database->exec('INSERT INTO player_cheat_manual_flag (account_id) VALUES (400)');
+
+        foreach (['2026-01-10 12:00:00', '2026-02-11 12:00:00'] as $now) {
+            $this->markPrivateAt($now);
+            $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+            $this->assertSame(1, (int) $this->database->query('SELECT status FROM player')->fetchColumn());
+        }
+
+        $this->markPrivateAt('2026-04-11 12:00:00');
+
+        foreach (['player' => 0, 'trophy_earned' => 0, 'player_cheat_finding' => 1, 'player_cheat_manual_flag' => 1] as $table => $rows) {
+            $this->assertSame($rows, (int) $this->database->query("SELECT COUNT(*) FROM {$table}")->fetchColumn(), $table);
+        }
     }
 
     public function testCountsFromZeroAgainWhenTheProfileWasPublicInBetween(): void

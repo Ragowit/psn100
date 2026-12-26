@@ -298,7 +298,8 @@ final class GameRecentPlayersServiceTest extends TestCase
                 country TEXT,
                 trophy_count_npwr INTEGER,
                 trophy_count_sony INTEGER,
-                status INTEGER
+                status INTEGER,
+                private_since TEXT
             )
             SQL
         );

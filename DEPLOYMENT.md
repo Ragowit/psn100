@@ -140,7 +140,10 @@ the next scan; delete them under *Delete Player* to have it done at once.
 
 A player whose PSN profile is private is checked monthly. `player.private_since` holds when the
 profile was first found private; the first check three months or more after that deletes the
-player. They are not opted out, so they can be added again. Existing databases run
+player. They are not opted out, so they can be added again. Players tagged as cheaters keep that
+status and are checked the same way, without their trophies being updated. Whether they are
+deleted or opt out, `player_cheat_manual_flag` and the auto-rule rows in `player_cheat_finding`
+are kept, so the tag returns if they are added again. Existing databases run
 `database/migrations/player_private_since/01_add_column.sql` **before** the code is uploaded
 (rollback: `99_rollback.sql`).
 

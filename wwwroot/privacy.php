@@ -92,18 +92,21 @@ require_once("header.php");
                     <p>
                         We then delete your profile, trophy data, rankings and reports about you, and you won't be
                         added again, even if someone else enters your name or you change your online ID. To
-                        remember that, we keep your account ID and the date you opted out. If we had tagged the
-                        account as a cheater by hand, we also keep that note, unpublished, so that opting out and
-                        in again doesn't clear it.
+                        remember that, we keep your account ID and the date you opted out. If the account was tagged
+                        as a cheater, we also keep that tag and what caused it (which game, and when the trophies
+                        were earned), unpublished, so that opting out and in again doesn't clear it.
                     </p>
                     <p>
                         <strong>Changed your mind?</strong> Replace the text with
                         <strong><?= Html::escape(PlayerOptOutMarker::OptIn->value); ?></strong> and enter your PSN name
                         in the update form. Your profile is then built again from your public trophy data.
                     </p>
+                    <p>
+                        <strong>Tagged as a cheater?</strong> The update form doesn't accept your PSN name then, so
+                        skip step 2. We check those profiles once a month, and remove yours when we see the text.
+                    </p>
                     <p class="mb-0">
-                        If it doesn't work, or your profile is tagged as a cheater (we no longer read those
-                        profiles), email
+                        If it doesn't work, email
                         <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                             href="mailto:<?= Html::escape($contactEmail); ?>"><?= Html::escape($contactEmail); ?></a>
                         and we will remove it by hand. We will ask you to prove ownership, for example by adding a
@@ -126,6 +129,9 @@ require_once("header.php");
                         <li>Public PSN data: as long as the player is listed on the site. If a profile turns private
                             at Sony, its trophies are hidden on the site at once, and everything about the player
                             is deleted if our monthly check still finds it private after three months.</li>
+                        <li>Cheater tags of removed players (account ID, the game and when the trophies were
+                            earned): until the tag is withdrawn. They are not published, but come back if the
+                            player is added again.</li>
                         <li>Opt-outs (account ID and date): until the player opts in again.</li>
                         <li>Encrypted database backups: about 5 weeks. Deleted data stays in them until they
                             expire. They are only used to restore the site after a failure, and opt-outs are

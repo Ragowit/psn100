@@ -42,6 +42,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly PlayerScanPrivacyService $privacyService;
     private readonly PlayerScanTrophyTitleRefresher $trophyTitleRefresher;
     private readonly PlayerScanTrophyTitleLoop $trophyTitleLoop;
+    private readonly FlaggedPlayerChecker $flaggedPlayerChecker;
     private readonly CheatCheckRunner $cheatCheckRunner;
     private readonly CodeChangeWatcher $codeChangeWatcher;
 
@@ -69,6 +70,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?PlayerScanTrophyTitleLoop $trophyTitleLoop = null,
         ?CheatCheckRunner $cheatCheckRunner = null,
         ?CodeChangeWatcher $codeChangeWatcher = null,
+        ?FlaggedPlayerChecker $flaggedPlayerChecker = null,
     ) {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
             ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
@@ -121,6 +123,12 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         $this->privacyService = $privacyService ?? new PlayerScanPrivacyService(
             $database,
             $this->workerScanCoordinator,
+        );
+        $this->flaggedPlayerChecker = $flaggedPlayerChecker ?? new FlaggedPlayerChecker(
+            $database,
+            $this->workerScanCoordinator,
+            $this->profileSynchronizer,
+            $this->privacyService,
         );
         $this->trophyTitleRefresher = $trophyTitleRefresher ?? new PlayerScanTrophyTitleRefresher(
             $logger,
@@ -195,6 +203,13 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             }
 
             $onlineId = (string) $player['online_id'];
+            $accountId = (string) ($player['account_id'] ?? '');
+
+            if ($accountId !== '' && $this->flaggedPlayerChecker->isFlagged($accountId)) {
+                $this->flaggedPlayerChecker->check($client, $accountId, $onlineId, (int) $worker['id']);
+
+                continue;
+            }
 
             $profileSyncResult = $this->profileSynchronizer->synchronizeProfile(
                 $client,

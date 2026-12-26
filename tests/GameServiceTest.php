@@ -16,7 +16,7 @@ final class GameServiceTest extends TestCase
         $database = new PDO('sqlite::memory:');
         $database->exec(
             <<<'SQL'
-            CREATE TABLE player (account_id TEXT, online_id TEXT, status INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE player (account_id TEXT, online_id TEXT, status INTEGER NOT NULL DEFAULT 0, private_since TEXT);
             CREATE TABLE trophy_title_player (
                 np_communication_id TEXT, account_id TEXT,
                 bronze INTEGER, silver INTEGER, gold INTEGER, platinum INTEGER, progress INTEGER
@@ -35,7 +35,7 @@ final class GameServiceTest extends TestCase
             );
             CREATE TABLE trophy_meta (trophy_id INTEGER, rarity_percent REAL, in_game_rarity_percent REAL, status INTEGER);
 
-            INSERT INTO player VALUES ('18446744073709551615', 'LargeAccount', 0);
+            INSERT INTO player (account_id, online_id, status) VALUES ('18446744073709551615', 'LargeAccount', 0);
             INSERT INTO trophy_title_player VALUES ('NPWR00001_00', '18446744073709551615', 1, 0, 0, 0, 50);
             INSERT INTO trophy_group_player
             VALUES ('NPWR00001_00', 'default', '18446744073709551615', 1, 0, 0, 0, 50);
@@ -67,8 +67,12 @@ final class GameServiceTest extends TestCase
         $database = new PDO('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $database->exec(
-            "CREATE TABLE player (account_id TEXT, online_id TEXT, status INTEGER NOT NULL);
-            INSERT INTO player VALUES ('1', 'Open', 0), ('2', 'Closed', 3), ('3', 'Cheater', 1);"
+            "CREATE TABLE player (account_id TEXT, online_id TEXT, status INTEGER NOT NULL, private_since TEXT);
+            INSERT INTO player VALUES
+                ('1', 'Open', 0, NULL),
+                ('2', 'Closed', 3, NULL),
+                ('3', 'Cheater', 1, NULL),
+                ('4', 'ClosedCheater', 1, '2026-01-10 12:00:00');"
         );
         $services = [
             new GameService($database),
@@ -80,6 +84,7 @@ final class GameServiceTest extends TestCase
             $this->assertSame('1', (string) $service->getPlayerAccountId('Open'), $service::class);
             $this->assertSame(null, $service->getPlayerAccountId('Closed'), $service::class);
             $this->assertSame('3', (string) $service->getPlayerAccountId('Cheater'), $service::class);
+            $this->assertSame(null, $service->getPlayerAccountId('ClosedCheater'), $service::class);
         }
     }
 }

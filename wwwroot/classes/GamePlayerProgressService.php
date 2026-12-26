@@ -15,7 +15,8 @@ final readonly class GamePlayerProgressService
 
     /**
      * Private players are reported as missing, so pages that show a named player's progress
-     * can't be used to see what their profile hides.
+     * can't be used to see what their profile hides. Private cheaters keep the cheater status, so
+     * for them only private_since tells.
      */
     public function getPlayerAccountId(string $onlineId): ?string
     {
@@ -34,6 +35,7 @@ final readonly class GamePlayerProgressService
             WHERE
                 online_id = :online_id
                 AND status <> :private_status
+                AND private_since IS NULL
             SQL
         );
         $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);

@@ -55,6 +55,8 @@ final readonly class PlayerScanPrivacyService
     }
 
     /**
+     * Players tagged as cheaters keep that status; only private_since tells that they are private.
+     *
      * @param 'account_id'|'online_id' $column
      */
     private function markAsPrivate(string $column, string $value, string $queueOnlineId): void
@@ -64,15 +66,17 @@ final readonly class PlayerScanPrivacyService
         $query = $this->database->prepare(
             "UPDATE player
             SET private_since = CASE
-                    WHEN `status` = :private_status AND private_since IS NOT NULL THEN private_since
+                    WHEN `status` IN (:private_status, :flagged_status) AND private_since IS NOT NULL
+                        THEN private_since
                     ELSE NOW()
                 END,
-                `status` = :status,
+                `status` = CASE WHEN `status` = :kept_status THEN `status` ELSE :status END,
                 last_updated_date = NOW()
-            WHERE {$column} = :value AND `status` != :flagged_status"
+            WHERE {$column} = :value"
         );
         $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
         $query->bindValue(':status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
+        $query->bindValue(':kept_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->bindValue(':value', $value, PDO::PARAM_STR);
         $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->execute();
@@ -95,9 +99,10 @@ final readonly class PlayerScanPrivacyService
         $query = $this->database->prepare(
             "SELECT account_id, private_since, NOW() AS checked_at
             FROM player
-            WHERE {$column} = :value AND `status` = :private_status"
+            WHERE {$column} = :value AND `status` IN (:private_status, :flagged_status)"
         );
         $query->bindValue(':value', $value, PDO::PARAM_STR);
+        $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
         $query->execute();
 
@@ -117,7 +122,7 @@ final readonly class PlayerScanPrivacyService
         $accountId = (string) $player['account_id'];
 
         try {
-            $this->deletePlayerService->deletePlayerByAccountId($accountId);
+            $this->deletePlayerService->deletePlayerByAccountId($accountId, keepCheatRecord: true);
         } catch (RuntimeException $exception) {
             // The next monthly check tries again.
             $this->logger->log(sprintf(

@@ -45,6 +45,41 @@ final readonly class PlayerCheatFlagRepository
     }
 
     /**
+     * Flags a player who was added again after being deleted, if DeletePlayerService kept a
+     * record of the flag. Only new rows are changed: later on the flag is already up to date.
+     */
+    public function restoreFlag(string $accountId): void
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            UPDATE player
+            SET `status` = :flagged_status
+            WHERE account_id = :account_id
+                AND `status` = :new_status
+                AND (
+                    EXISTS (
+                        SELECT 1
+                        FROM player_cheat_manual_flag m
+                        WHERE m.account_id = player.account_id
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM player_cheat_finding f
+                        JOIN cheat_rule r ON r.id = f.rule_id
+                        WHERE f.account_id = player.account_id
+                            AND r.is_active = 1
+                            AND r.mode = 'auto'
+                    )
+                )
+            SQL
+        );
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $statement->bindValue(':new_status', PlayerStatus::NEW_PLAYER->value, PDO::PARAM_INT);
+        $statement->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $statement->execute();
+    }
+
+    /**
      * Unflags the player and queues a rescan so status and ranks are recalculated.
      * Never unflags a manually flagged player: the manual marker is re-checked in
      * the same statement, which on MySQL also locks it against a concurrent
