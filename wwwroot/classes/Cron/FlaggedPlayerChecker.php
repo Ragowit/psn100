@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use DateTimeImmutable;
+use Error;
+use Exception;
 use PDO;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerStatus;
 use PSN100\PsnHttpExceptionClassifier;
-use Throwable;
 use Tustin\PlayStation\Client;
 
 /**
@@ -20,6 +22,11 @@ use Tustin\PlayStation\Client;
 final readonly class FlaggedPlayerChecker
 {
     private const \Closure DEFAULT_SLEEPER = sleep(...);
+
+    private const int MAX_INVALID_API_RESPONSE_ATTEMPTS = 2;
+
+    /** Players are due a month after last_updated_date, so this makes them due tomorrow. */
+    private const string DUE_TOMORROW = '-1 month +1 day';
 
     private PlayerOptOutService $optOutService;
 
@@ -45,8 +52,13 @@ final readonly class FlaggedPlayerChecker
         return $status !== false && PlayerStatus::fromValue((int) $status)->isFlagged();
     }
 
-    public function check(Client $client, string $accountId, string $onlineId, int $workerId): void
-    {
+    public function check(
+        Client $client,
+        string $accountId,
+        string $onlineId,
+        int $workerId,
+        int $attempt = 1,
+    ): void {
         $this->workerScanCoordinator->setWaitingScanProgress(
             $workerId,
             sprintf('Checking the profile of %s.', $onlineId)
@@ -55,12 +67,19 @@ final readonly class FlaggedPlayerChecker
         try {
             $user = $client->users()->find($accountId);
             $aboutMe = (string) $user->aboutMe();
-        } catch (Throwable $exception) {
-            $this->workerScanCoordinator->setWaitingScanProgress(
-                $workerId,
-                'Encountered a problem while scanning. Waiting 1 minute before retrying.'
-            );
-            ($this->sleeper)(60);
+        } catch (Error) {
+            // The client got a response it can't handle, e.g. a TypeError on a null response.
+            $this->pauseBeforeRetrying($workerId);
+
+            if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
+                $this->check($client, $accountId, $onlineId, $workerId, $attempt + 1);
+            } else {
+                $this->finishCheck($accountId, $onlineId, $workerId, self::DUE_TOMORROW);
+            }
+
+            return;
+        } catch (Exception $exception) {
+            $this->pauseBeforeRetrying($workerId);
 
             if (!PsnHttpExceptionClassifier::isTransient($exception)) {
                 // Banned and removed accounts end up here. Try again next month, or this player
@@ -84,11 +103,28 @@ final readonly class FlaggedPlayerChecker
         $this->finishCheck($accountId, $onlineId, $workerId);
     }
 
-    private function finishCheck(string $accountId, string $onlineId, int $workerId): void
+    private function pauseBeforeRetrying(int $workerId): void
     {
-        $query = $this->database->prepare(
-            'UPDATE player SET last_updated_date = NOW() WHERE account_id = :account_id'
+        $this->workerScanCoordinator->setWaitingScanProgress(
+            $workerId,
+            'Encountered a problem while scanning. Waiting 1 minute before retrying.'
         );
+        ($this->sleeper)(60);
+    }
+
+    /**
+     * @param string $offset Moves the stored check date, and with it the next check.
+     */
+    private function finishCheck(string $accountId, string $onlineId, int $workerId, string $offset = '+0 days'): void
+    {
+        $query = $this->database->prepare('SELECT NOW()');
+        $query->execute();
+        $checkedAt = new DateTimeImmutable((string) $query->fetchColumn())->modify($offset);
+
+        $query = $this->database->prepare(
+            'UPDATE player SET last_updated_date = :checked_at WHERE account_id = :account_id'
+        );
+        $query->bindValue(':checked_at', $checkedAt->format('Y-m-d H:i:s'), PDO::PARAM_STR);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
 

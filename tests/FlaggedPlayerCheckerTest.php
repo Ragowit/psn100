@@ -20,9 +20,11 @@ final class FlaggedPlayerCheckerTest extends TestCase
 
     private PDO $database;
     private FlaggedPlayerChecker $checker;
+    private int $lookups = 0;
 
     protected function setUp(): void
     {
+        $this->lookups = 0;
         $database = new Pdo\Sqlite('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $database->createFunction('NOW', static fn (): string => self::NOW, 0);
@@ -126,11 +128,19 @@ final class FlaggedPlayerCheckerTest extends TestCase
         $this->assertSame([1, self::OLD_DATE, null], $this->player());
     }
 
-    private function check(string|Exception $aboutMe, ?Exception $trophyFailure = null): void
+    public function testInvalidResponseIsTriedAgainAndThenPostponedToTheNextDay(): void
+    {
+        $this->check(new TypeError('null response'));
+
+        $this->assertSame(2, $this->lookups);
+        $this->assertSame([1, '2025-12-11 12:00:00', null], $this->player());
+    }
+
+    private function check(string|Throwable $aboutMe, ?Exception $trophyFailure = null): void
     {
         $user = new class ($aboutMe, $trophyFailure) {
             public function __construct(
-                private readonly string|Exception $aboutMe,
+                private readonly string|Throwable $aboutMe,
                 private readonly ?Exception $trophyFailure,
             ) {
             }
@@ -165,7 +175,11 @@ final class FlaggedPlayerCheckerTest extends TestCase
             }
         };
         $client = new Client();
-        $client->onFindUser = static fn (): object => $user;
+        $client->onFindUser = function () use ($user): object {
+            $this->lookups++;
+
+            return $user;
+        };
 
         $this->checker->check($client, '100', 'Cheater', 1);
     }
