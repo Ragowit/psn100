@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use DateTimeImmutable;
 use Exception;
 use PDO;
+use PDOException;
+use PSN100\Admin\DeletePlayerService;
 use PSN100\PlayerStatus;
+use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
+use RuntimeException;
 use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
- * Marks players as private and resolves trophy-summary access during scans.
+ * Marks players as private, deletes those who stay private, and resolves trophy-summary
+ * access during scans.
  *
  * Encapsulates private-profile detection and persistence that were previously
  * embedded in ThirtyMinuteCronJob and PlayerScanProfileSynchronizer.
@@ -21,55 +27,138 @@ final readonly class PlayerScanPrivacyService
 {
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
+    /** How long a private player's data is kept. The privacy page states this period. */
+    private const string PRIVATE_RETENTION = '+3 months';
+
+    private DeletePlayerService $deletePlayerService;
+    private Psn100Logger $logger;
+
     public function __construct(
         private PDO $database,
         private WorkerScanCoordinator $workerScanCoordinator,
         private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        ?DeletePlayerService $deletePlayerService = null,
+        ?Psn100Logger $logger = null,
     ) {
+        $this->deletePlayerService = $deletePlayerService ?? new DeletePlayerService($database);
+        $this->logger = $logger ?? new Psn100Logger($database);
     }
 
     public function markAsPrivateByOnlineId(string $onlineId): void
     {
-        $privateStatus = PlayerStatus::PRIVATE_PROFILE->value;
-
-        $query = $this->database->prepare(
-            'UPDATE player
-            SET `status` = :status, last_updated_date = NOW()
-            WHERE online_id = :online_id AND `status` != :flagged_status'
-        );
-        $query->bindValue(':status', $privateStatus, PDO::PARAM_INT);
-        $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
-        $query->execute();
-
-        $query = $this->database->prepare('DELETE FROM player_queue WHERE online_id = :online_id');
-        $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $query->execute();
+        $this->markAsPrivate('online_id', $onlineId, $onlineId);
     }
 
     public function markAsPrivateByAccountId(string $accountId, string $queueOnlineId): void
     {
-        $privateStatus = PlayerStatus::PRIVATE_PROFILE->value;
+        $this->markAsPrivate('account_id', $accountId, $queueOnlineId);
+    }
 
+    /**
+     * @param 'account_id'|'online_id' $column
+     */
+    private function markAsPrivate(string $column, string $value, string $queueOnlineId): void
+    {
+        // private_since must be assigned before status: MySQL uses the new value of a column
+        // that was assigned earlier in the same statement.
         $query = $this->database->prepare(
-            'UPDATE player
-            SET `status` = :status, last_updated_date = NOW()
-            WHERE account_id = :account_id AND `status` != :flagged_status'
+            "UPDATE player
+            SET private_since = CASE
+                    WHEN `status` = :private_status AND private_since IS NOT NULL THEN private_since
+                    ELSE NOW()
+                END,
+                `status` = :status,
+                last_updated_date = NOW()
+            WHERE {$column} = :value AND `status` != :flagged_status"
         );
-        $query->bindValue(':status', $privateStatus, PDO::PARAM_INT);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
+        $query->bindValue(':status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
+        $query->bindValue(':value', $value, PDO::PARAM_STR);
         $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->execute();
 
         $query = $this->database->prepare('DELETE FROM player_queue WHERE online_id = :online_id');
         $query->bindValue(':online_id', $queueOnlineId, PDO::PARAM_STR);
         $query->execute();
+
+        $this->deleteIfPrivateForTooLong($column, $value);
+    }
+
+    /**
+     * Private profiles are checked monthly, so a player is only deleted after several checks
+     * in a row found the profile private, the last one just now.
+     *
+     * @param 'account_id'|'online_id' $column
+     */
+    private function deleteIfPrivateForTooLong(string $column, string $value): void
+    {
+        $query = $this->database->prepare(
+            "SELECT account_id, private_since, NOW() AS checked_at
+            FROM player
+            WHERE {$column} = :value AND `status` = :private_status"
+        );
+        $query->bindValue(':value', $value, PDO::PARAM_STR);
+        $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
+        $query->execute();
+
+        /** @var array{account_id: int|string, private_since: string, checked_at: string}|false $player */
+        $player = $query->fetch(PDO::FETCH_ASSOC);
+
+        if ($player === false) {
+            return;
+        }
+
+        $deleteFrom = new DateTimeImmutable($player['private_since'])->modify(self::PRIVATE_RETENTION);
+
+        if (new DateTimeImmutable($player['checked_at']) < $deleteFrom) {
+            return;
+        }
+
+        $accountId = (string) $player['account_id'];
+
+        try {
+            $this->deletePlayerService->deletePlayerByAccountId($accountId);
+        } catch (RuntimeException $exception) {
+            // The next monthly check tries again.
+            $this->logger->log(sprintf(
+                'Could not delete private player (%s): %s',
+                $accountId,
+                $exception->getPrevious()?->getMessage() ?? $exception->getMessage()
+            ));
+        }
     }
 
     /**
      * @param User $user
      */
     public function resolveTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
+    {
+        $access = $this->fetchTrophySummaryLevel($user, $workerId);
+
+        if (!$access->isAccessible()) {
+            return $access;
+        }
+
+        try {
+            // Kept outside the privacy detection: a database error must not look like a private profile.
+            $this->endPrivateRetention((string) $user->accountId());
+        } catch (PDOException $exception) {
+            $this->logger->log('Could not end the private retention period: ' . $exception->getMessage());
+            $this->pauseBeforeRetryingScan(
+                $workerId,
+                'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+            );
+
+            return PlayerScanTrophySummaryAccessResult::abortScan();
+        }
+
+        return $access;
+    }
+
+    /**
+     * @param User $user
+     */
+    private function fetchTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {
         try {
             return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
@@ -113,6 +202,20 @@ final readonly class PlayerScanPrivacyService
                 return PlayerScanTrophySummaryAccessResult::privateProfile();
             }
         }
+    }
+
+    /**
+     * The status is only updated when the whole scan succeeds. The retention period must end here,
+     * or a player who was public during a failed scan could be deleted too early.
+     */
+    private function endPrivateRetention(string $accountId): void
+    {
+        $query = $this->database->prepare(
+            'UPDATE player SET private_since = NULL
+            WHERE account_id = :account_id AND private_since IS NOT NULL'
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
     }
 
     private function pauseBeforeRetryingScan(int $workerId, string $message): void

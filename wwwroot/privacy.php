@@ -6,7 +6,7 @@ use PSN100\Html;
 use PSN100\PlayerOptOutMarker;
 
 $title = 'Privacy ~ PSN 100%';
-$contactEmail = 'ragowit@grh.se';
+$contactEmail = 'privacy@psn100.net';
 
 require_once("header.php");
 ?>
@@ -124,7 +124,8 @@ require_once("header.php");
                         <li>Web server logs: about 10 days.</li>
                         <li>System logs: at most 90 days.</li>
                         <li>Public PSN data: as long as the player is listed on the site. If a profile turns private
-                            at Sony, its trophies are hidden on the site but kept until the player opts out.</li>
+                            at Sony, its trophies are hidden on the site at once, and everything about the player
+                            is deleted if our monthly check still finds it private after three months.</li>
                         <li>Opt-outs (account ID and date): until the player opts in again.</li>
                         <li>Encrypted database backups: about 5 weeks. Deleted data stays in them until they
                             expire. They are only used to restore the site after a failure, and opt-outs are

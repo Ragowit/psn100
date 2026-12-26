@@ -248,6 +248,7 @@ CREATE TABLE `player` (
   `in_game_rare` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_epic` mediumint UNSIGNED NOT NULL DEFAULT '0',
   `in_game_legendary` mediumint UNSIGNED NOT NULL DEFAULT '0',
+  `private_since` datetime DEFAULT NULL,
   CONSTRAINT `chk_player_status` CHECK (`status` IN (0, 1, 3, 4, 5, 99))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
