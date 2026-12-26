@@ -6,7 +6,6 @@ use PSN100\Cron\FlaggedPlayerChecker;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
-use PSN100\Psn100Logger;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 use Tustin\PlayStation\Client;
@@ -74,7 +73,6 @@ final class FlaggedPlayerCheckerTest extends TestCase
             $coordinator,
             new PlayerScanProfileSynchronizer(
                 $database,
-                new Psn100Logger($database),
                 $coordinator,
                 sleeper: $sleeper,
             ),

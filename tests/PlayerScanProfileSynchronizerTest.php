@@ -6,7 +6,6 @@ use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
-use PSN100\Psn100Logger;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
 
@@ -43,11 +42,9 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
 
         $this->database = $database;
         $this->sleptSeconds = [];
-        $logger = new Psn100Logger($database);
 
         $this->synchronizer = new PlayerScanProfileSynchronizer(
             $database,
-            $logger,
             new WorkerScanCoordinator($database),
             sleeper: function (int $seconds): void {
                 $this->sleptSeconds[] = $seconds;
@@ -86,6 +83,8 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
             [5, '2026-01-10 12:00:00'],
             $this->database->query('SELECT status, private_since FROM player')->fetch(PDO::FETCH_NUM)
         );
+        // Checked daily for months, so it must not fill the log.
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
     }
 
     public function testMissingAccountDoesNotAffectAnotherPlayerStoredUnderTheSameName(): void

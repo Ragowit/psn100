@@ -12,7 +12,6 @@ use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
-use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
@@ -41,7 +40,6 @@ final readonly class PlayerScanProfileSynchronizer
 
     public function __construct(
         private PDO $database,
-        private Psn100Logger $logger,
         private WorkerScanCoordinator $workerScanCoordinator,
         ?PlayerAvatarSynchronizer $avatarSynchronizer = null,
         ?PlayerCountryResolver $countryResolver = null,
@@ -385,16 +383,7 @@ final readonly class PlayerScanProfileSynchronizer
      */
     private function handleInvalidApiResponse(array $player, int $workerId, Throwable $exception): void
     {
-        // This logging is disabled because it can be very noisy and is not actionable. The worker will
-        // automatically defer the player scan for later retry.
-        // $this->logger->log(
-        //     sprintf(
-        //         'Failed to scan %s because the PlayStation API returned an invalid response: %s',
-        //         (string) ($player['online_id'] ?? ''),
-        //         $exception->getMessage()
-        //     )
-        // );
-
+        // Not logged: it is noisy and not actionable. The scan is deferred and retried later.
         $this->workerScanCoordinator->deferPlayerScanAfterFailure($player, $workerId);
     }
 
@@ -418,10 +407,6 @@ final readonly class PlayerScanProfileSynchronizer
             $accountId = $query->fetchColumn();
 
             if ($accountId) {
-                $this->logger->log(
-                    sprintf('Sony issues with %s (%s).', $player['online_id'], $accountId)
-                );
-
                 $this->privacyService->markAsMissing((string) $accountId, (string) $player['online_id']);
             } else {
                 // If another player is stored under the name, only move their next scan forward, or

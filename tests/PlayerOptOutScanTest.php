@@ -6,7 +6,6 @@ use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\PlayerStatus;
-use PSN100\Psn100Logger;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';
@@ -256,7 +255,6 @@ final class PlayerOptOutScanTest extends TestCase
 
         $synchronizer = new PlayerScanProfileSynchronizer(
             $this->database,
-            new Psn100Logger($this->database),
             new WorkerScanCoordinator($this->database),
             sleeper: function (int $seconds): void {
                 $this->sleptSeconds[] = $seconds;
