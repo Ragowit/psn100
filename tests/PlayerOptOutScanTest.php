@@ -23,7 +23,6 @@ final class PlayerOptOutScanTest extends TestCase
         'trophy_title_player',
         'player_ranking',
         'player_report',
-        'player_cheat_finding',
         'player_cheat_manual_flag',
     ];
 
@@ -54,6 +53,10 @@ final class PlayerOptOutScanTest extends TestCase
                 last_updated_date TEXT
             )'
         );
+
+        $this->database->exec('CREATE TABLE cheat_rule (id INTEGER PRIMARY KEY, mode TEXT, is_active INTEGER)');
+        $this->database->exec("INSERT INTO cheat_rule VALUES (1, 'auto', 1), (2, 'review', 1)");
+        $this->database->exec('CREATE TABLE player_cheat_finding (account_id INTEGER, rule_id INTEGER)');
 
         foreach (self::ACCOUNT_TABLES as $table) {
             $this->database->exec("CREATE TABLE {$table} (account_id TEXT NOT NULL)");
@@ -125,6 +128,31 @@ final class PlayerOptOutScanTest extends TestCase
 
         $this->scan('PSN100 OPTIN');
         $this->assertSame(PlayerStatus::FLAGGED->value, $this->playerStatus());
+    }
+
+    public function testOptOutAndInDoesNotClearAFlagFromARule(): void
+    {
+        $this->insertPlayer();
+        $this->database->exec('INSERT INTO player_cheat_finding (account_id, rule_id) VALUES (100, 1), (100, 2)');
+
+        $this->scan('PSN100 OPTOUT');
+        // The review finding never tagged anyone, so there is no reason to keep it.
+        $this->assertSame(1, $this->count('player_cheat_finding'));
+
+        // No trophies are stored now, as if the player had hidden the game.
+        $this->scan('PSN100 OPTIN');
+        $this->assertSame(PlayerStatus::FLAGGED->value, $this->playerStatus());
+        $this->assertSame(1, $this->count('player_cheat_finding'));
+    }
+
+    public function testAFlagIsNotRestoredWhenTheRuleWasTurnedOffMeanwhile(): void
+    {
+        $this->database->exec('INSERT INTO player_cheat_finding (account_id, rule_id) VALUES (100, 1)');
+        $this->database->exec('UPDATE cheat_rule SET is_active = 0');
+
+        $this->scan('');
+
+        $this->assertSame(PlayerStatus::NEW_PLAYER->value, $this->playerStatus());
     }
 
     public function testPlayersWithoutInstructionsAreScannedAsUsual(): void

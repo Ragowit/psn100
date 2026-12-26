@@ -124,6 +124,7 @@ final readonly class PlayerScanQueueSelector
         $normalStatus = PlayerStatus::NORMAL->value;
         $newPlayerStatus = PlayerStatus::NEW_PLAYER->value;
         $privateStatus = PlayerStatus::PRIVATE_PROFILE->value;
+        $flaggedStatus = PlayerStatus::FLAGGED->value;
         $inactiveStatus = PlayerStatus::INACTIVE->value;
 
         $tiers = [
@@ -174,8 +175,12 @@ final readonly class PlayerScanQueueSelector
                 self::outsideTopTenThousandBranch($normalStatus),
                 self::outsideTopTenThousandBranch($newPlayerStatus),
             ],
-            // Tier 7: private profiles, monthly.
-            [self::statusBranch($privateStatus, 'cutoff_1m')],
+            // Tier 7: private profiles and players tagged as cheaters, monthly. The latter are only
+            // checked for an opt-out and a private profile (FlaggedPlayerChecker).
+            [
+                self::statusBranch($privateStatus, 'cutoff_1m'),
+                self::statusBranch($flaggedStatus, 'cutoff_1m'),
+            ],
             // Tier 8: inactive players, every three months.
             [self::statusBranch($inactiveStatus, 'cutoff_3m')],
             // Tier 9: any ranked player, least recently scanned first.

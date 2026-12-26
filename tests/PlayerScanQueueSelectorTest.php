@@ -266,6 +266,22 @@ final class PlayerScanQueueSelectorTest extends TestCase
         $this->assertSame('mine', $result['online_id']);
     }
 
+    public function testCheatersAreCheckedMonthlyLikePrivateProfiles(): void
+    {
+        $selector = $this->createSelectorWithDefaultCutoffs();
+        $this->insertPlayer(1070, 'recent-cheater', '2024-06-01 12:00:00', 1);
+        $this->insertPlayer(1071, 'private-player', '2024-05-10 12:00:00', 3);
+        $this->insertPlayer(1072, 'cheater', '2024-05-01 12:00:00', 1);
+
+        $this->assertSame('cheater', $selector->selectNextCandidate(1)['online_id']);
+
+        $this->database->exec("UPDATE player SET last_updated_date = '2024-06-15 12:00:00' WHERE account_id = 1072");
+        $this->assertSame('private-player', $selector->selectNextCandidate(1)['online_id']);
+
+        $this->database->exec("UPDATE player SET last_updated_date = '2024-06-15 12:00:00' WHERE account_id = 1071");
+        $this->assertSame(false, $selector->selectNextCandidate(1));
+    }
+
     public function testTierNineOnlyConsidersNormalPlayersBecauseOnlyTheyAreRanked(): void
     {
         $selector = $this->createSelectorWithDefaultCutoffs();

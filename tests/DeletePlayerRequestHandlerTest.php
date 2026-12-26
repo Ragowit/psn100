@@ -177,6 +177,7 @@ final class DeletePlayerRequestHandlerTest extends TestCase
 
     private function createTables(): void
     {
+        $this->database->exec('CREATE TABLE cheat_rule (id INTEGER PRIMARY KEY, mode TEXT, is_active INTEGER)');
         $this->database->exec('CREATE TABLE player_opt_out (account_id TEXT PRIMARY KEY)');
         $this->database->exec('CREATE TABLE trophy_earned (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

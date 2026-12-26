@@ -15,13 +15,14 @@ final readonly class CheatFindingRepository
     /**
      * Findings that may be replaced: those of players who are not flagged, and
      * those of review rules (which never flag anyone, so they explain no flag).
+     * Findings without a player row are the kept record of a deleted cheater.
      */
     private const string REPLACEABLE_CONDITION = '(
-        NOT EXISTS (
+        EXISTS (
             SELECT 1
             FROM player p
             WHERE p.account_id = player_cheat_finding.account_id
-                AND p.status = :flagged_status
+                AND p.status != :flagged_status
         )
         OR EXISTS (
             SELECT 1

@@ -7,6 +7,7 @@ namespace PSN100\Cron;
 use Exception;
 use JsonException;
 use PDO;
+use PSN100\CheatDetection\PlayerCheatFlagRepository;
 use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
@@ -37,6 +38,7 @@ final readonly class PlayerScanProfileSynchronizer
     private PlayerScanPrivacyService $privacyService;
     private PlayerRepository $playerRepository;
     private PlayerOptOutService $optOutService;
+    private PlayerCheatFlagRepository $cheatFlagRepository;
 
     public function __construct(
         private PDO $database,
@@ -48,6 +50,7 @@ final readonly class PlayerScanProfileSynchronizer
         ?PlayerRepository $playerRepository = null,
         private \Closure $sleeper = self::DEFAULT_SLEEPER,
         ?PlayerOptOutService $optOutService = null,
+        ?PlayerCheatFlagRepository $cheatFlagRepository = null,
     ) {
         $this->avatarSynchronizer = $avatarSynchronizer ?? new PlayerAvatarSynchronizer(
             $database,
@@ -60,6 +63,7 @@ final readonly class PlayerScanProfileSynchronizer
         );
         $this->playerRepository = $playerRepository ?? new PlayerRepository($database);
         $this->optOutService = $optOutService ?? new PlayerOptOutService($database);
+        $this->cheatFlagRepository = $cheatFlagRepository ?? new PlayerCheatFlagRepository($database);
     }
 
     /**
@@ -112,6 +116,7 @@ final readonly class PlayerScanProfileSynchronizer
             (bool) $user->hasPlus(),
             $aboutMe,
         );
+        $this->cheatFlagRepository->restoreFlag($accountId);
         $this->optOutService->completeOptIn($accountId, $aboutMe);
 
         // An admin may have opted the player out while the avatar was fetched; the row written
@@ -131,7 +136,7 @@ final readonly class PlayerScanProfileSynchronizer
      *
      * @param list<string> $onlineIds Names the player may be queued under.
      */
-    private function optOutPlayer(string $accountId, array $onlineIds, int $workerId): void
+    public function optOutPlayer(string $accountId, array $onlineIds, int $workerId): void
     {
         try {
             $this->optOutService->optOut($accountId);

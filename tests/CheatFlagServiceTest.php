@@ -53,6 +53,22 @@ final class CheatFlagServiceTest extends TestCase
         $this->assertStringContainsString('flagged AutoMatch (1) by rule #' . $autoRule->id, $this->logMessages());
     }
 
+    public function testApplyRuleKeepsTheRecordOfADeletedCheater(): void
+    {
+        $rule = $this->addRule(self::GAME, 1, 'auto');
+        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Cheater');
+        CheatDetectionTestDatabase::addProgress($this->database, 1, self::GAME, [1 => '2020-01-01 00:00:00']);
+        $this->service->applyRule($rule);
+        $this->database->exec('DELETE FROM player');
+        $this->database->exec('DELETE FROM trophy_earned');
+
+        $this->service->applyAllRules();
+        $this->assertSame([$rule->id => 1], new CheatFindingRepository($this->database)->countByRule());
+
+        $this->service->deactivateRule($rule);
+        $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
+    }
+
     public function testCheckPlayerReplacesFindingsAndFlags(): void
     {
         $rule = $this->addRule(self::GAME, 1, 'auto');
