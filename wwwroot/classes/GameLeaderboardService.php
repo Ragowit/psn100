@@ -65,32 +65,7 @@ final readonly class GameLeaderboardService
 
     public function getPlayerAccountId(string $onlineId): ?string
     {
-        $onlineId = trim($onlineId);
-
-        if ($onlineId === '') {
-            return null;
-        }
-
-        $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                account_id
-            FROM
-                player
-            WHERE
-                online_id = :online_id
-            SQL
-        );
-        $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $query->execute();
-
-        $accountId = $query->fetchColumn();
-
-        if ($accountId === false) {
-            return null;
-        }
-
-        return (string) $accountId;
+        return (new GamePlayerProgressService($this->database))->getPlayerAccountId($onlineId);
     }
 
     public function getLeaderboardPlayerCount(string $npCommunicationId, GameLeaderboardFilter $filter): int
