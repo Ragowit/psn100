@@ -6,7 +6,7 @@ use PSN100\Html;
 use PSN100\PlayerOptOutMarker;
 
 $title = 'Privacy ~ PSN 100%';
-$contactEmail = 'ragowit@grh.se';
+$contactEmail = 'privacy@psn100.net';
 
 require_once("header.php");
 ?>
