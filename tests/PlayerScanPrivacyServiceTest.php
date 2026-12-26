@@ -14,6 +14,18 @@ require_once __DIR__ . '/PsnClientStubs.php';
 
 final class PlayerScanPrivacyServiceTest extends TestCase
 {
+    private const array ACCOUNT_TABLES = [
+        'trophy_earned',
+        'trophy_group_player',
+        'trophy_title_player',
+        'player_ranking',
+        'player_report',
+        'player_cheat_finding',
+        'player_cheat_manual_flag',
+    ];
+
+    private string $now = '2026-01-10 12:00:00';
+
     private PDO $database;
 
     private PlayerScanPrivacyService $service;
@@ -22,7 +34,7 @@ final class PlayerScanPrivacyServiceTest extends TestCase
     {
         $database = new Pdo\Sqlite('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->createFunction('NOW', static fn (): string => date('Y-m-d H:i:s'), 0);
+        $database->createFunction('NOW', fn (): string => $this->now, 0);
         $this->database = $database;
         $this->database->exec('CREATE TABLE setting (id INTEGER PRIMARY KEY, scanning TEXT, scan_progress TEXT)');
         $this->database->exec('CREATE TABLE player_queue (online_id TEXT PRIMARY KEY)');
@@ -31,9 +43,15 @@ final class PlayerScanPrivacyServiceTest extends TestCase
                 account_id INTEGER PRIMARY KEY,
                 online_id TEXT NOT NULL,
                 status INTEGER NOT NULL DEFAULT 99,
-                last_updated_date TEXT
+                last_updated_date TEXT,
+                private_since TEXT
             )'
         );
+        $this->database->exec('CREATE TABLE log (message TEXT NOT NULL)');
+
+        foreach (self::ACCOUNT_TABLES as $table) {
+            $this->database->exec("CREATE TABLE {$table} (account_id INTEGER NOT NULL)");
+        }
 
         $this->service = new PlayerScanPrivacyService(
             $this->database,
@@ -70,6 +88,89 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         $status = $this->database->query("SELECT status FROM player WHERE online_id = 'flagged-player'")->fetchColumn();
 
         $this->assertSame((string) PlayerStatus::FLAGGED->value, (string) $status);
+    }
+
+    public function testDeletesAPlayerWhoIsStillPrivateAfterThreeMonths(): void
+    {
+        $this->insertPlayerWithTrophy();
+
+        foreach (['2026-01-10 12:00:00', '2026-02-10 12:00:01', '2026-04-10 11:59:59'] as $now) {
+            $this->markPrivateAt($now);
+            $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+        }
+
+        $this->markPrivateAt('2026-04-10 12:00:00');
+
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM trophy_earned')->fetchColumn());
+    }
+
+    public function testCountsFromZeroAgainWhenTheProfileWasPublicInBetween(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+        $this->database->exec('UPDATE player SET status = 0');
+
+        $this->markPrivateAt('2026-06-10 12:00:00');
+
+        $this->assertSame('2026-06-10 12:00:00', $this->privateSince());
+    }
+
+    public function testPlayersPrivateBeforeTheDateWasStoredStartCountingNow(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->database->exec('UPDATE player SET status = 3');
+
+        $this->markPrivateAt('2026-06-10 12:00:00');
+
+        $this->assertSame('2026-06-10 12:00:00', $this->privateSince());
+    }
+
+    public function testDeletesByOnlineIdToo(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+
+        $this->now = '2026-05-10 12:00:00';
+        $this->service->markAsPrivateByOnlineId('closed-player');
+
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
+    }
+
+    public function testLogsAndKeepsThePlayerWhenTheDeletionFails(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+        $this->database->exec(
+            "CREATE TRIGGER fail_delete BEFORE DELETE ON trophy_earned BEGIN SELECT RAISE(ABORT, 'locked'); END"
+        );
+
+        $this->markPrivateAt('2026-05-10 12:00:00');
+
+        $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+        $this->assertStringContainsString(
+            'Could not delete private player (400)',
+            (string) $this->database->query('SELECT message FROM log')->fetchColumn()
+        );
+    }
+
+    private function insertPlayerWithTrophy(): void
+    {
+        $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES (400, 'closed-player', 0)");
+        $this->database->exec('INSERT INTO trophy_earned (account_id) VALUES (400)');
+    }
+
+    private function markPrivateAt(string $now): void
+    {
+        $this->now = $now;
+        $this->service->markAsPrivateByAccountId('400', 'closed-player');
+    }
+
+    private function privateSince(): ?string
+    {
+        $value = $this->database->query('SELECT private_since FROM player WHERE account_id = 400')->fetchColumn();
+
+        return is_string($value) ? $value : null;
     }
 
     public function testMarkAsPrivateByAccountIdUpdatesStatusAndRemovesQueueEntry(): void

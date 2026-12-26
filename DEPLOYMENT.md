@@ -136,6 +136,14 @@ After restoring a backup without replaying the binlogs up to the failure, copy `
 from the old database if it can still be read. A restored player with a row in it is deleted by
 the next scan; delete them under *Delete Player* to have it done at once.
 
+## Private profiles
+
+A player whose PSN profile is private is checked monthly. `player.private_since` holds when the
+profile was first found private; the first check three months or more after that deletes the
+player. They are not opted out, so they can be added again. Existing databases run
+`database/migrations/player_private_since/01_add_column.sql` **before** the code is uploaded
+(rollback: `99_rollback.sql`).
+
 ## Verification
 
 ```bash
