@@ -93,7 +93,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         $this->titleMetadataHelper = $titleMetadataHelper ?? new PlayerScanTitleMetadataHelper();
         $this->profileSynchronizer = $profileSynchronizer ?? new PlayerScanProfileSynchronizer(
             $database,
-            $logger,
             $this->workerScanCoordinator,
             new PlayerAvatarSynchronizer($database, $this->imageHashCalculator),
         );

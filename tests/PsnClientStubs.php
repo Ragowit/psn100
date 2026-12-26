@@ -41,6 +41,10 @@ if (!class_exists('Tustin\\Haste\\Exception\\UnauthorizedHttpException')) {
     eval('namespace Tustin\\Haste\\Exception; class UnauthorizedHttpException extends \RuntimeException {}');
 }
 
+if (!class_exists('Tustin\\Haste\\Exception\\NotFoundHttpException')) {
+    eval('namespace Tustin\\Haste\\Exception; class NotFoundHttpException extends \RuntimeException {}');
+}
+
 if (!class_exists('GuzzleHttp\\Exception\\TransferException')) {
     eval('namespace GuzzleHttp\\Exception; class TransferException extends \RuntimeException {}');
 }

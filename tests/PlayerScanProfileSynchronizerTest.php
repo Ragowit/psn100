@@ -6,7 +6,7 @@ use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
-use PSN100\Psn100Logger;
+use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';
@@ -23,7 +23,8 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
 
     protected function setUp(): void
     {
-        $database = new PDO('sqlite::memory:');
+        $database = new Pdo\Sqlite('sqlite::memory:');
+        $database->createFunction('NOW', static fn (): string => '2026-01-10 12:00:00', 0);
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $database->exec('CREATE TABLE log (message TEXT NOT NULL)');
         $database->exec('CREATE TABLE setting (id INTEGER PRIMARY KEY, scanning TEXT, scan_progress TEXT)');
@@ -34,17 +35,16 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
                 online_id TEXT NOT NULL,
                 country TEXT,
                 status INTEGER NOT NULL DEFAULT 99,
-                last_updated_date TEXT
+                last_updated_date TEXT,
+                private_since TEXT
             )'
         );
 
         $this->database = $database;
         $this->sleptSeconds = [];
-        $logger = new Psn100Logger($database);
 
         $this->synchronizer = new PlayerScanProfileSynchronizer(
             $database,
-            $logger,
             new WorkerScanCoordinator($database),
             sleeper: function (int $seconds): void {
                 $this->sleptSeconds[] = $seconds;
@@ -68,6 +68,42 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         $this->assertTrue($result->shouldSkipPlayer());
         $this->assertSame([], $this->sleptSeconds);
         $this->assertSame('0', (string) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+    }
+
+    public function testMissingAccountIsMarkedWhenItIsStillStoredUnderAnOldName(): void
+    {
+        $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'OldName', 0)");
+        $client = new Client();
+        $client->onGet = static fn (): array => ['profile' => ['accountId' => '100', 'onlineId' => 'NewName']];
+        $client->onFindUser = static fn (): object => throw new NotFoundHttpException('Not found');
+
+        $this->synchronizer->synchronizeProfile($client, ['online_id' => 'NewName'], 1, 'NewName');
+
+        $this->assertSame(
+            [5, '2026-01-10 12:00:00'],
+            $this->database->query('SELECT status, private_since FROM player')->fetch(PDO::FETCH_NUM)
+        );
+        // Checked daily for months, so it must not fill the log.
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
+    }
+
+    public function testMissingAccountDoesNotAffectAnotherPlayerStoredUnderTheSameName(): void
+    {
+        $this->database->exec(
+            "INSERT INTO player (account_id, online_id, status) VALUES ('100', 'ReusedName', 0)"
+        );
+        $client = new Client();
+        $client->onGet = static fn (): array => ['profile' => ['accountId' => '200', 'onlineId' => 'ReusedName']];
+        $client->onFindUser = static fn (): object => throw new NotFoundHttpException('Not found');
+
+        $this->synchronizer->synchronizeProfile($client, ['online_id' => 'ReusedName'], 1, 'ReusedName');
+
+        $this->assertSame(
+            ['100', 0, null, '2026-01-10 12:00:00'],
+            $this->database
+                ->query('SELECT account_id, status, private_since, last_updated_date FROM player')
+                ->fetch(PDO::FETCH_NUM)
+        );
     }
 
     private function synchronizeWithFailingLookup(Exception $failure): PlayerScanProfileSyncResult

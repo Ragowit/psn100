@@ -12,8 +12,6 @@ use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
-use PSN100\PlayerStatus;
-use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
@@ -42,7 +40,6 @@ final readonly class PlayerScanProfileSynchronizer
 
     public function __construct(
         private PDO $database,
-        private Psn100Logger $logger,
         private WorkerScanCoordinator $workerScanCoordinator,
         ?PlayerAvatarSynchronizer $avatarSynchronizer = null,
         ?PlayerCountryResolver $countryResolver = null,
@@ -386,16 +383,7 @@ final readonly class PlayerScanProfileSynchronizer
      */
     private function handleInvalidApiResponse(array $player, int $workerId, Throwable $exception): void
     {
-        // This logging is disabled because it can be very noisy and is not actionable. The worker will
-        // automatically defer the player scan for later retry.
-        // $this->logger->log(
-        //     sprintf(
-        //         'Failed to scan %s because the PlayStation API returned an invalid response: %s',
-        //         (string) ($player['online_id'] ?? ''),
-        //         $exception->getMessage()
-        //     )
-        // );
-
+        // Not logged: it is noisy and not actionable. The scan is deferred and retried later.
         $this->workerScanCoordinator->deferPlayerScanAfterFailure($player, $workerId);
     }
 
@@ -409,22 +397,24 @@ final readonly class PlayerScanProfileSynchronizer
         $query->execute();
 
         if ($exception instanceof NotFoundHttpException) {
-            $query = $this->database->prepare('SELECT account_id FROM player WHERE online_id = :online_id');
-            $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
+            // The name alone is not enough when the account is known: another player may still be
+            // stored under it, and must not be marked, or even deleted, in place of this one.
+            $lookedUpAccountId = $this->normalizeAccountIdValue($player['account_id'] ?? null);
+            $column = $lookedUpAccountId === null ? 'online_id' : 'account_id';
+            $query = $this->database->prepare("SELECT account_id FROM player WHERE {$column} = :value");
+            $query->bindValue(':value', $lookedUpAccountId ?? $player['online_id'], PDO::PARAM_STR);
             $query->execute();
             $accountId = $query->fetchColumn();
 
             if ($accountId) {
-                $this->logger->log(
-                    sprintf('Sony issues with %s (%s).', $player['online_id'], $accountId)
-                );
-
-                $unavailableStatus = PlayerStatus::UNAVAILABLE->value;
+                $this->privacyService->markAsMissing((string) $accountId, (string) $player['online_id']);
+            } else {
+                // If another player is stored under the name, only move their next scan forward, or
+                // they would be picked over and over.
                 $query = $this->database->prepare(
-                    "UPDATE player SET `status` = {$unavailableStatus}, last_updated_date = NOW()"
-                    . ' WHERE account_id = :account_id'
+                    'UPDATE player SET last_updated_date = NOW() WHERE online_id = :online_id'
                 );
-                $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
+                $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
                 $query->execute();
             }
         }

@@ -128,7 +128,8 @@ require_once("header.php");
                         <li>System logs: at most 90 days.</li>
                         <li>Public PSN data: as long as the player is listed on the site. If a profile turns private
                             at Sony, its trophies are hidden on the site at once, and everything about the player
-                            is deleted if our monthly check still finds it private after three months.</li>
+                            is deleted if our monthly check still finds it private after three months. The same goes
+                            for accounts that no longer exist at Sony.</li>
                         <li>Cheater tags of removed players (account ID, the game and when the trophies were
                             earned): until the tag is withdrawn. They are not published, but come back if the
                             player is added again.</li>

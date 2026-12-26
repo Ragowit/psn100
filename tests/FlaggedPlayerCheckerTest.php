@@ -6,7 +6,7 @@ use PSN100\Cron\FlaggedPlayerChecker;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
-use PSN100\Psn100Logger;
+use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 use Tustin\PlayStation\Client;
 
@@ -73,7 +73,6 @@ final class FlaggedPlayerCheckerTest extends TestCase
             $coordinator,
             new PlayerScanProfileSynchronizer(
                 $database,
-                new Psn100Logger($database),
                 $coordinator,
                 sleeper: $sleeper,
             ),
@@ -114,9 +113,17 @@ final class FlaggedPlayerCheckerTest extends TestCase
         $this->assertSame(1, $this->count('player_cheat_finding'));
     }
 
-    public function testRemovedAccountWaitsForTheNextMonth(): void
+    public function testMissingAccountStartsTheRetentionPeriodAndKeepsTheTag(): void
     {
-        $this->check(new RuntimeException('Not found', 404));
+        $this->check(new NotFoundHttpException('Not found'));
+
+        $this->assertSame([1, self::NOW, self::NOW], $this->player());
+        $this->assertSame(0, $this->count('player_queue'));
+    }
+
+    public function testOtherFailuresWaitForTheNextMonth(): void
+    {
+        $this->check(new RuntimeException('Forbidden', 403));
 
         $this->assertSame([1, self::NOW, null], $this->player());
     }
