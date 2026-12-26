@@ -9,10 +9,12 @@ use JsonException;
 use PDO;
 use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
+use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
 use PSN100\PlayerStatus;
 use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
+use RuntimeException;
 use Throwable;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
@@ -34,6 +36,7 @@ final readonly class PlayerScanProfileSynchronizer
     private PlayerCountryResolver $countryResolver;
     private PlayerScanPrivacyService $privacyService;
     private PlayerRepository $playerRepository;
+    private PlayerOptOutService $optOutService;
 
     public function __construct(
         private PDO $database,
@@ -44,6 +47,7 @@ final readonly class PlayerScanProfileSynchronizer
         ?PlayerScanPrivacyService $privacyService = null,
         ?PlayerRepository $playerRepository = null,
         private \Closure $sleeper = self::DEFAULT_SLEEPER,
+        ?PlayerOptOutService $optOutService = null,
     ) {
         $this->avatarSynchronizer = $avatarSynchronizer ?? new PlayerAvatarSynchronizer(
             $database,
@@ -55,6 +59,7 @@ final readonly class PlayerScanProfileSynchronizer
             $workerScanCoordinator,
         );
         $this->playerRepository = $playerRepository ?? new PlayerRepository($database);
+        $this->optOutService = $optOutService ?? new PlayerOptOutService($database);
     }
 
     /**
@@ -84,6 +89,15 @@ final readonly class PlayerScanProfileSynchronizer
             return PlayerScanProfileSyncResult::skipPlayer();
         }
 
+        $accountId = (string) $user->accountId();
+        $aboutMe = (string) $user->aboutMe();
+
+        if ($this->optOutService->mustNotBeListed($accountId, $aboutMe)) {
+            $this->optOutPlayer($accountId, [$displayOnlineId, (string) $user->onlineId()], $workerId);
+
+            return PlayerScanProfileSyncResult::skipPlayer();
+        }
+
         $this->workerScanCoordinator->setWaitingScanProgress(
             $workerId,
             sprintf('Updating avatar for %s.', $displayOnlineId)
@@ -91,15 +105,48 @@ final readonly class PlayerScanProfileSynchronizer
 
         $avatarFilename = $this->avatarSynchronizer->synchronizeFromPsnUser($user);
         $this->playerRepository->upsertFromPsnProfile(
-            (string) $user->accountId(),
+            $accountId,
             $user->onlineId(),
             $country,
             $avatarFilename,
             (bool) $user->hasPlus(),
-            $user->aboutMe(),
+            $aboutMe,
         );
+        $this->optOutService->completeOptIn($accountId);
 
         return PlayerScanProfileSyncResult::success($resolved->player, $user, $country);
+    }
+
+    /**
+     * Runs on every scan of an opted-out player, not only the first, so it also finishes a
+     * removal that failed halfway or was undone by a restored backup.
+     *
+     * @param list<string> $onlineIds Names the player may be queued under.
+     */
+    private function optOutPlayer(string $accountId, array $onlineIds, int $workerId): void
+    {
+        try {
+            $this->optOutService->optOut($accountId);
+        } catch (RuntimeException) {
+            // Most likely a lock timeout. The player is still queued or due, so a later round retries.
+            $this->workerScanCoordinator->setWaitingScanProgress(
+                $workerId,
+                'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+            );
+            ($this->sleeper)(60);
+
+            return;
+        }
+
+        $query = $this->database->prepare('DELETE FROM player_queue WHERE online_id = :online_id');
+
+        foreach (array_unique($onlineIds) as $onlineId) {
+            $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
+            $query->execute();
+        }
+
+        // The worker row holds the name of the player being scanned.
+        $this->workerScanCoordinator->releaseWorkerFromCurrentScan($workerId);
     }
 
     /**

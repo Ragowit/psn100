@@ -59,9 +59,13 @@ final readonly class DeletePlayerService
     }
 
     /**
+     * With $optOut the player is also remembered as opted out, so later scans don't add them
+     * again. A cheater flag set by hand is then kept, because opting out and in again must
+     * not clear it.
+     *
      * @return array<string, int>
      */
-    public function deletePlayerByAccountId(string $accountId): array
+    public function deletePlayerByAccountId(string $accountId, bool $optOut = false): array
     {
         if (!$this->database->beginTransaction()) {
             throw new RuntimeException('Failed to start database transaction.');
@@ -103,10 +107,12 @@ final readonly class DeletePlayerService
                 'DELETE FROM player_cheat_finding WHERE account_id = :account_id',
                 $accountId
             );
-            $counts['player_cheat_manual_flag'] = $this->deleteByAccountId(
-                'DELETE FROM player_cheat_manual_flag WHERE account_id = :account_id',
-                $accountId
-            );
+            if (!$optOut) {
+                $counts['player_cheat_manual_flag'] = $this->deleteByAccountId(
+                    'DELETE FROM player_cheat_manual_flag WHERE account_id = :account_id',
+                    $accountId
+                );
+            }
             $counts['player_queue'] = $onlineId !== null && $onlineId !== ''
                 ? $this->deleteByOnlineId('DELETE FROM player_queue WHERE online_id = :online_id', $onlineId)
                 : 0;
@@ -115,6 +121,10 @@ final readonly class DeletePlayerService
                 $accountId
             );
             $counts['log'] = $this->deleteLogMessagesForAccountId($accountId);
+
+            if ($optOut) {
+                $this->rememberOptOut($accountId);
+            }
 
             $this->database->commit();
 
@@ -130,6 +140,20 @@ final readonly class DeletePlayerService
                 $this->setSkipTrophyCountTriggers(false);
             }
         }
+    }
+
+    private function rememberOptOut(string $accountId): void
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO player_opt_out (account_id)
+            SELECT :account_id
+            WHERE NOT EXISTS (SELECT 1 FROM player_opt_out WHERE account_id = :existing_account_id)
+            SQL
+        );
+        $statement->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $statement->bindValue(':existing_account_id', $accountId, PDO::PARAM_STR);
+        $statement->execute();
     }
 
     private function setSkipTrophyCountTriggers(bool $enabled): bool

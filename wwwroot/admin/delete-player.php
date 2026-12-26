@@ -8,6 +8,7 @@ use PSN100\Admin\DeletePlayerRequestHandler;
 use PSN100\Admin\DeletePlayerService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
+use PSN100\PlayerOptOutMarker;
 use PSN100\PlayerUrlBuilder;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -108,6 +109,16 @@ $encodedConfirmationDisplayName = Html::escape($confirmationDisplayName);
                     <input type="hidden" name="account_id" value="<?= $encodedConfirmationAccountId; ?>">
                     <input type="hidden" name="online_id" value="<?= $encodedConfirmationOnlineId; ?>">
                     <input type="hidden" name="confirm_delete" value="1">
+                    <div class="form-check mb-3">
+                        <input type="checkbox" id="opt-out" name="opt_out" value="1" class="form-check-input">
+                        <label for="opt-out" class="form-check-label">
+                            Also opt the player out, so they aren't added again (removal requests)
+                        </label>
+                        <div class="form-text">
+                            They can opt in again with "<?= Html::escape(PlayerOptOutMarker::OptIn->value); ?>"
+                            in their About Me.
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-danger">Confirm Delete</button>
                 </form>
             <?php } ?>

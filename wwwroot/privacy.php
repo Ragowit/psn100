@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\PlayerOptOutMarker;
 
 $title = 'Privacy ~ PSN 100%';
 $contactEmail = 'ragowit@grh.se';
@@ -14,7 +15,7 @@ require_once("header.php");
     <div class="row">
         <div class="col-12">
             <h1>Privacy</h1>
-            <p class="text-body-secondary">Last updated: 21 December 2026</p>
+            <p class="text-body-secondary">Last updated: 26 December 2026</p>
         </div>
     </div>
 
@@ -37,7 +38,9 @@ require_once("header.php");
                         <li>
                             <strong>Public PlayStation Network data.</strong> When a player is added through the
                             update form, we read their public PSN profile from Sony: online ID, account ID, avatar,
-                            country, and trophy lists with timestamps. The site has no user accounts and no
+                            country, "About Me" text, PlayStation Plus status, and trophy lists with timestamps.
+                            We have no contact details for players and can't notify them one by one, so this page
+                            is how we inform them. The site has no user accounts and no
                             sign-in for visitors.
                         </li>
                         <li>
@@ -63,28 +66,43 @@ require_once("header.php");
                     </p>
                 </div>
 
-                <div class="bg-body-tertiary p-3 rounded">
-                    <h2>Cookies and local storage</h2>
-                    <p>We only use what is strictly necessary for the site to work, so no consent banner is
-                        needed:</p>
-                    <ul class="mb-0">
+                <div class="bg-body-tertiary p-3 rounded" id="opt-out">
+                    <h2>Right to object: remove your profile</h2>
+                    <p>
+                        You can object to PSN 100% using your data at any time, without giving a reason. Your
+                        PlayStation profile can stay public; you don't have to change any settings at Sony.
+                    </p>
+                    <ol>
                         <li>
-                            <code>PHPSESSID</code>: a session cookie that protects our forms against cross-site
-                            request forgery. It is deleted when you close your browser.
+                            Write <strong><?= Html::escape(PlayerOptOutMarker::OptOut->value); ?></strong> anywhere in
+                            the "About Me" text of your PSN profile. Upper or lower case doesn't matter.
                         </li>
                         <li>
-                            <code>__cf_bm</code> and <code>cf_clearance</code>: set by Cloudflare to detect bots
-                            and protect the site.
+                            Enter your PSN name in the update form on the front page. If you skip this, it
+                            happens the next time we update your profile, which can take up to three months.
                         </li>
-                        <li>
-                            Session storage: one value that keeps your scroll position after you filter the
-                            popular games list. It is removed right after use.
-                        </li>
-                        <li>
-                            Cloudflare Web Analytics: privacy-friendly visitor statistics that use no cookies and
-                            no local storage.
-                        </li>
-                    </ul>
+                        <li>When your profile is gone from the site, you can remove the text again.</li>
+                    </ol>
+                    <p>
+                        We then delete your profile, trophy data, rankings and reports about you, and you won't be
+                        added again, even if someone else enters your name or you change your online ID. To
+                        remember that, we keep your account ID and the date you opted out. If we had tagged the
+                        account as a cheater by hand, we also keep that note, unpublished, so that opting out and
+                        in again doesn't clear it.
+                    </p>
+                    <p>
+                        <strong>Changed your mind?</strong> Replace the text with
+                        <strong><?= Html::escape(PlayerOptOutMarker::OptIn->value); ?></strong> and enter your PSN name
+                        in the update form. Your profile is then built again from your public trophy data.
+                    </p>
+                    <p class="mb-0">
+                        If it doesn't work, or your profile is tagged as a cheater (we no longer read those
+                        profiles), email
+                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="mailto:<?= Html::escape($contactEmail); ?>"><?= Html::escape($contactEmail); ?></a>
+                        and we will remove it by hand. We will ask you to prove ownership, for example by adding a
+                        code we give you to your "About Me" text.
+                    </p>
                 </div>
             </div>
         </div>
@@ -99,8 +117,13 @@ require_once("header.php");
                             been handled.</li>
                         <li>Web server logs: about 10 days.</li>
                         <li>System logs: at most 90 days.</li>
-                        <li>Encrypted database backups: about 5 weeks.</li>
-                        <li>Public PSN data: as long as the player is listed on the site.</li>
+                        <li>Public PSN data: as long as the player is listed on the site. A profile that turns
+                            private at Sony is hidden from the leaderboards but kept until the player opts
+                            out.</li>
+                        <li>Opt-outs (account ID and date): until the player opts in again.</li>
+                        <li>Encrypted database backups: about 5 weeks. Deleted data stays in them until they
+                            expire. They are only used to restore the site after a failure, and opt-outs are
+                            applied again if that happens.</li>
                     </ul>
                 </div>
 
@@ -109,8 +132,12 @@ require_once("header.php");
                     <ul class="mb-0">
                         <li>
                             <strong>Cloudflare</strong> delivers and protects the site (CDN, bot protection,
-                            Web Analytics). Cloudflare may process data outside the EU under its data protection
-                            safeguards.
+                            Web Analytics). Cloudflare may process data outside the EU, including in the USA. Such
+                            transfers rely on the EU-U.S. Data Privacy Framework and, where it doesn't apply, the
+                            EU Standard Contractual Clauses in
+                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                                href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare's data
+                                processing addendum</a>.
                         </li>
                         <li>
                             <strong>Hetzner</strong> hosts the server and stores our encrypted backups in the EU.
@@ -133,17 +160,39 @@ require_once("header.php");
                         data just to do so (GDPR Art. 11).
                     </p>
                     <p>
-                        If you own a PSN profile and want it removed from the site, email
+                        To have your PSN profile removed, see
                         <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                            href="mailto:<?= Html::escape($contactEmail); ?>"><?= Html::escape($contactEmail); ?></a>.
-                        We will ask you to prove ownership, for example by adding a code we give you to the
-                        "About Me" text of your PSN profile.
+                            href="#opt-out">Right to object</a>. For anything else, email us.
                     </p>
                     <p class="mb-0">
                         You can also lodge a complaint with the Swedish Authority for Privacy Protection
                         (<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                             href="https://www.imy.se/en/">IMY</a>) or the data protection authority where you live.
                     </p>
+                </div>
+
+                <div class="bg-body-tertiary p-3 rounded">
+                    <h2>Cookies and local storage</h2>
+                    <p>We only use what is strictly necessary for the site to work, so no consent banner is
+                        needed:</p>
+                    <ul class="mb-0">
+                        <li>
+                            <code>PHPSESSID</code>: a session cookie that protects our forms against cross-site
+                            request forgery. It is deleted when you close your browser.
+                        </li>
+                        <li>
+                            <code>__cf_bm</code> and <code>cf_clearance</code>: set by Cloudflare to detect bots
+                            and protect the site.
+                        </li>
+                        <li>
+                            Session storage: one value that keeps your scroll position after you filter the
+                            popular games list. It is removed right after use.
+                        </li>
+                        <li>
+                            Cloudflare Web Analytics: privacy-friendly visitor statistics that use no cookies and
+                            no local storage.
+                        </li>
+                    </ul>
                 </div>
             </div>
         </div>

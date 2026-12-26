@@ -121,6 +121,21 @@ New installs get the tables from `database/psn100.sql`; existing databases run
 `database/migrations/igdb/01_create_tables.sql`, `02_submissions.sql` and `03_match_attempts.sql`
 (rollback: `99_rollback.sql`).
 
+## Opt-outs
+
+Players opt out with `PSN100 OPTOUT` in their PSN "About Me" text and back in with
+`PSN100 OPTIN`, or are opted out by an admin under *Delete Player*. The next scan of the player
+applies it: an opt-out deletes their data and stores the account ID in `player_opt_out`, which
+keeps later scans from adding them again.
+
+New installs get the table from `database/psn100.sql`; existing databases run
+`database/migrations/player_opt_out/01_create_table.sql` **before** the code is uploaded, because
+every scan reads it (rollback: `99_rollback.sql`).
+
+After restoring a backup without replaying the binlogs up to the failure, copy `player_opt_out`
+from the old database if it can still be read. A restored player with a row in it is deleted by
+the next scan; delete them under *Delete Player* to have it done at once.
+
 ## Verification
 
 ```bash

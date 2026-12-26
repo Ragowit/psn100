@@ -106,7 +106,7 @@ final readonly class PlayerQueueResponseFactory
     {
         $message = PlayerQueueMessageBuilder::create()
             ->playerLink($playerName)
-            ->text(' was not found. Please check the spelling and try again.')
+            ->text(' was not found or has opted out. Please check the spelling and try again.')
             ->build();
 
         return PlayerQueueResponse::error($this->buildPlainText($message), $message);

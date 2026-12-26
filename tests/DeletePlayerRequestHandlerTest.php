@@ -156,8 +156,28 @@ final class DeletePlayerRequestHandlerTest extends TestCase
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '6006'")->fetchColumn());
     }
 
+    public function testHandleRequestCanOptThePlayerOut(): void
+    {
+        $this->insertPlayerData('7007', 'OptOutPlayer');
+
+        $result = $this->handler->handleRequest(new AdminRequest('POST', [
+            'account_id' => '7007',
+            'online_id' => 'OptOutPlayer',
+            'confirm_delete' => '1',
+            'opt_out' => '1',
+        ]));
+
+        $this->assertStringContainsString('opted out', (string) $result->getSuccessMessage());
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
+        $this->assertSame(
+            '7007',
+            (string) $this->database->query('SELECT account_id FROM player_opt_out')->fetchColumn()
+        );
+    }
+
     private function createTables(): void
     {
+        $this->database->exec('CREATE TABLE player_opt_out (account_id TEXT PRIMARY KEY)');
         $this->database->exec('CREATE TABLE trophy_earned (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id TEXT NOT NULL
