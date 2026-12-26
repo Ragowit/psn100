@@ -408,15 +408,12 @@ final readonly class PlayerScanProfileSynchronizer
         $query->execute();
 
         if ($exception instanceof NotFoundHttpException) {
-            // Prefer the account that was looked up: another player may still be stored under this name.
-            $query = $this->database->prepare(
-                'SELECT COALESCE(
-                    (SELECT account_id FROM player WHERE account_id = :account_id),
-                    (SELECT account_id FROM player WHERE online_id = :online_id)
-                )'
-            );
-            $query->bindValue(':account_id', $this->normalizeAccountIdValue($player['account_id'] ?? null));
-            $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
+            // The name alone is not enough when the account is known: another player may still be
+            // stored under it, and must not be marked, or even deleted, in place of this one.
+            $lookedUpAccountId = $this->normalizeAccountIdValue($player['account_id'] ?? null);
+            $column = $lookedUpAccountId === null ? 'online_id' : 'account_id';
+            $query = $this->database->prepare("SELECT account_id FROM player WHERE {$column} = :value");
+            $query->bindValue(':value', $lookedUpAccountId ?? $player['online_id'], PDO::PARAM_STR);
             $query->execute();
             $accountId = $query->fetchColumn();
 
@@ -426,6 +423,14 @@ final readonly class PlayerScanProfileSynchronizer
                 );
 
                 $this->privacyService->markAsMissing((string) $accountId, (string) $player['online_id']);
+            } else {
+                // If another player is stored under the name, only move their next scan forward, or
+                // they would be picked over and over.
+                $query = $this->database->prepare(
+                    'UPDATE player SET last_updated_date = NOW() WHERE online_id = :online_id'
+                );
+                $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
+                $query->execute();
             }
         }
     }
