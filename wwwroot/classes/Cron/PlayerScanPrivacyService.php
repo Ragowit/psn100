@@ -7,6 +7,7 @@ namespace PSN100\Cron;
 use DateTimeImmutable;
 use Exception;
 use PDO;
+use PDOException;
 use PSN100\Admin\DeletePlayerService;
 use PSN100\PlayerStatus;
 use PSN100\Psn100Logger;
@@ -132,8 +133,35 @@ final readonly class PlayerScanPrivacyService
      */
     public function resolveTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {
+        $access = $this->fetchTrophySummaryLevel($user, $workerId);
+
+        if (!$access->isAccessible()) {
+            return $access;
+        }
+
         try {
-            return $this->accessible($user, (int) $user->trophySummary()->level());
+            // Kept outside the privacy detection: a database error must not look like a private profile.
+            $this->endPrivateRetention((string) $user->accountId());
+        } catch (PDOException $exception) {
+            $this->logger->log('Could not end the private retention period: ' . $exception->getMessage());
+            $this->pauseBeforeRetryingScan(
+                $workerId,
+                'Encountered a problem while scanning. Waiting 1 minute before retrying.'
+            );
+
+            return PlayerScanTrophySummaryAccessResult::abortScan();
+        }
+
+        return $access;
+    }
+
+    /**
+     * @param User $user
+     */
+    private function fetchTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
+    {
+        try {
+            return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
         } catch (TypeError) {
             $this->pauseBeforeRetryingScan(
                 $workerId,
@@ -149,7 +177,7 @@ final readonly class PlayerScanPrivacyService
             ($this->sleeper)(60);
 
             try {
-                return $this->accessible($user, (int) $user->trophySummary()->level());
+                return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
             } catch (TypeError) {
                 $this->pauseBeforeRetryingScan(
                     $workerId,
@@ -179,19 +207,15 @@ final readonly class PlayerScanPrivacyService
     /**
      * The status is only updated when the whole scan succeeds. The retention period must end here,
      * or a player who was public during a failed scan could be deleted too early.
-     *
-     * @param User $user
      */
-    private function accessible(object $user, int $level): PlayerScanTrophySummaryAccessResult
+    private function endPrivateRetention(string $accountId): void
     {
         $query = $this->database->prepare(
             'UPDATE player SET private_since = NULL
             WHERE account_id = :account_id AND private_since IS NOT NULL'
         );
-        $query->bindValue(':account_id', (string) $user->accountId(), PDO::PARAM_STR);
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
-
-        return PlayerScanTrophySummaryAccessResult::accessible($level);
     }
 
     private function pauseBeforeRetryingScan(int $workerId, string $message): void

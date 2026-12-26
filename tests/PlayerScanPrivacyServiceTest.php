@@ -211,12 +211,34 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         $this->assertSame('2026-05-10 12:00:00', $this->privateSince());
     }
 
+    public function testDatabaseErrorIsNotMistakenForAPrivateProfile(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+        $this->now = '2026-05-10 12:00:00';
+        $this->database->exec(
+            "CREATE TRIGGER fail_reset BEFORE UPDATE ON player WHEN NEW.private_since IS NULL
+            BEGIN SELECT RAISE(ABORT, 'lock wait timeout'); END"
+        );
+
+        $result = $this->service->resolveTrophySummaryLevel($this->accessibleUser(), 1);
+
+        $this->assertTrue($result->shouldAbortScan());
+        $this->assertSame(1, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
+        $this->assertSame(1, (int) $this->database->query('SELECT COUNT(*) FROM trophy_earned')->fetchColumn());
+    }
+
     private function accessibleUser(): object
     {
         return new class {
             public function accountId(): string
             {
                 return '400';
+            }
+
+            public function onlineId(): string
+            {
+                return 'closed-player';
             }
 
             public function trophySummary(): object
