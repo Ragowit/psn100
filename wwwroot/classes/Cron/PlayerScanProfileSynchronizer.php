@@ -112,7 +112,15 @@ final readonly class PlayerScanProfileSynchronizer
             (bool) $user->hasPlus(),
             $aboutMe,
         );
-        $this->optOutService->completeOptIn($accountId);
+        $this->optOutService->completeOptIn($accountId, $aboutMe);
+
+        // An admin may have opted the player out while the avatar was fetched; the row written
+        // above would then bring them back.
+        if ($this->optOutService->mustNotBeListed($accountId, $aboutMe)) {
+            $this->optOutPlayer($accountId, [$displayOnlineId, (string) $user->onlineId()], $workerId);
+
+            return PlayerScanProfileSyncResult::skipPlayer();
+        }
 
         return PlayerScanProfileSyncResult::success($resolved->player, $user, $country);
     }

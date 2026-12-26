@@ -151,19 +151,39 @@ final class PlayerOptOutScanTest extends TestCase
         $this->assertSame(0, $this->count('player_opt_out'));
     }
 
+    public function testAdminOptOutDuringAScanIsNotUndone(): void
+    {
+        $this->insertPlayer();
+
+        $result = $this->scan('Just a normal text', whileFetchingAvatar: function (): void {
+            $this->database->exec('DELETE FROM player');
+            $this->database->exec("INSERT INTO player_opt_out (account_id) VALUES ('100')");
+        });
+
+        $this->assertTrue($result->shouldSkipPlayer());
+        $this->assertSame(0, $this->count('player'));
+        $this->assertSame(1, $this->count('player_opt_out'));
+    }
+
     private function insertPlayer(): void
     {
         $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'Player', 0)");
         $this->database->exec("INSERT INTO trophy_earned (account_id) VALUES ('100')");
     }
 
-    private function scan(string $aboutMe, string $onlineId = 'Player'): PlayerScanProfileSyncResult
-    {
+    private function scan(
+        string $aboutMe,
+        string $onlineId = 'Player',
+        ?Closure $whileFetchingAvatar = null,
+    ): PlayerScanProfileSyncResult {
         $this->database->exec("INSERT OR IGNORE INTO player_queue (online_id) VALUES ('{$onlineId}')");
 
-        $user = new class ($aboutMe, $onlineId) {
-            public function __construct(private string $aboutMe, private string $onlineId)
-            {
+        $user = new class ($aboutMe, $onlineId, $whileFetchingAvatar) {
+            public function __construct(
+                private string $aboutMe,
+                private string $onlineId,
+                private ?Closure $whileFetchingAvatar,
+            ) {
             }
 
             public function accountId(): string
@@ -183,6 +203,10 @@ final class PlayerOptOutScanTest extends TestCase
 
             public function avatarUrls(): ?array
             {
+                if ($this->whileFetchingAvatar !== null) {
+                    ($this->whileFetchingAvatar)();
+                }
+
                 return null;
             }
 

@@ -55,11 +55,15 @@ final readonly class PlayerOptOutService
     }
 
     /**
-     * Ends an opt-out once the player has a player row again. Does nothing for other players.
+     * Ends an opt-out once the player has a player row again. Only the opt-in text does that:
+     * an admin may have opted the player out after this scan checked them.
      */
-    public function completeOptIn(string $accountId): void
+    public function completeOptIn(string $accountId, string $aboutMe): void
     {
-        if (!$this->isOptedOut($accountId)) {
+        if (
+            PlayerOptOutMarker::fromAboutMe($aboutMe) !== PlayerOptOutMarker::OptIn
+            || !$this->isOptedOut($accountId)
+        ) {
             return;
         }
 
