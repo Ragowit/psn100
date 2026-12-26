@@ -17,8 +17,8 @@ use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
- * Marks players as private, deletes those who stay private, and resolves trophy-summary
- * access during scans.
+ * Marks players as private or missing at Sony, deletes those who stay that way, and resolves
+ * trophy-summary access during scans.
  *
  * Encapsulates private-profile detection and persistence that were previously
  * embedded in ThirtyMinuteCronJob and PlayerScanProfileSynchronizer.
@@ -27,7 +27,7 @@ final readonly class PlayerScanPrivacyService
 {
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
-    /** How long a private player's data is kept. The privacy page states this period. */
+    /** How long the data of a private or missing player is kept. The privacy page states this period. */
     private const string PRIVATE_RETENTION = '+3 months';
 
     private DeletePlayerService $deletePlayerService;
@@ -46,37 +46,57 @@ final readonly class PlayerScanPrivacyService
 
     public function markAsPrivateByOnlineId(string $onlineId): void
     {
-        $this->markAsPrivate('online_id', $onlineId, $onlineId);
+        $this->markAsUnreadable(PlayerStatus::PRIVATE_PROFILE, 'online_id', $onlineId, $onlineId);
     }
 
     public function markAsPrivateByAccountId(string $accountId, string $queueOnlineId): void
     {
-        $this->markAsPrivate('account_id', $accountId, $queueOnlineId);
+        $this->markAsUnreadable(PlayerStatus::PRIVATE_PROFILE, 'account_id', $accountId, $queueOnlineId);
     }
 
     /**
-     * Players tagged as cheaters keep that status; only private_since tells that they are private.
+     * For accounts that Sony answers 404 for. Going from private to missing or back does not
+     * restart the retention period: the profile has not been readable in between.
+     */
+    public function markAsMissing(string $accountId, string $queueOnlineId): void
+    {
+        $this->markAsUnreadable(PlayerStatus::UNAVAILABLE, 'account_id', $accountId, $queueOnlineId);
+    }
+
+    /**
+     * Players tagged as cheaters keep that status; only private_since tells that they can't be
+     * read. Private players who go missing stay private, so their trophies stay hidden.
      *
      * @param 'account_id'|'online_id' $column
      */
-    private function markAsPrivate(string $column, string $value, string $queueOnlineId): void
-    {
+    private function markAsUnreadable(
+        PlayerStatus $status,
+        string $column,
+        string $value,
+        string $queueOnlineId,
+    ): void {
         // private_since must be assigned before status: MySQL uses the new value of a column
         // that was assigned earlier in the same statement.
         $query = $this->database->prepare(
             "UPDATE player
             SET private_since = CASE
-                    WHEN `status` IN (:private_status, :flagged_status) AND private_since IS NOT NULL
+                    WHEN `status` IN (:private_status, :missing_status, :flagged_status)
+                        AND private_since IS NOT NULL
                         THEN private_since
                     ELSE NOW()
                 END,
-                `status` = CASE WHEN `status` = :kept_status THEN `status` ELSE :status END,
+                `status` = CASE
+                    WHEN `status` IN (:kept_flagged_status, :kept_private_status) THEN `status`
+                    ELSE :status
+                END,
                 last_updated_date = NOW()
             WHERE {$column} = :value"
         );
         $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
-        $query->bindValue(':status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
-        $query->bindValue(':kept_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $query->bindValue(':missing_status', PlayerStatus::UNAVAILABLE->value, PDO::PARAM_INT);
+        $query->bindValue(':status', $status->value, PDO::PARAM_INT);
+        $query->bindValue(':kept_flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $query->bindValue(':kept_private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
         $query->bindValue(':value', $value, PDO::PARAM_STR);
         $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->execute();
@@ -85,23 +105,24 @@ final readonly class PlayerScanPrivacyService
         $query->bindValue(':online_id', $queueOnlineId, PDO::PARAM_STR);
         $query->execute();
 
-        $this->deleteIfPrivateForTooLong($column, $value);
+        $this->deleteIfUnreadableForTooLong($column, $value);
     }
 
     /**
-     * Private profiles are checked monthly, so a player is only deleted after several checks
-     * in a row found the profile private, the last one just now.
+     * Private profiles are checked monthly and missing accounts daily, so a player is only
+     * deleted after several checks in a row could not read the profile, the last one just now.
      *
      * @param 'account_id'|'online_id' $column
      */
-    private function deleteIfPrivateForTooLong(string $column, string $value): void
+    private function deleteIfUnreadableForTooLong(string $column, string $value): void
     {
         $query = $this->database->prepare(
             "SELECT account_id, private_since, NOW() AS checked_at
             FROM player
-            WHERE {$column} = :value AND `status` IN (:private_status, :flagged_status)"
+            WHERE {$column} = :value AND `status` IN (:private_status, :missing_status, :flagged_status)"
         );
         $query->bindValue(':value', $value, PDO::PARAM_STR);
+        $query->bindValue(':missing_status', PlayerStatus::UNAVAILABLE->value, PDO::PARAM_INT);
         $query->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
         $query->bindValue(':private_status', PlayerStatus::PRIVATE_PROFILE->value, PDO::PARAM_INT);
         $query->execute();
@@ -124,9 +145,9 @@ final readonly class PlayerScanPrivacyService
         try {
             $this->deletePlayerService->deletePlayerByAccountId($accountId, keepCheatRecord: true);
         } catch (RuntimeException $exception) {
-            // The next monthly check tries again.
+            // The next check tries again.
             $this->logger->log(sprintf(
-                'Could not delete private player (%s): %s',
+                'Could not delete private or missing player (%s): %s',
                 $accountId,
                 $exception->getPrevious()?->getMessage() ?? $exception->getMessage()
             ));

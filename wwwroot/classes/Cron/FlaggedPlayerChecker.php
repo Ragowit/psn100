@@ -11,10 +11,11 @@ use PDO;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerStatus;
 use PSN100\PsnHttpExceptionClassifier;
+use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
 
 /**
- * Checks players tagged as cheaters for an opt-out and for a private profile.
+ * Checks players tagged as cheaters for an opt-out and for a private or missing profile.
  *
  * Their profile and trophies are never updated, but the rules on the privacy page apply to
  * them too. The tag itself outlives a deletion (see DeletePlayerService).
@@ -78,12 +79,16 @@ final readonly class FlaggedPlayerChecker
             }
 
             return;
+        } catch (NotFoundHttpException) {
+            $this->privacyService->markAsMissing($accountId, $onlineId);
+            $this->workerScanCoordinator->releaseWorkerFromCurrentScan($workerId);
+
+            return;
         } catch (Exception $exception) {
             $this->pauseBeforeRetrying($workerId);
 
             if (!PsnHttpExceptionClassifier::isTransient($exception)) {
-                // Banned and removed accounts end up here. Try again next month, or this player
-                // would be picked over and over.
+                // Try again next month, or this player would be picked over and over.
                 $this->finishCheck($accountId, $onlineId, $workerId);
             }
 

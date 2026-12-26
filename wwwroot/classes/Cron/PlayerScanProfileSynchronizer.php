@@ -12,7 +12,6 @@ use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
-use PSN100\PlayerStatus;
 use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
@@ -409,7 +408,14 @@ final readonly class PlayerScanProfileSynchronizer
         $query->execute();
 
         if ($exception instanceof NotFoundHttpException) {
-            $query = $this->database->prepare('SELECT account_id FROM player WHERE online_id = :online_id');
+            // Prefer the account that was looked up: another player may still be stored under this name.
+            $query = $this->database->prepare(
+                'SELECT COALESCE(
+                    (SELECT account_id FROM player WHERE account_id = :account_id),
+                    (SELECT account_id FROM player WHERE online_id = :online_id)
+                )'
+            );
+            $query->bindValue(':account_id', $this->normalizeAccountIdValue($player['account_id'] ?? null));
             $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
             $query->execute();
             $accountId = $query->fetchColumn();
@@ -419,13 +425,7 @@ final readonly class PlayerScanProfileSynchronizer
                     sprintf('Sony issues with %s (%s).', $player['online_id'], $accountId)
                 );
 
-                $unavailableStatus = PlayerStatus::UNAVAILABLE->value;
-                $query = $this->database->prepare(
-                    "UPDATE player SET `status` = {$unavailableStatus}, last_updated_date = NOW()"
-                    . ' WHERE account_id = :account_id'
-                );
-                $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
-                $query->execute();
+                $this->privacyService->markAsMissing((string) $accountId, (string) $player['online_id']);
             }
         }
     }

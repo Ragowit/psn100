@@ -136,11 +136,11 @@ After restoring a backup without replaying the binlogs up to the failure, copy `
 from the old database if it can still be read. A restored player with a row in it is deleted by
 the next scan; delete them under *Delete Player* to have it done at once.
 
-## Private profiles
+## Private profiles and missing accounts
 
-A player whose PSN profile is private is checked monthly. `player.private_since` holds when the
-profile was first found private; the first check three months or more after that deletes the
-player. They are not opted out, so they can be added again. Players tagged as cheaters keep that
+A player whose PSN profile is private is checked monthly, and one whose account Sony no longer
+finds (status 5) daily. `player.private_since` holds when the profile was first found private or
+missing; the first check three months or more after that deletes the player. They are not opted out, so they can be added again. Players tagged as cheaters keep that
 status and are checked the same way, without their trophies being updated. Whether they are
 deleted or opt out, `player_cheat_manual_flag` and the auto-rule rows in `player_cheat_finding`
 are kept, so the tag returns if they are added again. Existing databases run

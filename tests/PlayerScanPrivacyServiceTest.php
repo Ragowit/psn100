@@ -128,6 +128,51 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         }
     }
 
+    public function testMissingAccountsAreDeletedAfterThreeMonths(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markMissingAt('2026-01-10 12:00:00');
+        $this->assertSame(PlayerStatus::UNAVAILABLE->value, $this->playerStatus());
+
+        $this->markMissingAt('2026-04-10 11:59:59');
+        $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+
+        $this->markMissingAt('2026-04-10 12:00:00');
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM trophy_earned')->fetchColumn());
+    }
+
+    public function testPrivatePlayersWhoGoMissingStayPrivateAndKeepTheDate(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+        $this->markMissingAt('2026-02-10 12:00:00');
+
+        $this->assertSame(PlayerStatus::PRIVATE_PROFILE->value, $this->playerStatus());
+        $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+    }
+
+    public function testMissingAccountThatIsPrivateWhenItReturnsKeepsTheDate(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markMissingAt('2026-01-10 12:00:00');
+        $this->markPrivateAt('2026-02-10 12:00:00');
+
+        $this->assertSame(PlayerStatus::PRIVATE_PROFILE->value, $this->playerStatus());
+        $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
+    }
+
+    private function markMissingAt(string $now): void
+    {
+        $this->now = $now;
+        $this->service->markAsMissing('400', 'closed-player');
+    }
+
+    private function playerStatus(): int
+    {
+        return (int) $this->database->query('SELECT status FROM player')->fetchColumn();
+    }
+
     public function testCountsFromZeroAgainWhenTheProfileWasPublicInBetween(): void
     {
         $this->insertPlayerWithTrophy();
@@ -172,7 +217,7 @@ final class PlayerScanPrivacyServiceTest extends TestCase
 
         $this->assertSame('2026-01-10 12:00:00', $this->privateSince());
         $this->assertStringContainsString(
-            'Could not delete private player (400)',
+            'Could not delete private or missing player (400)',
             (string) $this->database->query('SELECT message FROM log')->fetchColumn()
         );
     }
