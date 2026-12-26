@@ -191,7 +191,34 @@ final class PlayerScanPrivacyServiceTest extends TestCase
 
     public function testResolveTrophySummaryLevelReturnsAccessibleLevel(): void
     {
-        $user = new class {
+        $result = $this->service->resolveTrophySummaryLevel($this->accessibleUser(), 1);
+
+        $this->assertTrue($result->isAccessible());
+        $this->assertSame(42, $result->level);
+    }
+
+    public function testAccessibleTrophiesEndTheRetentionPeriodEvenIfTheScanFailsLater(): void
+    {
+        $this->insertPlayerWithTrophy();
+        $this->markPrivateAt('2026-01-10 12:00:00');
+
+        // The rest of the scan fails, so the status stays private.
+        $this->service->resolveTrophySummaryLevel($this->accessibleUser(), 1);
+        $this->assertSame(null, $this->privateSince());
+
+        $this->markPrivateAt('2026-05-10 12:00:00');
+
+        $this->assertSame('2026-05-10 12:00:00', $this->privateSince());
+    }
+
+    private function accessibleUser(): object
+    {
+        return new class {
+            public function accountId(): string
+            {
+                return '400';
+            }
+
             public function trophySummary(): object
             {
                 return new class {
@@ -202,11 +229,6 @@ final class PlayerScanPrivacyServiceTest extends TestCase
                 };
             }
         };
-
-        $result = $this->service->resolveTrophySummaryLevel($user, 1);
-
-        $this->assertTrue($result->isAccessible());
-        $this->assertSame(42, $result->level);
     }
 
     public function testResolveTrophySummaryLevelMarksPrivateAfterRetryFailure(): void

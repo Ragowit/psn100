@@ -133,7 +133,7 @@ final readonly class PlayerScanPrivacyService
     public function resolveTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {
         try {
-            return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
+            return $this->accessible($user, (int) $user->trophySummary()->level());
         } catch (TypeError) {
             $this->pauseBeforeRetryingScan(
                 $workerId,
@@ -149,7 +149,7 @@ final readonly class PlayerScanPrivacyService
             ($this->sleeper)(60);
 
             try {
-                return PlayerScanTrophySummaryAccessResult::accessible((int) $user->trophySummary()->level());
+                return $this->accessible($user, (int) $user->trophySummary()->level());
             } catch (TypeError) {
                 $this->pauseBeforeRetryingScan(
                     $workerId,
@@ -174,6 +174,24 @@ final readonly class PlayerScanPrivacyService
                 return PlayerScanTrophySummaryAccessResult::privateProfile();
             }
         }
+    }
+
+    /**
+     * The status is only updated when the whole scan succeeds. The retention period must end here,
+     * or a player who was public during a failed scan could be deleted too early.
+     *
+     * @param User $user
+     */
+    private function accessible(object $user, int $level): PlayerScanTrophySummaryAccessResult
+    {
+        $query = $this->database->prepare(
+            'UPDATE player SET private_since = NULL
+            WHERE account_id = :account_id AND private_since IS NOT NULL'
+        );
+        $query->bindValue(':account_id', (string) $user->accountId(), PDO::PARAM_STR);
+        $query->execute();
+
+        return PlayerScanTrophySummaryAccessResult::accessible($level);
     }
 
     private function pauseBeforeRetryingScan(int $workerId, string $message): void
