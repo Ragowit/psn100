@@ -280,6 +280,16 @@ CREATE TABLE `player_cheat_manual_flag` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `player_opt_out`
+--
+CREATE TABLE `player_opt_out` (
+  `account_id` bigint UNSIGNED NOT NULL,
+  `opted_out_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `player_queue`
 --
 CREATE TABLE `player_queue` (
@@ -764,6 +774,12 @@ ALTER TABLE `player_cheat_finding`
 -- Indexes for table `player_cheat_manual_flag`
 --
 ALTER TABLE `player_cheat_manual_flag`
+  ADD PRIMARY KEY (`account_id`);
+
+--
+-- Indexes for table `player_opt_out`
+--
+ALTER TABLE `player_opt_out`
   ADD PRIMARY KEY (`account_id`);
 
 --

@@ -20,6 +20,7 @@ final readonly class DeletePlayerRequestHandler
         }
 
         $isConfirmed = $request->getPostString('confirm_delete') === '1';
+        $isOptOut = $request->getPostString('opt_out') === '1';
         $accountIdInput = $request->getPostString('account_id');
         $onlineId = $request->getPostString('online_id');
 
@@ -55,7 +56,7 @@ final readonly class DeletePlayerRequestHandler
         }
 
         try {
-            $counts = $this->service->deletePlayerByAccountId($accountId);
+            $counts = $this->service->deletePlayerByAccountId($accountId, $isOptOut);
         } catch (Throwable $exception) {
             return DeletePlayerRequestResult::error('<p>Failed to delete player data. Please try again.</p>');
         }
@@ -68,8 +69,9 @@ final readonly class DeletePlayerRequestHandler
         }
 
         $message = sprintf(
-            '<p>Deleted data for account ID %s.</p><ul>%s</ul>',
+            '<p>Deleted data for account ID %s.%s</p><ul>%s</ul>',
             $escapedAccountId,
+            $isOptOut ? ' The player is opted out and won\'t be added again.' : '',
             $items
         );
 
