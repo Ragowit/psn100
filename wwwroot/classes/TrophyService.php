@@ -58,20 +58,9 @@ final readonly class TrophyService
 
     public function getPlayerAccountId(string $onlineId): ?int
     {
-        $query = $this->database->prepare(
-            'SELECT account_id FROM player WHERE online_id = :online_id'
-        );
+        $accountId = (new GamePlayerProgressService($this->database))->getPlayerAccountId($onlineId);
 
-        $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $query->execute();
-
-        $accountId = $query->fetchColumn();
-
-        if ($accountId === false) {
-            return null;
-        }
-
-        return (int) $accountId;
+        return $accountId === null ? null : (int) $accountId;
     }
 
     public function getPlayerTrophy(

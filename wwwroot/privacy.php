@@ -26,9 +26,15 @@ require_once("header.php");
                     <h2>Who is responsible</h2>
                     <p>
                         PSN 100% (psn100.net) is run by Markus "Ragowit" Persson, who is responsible for the
-                        processing of personal data described on this page. Questions and requests:
+                        processing of personal data described on this page. For privacy questions and requests, email
                         <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                             href="mailto:<?= Html::escape($contactEmail); ?>"><?= Html::escape($contactEmail); ?></a>.
+                    </p>
+                    <p class="mb-0">
+                        For other questions, bugs and suggestions, use
+                        <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                            href="https://github.com/Ragowit/psn100/issues">GitHub Issues</a>. Everything there is
+                        public, so don't post personal data.
                     </p>
                 </div>
 
@@ -117,9 +123,8 @@ require_once("header.php");
                             been handled.</li>
                         <li>Web server logs: about 10 days.</li>
                         <li>System logs: at most 90 days.</li>
-                        <li>Public PSN data: as long as the player is listed on the site. A profile that turns
-                            private at Sony is hidden from the leaderboards but kept until the player opts
-                            out.</li>
+                        <li>Public PSN data: as long as the player is listed on the site. If a profile turns private
+                            at Sony, its trophies are hidden on the site but kept until the player opts out.</li>
                         <li>Opt-outs (account ID and date): until the player opts in again.</li>
                         <li>Encrypted database backups: about 5 weeks. Deleted data stays in them until they
                             expire. They are only used to restore the site after a failure, and opt-outs are
