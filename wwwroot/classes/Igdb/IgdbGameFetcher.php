@@ -54,7 +54,8 @@ final readonly class IgdbGameFetcher
     /**
      * Games among $ids where the game itself, one of its release dates, involved
      * companies or store entries (external_games) changed after $since. Websites
-     * have no updated_at, so their changes arrive with the weekly full refresh.
+     * and age ratings have no updated_at, so their changes arrive with the weekly
+     * full refresh.
      *
      * @param list<int> $ids
      * @return list<int>

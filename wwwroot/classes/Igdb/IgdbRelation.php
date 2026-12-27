@@ -17,6 +17,7 @@ enum IgdbRelation: int
     case Publisher = 6;
     case Series = 7;
     case Franchise = 8;
+    case AgeRating = 9;
 
     #[\NoDiscard]
     public function entityType(): IgdbEntityType
@@ -29,6 +30,7 @@ enum IgdbRelation: int
             self::Developer, self::Publisher => IgdbEntityType::Company,
             self::Series => IgdbEntityType::Collection,
             self::Franchise => IgdbEntityType::Franchise,
+            self::AgeRating => IgdbEntityType::AgeRatingCategory,
         };
     }
 
@@ -49,6 +51,7 @@ enum IgdbRelation: int
             self::PlayerPerspective->value => 'Player perspectives',
             self::Series->value => 'Series',
             self::Franchise->value => 'Franchises',
+            self::AgeRating->value => 'Age ratings',
         ];
     }
 
@@ -67,6 +70,7 @@ enum IgdbRelation: int
             self::Publisher => 'publisher',
             self::Series => 'series',
             self::Franchise => 'franchise',
+            self::AgeRating => 'age_rating',
         };
     }
 
@@ -89,7 +93,7 @@ enum IgdbRelation: int
     }
 
     /**
-     * Whether IGDB keeps a short, fixed list of values for this relation (a few dozen at most),
+     * Whether IGDB keeps a short, fixed list of values for this relation (a hundred at most),
      * so every value can be listed in the filter form. Companies, series and franchises are
      * searched instead.
      */
@@ -97,7 +101,7 @@ enum IgdbRelation: int
     public function hasShortValueList(): bool
     {
         return match ($this) {
-            self::Genre, self::Theme, self::GameMode, self::PlayerPerspective => true,
+            self::Genre, self::Theme, self::GameMode, self::PlayerPerspective, self::AgeRating => true,
             self::Developer, self::Publisher, self::Series, self::Franchise => false,
         };
     }

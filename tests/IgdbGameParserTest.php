@@ -43,6 +43,20 @@ final class IgdbGameParserTest extends TestCase
         $this->assertSame(['Bloodborne'], $this->names($game->relations, IgdbRelation::Series));
     }
 
+    public function testReadsAgeRatingsWithOrganization(): void
+    {
+        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+
+        $this->assertSame(['PEGI 16', 'ESRB M'], $this->names($game->relations, IgdbRelation::AgeRating));
+        $this->assertSame(
+            [4, 11],
+            array_values(array_map(
+                static fn(\PSN100\Igdb\IgdbGameRelation $item): int => $item->entityId,
+                array_filter($game->relations, static fn($item): bool => $item->relation === IgdbRelation::AgeRating)
+            ))
+        );
+    }
+
     public function testKeepsEarliestDatedReleasePerPlatform(): void
     {
         $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));

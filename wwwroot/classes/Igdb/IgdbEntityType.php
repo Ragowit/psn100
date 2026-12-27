@@ -16,4 +16,5 @@ enum IgdbEntityType: int
     case Company = 5;
     case Collection = 6;
     case Franchise = 7;
+    case AgeRatingCategory = 8;
 }

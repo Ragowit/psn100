@@ -87,7 +87,7 @@ final class IgdbSyncServiceTest extends TestCase
         $this->assertSame('Bloodborne', $link?->igdbGameName);
         $this->assertSame([], $this->links->findUnfetchedGameIds());
         $this->assertSame(
-            '14',
+            '16',
             (string) $this->database->query('SELECT COUNT(*) FROM igdb_game_entity')->fetchColumn()
         );
         $this->assertSame(
