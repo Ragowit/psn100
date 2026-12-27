@@ -31,6 +31,8 @@ final readonly class IgdbStatusService
 
     public const int RECENT_LOG_ENTRIES = 20;
 
+    public const int UNLINKED_PER_PAGE = 50;
+
     /** How far back the log is searched for IGDB lines. */
     private const string LOG_WINDOW = 'P14D';
 
@@ -191,6 +193,66 @@ final readonly class IgdbStatusService
         }
 
         return $attempts;
+    }
+
+    /**
+     * Trophy lists without an IGDB link, one page at a time. Lists merged into another are left
+     * out; the list they were merged into is shown instead.
+     *
+     * @return list<IgdbUnlinkedList>
+     */
+    #[\NoDiscard]
+    public function unlinkedLists(IgdbUnlinkedSort $sort, int $page): array
+    {
+        $query = $this->database->prepare(sprintf(
+            <<<'SQL'
+            SELECT
+                tt.id,
+                tt.np_communication_id,
+                tt.`name`,
+                tt.platform,
+                ttm.status,
+                ttm.owners,
+                a.result,
+                a.attempted_at,
+                EXISTS (
+                    SELECT 1 FROM igdb_submission s WHERE s.np_communication_id = tt.np_communication_id
+                ) AS has_submission
+            FROM
+                trophy_title tt
+                JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+                LEFT JOIN igdb_link l ON l.np_communication_id = tt.np_communication_id
+                LEFT JOIN igdb_match_attempt a ON a.np_communication_id = tt.np_communication_id
+            WHERE
+                l.np_communication_id IS NULL
+                AND ttm.status <> :merged
+            ORDER BY
+                tt.id %s
+            LIMIT %d OFFSET %d
+            SQL,
+            $sort === IgdbUnlinkedSort::Oldest ? 'ASC' : 'DESC',
+            self::UNLINKED_PER_PAGE,
+            (max(1, $page) - 1) * self::UNLINKED_PER_PAGE
+        ));
+        $query->bindValue(':merged', GameAvailabilityStatus::MERGED->value, PDO::PARAM_INT);
+        $query->execute();
+
+        $lists = [];
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $lists[] = new IgdbUnlinkedList(
+                (int) $row['id'],
+                (string) $row['np_communication_id'],
+                (string) $row['name'],
+                (string) $row['platform'],
+                GameAvailabilityStatus::fromInt((int) $row['status']),
+                (int) $row['owners'],
+                $row['result'] === null ? null : IgdbMatchResult::tryFrom((int) $row['result']),
+                $this->parseTime($row['attempted_at']),
+                (bool) $row['has_submission'],
+            );
+        }
+
+        return $lists;
     }
 
     /**
