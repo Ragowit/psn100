@@ -80,6 +80,16 @@ $retryDays = (new DateTimeImmutable('@0'))->add(new DateInterval(IgdbAutoMatcher
                 <a href="/admin/igdb.php">IGDB Suggestions</a>.
             </p>
 
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link active" aria-current="page" href="/admin/igdb-status.php">Overview</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/admin/igdb-unlinked.php">Not linked
+                        (<?= number_format($summary->unlinkedLists()); ?>)</a>
+                </li>
+            </ul>
+
             <?php if ($isStale) { ?>
                 <div class="alert alert-warning" role="alert">
                     The IGDB cron job has not finished a run in the last

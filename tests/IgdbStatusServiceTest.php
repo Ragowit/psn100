@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\Admin\IgdbStatusService;
+use PSN100\Admin\IgdbUnlinkedSort;
+use PSN100\GameAvailabilityStatus;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbMatchResult;
 
@@ -23,7 +25,7 @@ final class IgdbStatusServiceTest extends TestCase
             DROP TABLE log;
             CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, message TEXT NOT NULL);
             CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'PS4');
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER NOT NULL DEFAULT 0, owners INTEGER NOT NULL DEFAULT 0);
             SQL
         );
         $this->service = new IgdbStatusService(
@@ -98,6 +100,52 @@ final class IgdbStatusServiceTest extends TestCase
         $this->assertSame(1, $summary->withOpenSubmission);
         $this->assertSame(2, $summary->matchQueue());
         $this->assertSame(1, $summary->openSubmissionLists);
+    }
+
+    public function testListsUnlinkedListsWithoutMergedOnesNewestOrOldestFirst(): void
+    {
+        $this->database->exec(
+            "INSERT INTO trophy_title (id, np_communication_id, name) VALUES (8, 'NPWR00008_00', 'Merged child');
+            INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR00008_00', 2);
+            UPDATE trophy_title_meta SET owners = 1234, status = 1 WHERE np_communication_id = 'NPWR00005_00'"
+        );
+
+        $newest = $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, 1);
+        $this->assertSame([7, 6, 5, 4], array_map(static fn($list): int => $list->gameId, $newest));
+        $this->assertSame(
+            [7, 6, 5, 4],
+            array_map(static fn($list): int => $list->gameId, array_reverse($this->service->unlinkedLists(IgdbUnlinkedSort::Oldest, 1)))
+        );
+
+        $this->database->exec("UPDATE trophy_title_meta SET owners = 50 WHERE np_communication_id IN ('NPWR00004_00', 'NPWR00007_00')");
+        $this->assertSame(
+            [5, 7, 4, 6],
+            array_map(static fn($list): int => $list->gameId, $this->service->unlinkedLists(IgdbUnlinkedSort::MostOwners, 1))
+        );
+
+        [$never, $suggested, $ambiguous, $noMatch] = $newest;
+        $this->assertSame(null, $never->lastResult);
+        $this->assertSame(null, $never->lastAttemptAt);
+        $this->assertTrue($suggested->hasOpenSubmission);
+        $this->assertFalse($never->hasOpenSubmission);
+        $this->assertSame(IgdbMatchResult::Ambiguous, $ambiguous->lastResult);
+        $this->assertSame('2026-11-11 08:00:00', $ambiguous->lastAttemptAt?->format('Y-m-d H:i:s'));
+        $this->assertSame(1234, $ambiguous->owners);
+        $this->assertSame(GameAvailabilityStatus::DELISTED, $ambiguous->status);
+        $this->assertSame(IgdbMatchResult::NoMatch, $noMatch->lastResult);
+        $this->assertSame('Game 4', $noMatch->name);
+        $this->assertSame('NPWR00004_00', $noMatch->npCommunicationId);
+
+        $this->assertSame([], $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, 2));
+    }
+
+    public function testUnlinkedSortFallsBackToNewest(): void
+    {
+        $this->assertSame(IgdbUnlinkedSort::Oldest, IgdbUnlinkedSort::fromQuery('oldest'));
+        $this->assertSame(IgdbUnlinkedSort::MostOwners, IgdbUnlinkedSort::fromQuery('owners'));
+        $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery('bogus'));
+        $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery(['oldest']));
+        $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery(null));
     }
 
     public function testListsLatestAttemptsWithCurrentLink(): void
