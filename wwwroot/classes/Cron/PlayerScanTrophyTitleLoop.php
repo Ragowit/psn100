@@ -181,6 +181,7 @@ final readonly class PlayerScanTrophyTitleLoop
                 continue;
             }
 
+            $titleName = ((string) $trophyTitle->name()) |> trim(...);
             $trophyTitle = $this->trophyTitleRefresher->ensureTrophyTitleIcon(
                 $user,
                 $trophyTitle,
@@ -189,8 +190,10 @@ final readonly class PlayerScanTrophyTitleLoop
 
             if ($trophyTitle === null) {
                 $this->logger->log(sprintf(
-                    'Unable to fetch trophy title icon for %s. Restarting scan.',
-                    (string) $player['online_id']
+                    'Restarting scan of player %s: the PlayStation API returned no icon for game "%s" (%s).',
+                    (string) $player['online_id'],
+                    $titleName === '' ? $npid : $titleName,
+                    $npid
                 ));
                 $restartScan = true;
 
