@@ -148,6 +148,33 @@ final class IgdbGameListFilterTest extends TestCase
         $this->assertSame('2010-06-01', $games[0]->getFirstReleaseDate());
     }
 
+    public function testSameDayListsAreOrderedByPlatform(): void
+    {
+        $this->database->exec('DELETE FROM trophy_title');
+        foreach (
+            [
+                ['NPWR00011_00', 'A PSVR2', 'PSVR2'],
+                ['NPWR00012_00', 'B PS5', 'PS5'],
+                ['NPWR00013_00', 'C PS4 PSVR', 'PS4,PSVR'],
+                ['NPWR00014_00', 'D PSVITA', 'PSVITA'],
+                ['NPWR00015_00', 'E PS3 PS5', 'PS3, PS5'],
+                ['NPWR00016_00', 'F PC', 'PC'],
+            ] as $index => [$np, $name, $platform]
+        ) {
+            $this->addGame($np, $name, 50 + $index, '2020-01-01', [], []);
+            $this->database->prepare('UPDATE trophy_title SET platform = ? WHERE np_communication_id = ?')->execute([$platform, $np]);
+        }
+
+        $this->assertSame(
+            ['E PS3 PS5', 'D PSVITA', 'C PS4 PSVR', 'B PS5', 'A PSVR2', 'F PC'],
+            $this->names(['sort' => 'release-oldest'])
+        );
+        $this->assertSame(
+            ['A PSVR2', 'B PS5', 'E PS3 PS5', 'C PS4 PSVR', 'D PSVITA', 'F PC'],
+            $this->names(['sort' => 'release'])
+        );
+    }
+
     public function testKeepsFilterInPaginationAndDescribesIt(): void
     {
         $filter = GameListFilter::fromArray(['genre' => '10,5', 'exact' => 'genre', 'page' => '2', 'sort' => 'release']);

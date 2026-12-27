@@ -301,9 +301,11 @@ final readonly class GameListService
             GameListSort::Owners => 'ORDER BY owners DESC, `name`',
             GameListSort::Rarity => 'ORDER BY rarity_points DESC, owners DESC, `name`',
             GameListSort::Difficulty => 'ORDER BY in_game_rarity_points DESC, owners DESC, `name`',
-            GameListSort::ReleaseNewest => 'ORDER BY first_release_date IS NULL, first_release_date DESC, `name`,'
-                . ' tt.id',
-            GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, `name`, tt.id',
+            // Same day: by platform, PS3 to PSVR2 (oldest first) or PSVR2 to PS3 (newest first).
+            GameListSort::ReleaseNewest => 'ORDER BY first_release_date IS NULL, first_release_date DESC, '
+                . PlatformSql::releaseOrderRank(latest: true) . ' DESC, `name`, tt.id',
+            GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, '
+                . PlatformSql::releaseOrderRank() . ', `name`, tt.id',
             GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
             default => 'ORDER BY id DESC',
         };
