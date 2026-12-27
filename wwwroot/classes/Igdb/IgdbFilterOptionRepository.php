@@ -11,7 +11,8 @@ use PSN100\GameAvailabilityStatus;
 
 /**
  * Values offered by the IGDB filter form on /game. Only values that at least one listed
- * trophy list has are offered: listed values by name, search results most common first.
+ * trophy list has are offered: listed values by name (age ratings by organization and age),
+ * search results most common first.
  *
  * Counting the listed values reads every IGDB link, which is too slow for every visit to
  * /game, so the IGDB cron job stores them in igdb_state (refreshListedOptions()). Missing
@@ -89,11 +90,12 @@ final readonly class IgdbFilterOptionRepository
     private function countListedOptions(IgdbRelation $relation): array
     {
         $options = $this->fetch($relation, '', [], [], self::MAX_LISTED_OPTIONS);
-        usort(
-            $options,
-            static fn(IgdbFilterOption $a, IgdbFilterOption $b): int => [strtolower($a->name), $a->id]
-                <=> [strtolower($b->name), $b->id]
-        );
+        usort($options, $relation === IgdbRelation::AgeRating
+            // "PEGI 3", "PEGI 7", "PEGI 12": IGDB numbers the ratings of each organization from youngest up.
+            ? static fn(IgdbFilterOption $a, IgdbFilterOption $b): int => [self::organization($a->name), $a->id]
+                <=> [self::organization($b->name), $b->id]
+            : static fn(IgdbFilterOption $a, IgdbFilterOption $b): int => [strtolower($a->name), $a->id]
+                <=> [strtolower($b->name), $b->id]);
 
         return $options;
     }
@@ -140,6 +142,11 @@ final readonly class IgdbFilterOptionRepository
         }
 
         return $options;
+    }
+
+    private static function organization(string $ageRating): string
+    {
+        return strtolower(explode(' ', $ageRating, 2)[0]);
     }
 
     private static function stateKey(IgdbRelation $relation): string

@@ -140,6 +140,11 @@ final class IgdbTestDatabase
             'external_games' => [
                 ['id' => 61, 'external_game_source' => 36, 'url' => 'https://store.playstation.com/en-us/product/other'],
             ],
+            'age_ratings' => [
+                ['id' => 71, 'rating_category' => ['id' => 4, 'rating' => 'Sixteen', 'organization' => ['id' => 2, 'name' => 'PEGI']]],
+                ['id' => 72, 'rating_category' => ['id' => 11, 'rating' => 'M', 'organization' => ['id' => 1, 'name' => 'ESRB']]],
+                ['id' => 73, 'rating_category' => 5], // not expanded: ignored
+            ],
         ];
     }
 }

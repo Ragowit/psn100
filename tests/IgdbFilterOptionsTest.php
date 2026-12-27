@@ -64,6 +64,20 @@ final class IgdbFilterOptionsTest extends TestCase
         );
     }
 
+    public function testListsAgeRatingsByOrganizationAndAge(): void
+    {
+        foreach ([[12, 'PEGI 18'], [3, 'ESRB E'], [10, 'PEGI 12'], [8, 'PEGI 3'], [6, 'ESRB M'], [4, 'ESRB E10+']] as [$id, $name]) {
+            $this->addEntity(IgdbEntityType::AgeRatingCategory, $id, $name);
+        }
+        $this->addRelations(1, IgdbRelation::AgeRating, [3, 8, 12]);
+        $this->addRelations(3, IgdbRelation::AgeRating, [4, 6, 10]);
+
+        $this->assertSame(
+            ['ESRB E', 'ESRB E10+', 'ESRB M', 'PEGI 3', 'PEGI 12', 'PEGI 18'],
+            array_column($this->serialize($this->repository()->findAll(IgdbRelation::AgeRating)), 'name')
+        );
+    }
+
     public function testListedValuesAreReadFromTheStoredCountsWhileFresh(): void
     {
         $now = 1_800_000_000;
@@ -71,7 +85,7 @@ final class IgdbFilterOptionsTest extends TestCase
             return $now;
         });
 
-        $this->assertSame(4, $repository->refreshListedOptions(), 'Genres, themes, game modes and perspectives.');
+        $this->assertSame(5, $repository->refreshListedOptions(), 'Genres, themes, game modes, perspectives and age ratings.');
 
         // A new list with a new genre is not counted until the next refresh.
         $this->addEntity(IgdbEntityType::Genre, 12, 'Role-playing (RPG)');
@@ -144,7 +158,7 @@ final class IgdbFilterOptionsTest extends TestCase
         $groups = new IgdbFilterFormBuilder($this->repository())->build($filter);
 
         $this->assertSame(
-            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises'],
+            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises', 'Age ratings'],
             array_map(static fn($group): string => $group->label(), $groups)
         );
         // Adventure only belongs to a merged list, so it is added because it is selected.

@@ -47,7 +47,7 @@ final class IgdbGameInfoServiceTest extends TestCase
         $this->assertSame('Bloodborne', $info?->name);
         $this->assertSame('https://www.igdb.com/games/bloodborne', $info?->url);
         $this->assertSame(
-            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises'],
+            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises', 'Age ratings'],
             array_map(static fn($group): string => $group->label, $info->groups ?? [])
         );
         $this->assertSame(['Role-playing (RPG)', 'Adventure'], $info?->groups[0]->values());
