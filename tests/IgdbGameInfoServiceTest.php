@@ -20,6 +20,7 @@ final class IgdbGameInfoServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->database = IgdbTestDatabase::create();
+        IgdbTestDatabase::addMergeTable($this->database);
         $this->service = new IgdbGameInfoService($this->database);
 
         new IgdbGameRepository($this->database)->save(
@@ -79,5 +80,37 @@ final class IgdbGameInfoServiceTest extends TestCase
         $info = $this->service->findForTrophyTitle('NPWR99999_00', 'NPWR07897_00', 'PS4');
 
         $this->assertSame('Bloodborne', $info?->name);
+    }
+
+    public function testMergedListUsesEarliestDateAmongItsChildrensGames(): void
+    {
+        // Assassin's Creed II: the merged list is linked to a 2016 game, its PS3 child to the 2009 original.
+        $this->database->exec(
+            "INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES"
+                . " (127, 'Assassin''s Creed II', '', '2009-11-17', ''), (221822, 'Assassin''s Creed II', '', '2016-11-15', ''),"
+                . " (5, 'Undated', '', NULL, '')"
+        );
+        $links = new IgdbLinkRepository($this->database);
+        $links->save('MERGE_010019', 221822, IgdbLinkSource::Admin);
+        $links->save('NPWR00894_00', 127, IgdbLinkSource::Admin);
+        $links->save('NPWR11435_00', 221822, IgdbLinkSource::Admin);
+        $links->save('NPWR00002_00', 5, IgdbLinkSource::Admin);
+        $this->database->exec(
+            "INSERT INTO trophy_title_meta VALUES ('MERGE_010019', NULL), ('NPWR00894_00', 'MERGE_010019'),"
+                . " ('NPWR11435_00', 'MERGE_010019'), ('NPWR00002_00', 'NPWR07897_00')"
+        );
+
+        $merged = $this->service->findForTrophyTitle('MERGE_010019', null, 'PS3,PS4');
+        $this->assertSame('2009-11-17', $merged?->firstReleaseDate?->format('Y-m-d'));
+        $this->assertSame(
+            '2016-11-15',
+            $this->service->findForTrophyTitle('NPWR11435_00', 'MERGE_010019', 'PS4')?->firstReleaseDate?->format('Y-m-d'),
+            'A child keeps its own date.'
+        );
+        $this->assertSame(
+            '2015-03-24',
+            $this->service->findForTrophyTitle('NPWR07897_00', null, 'PS4')?->firstReleaseDate?->format('Y-m-d'),
+            'A later or undated child never moves the date.'
+        );
     }
 }

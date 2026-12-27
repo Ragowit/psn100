@@ -54,6 +54,8 @@ final readonly class IgdbGameFetcher
     /**
      * A bundle ("Diablo III: Eternal Collection") gets the earliest first release of the games it
      * contains when that is earlier than its own, so it sorts by when its games first came out.
+     * A contained remaster, port or DLC counts with its original's date (version_parent /
+     * parent_game), since IGDB often lists only those in a bundle and not the original itself.
      *
      * @param array<int, IgdbGame> $games
      * @return array<int, IgdbGame>
@@ -78,6 +80,7 @@ final readonly class IgdbGameFetcher
     /**
      * @param list<int> $bundleIds
      * @return array<int, DateTimeImmutable> bundle id => earliest first release among its games
+     *     and their originals
      */
     private function earliestContentReleaseDates(array $bundleIds): array
     {
@@ -88,17 +91,17 @@ final readonly class IgdbGameFetcher
             $offset = 0;
             while (true) {
                 $rows = $this->client->query('games', sprintf(
-                    'fields bundles,first_release_date; where bundles = (%s) & first_release_date != null;'
-                        . ' sort id asc; limit %d; offset %d;',
+                    'fields bundles,first_release_date,version_parent.first_release_date,'
+                        . 'parent_game.first_release_date; where bundles = (%s); sort id asc; limit %d; offset %d;',
                     implode(',', $chunk),
                     self::PAGE_SIZE,
                     $offset
                 ));
 
                 foreach ($rows as $row) {
-                    $timestamp = $row['first_release_date'] ?? null;
+                    $timestamp = $this->earliestOwnOrOriginalDate($row);
                     $bundles = $row['bundles'] ?? null;
-                    if (!is_int($timestamp) || !is_array($bundles)) {
+                    if ($timestamp === null || !is_array($bundles)) {
                         continue;
                     }
 
@@ -121,6 +124,22 @@ final readonly class IgdbGameFetcher
             static fn(int $timestamp): DateTimeImmutable => new DateTimeImmutable('@' . $timestamp),
             $earliest
         );
+    }
+
+    /**
+     * @param array<mixed> $row
+     */
+    private function earliestOwnOrOriginalDate(array $row): ?int
+    {
+        $dates = [$row['first_release_date'] ?? null];
+        foreach (['version_parent', 'parent_game'] as $field) {
+            $original = $row[$field] ?? null;
+            $dates[] = is_array($original) ? ($original['first_release_date'] ?? null) : null;
+        }
+
+        $dates = array_filter($dates, is_int(...));
+
+        return $dates === [] ? null : min($dates);
     }
 
     /**

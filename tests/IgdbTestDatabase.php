@@ -102,6 +102,14 @@ final class IgdbTestDatabase
     }
 
     /**
+     * The merge columns of trophy_title_meta, for tests that read IGDB data without other title tables.
+     */
+    public static function addMergeTable(PDO $database): void
+    {
+        $database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, parent_np_communication_id TEXT NULL)');
+    }
+
+    /**
      * A games-endpoint row as IGDB returns it for IgdbGameParser::FIELDS.
      *
      * @return array<string, mixed>

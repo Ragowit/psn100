@@ -9,6 +9,9 @@ namespace PSN100\Igdb;
  * places: websites with type 23 ("Playstation") and external_games with source 36
  * ("PlayStation Store US"). Websites win; within each, the lowest id wins. The locale
  * ("/en-us") is removed, e.g. https://store.playstation.com/concept/204538.
+ *
+ * A game without a store page of its own borrows one from a bundle it is part of (lowest bundle
+ * id first): Assassin's Creed Brotherhood's PS4 remaster is only sold in The Ezio Collection.
  */
 final readonly class IgdbStoreLink
 {
@@ -16,7 +19,9 @@ final readonly class IgdbStoreLink
 
     public const int EXTERNAL_SOURCE_PLAYSTATION_STORE_US = 36;
 
-    public const string FIELDS = 'websites.type,websites.url,external_games.external_game_source,external_games.url';
+    public const string FIELDS = 'websites.type,websites.url,external_games.external_game_source,external_games.url,'
+        . 'bundles.websites.type,bundles.websites.url,'
+        . 'bundles.external_games.external_game_source,bundles.external_games.url';
 
     private const string STORE_HOST = 'store.playstation.com';
 
@@ -27,6 +32,32 @@ final readonly class IgdbStoreLink
      */
     #[\NoDiscard]
     public static function playStationStoreUrl(array $row): ?string
+    {
+        $own = self::ownPlayStationStoreUrl($row);
+        if ($own !== null) {
+            return $own;
+        }
+
+        $bundles = is_array($row['bundles'] ?? null) ? array_filter($row['bundles'], is_array(...)) : [];
+        usort(
+            $bundles,
+            static fn(array $a, array $b): int => (is_int($a['id'] ?? null) ? $a['id'] : PHP_INT_MAX)
+                <=> (is_int($b['id'] ?? null) ? $b['id'] : PHP_INT_MAX)
+        );
+        foreach ($bundles as $bundle) {
+            $url = self::ownPlayStationStoreUrl($bundle);
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<mixed> $row
+     */
+    private static function ownPlayStationStoreUrl(array $row): ?string
     {
         $candidates = [
             ...self::urls($row['websites'] ?? null, 'type', self::WEBSITE_TYPE_PLAYSTATION),

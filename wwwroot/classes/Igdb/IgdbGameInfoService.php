@@ -44,19 +44,22 @@ final readonly class IgdbGameInfoService
     private function findByNpCommunicationId(string $npCommunicationId, string $platforms): ?IgdbGameInfo
     {
         $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                g.id,
-                g.`name`,
-                g.url,
-                g.playstation_store_url,
-                g.first_release_date
-            FROM
-                igdb_link l
-                JOIN igdb_game g ON g.id = l.igdb_game_id
-            WHERE
-                l.np_communication_id = :np_communication_id
-            SQL
+            sprintf(
+                <<<'SQL'
+                SELECT
+                    g.id,
+                    g.`name`,
+                    g.url,
+                    g.playstation_store_url,
+                    %s AS first_release_date
+                FROM
+                    igdb_link l
+                    JOIN igdb_game g ON g.id = l.igdb_game_id
+                WHERE
+                    l.np_communication_id = :np_communication_id
+                SQL,
+                IgdbMergedReleaseDate::sql('l.np_communication_id')
+            )
         );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();

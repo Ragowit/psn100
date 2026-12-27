@@ -25,7 +25,7 @@ final class IgdbSyncServiceTestTransport implements IgdbHttpTransport
     /** @var list<string> */
     public array $queries = [];
 
-    /** @var list<array{bundles: list<int>, first_release_date: int}> games inside bundles */
+    /** @var list<array<string, mixed>> games inside bundles, each with a bundles list */
     public array $bundleContents = [];
 
     /**
@@ -130,6 +130,29 @@ final class IgdbSyncServiceTest extends TestCase
         $dates = $this->database->query('SELECT id, first_release_date FROM igdb_game ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
         $this->assertSame(['7334' => '2015-03-24', '90628' => '2014-08-19'], array_map(strval(...), $dates));
         $this->assertSame(1, count(array_filter($transport->queries, static fn(string $q): bool => str_contains($q, 'bundles = ('))));
+    }
+
+    public function testBundleCountsContainedGamesWithTheirOriginalsDate(): void
+    {
+        $this->links->save('NPWR05974_00', 23954, IgdbLinkSource::Admin);
+        $bundle = IgdbTestDatabase::apiGameRow(23954, "Assassin's Creed: The Ezio Collection");
+        $bundle['game_type'] = ['type' => 'Bundle'];
+        $bundle['first_release_date'] = 1479168000; // 2016-11-15
+        $transport = new IgdbSyncServiceTestTransport([23954 => $bundle]);
+        $transport->bundleContents = [
+            // DLC, 2010-01-28, of Assassin's Creed II (2009-11-17)
+            ['bundles' => [23954], 'first_release_date' => 1264636800, 'parent_game' => ['first_release_date' => 1258416000]],
+            // remaster without a date of its own, of a 2010-11-16 original
+            ['bundles' => [23954], 'version_parent' => ['first_release_date' => 1289865600]],
+            // nothing usable
+            ['bundles' => [23954], 'version_parent' => ['id' => 5]],
+        ];
+
+        $this->assertSame(1, $this->createService($transport)->syncUnfetched());
+        $this->assertSame('2009-11-17', (string) $this->database->query('SELECT first_release_date FROM igdb_game')->fetchColumn());
+        $bundleQuery = array_values(array_filter($transport->queries, static fn(string $q): bool => str_contains($q, 'bundles = (')));
+        $this->assertStringContainsString('version_parent.first_release_date', $bundleQuery[0]);
+        $this->assertFalse(str_contains($bundleQuery[0], 'first_release_date != null'));
     }
 
     public function testBundleKeepsItsOwnDateWhenItsGamesAreLater(): void

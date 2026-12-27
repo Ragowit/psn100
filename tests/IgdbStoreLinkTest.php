@@ -72,9 +72,39 @@ final class IgdbStoreLinkTest extends TestCase
         $this->assertSame(null, IgdbStoreLink::playStationStoreUrl(['websites' => 'x', 'external_games' => [['url' => 5]]]));
     }
 
+    public function testBorrowsTheStorePageOfABundleWhenTheGameHasNone(): void
+    {
+        $bundles = [
+            ['id' => 900, 'websites' => [['id' => 1, 'type' => 23, 'url' => 'https://store.playstation.com/en-us/concept/later']]],
+            ['id' => 23954, 'websites' => [['id' => 2, 'type' => 1, 'url' => 'https://example.com/official']]],
+            ['id' => 50, 'external_games' => [
+                ['id' => 3, 'external_game_source' => 36, 'url' => 'https://store.playstation.com/en-us/concept/ezio'],
+            ]],
+            'not a bundle',
+        ];
+
+        $this->assertSame(
+            'https://store.playstation.com/concept/ezio',
+            IgdbStoreLink::playStationStoreUrl(['bundles' => $bundles]),
+            'Lowest bundle id with a store page wins.'
+        );
+        $this->assertSame(
+            'https://store.playstation.com/concept/own',
+            IgdbStoreLink::playStationStoreUrl([
+                'websites' => [['id' => 1, 'type' => 23, 'url' => 'https://store.playstation.com/concept/own']],
+                'bundles' => $bundles,
+            ]),
+            'The game\'s own store page wins over a bundle\'s.'
+        );
+        $this->assertSame(null, IgdbStoreLink::playStationStoreUrl(['bundles' => [$bundles[1]]]));
+        $this->assertSame(null, IgdbStoreLink::playStationStoreUrl(['bundles' => 'x']));
+        $this->assertStringContainsString('bundles.websites.url', IgdbStoreLink::FIELDS);
+    }
+
     public function testIsStoredAndShownForTheLinkedList(): void
     {
         $database = IgdbTestDatabase::create();
+        IgdbTestDatabase::addMergeTable($database);
         $repository = new IgdbGameRepository($database);
         $repository->save(new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(7334)));
         new IgdbLinkRepository($database)->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
