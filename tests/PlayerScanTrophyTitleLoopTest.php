@@ -221,6 +221,37 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->assertSame([], $invalidTitleDateRetry);
     }
 
+    public function testMissingGameIconLogNamesBothPlayerAndGame(): void
+    {
+        $recheck = '';
+        $missingGameDeletionCheck = [];
+        $missingTrophyTitleRetry = [];
+        $trophyTitleCountRetry = [];
+        $invalidTitleDateRetry = [];
+
+        $result = $this->trophyTitleLoop->processAccessibleTrophyTitles(
+            new stdClass(),
+            static fn (): object => new stdClass(),
+            new PlayerScanTrophyTitleLoopTestUserWithMissingGameIcon(),
+            ['online_id' => 'ExampleUser'],
+            ['id' => 1],
+            'ExampleUser',
+            $recheck,
+            $missingGameDeletionCheck,
+            $missingTrophyTitleRetry,
+            $trophyTitleCountRetry,
+            $invalidTitleDateRetry,
+        );
+
+        $this->assertTrue($result->shouldContinueLoop());
+
+        $messages = $this->database->query('SELECT message FROM log ORDER BY rowid')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame(
+            'Restarting scan of player ExampleUser: the PlayStation API returned no icon for game "Example Game" (NPWR12345_00).',
+            $messages[array_key_last($messages)]
+        );
+    }
+
     public function testProcessAccessibleTrophyTitlesRetriesTrophySummaryTypeErrorAtStart(): void
     {
         $recheck = 'ExampleUser';
@@ -351,6 +382,31 @@ final class PlayerScanTrophyTitleLoopTestUserThatThrowsOnTrophySummary
     public function trophyTitles(): never
     {
         throw new RuntimeException('trophyTitles should not be called when trophySummary fails first');
+    }
+}
+
+final class PlayerScanTrophyTitleLoopTestUserWithMissingGameIcon
+{
+    public function accountId(): string
+    {
+        return '2498580493801829235';
+    }
+
+    public function trophySummary(): PlayerScanTrophyTitleLoopTestTrophySummary
+    {
+        return new PlayerScanTrophyTitleLoopTestTrophySummary();
+    }
+
+    public function trophyTitles(): PlayerScanTrophyTitleLoopTestTrophyTitleCollection
+    {
+        return new PlayerScanTrophyTitleLoopTestTrophyTitleCollection([
+            new PlayerScanTrophyTitleLoopTestTrophyTitle(
+                'NPWR12345_00',
+                '2024-01-01T00:00:00Z',
+                'Example Game',
+                ''
+            ),
+        ]);
     }
 }
 
