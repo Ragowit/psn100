@@ -8,6 +8,7 @@ use PDO;
 use PDOStatement;
 use PSN100\Igdb\IgdbGameListCondition;
 use PSN100\Igdb\IgdbGameListFilter;
+use PSN100\Igdb\IgdbMergedReleaseDate;
 use PSN100\Igdb\IgdbRelation;
 
 final readonly class GameListService
@@ -203,8 +204,7 @@ final readonly class GameListService
         ];
 
         if ($filter->isReleaseSort()) {
-            $columns[] = '(SELECT ig.first_release_date FROM igdb_link il JOIN igdb_game ig ON ig.id = il.igdb_game_id'
-                . ' WHERE il.np_communication_id = tt.np_communication_id) AS first_release_date';
+            $columns[] = IgdbMergedReleaseDate::sql('tt.np_communication_id') . ' AS first_release_date';
         }
 
         $columns = $this->searchQueryHelper->addFulltextSelectColumns(

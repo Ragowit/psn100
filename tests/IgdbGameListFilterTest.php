@@ -39,6 +39,7 @@ final class IgdbGameListFilterTest extends TestCase
             );
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
+                parent_np_communication_id TEXT NULL,
                 status INTEGER NOT NULL DEFAULT 0,
                 owners INTEGER NOT NULL DEFAULT 0,
                 difficulty INTEGER NOT NULL DEFAULT 0,
@@ -129,6 +130,22 @@ final class IgdbGameListFilterTest extends TestCase
             ->getGames(GameListFilter::fromArray(['sort' => 'release']));
         $this->assertSame('2022-01-01', $games[0]->getFirstReleaseDate());
         $this->assertSame(null, $games[3]->getFirstReleaseDate());
+    }
+
+    public function testMergedListSortsByEarliestDateAmongItsChildrensGames(): void
+    {
+        // A merge child of "Shooter Racer Adventure" (2022) linked to a 2010 original; it is not a list row itself.
+        $this->database->exec("INSERT INTO trophy_title_meta (np_communication_id, parent_np_communication_id) VALUES ('NPWR00009_00', 'NPWR00002_00')");
+        new IgdbLinkRepository($this->database)->save('NPWR00009_00', 9, IgdbLinkSource::Admin);
+        $this->database->exec("INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES (9, 'Original', '', '2010-06-01', '')");
+
+        $this->assertSame(
+            ['Shooter Racer Adventure', 'Shooter Only', 'Shooter Racer', 'Not Linked'],
+            $this->names(['sort' => 'release-oldest'])
+        );
+        $games = new GameListService($this->database, new SearchQueryHelper())
+            ->getGames(GameListFilter::fromArray(['sort' => 'release-oldest']));
+        $this->assertSame('2010-06-01', $games[0]->getFirstReleaseDate());
     }
 
     public function testKeepsFilterInPaginationAndDescribesIt(): void

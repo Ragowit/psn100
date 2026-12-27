@@ -104,6 +104,7 @@ final class IgdbStoreLinkTest extends TestCase
     public function testIsStoredAndShownForTheLinkedList(): void
     {
         $database = IgdbTestDatabase::create();
+        IgdbTestDatabase::addMergeTable($database);
         $repository = new IgdbGameRepository($database);
         $repository->save(new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(7334)));
         new IgdbLinkRepository($database)->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
