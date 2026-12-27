@@ -78,7 +78,7 @@ final class IgdbGameParserTest extends TestCase
         $this->assertFalse(new IgdbGameParser()->parse($row)->isBundle);
     }
 
-    public function testRemasterGetsItsOriginalsDate(): void
+    public function testRemasterAndPortGetTheirOriginalsDate(): void
     {
         $row = IgdbTestDatabase::apiGameRow(221823, "Assassin's Creed Brotherhood");
         $row['first_release_date'] = 1479168000; // 2016-11-15
@@ -97,6 +97,13 @@ final class IgdbGameParserTest extends TestCase
         $row['parent_game'] = ['id' => 1, 'first_release_date' => 1500000000]; // later: own date wins
         $this->assertSame('2016-11-15', $parser->parse($row)->firstReleaseDate?->format('Y-m-d'));
 
+        $row['parent_game'] = ['id' => 1, 'first_release_date' => 1258416000]; // 2009-11-17
+        $row['game_type'] = ['type' => 'Port'];
+        $this->assertSame('2009-11-17', $parser->parse($row)->firstReleaseDate?->format('Y-m-d'));
+        $row['game_type'] = ['type' => 'Remake'];
+        $this->assertSame('2016-11-15', $parser->parse($row)->firstReleaseDate?->format('Y-m-d'), 'A remake keeps its own date.');
+
+        $row['game_type'] = ['type' => 'Remaster'];
         unset($row['first_release_date'], $row['parent_game']);
         $this->assertSame(null, $parser->parse($row)->firstReleaseDate);
         $this->assertStringContainsString('version_parent.first_release_date', IgdbGameParser::FIELDS);
