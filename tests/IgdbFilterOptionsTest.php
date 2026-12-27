@@ -85,7 +85,7 @@ final class IgdbFilterOptionsTest extends TestCase
             return $now;
         });
 
-        $this->assertSame(5, $repository->refreshListedOptions(), 'Genres, themes, game modes, perspectives and age ratings.');
+        $this->assertSame(8, $repository->refreshListedOptions(), 'Genres, themes, game modes, perspectives, age ratings and languages.');
 
         // A new list with a new genre is not counted until the next refresh.
         $this->addEntity(IgdbEntityType::Genre, 12, 'Role-playing (RPG)');
@@ -158,7 +158,7 @@ final class IgdbFilterOptionsTest extends TestCase
         $groups = new IgdbFilterFormBuilder($this->repository())->build($filter);
 
         $this->assertSame(
-            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises', 'Age ratings'],
+            ['Genres', 'Developers', 'Publishers', 'Game modes', 'Themes', 'Player perspectives', 'Series', 'Franchises', 'Age ratings', 'Audio languages', 'Subtitle languages', 'Interface languages'],
             array_map(static fn($group): string => $group->label(), $groups)
         );
         // Adventure only belongs to a merged list, so it is added because it is selected.

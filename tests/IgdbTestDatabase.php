@@ -145,6 +145,12 @@ final class IgdbTestDatabase
                 ['id' => 72, 'rating_category' => ['id' => 11, 'rating' => 'M', 'organization' => ['id' => 1, 'name' => 'ESRB']]],
                 ['id' => 73, 'rating_category' => 5], // not expanded: ignored
             ],
+            'language_supports' => [
+                ['id' => 81, 'language' => ['id' => 7, 'name' => 'English'], 'language_support_type' => ['id' => 1, 'name' => 'Audio']],
+                ['id' => 82, 'language' => ['id' => 7, 'name' => 'English'], 'language_support_type' => ['id' => 2, 'name' => 'Subtitles']],
+                ['id' => 83, 'language' => ['id' => 12, 'name' => 'Japanese'], 'language_support_type' => ['id' => 2, 'name' => 'Subtitles']],
+                ['id' => 84, 'language' => ['id' => 7, 'name' => 'English'], 'language_support_type' => ['id' => 3, 'name' => 'Interface']],
+            ],
         ];
     }
 }

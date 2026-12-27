@@ -57,6 +57,15 @@ final class IgdbGameParserTest extends TestCase
         );
     }
 
+    public function testSplitsLanguagesBySupportType(): void
+    {
+        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+
+        $this->assertSame(['English'], $this->names($game->relations, IgdbRelation::AudioLanguage));
+        $this->assertSame(['English', 'Japanese'], $this->names($game->relations, IgdbRelation::SubtitleLanguage));
+        $this->assertSame(['English'], $this->names($game->relations, IgdbRelation::InterfaceLanguage));
+    }
+
     public function testKeepsEarliestDatedReleasePerPlatform(): void
     {
         $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));

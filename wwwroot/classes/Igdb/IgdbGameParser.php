@@ -18,7 +18,8 @@ final readonly class IgdbGameParser
         . 'collections.name,franchise.name,franchises.name,'
         . 'release_dates.date,release_dates.platform,'
         . IgdbStoreLink::FIELDS . ','
-        . IgdbAgeRating::FIELDS;
+        . IgdbAgeRating::FIELDS . ','
+        . IgdbLanguageSupport::FIELDS;
 
     private const string URL_PREFIX = 'https://www.igdb.com/games/';
 
@@ -46,6 +47,7 @@ final readonly class IgdbGameParser
                 IgdbRelation::Franchise
             ),
             ...IgdbAgeRating::relations($row),
+            ...IgdbLanguageSupport::relations($row),
         ];
 
         return new IgdbGame(
