@@ -164,4 +164,28 @@ final class TrophyTitleNamingTest extends TestCase
 
         $this->assertSame('Arcade Archives 2: Raiden Fighters', $formatted);
     }
+
+    public function testLineBreaksBecomeSingleSpaces(): void
+    {
+        $lineBreaks = ["\n", "\r\n", "\r", " \n ", "\n\n", "\t", "\u{0B}", "\u{85}", "\u{2028}", "\u{2029}"];
+
+        foreach ($lineBreaks as $lineBreak) {
+            $this->assertSame(
+                'Horizon Forbidden West',
+                $this->formatter->format('Horizon' . $lineBreak . 'Forbidden West' . $lineBreak),
+                'Line break ' . bin2hex($lineBreak)
+            );
+        }
+    }
+
+    public function testLineBreaksDoNotHideTrophySetPrefix(): void
+    {
+        $this->assertSame('Fortnite', $this->formatter->format("Trophy\nSet for Fortnite"));
+    }
+
+    public function testLineBreaksDoNotHideArchiveSeriesPrefix(): void
+    {
+        $this->assertSame('Arcade Archives: Ace Driver', $this->formatter->format("Arcade\nArchives Ace Driver"));
+        $this->assertSame('Arcade Archives: Ace Driver', $this->formatter->format("Arcade Archives Ace\nDriver"));
+    }
 }

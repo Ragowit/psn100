@@ -7,6 +7,7 @@ namespace PSN100\Admin;
 use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Platform;
+use PSN100\TrophyTitleNameFormatter;
 
 final readonly class GameDetailFormParser
 {
@@ -121,7 +122,7 @@ final readonly class GameDetailFormParser
         return new GameDetail(
             $gameId,
             $npCommunicationId,
-            (string) ($postData['name'] ?? ''),
+            TrophyTitleNameFormatter::toSingleLine((string) ($postData['name'] ?? '')),
             (string) ($postData['icon_url'] ?? ''),
             $this->normalizePlatforms($postData['platform'] ?? null),
             (string) ($postData['message'] ?? ''),

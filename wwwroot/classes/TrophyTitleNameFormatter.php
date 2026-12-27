@@ -23,7 +23,7 @@ final readonly class TrophyTitleNameFormatter
     public function sanitize(string $name): string
     {
         $name = $name
-            |> trim(...)
+            |> self::toSingleLine(...)
             |> (fn(string $value): string => str_replace(['™', '®', '©'], '', $value))
             |> (fn(string $value): string => str_replace('–', '-', $value))
             |> (fn(string $value): string => str_replace(['’', '´', '`'], '\'', $value))
@@ -73,6 +73,15 @@ final readonly class TrophyTitleNameFormatter
             |> rtrim(...)
             |> (fn (string $value): string => $value === '' ? $value : rtrim($value, '.'))
             |> trim(...);
+    }
+
+    /**
+     * Collapses line breaks, tabs and repeated spaces into single spaces.
+     */
+    #[\NoDiscard]
+    public static function toSingleLine(string $name): string
+    {
+        return (preg_replace('/\s+/u', ' ', $name) ?? $name) |> trim(...);
     }
 
     /**
