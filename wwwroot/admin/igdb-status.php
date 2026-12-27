@@ -65,6 +65,7 @@ $retryDays = (new DateTimeImmutable('@0'))->add(new DateInterval(IgdbAutoMatcher
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+        <link rel="icon" href="/img/favicon-admin.ico">
         <link href="<?= Html::escape(BootstrapAssets::stylesheetUrl()); ?>" rel="stylesheet">
         <title>Admin ~ IGDB Status</title>
         <script src="<?= Html::escape(StaticAsset::url('/js/localized-date-formatter.js')); ?>" defer></script>
