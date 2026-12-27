@@ -102,6 +102,17 @@ final class GameDetailFormParserTest extends TestCase
         $this->assertSame(null, $this->parser->normalizeObsoleteIds(null));
     }
 
+    public function testCreateGameDetailFromPostRemovesLineBreaksFromName(): void
+    {
+        $detail = $this->parser->createGameDetailFromPost(
+            10,
+            ['name' => " Example\r\nGame\n"],
+            GameAvailabilityStatus::NORMAL
+        );
+
+        $this->assertSame('Example Game', $detail->getName());
+    }
+
     public function testCreateGameDetailFromPostBuildsGameDetail(): void
     {
         $detail = $this->parser->createGameDetailFromPost(10, [
