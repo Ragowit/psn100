@@ -81,15 +81,15 @@ final readonly class PlayerHeaderViewModel
             PlayerStatus::PRIVATE_PROFILE => [
                 PlayerStatusNotice::privateProfile()->getMessage()
                 . ' Make sure this player is no longer private, and then issue a new scan of the profile on the front '
-                . 'page.',
+                . 'page. Players who stay private for three months are removed from this site.',
             ],
             PlayerStatus::INACTIVE => [
                 'This player has not played a game in over a year and is considered inactive by this site. All data '
                 . 'from this player will be excluded from site statistics and leaderboards.',
             ],
             PlayerStatus::UNAVAILABLE => [
-                'This player seems to no longer be available from Sony, maybe removed for some reason. We will recheck '
-                . 'after 24h and if this player is still not available it will be removed from here as well.',
+                "This player's account no longer seems to exist at Sony. We check it daily, and remove the player from "
+                . 'this site when the account has been missing for three months.',
             ],
             PlayerStatus::NEW_PLAYER => [
                 'This is a new player currently being scanned for the first time. Rank and stats will be done once the '
