@@ -227,10 +227,10 @@ final readonly class IgdbStatusService
                 l.np_communication_id IS NULL
                 AND ttm.status <> :merged
             ORDER BY
-                tt.id %s
+                %s
             LIMIT %d OFFSET %d
             SQL,
-            $sort === IgdbUnlinkedSort::Oldest ? 'ASC' : 'DESC',
+            $sort->orderBy(),
             self::UNLINKED_PER_PAGE,
             (max(1, $page) - 1) * self::UNLINKED_PER_PAGE
         ));

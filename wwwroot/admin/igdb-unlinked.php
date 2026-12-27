@@ -63,8 +63,8 @@ $renderDate = static function (?DateTimeImmutable $time): string {
             <h1 class="h4">IGDB Status</h1>
             <p class="text-body-secondary">
                 Trophy lists without an IGDB link. Lists merged into another are left out; the list they were merged
-                into is shown instead. The ID is the order the lists were added in, as the "Added" sort on /game.
-                Open "link" to set the IGDB ID.
+                into is shown instead. The ID is the order the lists were added in, as the "Added" sort on /game;
+                "Most owners first" puts the lists most players have first. Open "link" to set the IGDB ID.
             </p>
 
             <ul class="nav nav-tabs mb-3">

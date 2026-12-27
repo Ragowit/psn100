@@ -117,6 +117,12 @@ final class IgdbStatusServiceTest extends TestCase
             array_map(static fn($list): int => $list->gameId, array_reverse($this->service->unlinkedLists(IgdbUnlinkedSort::Oldest, 1)))
         );
 
+        $this->database->exec("UPDATE trophy_title_meta SET owners = 50 WHERE np_communication_id IN ('NPWR00004_00', 'NPWR00007_00')");
+        $this->assertSame(
+            [5, 7, 4, 6],
+            array_map(static fn($list): int => $list->gameId, $this->service->unlinkedLists(IgdbUnlinkedSort::MostOwners, 1))
+        );
+
         [$never, $suggested, $ambiguous, $noMatch] = $newest;
         $this->assertSame(null, $never->lastResult);
         $this->assertSame(null, $never->lastAttemptAt);
@@ -136,6 +142,7 @@ final class IgdbStatusServiceTest extends TestCase
     public function testUnlinkedSortFallsBackToNewest(): void
     {
         $this->assertSame(IgdbUnlinkedSort::Oldest, IgdbUnlinkedSort::fromQuery('oldest'));
+        $this->assertSame(IgdbUnlinkedSort::MostOwners, IgdbUnlinkedSort::fromQuery('owners'));
         $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery('bogus'));
         $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery(['oldest']));
         $this->assertSame(IgdbUnlinkedSort::Newest, IgdbUnlinkedSort::fromQuery(null));
