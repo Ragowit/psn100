@@ -25,6 +25,9 @@ final class IgdbSyncServiceTestTransport implements IgdbHttpTransport
     /** @var list<string> */
     public array $queries = [];
 
+    /** @var list<array{bundles: list<int>, first_release_date: int}> games inside bundles */
+    public array $bundleContents = [];
+
     /**
      * @param array<int, array<string, mixed>> $games
      * @param list<int> $changedIds
@@ -40,6 +43,16 @@ final class IgdbSyncServiceTestTransport implements IgdbHttpTransport
         }
 
         $this->queries[] = basename($url) . ': ' . $body;
+        if (preg_match('/bundles = \(([0-9,]+)\)/', $body, $bundleMatches) === 1) {
+            $bundleIds = array_map(intval(...), explode(',', $bundleMatches[1]));
+            $rows = array_values(array_filter(
+                $this->bundleContents,
+                static fn(array $row): bool => array_intersect($row['bundles'], $bundleIds) !== []
+            ));
+
+            return new IgdbHttpResponse(200, json_encode($rows, JSON_THROW_ON_ERROR));
+        }
+
         preg_match('/(?:id|game) = \(([0-9,]+)\)/', $body, $matches);
         $ids = array_map(intval(...), explode(',', $matches[1] ?? ''));
 
@@ -96,6 +109,39 @@ final class IgdbSyncServiceTest extends TestCase
         );
 
         $this->assertSame(0, $this->createService($transport)->syncUnfetched(), 'Second run has nothing to fetch.');
+    }
+
+    public function testBundleGetsEarliestFirstReleaseOfItsGames(): void
+    {
+        $this->links->save('NPWR05974_00', 90628, IgdbLinkSource::Admin);
+        $this->links->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
+        $bundle = IgdbTestDatabase::apiGameRow(90628, 'Diablo III: Eternal Collection');
+        $bundle['game_type'] = ['id' => 3, 'type' => 'Bundle'];
+        $bundle['first_release_date'] = 1498521600; // 2017-06-27
+        $transport = new IgdbSyncServiceTestTransport([90628 => $bundle, 7334 => IgdbTestDatabase::apiGameRow(7334)]);
+        $transport->bundleContents = [
+            ['bundles' => [90628, 5], 'first_release_date' => 1408406400], // 2014-08-19
+            ['bundles' => [90628], 'first_release_date' => 1498521600], // 2017-06-27
+            ['bundles' => [5], 'first_release_date' => 946684800], // another bundle: ignored
+        ];
+
+        $this->assertSame(2, $this->createService($transport)->syncUnfetched());
+
+        $dates = $this->database->query('SELECT id, first_release_date FROM igdb_game ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->assertSame(['7334' => '2015-03-24', '90628' => '2014-08-19'], array_map(strval(...), $dates));
+        $this->assertSame(1, count(array_filter($transport->queries, static fn(string $q): bool => str_contains($q, 'bundles = ('))));
+    }
+
+    public function testBundleKeepsItsOwnDateWhenItsGamesAreLater(): void
+    {
+        $this->links->save('NPWR05974_00', 90628, IgdbLinkSource::Admin);
+        $bundle = IgdbTestDatabase::apiGameRow(90628, 'Later bundle');
+        $bundle['game_type'] = ['type' => 'Bundle'];
+        $transport = new IgdbSyncServiceTestTransport([90628 => $bundle]);
+        $transport->bundleContents = [['bundles' => [90628], 'first_release_date' => 1498521600]];
+
+        $this->assertSame(1, $this->createService($transport)->syncUnfetched());
+        $this->assertSame('2015-03-24', (string) $this->database->query('SELECT first_release_date FROM igdb_game')->fetchColumn());
     }
 
     public function testResavingReplacesOldRelations(): void

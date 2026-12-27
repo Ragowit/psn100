@@ -12,7 +12,7 @@ use DateTimeZone;
  */
 final readonly class IgdbGameParser
 {
-    public const string FIELDS = 'name,slug,url,first_release_date,updated_at,'
+    public const string FIELDS = 'name,slug,url,first_release_date,updated_at,game_type.type,'
         . 'genres.name,themes.name,game_modes.name,player_perspectives.name,'
         . 'involved_companies.developer,involved_companies.publisher,involved_companies.company.name,'
         . 'collections.name,franchise.name,franchises.name,'
@@ -59,6 +59,7 @@ final readonly class IgdbGameParser
             $this->unique($relations),
             $this->parseReleaseDates($row['release_dates'] ?? null),
             IgdbStoreLink::playStationStoreUrl($row),
+            $this->isBundle($row['game_type'] ?? null),
         );
     }
 
@@ -145,6 +146,13 @@ final readonly class IgdbGameParser
         ksort($result);
 
         return $result;
+    }
+
+    private function isBundle(mixed $gameType): bool
+    {
+        $type = is_array($gameType) ? ($gameType['type'] ?? null) : null;
+
+        return is_string($type) && strtolower(trim($type)) === 'bundle';
     }
 
     private function parseDate(mixed $timestamp): ?DateTimeImmutable

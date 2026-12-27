@@ -66,6 +66,18 @@ final class IgdbGameParserTest extends TestCase
         $this->assertSame(['English'], $this->names($game->relations, IgdbRelation::InterfaceLanguage));
     }
 
+    public function testRecognizesBundles(): void
+    {
+        $row = IgdbTestDatabase::apiGameRow(1);
+        $this->assertFalse(new IgdbGameParser()->parse($row)->isBundle);
+
+        $row['game_type'] = ['id' => 3, 'type' => 'Bundle'];
+        $this->assertTrue(new IgdbGameParser()->parse($row)->isBundle);
+
+        $row['game_type'] = 3;
+        $this->assertFalse(new IgdbGameParser()->parse($row)->isBundle);
+    }
+
     public function testKeepsEarliestDatedReleasePerPlatform(): void
     {
         $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
