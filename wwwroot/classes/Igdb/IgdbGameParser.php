@@ -13,6 +13,7 @@ use DateTimeZone;
 final readonly class IgdbGameParser
 {
     public const string FIELDS = 'name,slug,url,first_release_date,updated_at,game_type.type,'
+        . 'version_parent.first_release_date,parent_game.first_release_date,'
         . 'genres.name,themes.name,game_modes.name,player_perspectives.name,'
         . 'involved_companies.developer,involved_companies.publisher,involved_companies.company.name,'
         . 'collections.name,franchise.name,franchises.name,'
@@ -54,12 +55,12 @@ final readonly class IgdbGameParser
             $id,
             $this->truncate(trim($name)),
             $this->buildUrl($row),
-            $this->parseDate($row['first_release_date'] ?? null),
+            $this->parseFirstReleaseDate($row),
             $this->parseDate($row['updated_at'] ?? null) ?? new DateTimeImmutable('@0'),
             $this->unique($relations),
             $this->parseReleaseDates($row['release_dates'] ?? null),
             IgdbStoreLink::playStationStoreUrl($row),
-            $this->isBundle($row['game_type'] ?? null),
+            $this->gameTypeIs($row['game_type'] ?? null, 'bundle'),
         );
     }
 
@@ -148,11 +149,32 @@ final readonly class IgdbGameParser
         return $result;
     }
 
-    private function isBundle(mixed $gameType): bool
+    /**
+     * A remaster (Assassin's Creed Brotherhood on PS4, 2016) first came out as its original (2010), so
+     * it gets the original's date when that is earlier. Its own date still shows as the platform date.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function parseFirstReleaseDate(array $row): ?DateTimeImmutable
+    {
+        $dates = [$this->parseDate($row['first_release_date'] ?? null)];
+        if ($this->gameTypeIs($row['game_type'] ?? null, 'remaster')) {
+            foreach (['version_parent', 'parent_game'] as $field) {
+                $original = $row[$field] ?? null;
+                $dates[] = is_array($original) ? $this->parseDate($original['first_release_date'] ?? null) : null;
+            }
+        }
+
+        $dates = array_filter($dates, static fn(?DateTimeImmutable $date): bool => $date !== null);
+
+        return $dates === [] ? null : min($dates);
+    }
+
+    private function gameTypeIs(mixed $gameType, string $expected): bool
     {
         $type = is_array($gameType) ? ($gameType['type'] ?? null) : null;
 
-        return is_string($type) && strtolower(trim($type)) === 'bundle';
+        return is_string($type) && strtolower(trim($type)) === $expected;
     }
 
     private function parseDate(mixed $timestamp): ?DateTimeImmutable
