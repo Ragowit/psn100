@@ -48,7 +48,79 @@ final readonly class IgdbGameFetcher
             }
         }
 
+        return $this->datesBundlesByContent($games);
+    }
+
+    /**
+     * A bundle ("Diablo III: Eternal Collection") gets the earliest first release of the games it
+     * contains when that is earlier than its own, so it sorts by when its games first came out.
+     *
+     * @param array<int, IgdbGame> $games
+     * @return array<int, IgdbGame>
+     */
+    private function datesBundlesByContent(array $games): array
+    {
+        $bundleIds = array_keys(array_filter($games, static fn(IgdbGame $game): bool => $game->isBundle));
+        if ($bundleIds === []) {
+            return $games;
+        }
+
+        foreach ($this->earliestContentReleaseDates($bundleIds) as $bundleId => $date) {
+            $game = $games[$bundleId];
+            if ($game->firstReleaseDate === null || $date < $game->firstReleaseDate) {
+                $games[$bundleId] = $game->withFirstReleaseDate($date);
+            }
+        }
+
         return $games;
+    }
+
+    /**
+     * @param list<int> $bundleIds
+     * @return array<int, DateTimeImmutable> bundle id => earliest first release among its games
+     */
+    private function earliestContentReleaseDates(array $bundleIds): array
+    {
+        $wanted = array_fill_keys($bundleIds, true);
+        $earliest = [];
+
+        foreach (array_chunk($this->normalizeIds($bundleIds), self::PAGE_SIZE) as $chunk) {
+            $offset = 0;
+            while (true) {
+                $rows = $this->client->query('games', sprintf(
+                    'fields bundles,first_release_date; where bundles = (%s) & first_release_date != null;'
+                        . ' sort id asc; limit %d; offset %d;',
+                    implode(',', $chunk),
+                    self::PAGE_SIZE,
+                    $offset
+                ));
+
+                foreach ($rows as $row) {
+                    $timestamp = $row['first_release_date'] ?? null;
+                    $bundles = $row['bundles'] ?? null;
+                    if (!is_int($timestamp) || !is_array($bundles)) {
+                        continue;
+                    }
+
+                    foreach ($bundles as $bundleId) {
+                        if (is_int($bundleId) && isset($wanted[$bundleId])) {
+                            $earliest[$bundleId] = min($earliest[$bundleId] ?? $timestamp, $timestamp);
+                        }
+                    }
+                }
+
+                if (count($rows) < self::PAGE_SIZE) {
+                    break;
+                }
+
+                $offset += self::PAGE_SIZE;
+            }
+        }
+
+        return array_map(
+            static fn(int $timestamp): DateTimeImmutable => new DateTimeImmutable('@' . $timestamp),
+            $earliest
+        );
     }
 
     /**
