@@ -56,4 +56,12 @@ final readonly class PsnpPlusReport
     {
         return $this->fixedGames !== [];
     }
+
+    /**
+     * Number of games listed on the PSNP+ page.
+     */
+    public function countEntries(): int
+    {
+        return count($this->missingGames) + count($this->gameDifferences) + count($this->fixedGames);
+    }
 }

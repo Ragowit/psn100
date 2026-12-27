@@ -16,6 +16,18 @@ final readonly class IgdbSubmissionQueue
     }
 
     /**
+     * Number of trophy lists with at least one open submission.
+     */
+    #[\NoDiscard]
+    public function countOpen(): int
+    {
+        $query = $this->database->prepare('SELECT COUNT(DISTINCT np_communication_id) FROM igdb_submission');
+        $query->execute();
+
+        return (int) $query->fetchColumn();
+    }
+
+    /**
      * @return list<IgdbSubmissionQueueEntry> oldest first
      */
     public function findOpen(int $limit = 100): array

@@ -101,6 +101,42 @@ final readonly class CheatFindingRepository
     }
 
     /**
+     * Players matched by an active review rule who are not flagged and not matched by any
+     * active auto rule, so that a person has to decide.
+     */
+    #[\NoDiscard]
+    public function countPlayersNeedingReview(): int
+    {
+        $statement = $this->database->prepare(
+            <<<'SQL'
+            SELECT
+                COUNT(DISTINCT f.account_id)
+            FROM
+                player_cheat_finding f
+                JOIN cheat_rule r ON r.id = f.rule_id
+                JOIN player p ON p.account_id = f.account_id
+            WHERE
+                r.is_active = 1
+                AND r.mode = 'review'
+                AND p.status != :flagged_status
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM player_cheat_finding other
+                    JOIN cheat_rule auto_rule ON auto_rule.id = other.rule_id
+                    WHERE
+                        other.account_id = f.account_id
+                        AND auto_rule.is_active = 1
+                        AND auto_rule.mode = 'auto'
+                )
+            SQL
+        );
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
+    }
+
+    /**
      * Flagged players who would no longer be flagged if the given rule stopped
      * counting: they have a finding for the rule, no finding for any other
      * active auto rule, and were not flagged by hand.
