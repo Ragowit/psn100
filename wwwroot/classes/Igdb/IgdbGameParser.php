@@ -150,15 +150,17 @@ final readonly class IgdbGameParser
     }
 
     /**
-     * A remaster (Assassin's Creed Brotherhood on PS4, 2016) first came out as its original (2010), so
-     * it gets the original's date when that is earlier. Its own date still shows as the platform date.
+     * A remaster or port (Assassin's Creed Brotherhood on PS4, 2016) first came out as its original
+     * (2010), so it gets the original's date when that is earlier. Its own date still shows as the
+     * platform date. A remake is a different game and keeps its own date.
      *
      * @param array<string, mixed> $row
      */
     private function parseFirstReleaseDate(array $row): ?DateTimeImmutable
     {
         $dates = [$this->parseDate($row['first_release_date'] ?? null)];
-        if ($this->gameTypeIs($row['game_type'] ?? null, 'remaster')) {
+        $gameType = $row['game_type'] ?? null;
+        if ($this->gameTypeIs($gameType, 'remaster') || $this->gameTypeIs($gameType, 'port')) {
             foreach (['version_parent', 'parent_game'] as $field) {
                 $original = $row[$field] ?? null;
                 $dates[] = is_array($original) ? $this->parseDate($original['first_release_date'] ?? null) : null;
