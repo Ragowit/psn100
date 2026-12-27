@@ -53,7 +53,8 @@ final readonly class IgdbGameFetcher
 
     /**
      * Games among $ids where the game itself, one of its release dates, involved
-     * companies or store entries (external_games) changed after $since. Websites
+     * companies, store entries (external_games) or language supports changed after
+     * $since. Websites
      * and age ratings have no updated_at, so their changes arrive with the weekly
      * full refresh.
      *
@@ -73,6 +74,7 @@ final readonly class IgdbGameFetcher
                 ['release_dates', 'game'],
                 ['involved_companies', 'game'],
                 ['external_games', 'game'],
+                ['language_supports', 'game'],
             ];
 
             foreach ($queries as [$endpoint, $field]) {

@@ -71,7 +71,7 @@ CREATE TABLE `igdb_entity` (
   `type` tinyint UNSIGNED NOT NULL,
   `id` int UNSIGNED NOT NULL,
   `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  CONSTRAINT `chk_igdb_entity_type` CHECK (`type` BETWEEN 1 AND 8)
+  CONSTRAINT `chk_igdb_entity_type` CHECK (`type` BETWEEN 1 AND 9)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -100,7 +100,7 @@ CREATE TABLE `igdb_game_entity` (
   `entity_type` tinyint UNSIGNED NOT NULL,
   `entity_id` int UNSIGNED NOT NULL,
   `position` smallint UNSIGNED NOT NULL DEFAULT '0',
-  CONSTRAINT `chk_igdb_game_entity_relation` CHECK (`relation` BETWEEN 1 AND 9)
+  CONSTRAINT `chk_igdb_game_entity_relation` CHECK (`relation` BETWEEN 1 AND 12)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------

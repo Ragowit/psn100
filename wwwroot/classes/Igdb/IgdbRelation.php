@@ -18,6 +18,9 @@ enum IgdbRelation: int
     case Series = 7;
     case Franchise = 8;
     case AgeRating = 9;
+    case AudioLanguage = 10;
+    case SubtitleLanguage = 11;
+    case InterfaceLanguage = 12;
 
     #[\NoDiscard]
     public function entityType(): IgdbEntityType
@@ -31,6 +34,7 @@ enum IgdbRelation: int
             self::Series => IgdbEntityType::Collection,
             self::Franchise => IgdbEntityType::Franchise,
             self::AgeRating => IgdbEntityType::AgeRatingCategory,
+            self::AudioLanguage, self::SubtitleLanguage, self::InterfaceLanguage => IgdbEntityType::Language,
         };
     }
 
@@ -52,6 +56,9 @@ enum IgdbRelation: int
             self::Series->value => 'Series',
             self::Franchise->value => 'Franchises',
             self::AgeRating->value => 'Age ratings',
+            self::AudioLanguage->value => 'Audio languages',
+            self::SubtitleLanguage->value => 'Subtitle languages',
+            self::InterfaceLanguage->value => 'Interface languages',
         ];
     }
 
@@ -71,6 +78,9 @@ enum IgdbRelation: int
             self::Series => 'series',
             self::Franchise => 'franchise',
             self::AgeRating => 'age_rating',
+            self::AudioLanguage => 'audio',
+            self::SubtitleLanguage => 'subtitles',
+            self::InterfaceLanguage => 'interface',
         };
     }
 
@@ -101,7 +111,8 @@ enum IgdbRelation: int
     public function hasShortValueList(): bool
     {
         return match ($this) {
-            self::Genre, self::Theme, self::GameMode, self::PlayerPerspective, self::AgeRating => true,
+            self::Genre, self::Theme, self::GameMode, self::PlayerPerspective, self::AgeRating,
+            self::AudioLanguage, self::SubtitleLanguage, self::InterfaceLanguage => true,
             self::Developer, self::Publisher, self::Series, self::Franchise => false,
         };
     }
