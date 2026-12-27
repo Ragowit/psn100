@@ -22,6 +22,15 @@ final readonly class PlayerReportAdminService
         $query->execute();
     }
 
+    #[\NoDiscard]
+    public function countReportedPlayers(): int
+    {
+        $query = $this->database->prepare('SELECT COUNT(*) FROM player_report pr JOIN player p USING (account_id)');
+        $query->execute();
+
+        return (int) $query->fetchColumn();
+    }
+
     /**
      * @return ReportedPlayer[]
      */
