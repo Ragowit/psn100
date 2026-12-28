@@ -11,6 +11,7 @@ use PSN100\PlayerOptOutService;
 use PSN100\PlayerStatus;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnNotFoundException;
+use PSN100\PlayStation\UserProfile;
 use PSN100\PsnHttpExceptionClassifier;
 use Throwable;
 
@@ -30,6 +31,7 @@ final readonly class FlaggedPlayerChecker
     private const string DUE_TOMORROW = '-1 month +1 day';
 
     private PlayerOptOutService $optOutService;
+    private PsnNotFoundConfirmer $notFoundConfirmer;
 
     public function __construct(
         private PDO $database,
@@ -40,6 +42,7 @@ final readonly class FlaggedPlayerChecker
         ?PlayerOptOutService $optOutService = null,
     ) {
         $this->optOutService = $optOutService ?? new PlayerOptOutService($database);
+        $this->notFoundConfirmer = new PsnNotFoundConfirmer($sleeper);
     }
 
     #[\NoDiscard]
@@ -66,7 +69,7 @@ final readonly class FlaggedPlayerChecker
         );
 
         try {
-            $user = $client->userProfile($accountId);
+            $user = $this->notFoundConfirmer->request(static fn (): UserProfile => $client->userProfile($accountId));
         } catch (PsnNotFoundException) {
             $this->privacyService->markAsMissing($accountId, $onlineId);
             $this->workerScanCoordinator->releaseWorkerFromCurrentScan($workerId);

@@ -122,6 +122,14 @@ final class FlaggedPlayerCheckerTest extends TestCase
         $this->assertSame(0, $this->count('player_queue'));
     }
 
+    public function testSingleNotFoundAnswerIsNotTrusted(): void
+    {
+        $this->check('Hello', firstAnswer: new PsnHttpResponse(404, [], '{}'));
+
+        $this->assertSame([1, self::NOW, null], $this->player());
+        $this->assertCount(3, $this->transport->urls);
+    }
+
     public function testOtherFailuresWaitForTheNextMonth(): void
     {
         $this->check(new PsnHttpResponse(403, [], '{}'));
@@ -148,8 +156,11 @@ final class FlaggedPlayerCheckerTest extends TestCase
         }
     }
 
-    private function check(string|PsnHttpResponse $profile, ?PsnHttpResponse $trophyFailure = null): void
-    {
+    private function check(
+        string|PsnHttpResponse $profile,
+        ?PsnHttpResponse $trophyFailure = null,
+        ?PsnHttpResponse $firstAnswer = null,
+    ): void {
         if (is_string($profile)) {
             $summary = $trophyFailure ?? FakePsnHttpTransport::json([
                 'trophyLevel' => 1,
@@ -163,6 +174,10 @@ final class FlaggedPlayerCheckerTest extends TestCase
             ];
         } else {
             $answers = array_fill(0, 2 * self::ATTEMPTS, $profile);
+        }
+
+        if ($firstAnswer !== null) {
+            array_unshift($answers, $firstAnswer);
         }
 
         $this->transport = new FakePsnHttpTransport($answers);
