@@ -10,10 +10,10 @@ use PDO;
 use PDOException;
 use PSN100\Admin\DeletePlayerService;
 use PSN100\PlayerStatus;
+use PSN100\PlayStation\TrophyUser;
 use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
-use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
@@ -155,7 +155,7 @@ final readonly class PlayerScanPrivacyService
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      */
     public function resolveTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {
@@ -182,7 +182,7 @@ final readonly class PlayerScanPrivacyService
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      */
     private function fetchTrophySummaryLevel(object $user, int $workerId): PlayerScanTrophySummaryAccessResult
     {

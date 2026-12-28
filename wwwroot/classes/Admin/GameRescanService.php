@@ -8,6 +8,7 @@ use PDO;
 use PSN100\ChangelogEntryType;
 use PSN100\Image\PsnImageResolver;
 use PSN100\ImageHashCalculator;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\TrophyCalculator;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyHistoryRecorder;
@@ -16,8 +17,6 @@ use PSN100\TrophyImageDownloader;
 use PSN100\TrophyMetaRepository;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 final class GameRescanService
 {

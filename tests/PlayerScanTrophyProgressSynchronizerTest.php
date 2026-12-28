@@ -13,7 +13,8 @@ require_once __DIR__ . '/PlayerEarnedTrophyPersisterTest.php';
 require_once __DIR__ . '/TrophyCalculatorTest.php';
 require_once __DIR__ . '/AutomaticTrophyTitleMergeServiceTest.php';
 
-use Tustin\Haste\Exception\NotFoundHttpException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnNotFoundException;
 
 final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
 {
@@ -175,7 +176,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
             $attempts++;
 
             if ($attempts < 2) {
-                throw new NotFoundHttpException('temporary');
+                throw new PsnNotFoundException('temporary', new PsnHttpResponse(404, [], ''));
             }
 
             return 'ok';

@@ -10,6 +10,7 @@ use Exception;
 use PDO;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerStatus;
+use PSN100\PlayStation\PsnTrophyClient;
 use PSN100\PsnHttpExceptionClassifier;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\PlayStation\Client;
@@ -55,6 +56,7 @@ final readonly class FlaggedPlayerChecker
 
     public function check(
         Client $client,
+        PsnTrophyClient $trophyClient,
         string $accountId,
         string $onlineId,
         int $workerId,
@@ -73,7 +75,7 @@ final readonly class FlaggedPlayerChecker
             $this->pauseBeforeRetrying($workerId);
 
             if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
-                $this->check($client, $accountId, $onlineId, $workerId, $attempt + 1);
+                $this->check($client, $trophyClient, $accountId, $onlineId, $workerId, $attempt + 1);
             } else {
                 $this->finishCheck($accountId, $onlineId, $workerId, self::DUE_TOMORROW);
             }
@@ -101,7 +103,9 @@ final readonly class FlaggedPlayerChecker
             return;
         }
 
-        if ($this->privacyService->resolveTrophySummaryLevel($user, $workerId)->shouldAbortScan()) {
+        $trophyUser = $trophyClient->user($accountId, (string) $user->onlineId());
+
+        if ($this->privacyService->resolveTrophySummaryLevel($trophyUser, $workerId)->shouldAbortScan()) {
             return;
         }
 

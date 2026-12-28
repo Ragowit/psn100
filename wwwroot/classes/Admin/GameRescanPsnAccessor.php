@@ -6,12 +6,11 @@ namespace PSN100\Admin;
 
 use Exception;
 use PDO;
+use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophyTitle;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
-use Tustin\PlayStation\Model\User;
-use TypeError;
 
 /**
  * PSN lookups and worker authentication used during admin game rescans.
@@ -52,19 +51,18 @@ final readonly class GameRescanPsnAccessor
 
     /**
      * @param callable(int, Throwable): void|null $onLoginFailure
-     * @return Client
      */
-    public function loginToWorker(?callable $onLoginFailure = null): object
+    public function loginToWorker(?callable $onLoginFailure = null): PsnTrophyClient
     {
-        return $this->workerAuthenticator->authenticateWithRetry(
+        return PsnTrophyClient::fromLogin($this->workerAuthenticator->authenticateWithRetry(
             self::LOGIN_RETRY_DELAY_SECONDS,
             $onLoginFailure,
-        );
+        ));
     }
 
     /**
-     * @param Client $client
-     * @return User|null
+     * @param PsnTrophyClient $client
+     * @return TrophyUser|null
      */
     public function findAccessibleUserWithGame(object $client, string $npCommunicationId): ?object
     {
@@ -88,14 +86,12 @@ final readonly class GameRescanPsnAccessor
             $batchCount = 0;
             while (($accountId = $query->fetchColumn()) !== false) {
                 $batchCount++;
-                $user = $client->users()->find((string) $accountId);
+                $user = $client->user((string) $accountId);
 
                 try {
-                    $user->trophySummary()->level();
+                    $user->trophySummary();
 
                     return $user;
-                } catch (TypeError) {
-                    // Something odd, try next player.
                 } catch (Exception) {
                     // Player probably private, try next player.
                 }
@@ -110,7 +106,7 @@ final readonly class GameRescanPsnAccessor
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      * @return UserTrophyTitle|null
      */
     public function findTrophyTitleForUser(object $user, string $npCommunicationId): ?object

@@ -9,6 +9,8 @@ use PSN100\Admin\PsnGameLookupService;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Image\PsnImageResolver;
 use PSN100\ImageHashCalculator;
+use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
@@ -17,8 +19,6 @@ use PSN100\TrophyMetaRepository;
 use PSN100\TrophyTitleNameFormatter;
 use PSN100\TrophyType;
 use Throwable;
-use Tustin\PlayStation\Client;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Persists trophy catalog rows for a single title during player scans.
@@ -29,7 +29,7 @@ use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 final readonly class PlayerScanTitleCatalogSynchronizer
 {
     /**
-     * @param null|\Closure(string, Client): array<string, mixed> $trophyDataFetcher
+     * @param null|\Closure(string, PsnTrophyClient): array<string, mixed> $trophyDataFetcher
      */
     public function __construct(
         private PDO $database,
@@ -49,8 +49,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
 
     /**
      * @param UserTrophyTitle $trophyTitle
-     * @param Client $client
-     * @param Client $verificationClient
+     * @param PsnTrophyClient $client
+     * @param PsnTrophyClient $verificationClient
      */
     public function synchronizeCatalog(
         object $trophyTitle,
@@ -85,10 +85,12 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         if ($canonicalTrophyData !== $canonicalVerificationData) {
             $this->logger->log(sprintf(
                 'Trophy data fetched by two workers did not match for %s (%s). Restarting scan without inserting it. '
-                . 'Differences: %s',
+                . 'Differences: %s. Responses to the first worker: %s. Responses to the second worker: %s',
                 $trophyTitle->name(),
                 $npid,
                 implode('; ', TrophyPayloadDifference::describe($canonicalTrophyData, $canonicalVerificationData)),
+                $this->describeRecentResponses($client),
+                $this->describeRecentResponses($verificationClient),
             ));
 
             return PlayerScanTitleCatalogSyncResult::restartScan();
@@ -425,7 +427,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     }
 
     /**
-     * @param Client $client
+     * @param PsnTrophyClient $client
      * @return array<string, mixed>
      */
     private function fetchTrophyData(string $npCommunicationId, object $client): array
@@ -435,6 +437,11 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         }
 
         return $this->psnGameLookup()->fetchTrophyDataForNpCommunicationId($npCommunicationId, $client);
+    }
+
+    private function describeRecentResponses(object $client): string
+    {
+        return $client instanceof PsnTrophyClient ? $client->describeRecentResponses() : '';
     }
 
     /**

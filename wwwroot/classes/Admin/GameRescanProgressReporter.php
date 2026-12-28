@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use Tustin\PlayStation\Model\Trophy\Trophy;
-use Tustin\PlayStation\Model\Trophy\TrophyGroup;
-
 /**
  * Reports monotonic rescan progress and formats trophy/group labels for status messages.
  */
@@ -77,7 +74,7 @@ final class GameRescanProgressReporter
     }
 
     /**
-     * @param PsnTrophyGroupApiAdapter|TrophyGroup $trophyGroup
+     * @param PsnTrophyGroupApiAdapter $trophyGroup
      */
     public function describeTrophyGroup(object $trophyGroup): string
     {
@@ -98,7 +95,7 @@ final class GameRescanProgressReporter
     }
 
     /**
-     * @param PsnTrophyApiAdapter|Trophy $trophy
+     * @param PsnTrophyApiAdapter $trophy
      */
     public function describeTrophy(object $trophy): string
     {

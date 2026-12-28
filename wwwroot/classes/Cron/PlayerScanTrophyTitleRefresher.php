@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use PSN100\PlayStation\TrophyIconUrl;
+use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
-use Tustin\PlayStation\Model\User;
 
 /**
  * Validates and refreshes PSN trophy title payloads during player scans.
@@ -16,15 +17,18 @@ use Tustin\PlayStation\Model\User;
  */
 final readonly class PlayerScanTrophyTitleRefresher
 {
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
+
     public function __construct(
         private Psn100Logger $logger,
         private PlayerScanTitleMetadataHelper $titleMetadataHelper,
         private WorkerScanCoordinator $workerScanCoordinator,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      * @param UserTrophyTitle $trophyTitle
      * @return UserTrophyTitle|null
      */
@@ -59,7 +63,7 @@ final readonly class PlayerScanTrophyTitleRefresher
                 break;
             }
 
-            sleep(2);
+            ($this->sleeper)(2);
 
             $trophyTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
         }
@@ -68,7 +72,7 @@ final readonly class PlayerScanTrophyTitleRefresher
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      * @param UserTrophyTitle $trophyTitle
      * @return UserTrophyTitle|null
      */
@@ -101,12 +105,49 @@ final readonly class PlayerScanTrophyTitleRefresher
                 break;
             }
 
-            sleep(2);
+            ($this->sleeper)(2);
 
             $trophyTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
         }
 
         return null;
+    }
+
+    /**
+     * PSN sometimes fills a title's entry with another game's data. Asks once more in that case.
+     *
+     * The entry is used even if it is still wrong, so a lasting fault at Sony can't block the
+     * player's scan: title metadata is only written from data that two workers agree on. The
+     * last updated date can be wrong until the next scan.
+     *
+     * @param TrophyUser $user
+     * @param UserTrophyTitle $trophyTitle
+     * @return UserTrophyTitle
+     */
+    public function ensureOwnTitleData(object $user, object $trophyTitle, string $onlineId): object
+    {
+        $npCommunicationId = (string) $trophyTitle->npCommunicationId();
+        $otherOwner = TrophyIconUrl::findOtherOwner((string) $trophyTitle->iconUrl(), $npCommunicationId);
+
+        if ($otherOwner === null) {
+            return $trophyTitle;
+        }
+
+        ($this->sleeper)(2);
+        $refreshedTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
+        $isCorrected = TrophyIconUrl::findOtherOwner((string) $refreshedTitle->iconUrl(), $npCommunicationId) === null;
+
+        $this->logger->log(sprintf(
+            'The trophy list of %s had data from %s in the entry for %s. A new request returned %s. '
+            . 'Response headers: %s',
+            $onlineId,
+            $otherOwner,
+            $npCommunicationId,
+            $isCorrected ? 'the right data' : 'the wrong data again',
+            $trophyTitle instanceof UserTrophyTitle ? $trophyTitle->describeResponse() : '',
+        ));
+
+        return $refreshedTitle;
     }
 
     public function pauseBeforeRetryingInvalidApiResponse(int $workerId, string $onlineId): void
@@ -120,11 +161,11 @@ final readonly class PlayerScanTrophyTitleRefresher
             )
         );
 
-        sleep(60);
+        ($this->sleeper)(60);
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      * @param UserTrophyTitle $fallbackTitle
      * @return UserTrophyTitle
      */

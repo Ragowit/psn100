@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\Admin\GameRescanPsnAccessor;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
+use PSN100\PlayStation\PsnTrophyClient;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -128,13 +129,13 @@ final class GameRescanPsnAccessorTest extends TestCase
         $worker = new Worker(5, 'refresh-token', '', '', new DateTimeImmutable('2024-01-01'), null);
         $authenticator = new PlayStationWorkerAuthenticator(
             static fn (): array => [$worker],
-            static fn (): object => new GameRescanPsnAccessorTestClient([]),
+            static fn (): object => new GameRescanPsnAccessorTestLogin(),
         );
         $accessor = new GameRescanPsnAccessor(new PDO('sqlite::memory:'), $authenticator);
 
         $client = $accessor->loginToWorker();
 
-        $this->assertTrue($client instanceof GameRescanPsnAccessorTestClient);
+        $this->assertTrue($client instanceof PsnTrophyClient);
     }
 
     private function createAccessor(?PDO $database = null): GameRescanPsnAccessor
@@ -259,31 +260,30 @@ final class GameRescanPsnAccessorTestClient
     {
     }
 
+    public function user(string $accountId): GameRescanPsnAccessorTestUser
+    {
+        $user = $this->users[$accountId] ?? new GameRescanPsnAccessorTestUser([]);
+
+        return new GameRescanPsnAccessorTestUser(
+            $user->trophyTitles(),
+            $user->isPrivateProfile(),
+            $accountId,
+        );
+    }
+}
+
+final class GameRescanPsnAccessorTestLogin
+{
     public function loginWithRefreshToken(string $refreshToken): void
     {
     }
 
-    public function users(): object
+    public function getAccessToken(): object
     {
-        $users = $this->users;
-
-        return new class ($users) {
-            /**
-             * @param array<int|string, GameRescanPsnAccessorTestUser> $users
-             */
-            public function __construct(private array $users)
+        return new class {
+            public function getToken(): string
             {
-            }
-
-            public function find(string $accountId): GameRescanPsnAccessorTestUser
-            {
-                $user = $this->users[$accountId] ?? new GameRescanPsnAccessorTestUser([]);
-
-                return new GameRescanPsnAccessorTestUser(
-                    $user->trophyTitles(),
-                    $user->isPrivateProfile(),
-                    $accountId,
-                );
+                return 'access-token';
             }
         };
     }
