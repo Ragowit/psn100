@@ -12,43 +12,33 @@ final class PlayerScanStaleGameDeletionServiceTest extends TestCase
     {
         $database = new PDO('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database->exec('CREATE TABLE trophy_title_player (account_id TEXT NOT NULL, np_communication_id TEXT NOT NULL)');
+        $database->exec("INSERT INTO trophy_title_player VALUES
+            ('1', 'NPWR1'), ('1', 'NPWR2'), ('1', 'MERGE_1'), ('2', 'NPWR3')");
 
         $this->service = new PlayerScanStaleGameDeletionService($database);
     }
 
-    public function testDeletionIsSkippedWhenSonyReturnsNoGames(): void
+    public function testFindsOnlyThisPlayersPsnGamesThatWereNotListed(): void
     {
-        $shouldDelete = $this->service->shouldDeleteMissingZeroPercentGames(0, 120, []);
-
-        $this->assertFalse($shouldDelete);
+        $this->assertSame(['NPWR2'], $this->service->findMissingGames('1', ['NPWR1', 'NPWR9']));
+        $this->assertSame([], $this->service->findMissingGames('1', ['NPWR1', 'NPWR2']));
     }
 
-    public function testDeletionProceedsWhenCountsDifferAndSonyReturnedGames(): void
+    public function testNoGamesAreMissingWhenSonyReturnsNoGames(): void
     {
-        $shouldDelete = $this->service->shouldDeleteMissingZeroPercentGames(3, 5, ['N0001', 'N0002', 'N0003']);
-
-        $this->assertTrue($shouldDelete);
-    }
-
-    public function testDeletionSkippedWhenCountsMatch(): void
-    {
-        $shouldDelete = $this->service->shouldDeleteMissingZeroPercentGames(4, 4, ['N0001', 'N0002', 'N0003', 'N0004']);
-
-        $this->assertFalse($shouldDelete);
+        $this->assertSame([], $this->service->findMissingGames('1', []));
     }
 
     public function testSuppressesDeletionWhenScanDidNotCompleteCleanlyAndDeltaIsLarge(): void
     {
-        $shouldSuppress = $this->service->shouldSuppressDeletionForIncompleteScan(true, -50, false);
-
-        $this->assertTrue($shouldSuppress);
+        $this->assertTrue($this->service->shouldSuppressDeletionForIncompleteScan(-50, false));
+        $this->assertFalse($this->service->shouldSuppressDeletionForIncompleteScan(-49, false));
     }
 
     public function testDoesNotSuppressDeletionWhenScanCompletedCleanly(): void
     {
-        $shouldSuppress = $this->service->shouldSuppressDeletionForIncompleteScan(true, -50, true);
-
-        $this->assertFalse($shouldSuppress);
+        $this->assertFalse($this->service->shouldSuppressDeletionForIncompleteScan(-50, true));
     }
 
     public function testRetriesWhenSonyReturnsNoGamesButLocalGamesExist(): void

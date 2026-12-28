@@ -23,6 +23,8 @@ final readonly class PlayerScanTrophyTitleLoop
 {
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
+    private PlayerScanMissingGameConfirmer $missingGameConfirmer;
+
     public function __construct(
         private PDO $database,
         private Psn100Logger $logger,
@@ -35,6 +37,7 @@ final readonly class PlayerScanTrophyTitleLoop
         private PlayerScanTrophyTitleRefresher $trophyTitleRefresher,
         private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
+        $this->missingGameConfirmer = new PlayerScanMissingGameConfirmer($sleeper);
     }
 
     /**
@@ -43,7 +46,6 @@ final readonly class PlayerScanTrophyTitleLoop
      * @param array<string, mixed> $player
      * @param array<string, mixed> $worker
      * @param callable(): PsnClient $verificationClientFactory
-     * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry
      * @param array<string, bool> $invalidTitleDateRetry
@@ -56,7 +58,6 @@ final readonly class PlayerScanTrophyTitleLoop
         array $worker,
         string $onlineId,
         string &$recheck,
-        array &$missingGameDeletionCheck,
         array &$missingTrophyTitleRetry,
         array &$trophyTitleCountRetry,
         array &$invalidTitleDateRetry,
@@ -71,7 +72,6 @@ final readonly class PlayerScanTrophyTitleLoop
                 (int) $worker['id'],
                 $onlineId,
                 $recheck,
-                $missingGameDeletionCheck,
                 $missingTrophyTitleRetry,
                 $trophyTitleCountRetry,
                 $invalidTitleDateRetry,
@@ -99,7 +99,6 @@ final readonly class PlayerScanTrophyTitleLoop
             // deletion/retry guards before asking the worker to try again.
             $this->clearTitleListRetryState(
                 $onlineId,
-                $missingGameDeletionCheck,
                 $missingTrophyTitleRetry,
                 $trophyTitleCountRetry,
                 $invalidTitleDateRetry,
@@ -109,25 +108,17 @@ final readonly class PlayerScanTrophyTitleLoop
             ($this->sleeper)(5);
 
             return PlayerScanTrophyTitleLoopResult::continueLoop();
-        } catch (Exception $exception) {
+        } catch (Exception) {
             // Transient PSN/network failures (e.g. cURL error 18 during paginated
             // trophyTitles fetches) should retry instead of crashing the worker.
-            $this->workerScanCoordinator->setWaitingScanProgress(
+            return $this->retryAfterTransientGameListFailure(
                 (int) $worker['id'],
-                'Encountered a problem while fetching game list. Waiting 5 seconds before retrying.'
-            );
-            $this->clearTitleListRetryState(
                 $onlineId,
-                $missingGameDeletionCheck,
+                $recheck,
                 $missingTrophyTitleRetry,
                 $trophyTitleCountRetry,
                 $invalidTitleDateRetry,
             );
-            // Keep the outer recheck second-pass guard armed for the next real scan.
-            $recheck = '';
-            ($this->sleeper)(5);
-
-            return PlayerScanTrophyTitleLoopResult::continueLoop();
         }
 
         $trophyTitleFetchCompleted = true;
@@ -321,7 +312,6 @@ final readonly class PlayerScanTrophyTitleLoop
                 (int) $worker['id'],
                 $onlineId,
                 $recheck,
-                $missingGameDeletionCheck,
                 $missingTrophyTitleRetry,
                 $trophyTitleCountRetry,
                 $invalidTitleDateRetry,
@@ -342,41 +332,42 @@ final readonly class PlayerScanTrophyTitleLoop
             && !$restartScan
             && $recheck === '';
 
-        $shouldDeleteMissingGames = $this->staleGameDeletionService->shouldDeleteMissingZeroPercentGames(
-            (int) $psnGameCount,
-            $ourGameCount,
+        $missingGames = $this->staleGameDeletionService->findMissingGames(
+            (string) $user->accountId(),
             $scannedGames
         );
 
-        $gameCountDelta = $psnGameCount - $ourGameCount;
-
         if (
-            $this->staleGameDeletionService->shouldSuppressDeletionForIncompleteScan(
-                $shouldDeleteMissingGames,
-                $gameCountDelta,
+            $missingGames !== []
+            && !$this->staleGameDeletionService->shouldSuppressDeletionForIncompleteScan(
+                $psnGameCount - $ourGameCount,
                 $scanCompletedCleanly,
             )
         ) {
-            $shouldDeleteMissingGames = false;
-        }
+            $this->workerScanCoordinator->setWaitingScanProgress(
+                (int) $worker['id'],
+                'Checking for up to 1 minute that games missing from the game list are really deleted.'
+            );
 
-        if ($shouldDeleteMissingGames) {
-            if (!($missingGameDeletionCheck[$onlineId] ?? false)) {
-                $missingGameDeletionCheck[$onlineId] = true;
-                $this->workerScanCoordinator->setWaitingScanProgress(
-                    (int) $worker['id'],
-                    'Waiting 5 minutes before retrying because of game deletion check.'
+            try {
+                $deletedGames = $this->missingGameConfirmer->confirm(
+                    $user,
+                    static fn (): object => $verificationClient ?? $verificationClientFactory(),
+                    $missingGames,
                 );
-                ($this->sleeper)(60 * 5);
-                $recheck = '';
-
-                return PlayerScanTrophyTitleLoopResult::continueLoop();
+            } catch (TypeError | Exception) {
+                // Without every answer nothing is confirmed, so keep the games and scan again.
+                return $this->retryAfterTransientGameListFailure(
+                    (int) $worker['id'],
+                    $onlineId,
+                    $recheck,
+                    $missingTrophyTitleRetry,
+                    $trophyTitleCountRetry,
+                    $invalidTitleDateRetry,
+                );
             }
 
-            $this->staleGameDeletionService->deleteMissingZeroPercentGames(
-                (string) $user->accountId(),
-                $scannedGames,
-            );
+            $this->staleGameDeletionService->deleteGames((string) $user->accountId(), $deletedGames);
         } elseif (
             $this->staleGameDeletionService->shouldRetryWhenSonyReturnsNoGames(
                 (int) $psnGameCount,
@@ -431,7 +422,6 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry
      * @param array<string, bool> $invalidTitleDateRetry
@@ -441,7 +431,6 @@ final readonly class PlayerScanTrophyTitleLoop
         int $workerId,
         string $onlineId,
         string &$recheck,
-        array &$missingGameDeletionCheck,
         array &$missingTrophyTitleRetry,
         array &$trophyTitleCountRetry,
         array &$invalidTitleDateRetry,
@@ -458,11 +447,40 @@ final readonly class PlayerScanTrophyTitleLoop
         );
         $this->clearTitleListRetryState(
             $onlineId,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
         );
+        $recheck = '';
+        ($this->sleeper)(5);
+
+        return PlayerScanTrophyTitleLoopResult::continueLoop();
+    }
+
+    /**
+     * @param array<string, bool> $missingTrophyTitleRetry
+     * @param array<string, bool> $trophyTitleCountRetry
+     * @param array<string, bool> $invalidTitleDateRetry
+     */
+    private function retryAfterTransientGameListFailure(
+        int $workerId,
+        string $onlineId,
+        string &$recheck,
+        array &$missingTrophyTitleRetry,
+        array &$trophyTitleCountRetry,
+        array &$invalidTitleDateRetry,
+    ): PlayerScanTrophyTitleLoopResult {
+        $this->workerScanCoordinator->setWaitingScanProgress(
+            $workerId,
+            'Encountered a problem while fetching game list. Waiting 5 seconds before retrying.'
+        );
+        $this->clearTitleListRetryState(
+            $onlineId,
+            $missingTrophyTitleRetry,
+            $trophyTitleCountRetry,
+            $invalidTitleDateRetry,
+        );
+        // Keep the outer recheck second-pass guard armed for the next real scan.
         $recheck = '';
         ($this->sleeper)(5);
 
@@ -515,19 +533,16 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry
      * @param array<string, bool> $invalidTitleDateRetry
      */
     private function clearTitleListRetryState(
         string $onlineId,
-        array &$missingGameDeletionCheck,
         array &$missingTrophyTitleRetry,
         array &$trophyTitleCountRetry,
         array &$invalidTitleDateRetry,
     ): void {
-        unset($missingGameDeletionCheck[$onlineId]);
         unset($missingTrophyTitleRetry[$onlineId]);
         unset($trophyTitleCountRetry[$onlineId]);
         $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);
