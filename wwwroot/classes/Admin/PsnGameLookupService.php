@@ -15,6 +15,17 @@ use Tustin\PlayStation\Client;
 
 final readonly class PsnGameLookupService
 {
+    /**
+     * Title metadata that the trophyGroups endpoint returns next to the groups.
+     */
+    private const array TITLE_FIELDS = [
+        'trophySetVersion',
+        'trophyTitleName',
+        'trophyTitleDetail',
+        'trophyTitleIconUrl',
+        'trophyTitlePlatform',
+    ];
+
     private PlayStationWorkerAuthenticator $workerAuthenticator;
     private PsnTrophyApiPayloadInspector $payloadInspector;
     private PsnTrophyGroupAssembler $trophyGroupAssembler;
@@ -191,6 +202,10 @@ final readonly class PsnGameLookupService
             $normalizedResponse['trophies'] ?? null,
             $normalizedResponse['trophyGroups'] ?? null,
             $normalizedGroupResponse['trophyGroups'] ?? null,
+        );
+        $normalizedResponse['trophyTitle'] = array_intersect_key(
+            $normalizedGroupResponse,
+            array_flip(self::TITLE_FIELDS),
         );
 
         return $normalizedResponse;

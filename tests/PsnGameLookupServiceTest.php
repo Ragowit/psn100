@@ -6,6 +6,7 @@ use PSN100\Admin\PsnGameLookupException;
 use PSN100\Admin\PsnGameLookupRequestHandler;
 use PSN100\Admin\PsnGameLookupService;
 use PSN100\Admin\Worker;
+use PSN100\Cron\VerifiedTrophyTitle;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -256,6 +257,31 @@ final class PsnGameLookupServiceTest extends TestCase
         $result = $service->fetchTrophyDataForNpCommunicationId(' NPWR12345_00 ', $providedClient);
 
         $this->assertSame(1, $result['trophyGroups'][0]['trophies'][0]['trophyId']);
+    }
+
+    public function testFetchTrophyDataForNpCommunicationIdIncludesTitleMetadataFromGroupsEndpoint(): void
+    {
+        $service = new PsnGameLookupService(
+            $this->database,
+            static fn (): array => [],
+            static fn (): object => new GameLookupStubClient()
+        );
+        $title = [
+            'trophySetVersion' => '01.00',
+            'trophyTitleName' => 'Example Game',
+            'trophyTitleIconUrl' => 'https://example.com/title.png',
+            'trophyTitlePlatform' => 'PS5,PSPC',
+        ];
+        $providedClient = new GameLookupStubClient(
+            profileHandler: static fn (string $path): object => str_ends_with($path, '/all/trophies')
+                ? (object) ['trophySetVersion' => '01.00', 'trophies' => []]
+                : (object) [...$title, 'trophyGroups' => []]
+        );
+
+        $result = $service->fetchTrophyDataForNpCommunicationId('NPWR12345_00', $providedClient);
+
+        $this->assertSame($title, $result['trophyTitle']);
+        $this->assertSame(['PS5', 'PC'], VerifiedTrophyTitle::fromTrophyData('NPWR12345_00', $result)?->platforms);
     }
 
     public function testFetchTrophyDataForNpCommunicationIdThrowsForMismatchedPayloadNpCommunicationId(): void

@@ -4,34 +4,17 @@ declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
 use PSN100\Cron\PlayerScanTitleCatalogSyncResult;
+use PSN100\ImageHashCalculator;
 use PSN100\Psn100Logger;
+use PSN100\TrophyImageDirectories;
+use PSN100\TrophyImageDownloader;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/ImageHashCalculatorTest.php';
+require_once __DIR__ . '/PlayerScanTitleHeaderSynchronizerTest.php';
 
 final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 {
-    public function testFormatPlatformListFromTitleMapsPspcToPc(): void
-    {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE log (message TEXT NOT NULL)');
-
-        $synchronizer = new PlayerScanTitleCatalogSynchronizer(
-            $database,
-            new Psn100Logger($database),
-        );
-
-        $platforms = $synchronizer->formatPlatformListFromTitle(new PlayerScanTitleCatalogTestTrophyTitle(
-            'NPWR12345_00',
-            [
-                new PlayerScanTitleCatalogTestPlatform('PS5'),
-                new PlayerScanTitleCatalogTestPlatform('PSPC'),
-            ],
-        ));
-
-        $this->assertSame('PS5,PC', $platforms);
-    }
-
     public function testSynchronizeCatalogResultFactoryPreservesMergeParents(): void
     {
         $result = PlayerScanTitleCatalogSyncResult::synced(
@@ -72,25 +55,162 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 
         $this->assertTrue($result->restartScan);
         $this->assertSame(2, $fetches);
+        $messages = $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('trophies.0.trophyName: "Expected" vs "Wrong"', $messages[0]);
+    }
+
+    public function testSynchronizeCatalogIgnoresAnotherGamesDataInPlayersTrophyList(): void
+    {
+        $directory = sys_get_temp_dir() . '/psn100-title-catalog-sync-' . uniqid('', true) . '/';
+        mkdir($directory, 0777, true);
+        file_put_contents($directory . 'icon.png', 'icon-bytes');
+
+        try {
+            $database = $this->createCatalogDatabase();
+            $downloads = [];
+            $downloader = new TrophyImageDownloader(
+                new ImageHashCalculator(new FakeImageProcessor(supported: false)),
+                null,
+                static function (string $url) use (&$downloads): string {
+                    $downloads[] = $url;
+
+                    return 'other-icon-bytes';
+                },
+            );
+            $synchronizer = new PlayerScanTitleCatalogSynchronizer(
+                $database,
+                new Psn100Logger($database),
+                imageDirectories: new TrophyImageDirectories($directory, $directory, $directory, $directory),
+                imageDownloader: $downloader,
+                trophyDataFetcher: static fn (): array => self::orderTrophyData(),
+            );
+
+            $result = $synchronizer->synchronizeCatalog(
+                new PlayerScanTitleCatalogTestTrophyTitle(
+                    'NPWR06616_00',
+                    name: "Cabela's Dangerous Hunts 2011",
+                    detail: "Cabela's Dangerous Hunts 2011",
+                    trophySetVersion: '01.02',
+                ),
+                new stdClass(),
+                new stdClass(),
+            );
+
+            $this->assertFalse($result->restartScan);
+            $this->assertSame([], $downloads);
+            $this->assertSame(
+                ['The Order: 1886 Trophy Set', 'icon.png', '01.00'],
+                $database->query('SELECT detail, icon_url, set_version FROM trophy_title')->fetch(PDO::FETCH_NUM),
+            );
+
+            $messages = $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
+            $this->assertCount(1, $messages);
+            $this->assertStringContainsString('setVersion: "01.00" vs "01.02"', $messages[0]);
+        } finally {
+            unlink($directory . 'icon.png');
+            rmdir($directory);
+        }
+    }
+
+    public function testSynchronizeCatalogRestartsWhenTitleMetadataIsIncomplete(): void
+    {
+        $database = $this->createCatalogDatabase();
+        $synchronizer = new PlayerScanTitleCatalogSynchronizer(
+            $database,
+            new Psn100Logger($database),
+            trophyDataFetcher: static function (): array {
+                $trophyData = self::orderTrophyData();
+                unset($trophyData['trophyTitle']['trophySetVersion']);
+
+                return $trophyData;
+            },
+        );
+
+        $result = $synchronizer->synchronizeCatalog(
+            new PlayerScanTitleCatalogTestTrophyTitle('NPWR06616_00'),
+            new stdClass(),
+            new stdClass(),
+        );
+
+        $this->assertTrue($result->restartScan);
         $this->assertSame(1, (int) $database->query('SELECT COUNT(*) FROM log')->fetchColumn());
     }
-}
 
-final class PlayerScanTitleCatalogTestPlatform
-{
-    public function __construct(public readonly string $value)
+    /**
+     * @return array<string, mixed>
+     */
+    private static function orderTrophyData(): array
     {
+        return [
+            'trophyTitle' => [
+                'trophySetVersion' => '01.00',
+                'trophyTitleName' => 'The Order: 1886',
+                'trophyTitleDetail' => 'The Order: 1886 Trophy Set',
+                'trophyTitleIconUrl' => 'https://example.test/order.png',
+                'trophyTitlePlatform' => 'PS4',
+            ],
+            'trophyGroups' => [[
+                'trophyGroupId' => 'default',
+                'trophyGroupName' => 'The Order: 1886',
+                'trophyGroupDetail' => '',
+                'trophyGroupIconUrl' => 'https://example.test/order.png',
+                'trophies' => [[
+                    'trophyId' => 0,
+                    'trophyHidden' => false,
+                    'trophyType' => 'platinum',
+                    'trophyName' => 'Platinum',
+                    'trophyDetail' => 'Earn all trophies',
+                    'trophyIconUrl' => 'https://example.test/platinum.png',
+                ]],
+            ]],
+        ];
+    }
+
+    private function createCatalogDatabase(): PDO
+    {
+        $database = new PlayerScanTitleHeaderSynchronizerTestPDO('sqlite::memory:');
+        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database->exec(<<<'SQL'
+            CREATE TABLE log (message TEXT NOT NULL);
+            CREATE TABLE trophy_title (
+                id INTEGER PRIMARY KEY, np_communication_id TEXT UNIQUE, name TEXT, detail TEXT, icon_url TEXT,
+                platform TEXT, set_version TEXT
+            );
+            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, message TEXT, status INTEGER);
+            CREATE TABLE trophy_group (
+                np_communication_id TEXT, group_id TEXT, name TEXT, detail TEXT, icon_url TEXT
+            );
+            CREATE TABLE trophy (
+                id INTEGER PRIMARY KEY, np_communication_id TEXT, group_id TEXT, order_id INTEGER, hidden INTEGER,
+                type TEXT, name TEXT, detail TEXT, icon_url TEXT, progress_target_value INTEGER, reward_name TEXT,
+                reward_image_url TEXT
+            );
+            CREATE TABLE trophy_meta (
+                trophy_id INTEGER PRIMARY KEY, rarity_percent REAL, rarity_point INTEGER, status INTEGER,
+                owners INTEGER, rarity_name TEXT
+            );
+            INSERT INTO trophy_title VALUES (
+                2223, 'NPWR06616_00', 'The Order: 1886', 'The Order: 1886 Trophy Set', 'icon.png', 'PS4', '01.00'
+            );
+            INSERT INTO trophy_group VALUES ('NPWR06616_00', 'default', 'The Order: 1886', '', 'icon.png');
+            INSERT INTO trophy VALUES (
+                1, 'NPWR06616_00', 'default', 0, 0, 'platinum', 'Platinum', 'Earn all trophies', 'icon.png', NULL,
+                NULL, NULL
+            );
+            SQL);
+
+        return $database;
     }
 }
 
 final class PlayerScanTitleCatalogTestTrophyTitle
 {
-    /**
-     * @param list<PlayerScanTitleCatalogTestPlatform> $platforms
-     */
     public function __construct(
         private readonly string $npCommunicationId,
-        private readonly array $platforms = [new PlayerScanTitleCatalogTestPlatform('PS5')],
+        private readonly string $name = 'Example Game',
+        private readonly string $detail = 'Details',
+        private readonly string $trophySetVersion = '01.00',
     ) {
     }
 
@@ -101,12 +221,12 @@ final class PlayerScanTitleCatalogTestTrophyTitle
 
     public function name(): string
     {
-        return 'Example Game';
+        return $this->name;
     }
 
     public function detail(): string
     {
-        return 'Details';
+        return $this->detail;
     }
 
     public function iconUrl(): string
@@ -114,16 +234,8 @@ final class PlayerScanTitleCatalogTestTrophyTitle
         return 'https://example.test/icon.png';
     }
 
-    /**
-     * @return list<PlayerScanTitleCatalogTestPlatform>
-     */
-    public function platform(): array
-    {
-        return $this->platforms;
-    }
-
     public function trophySetVersion(): string
     {
-        return '01.00';
+        return $this->trophySetVersion;
     }
 }

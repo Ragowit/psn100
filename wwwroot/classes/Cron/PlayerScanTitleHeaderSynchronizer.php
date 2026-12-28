@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PSN100\Platform;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
 use PSN100\TrophyTitleNameFormatter;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Synchronizes trophy title header rows and ensures trophy_title_meta exists.
@@ -30,20 +28,17 @@ final readonly class PlayerScanTitleHeaderSynchronizer
     ) {
     }
 
-    /**
-     * @param UserTrophyTitle $trophyTitle
-     */
-    public function sync(object $trophyTitle): PlayerScanTitleHeaderSyncResult
+    public function sync(VerifiedTrophyTitle $trophyTitle): PlayerScanTitleHeaderSyncResult
     {
-        $npid = (string) $trophyTitle->npCommunicationId();
+        $npid = $trophyTitle->npCommunicationId;
         $titleDataChanged = false;
 
-        $platforms = $this->formatPlatformListFromTitle($trophyTitle);
-        $sanitizedTitleName = $this->titleFormatter()->format($trophyTitle->name());
+        $platforms = implode(',', $trophyTitle->platforms);
+        $sanitizedTitleName = $this->titleFormatter()->format($trophyTitle->name);
 
         $existingTitle = $this->catalogSynchronizer->fetchExistingTrophyTitleRow($npid);
         $isNewTitle = $existingTitle === null;
-        $incomingSetVersion = $trophyTitle->trophySetVersion();
+        $incomingSetVersion = $trophyTitle->setVersion;
         $setVersionForUpdate = $this->metadataHelper()->resolveSetVersionForUpdate(
             $incomingSetVersion,
             is_array($existingTitle) ? ($existingTitle['set_version'] ?? null) : null
@@ -62,16 +57,16 @@ final readonly class PlayerScanTitleHeaderSynchronizer
             || (
                 !$incomingVersionIsOlderThanStored
                 && (
-                    $existingTitle['detail'] !== $trophyTitle->detail()
+                    $existingTitle['detail'] !== $trophyTitle->detail
                     || $existingTitle['set_version'] !== $setVersionForUpdate
                 )
             );
 
         if ($existingTitle === null || $titleNeedsUpdate || $titleIconMissing) {
             $titleIconFilename = $this->imageDownloader->downloadMandatoryForScan(
-                $trophyTitle->iconUrl(),
+                $trophyTitle->iconUrl,
                 $this->imageDirectories->title,
-                sprintf('title icon for "%s" (%s)', $trophyTitle->name(), $npid),
+                sprintf('title icon for "%s" (%s)', $trophyTitle->name, $npid),
                 $previousTitleIconFilename
             );
         }
@@ -80,7 +75,7 @@ final readonly class PlayerScanTitleHeaderSynchronizer
             $titleAffectedRows = $this->catalogSynchronizer->upsertTrophyTitle(
                 $npid,
                 $sanitizedTitleName,
-                $trophyTitle->detail(),
+                $trophyTitle->detail,
                 $titleIconFilename,
                 $platforms,
                 $setVersionForUpdate,
@@ -109,24 +104,6 @@ final readonly class PlayerScanTitleHeaderSynchronizer
             $titleNeedsUpdate,
             $isNewTitle,
         );
-    }
-
-    /**
-     * @param UserTrophyTitle $trophyTitle
-     */
-    public function formatPlatformListFromTitle(object $trophyTitle): string
-    {
-        $platforms = [];
-        foreach ($trophyTitle->platform() as $platform) {
-            $platformValue = $platform->value;
-            if ($platformValue === 'PSPC') {
-                $platformValue = Platform::Pc->label();
-            }
-
-            $platforms[] = $platformValue;
-        }
-
-        return implode(',', $platforms);
     }
 
     private function titleFormatter(): TrophyTitleNameFormatter
