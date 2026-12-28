@@ -51,26 +51,6 @@ if (preg_match('~^/userProfile/v1/users/Player(\d+)/profile2$~', $fullPath, $mat
     ]]);
 }
 
-if ($fullPath === '/api/search/v1/universalSearch' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $search = json_decode((string) file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
-    $results = [];
-    for ($index = 0; $index < 50; $index++) {
-        $results[] = [
-            'id' => "result-{$index}",
-            'type' => 'social',
-            'score' => 100 - $index,
-            'socialMetadata' => [
-                'accountId' => (string) (1000 + $index),
-                'onlineId' => $search['searchTerm'] . ($index === 0 ? '' : $index),
-                'country' => 'SE',
-            ],
-        ];
-    }
-    $answer(['domainResponses' => [
-        ['domain' => 'SocialAllAccounts', 'totalResultCount' => 50, 'results' => $results],
-    ]]);
-}
-
 // The account named after a status fails with it, the first time or always.
 if (preg_match('~^users/(once|always)-(\d+)-\w+/~', $path, $matches) === 1) {
     $marker = sys_get_temp_dir() . '/mock-psn-' . md5($matches[0]);

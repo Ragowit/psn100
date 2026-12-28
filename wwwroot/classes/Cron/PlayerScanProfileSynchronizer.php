@@ -251,9 +251,7 @@ final readonly class PlayerScanProfileSynchronizer
                     $user = $client->userProfile($profileAccountId);
 
                     $country = $this->countryResolver->resolveCountry(
-                        $client,
                         $profileAccountId,
-                        $user->onlineId(),
                         $this->countryResolver->extractCountryFromNpId($profile['npId'] ?? null),
                     );
                 } else {
@@ -275,11 +273,7 @@ final readonly class PlayerScanProfileSynchronizer
                         $player['online_id'] = $originalOnlineId;
                     }
 
-                    $country = $this->countryResolver->resolveCountry(
-                        $client,
-                        $existingAccountId,
-                        $user->onlineId(),
-                    );
+                    $country = $this->countryResolver->resolveCountry($existingAccountId);
                 }
 
                 if (strcasecmp($player['online_id'], $user->onlineId()) !== 0) {

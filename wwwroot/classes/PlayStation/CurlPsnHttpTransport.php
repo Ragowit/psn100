@@ -24,24 +24,6 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
     #[\Override]
     public function get(string $url, array $headers): PsnHttpResponse
     {
-        return $this->send($url, $headers, [CURLOPT_HTTPGET => true]);
-    }
-
-    #[\Override]
-    public function post(string $url, array $headers, string $body): PsnHttpResponse
-    {
-        return $this->send($url, $headers, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body]);
-    }
-
-    /**
-     * @param array<string, string> $headers
-     * @param array<int, bool|string> $methodOptions
-     */
-    private function send(
-        string $url,
-        #[\SensitiveParameter] array $headers,
-        array $methodOptions,
-    ): PsnHttpResponse {
         $handle = $this->handle ??= $this->createHandle();
         $responseHeaders = [];
 
@@ -49,8 +31,7 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
             throw new InvalidArgumentException('The address must not be empty.');
         }
 
-        // The handle is reused, so every request sets its method.
-        curl_setopt_array($handle, $methodOptions + [
+        curl_setopt_array($handle, [
             CURLOPT_URL => $url,
             CURLOPT_HTTPHEADER => array_map(
                 static fn (string $name, string $value): string => $name . ': ' . $value,
@@ -95,6 +76,7 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
         }
 
         curl_setopt_array($handle, [
+            CURLOPT_HTTPGET => true,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,

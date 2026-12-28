@@ -10,7 +10,7 @@ use JsonException;
 use Tustin\PlayStation\Client;
 
 /**
- * Reads trophies and profiles from Sony, and searches for players. tustin/psn-php still handles login.
+ * Reads trophies and profiles from Sony. tustin/psn-php still handles login.
  *
  * Every failure is an exception: PsnApiException for an error status, PsnConnectionException
  * when no response arrived and PsnInvalidResponseException for an unusable one. Short outages
@@ -40,9 +40,6 @@ final class PsnClient
     private const int DEFAULT_MAX_WAIT_SECONDS = 30;
 
     private const int TITLES_PER_PAGE = 800;
-
-    /** Sony's maximum. */
-    private const int SEARCH_RESULTS = 50;
 
     /** A title lookup takes two requests, so both can be described afterwards. */
     private const int REMEMBERED_RESPONSES = 2;
@@ -156,28 +153,6 @@ final class PsnClient
     }
 
     /**
-     * @return list<PlayerSearchResult> The best matches, at most 50.
-     */
-    public function searchPlayers(string $searchTerm): array
-    {
-        $payload = new PsnPayload($this->postJson(self::API_URL . 'search/v1/universalSearch', [
-            'age' => '69',
-            'countryCode' => 'us',
-            'domainRequests' => [
-                [
-                    'domain' => 'SocialAllAccounts',
-                    'pagination' => ['cursor' => '', 'pageSize' => (string) self::SEARCH_RESULTS],
-                ],
-            ],
-            'languageCode' => 'en',
-            'searchTerm' => $searchTerm,
-        ]));
-        $domain = $payload->requiredObjects('domainResponses')[0] ?? null;
-
-        return array_map(PlayerSearchResult::fromPayload(...), $domain?->requiredObjects('results') ?? []);
-    }
-
-    /**
      * @param string $url An address at Sony's API. The access token is never sent anywhere else.
      * @param array<string, string|int> $query
      * @param array<string, string> $headers
@@ -185,54 +160,16 @@ final class PsnClient
      */
     public function get(string $url, array $query = [], array $headers = []): array
     {
-        $fullUrl = $query === [] ? $url : $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-        $headers = $this->requestHeaders($url, $headers);
-
-        return $this->sendWithRetries(
-            $fullUrl,
-            fn (): PsnHttpResponse => $this->transport->get($fullUrl, $headers),
-        );
-    }
-
-    /**
-     * Only for requests that change nothing at Sony, because they may be sent more than once.
-     *
-     * @param array<string, mixed> $body
-     * @return array<array-key, mixed>
-     */
-    private function postJson(string $url, array $body): array
-    {
-        $headers = $this->requestHeaders($url, ['Content-Type' => 'application/json']);
-        $json = json_encode($body, JSON_THROW_ON_ERROR);
-
-        return $this->sendWithRetries(
-            $url,
-            fn (): PsnHttpResponse => $this->transport->post($url, $headers, $json),
-        );
-    }
-
-    /**
-     * @param array<string, string> $headers
-     * @return array<string, string>
-     */
-    private function requestHeaders(string $url, array $headers): array
-    {
         if (!str_starts_with($url, self::API_URL) && !str_starts_with($url, self::LEGACY_PROFILE_URL)) {
             throw new InvalidArgumentException("Only Sony's API can be requested.");
         }
 
-        return [...self::HEADERS, ...$headers, 'Authorization' => 'Bearer ' . $this->accessToken];
-    }
+        $fullUrl = $query === [] ? $url : $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+        $headers = [...self::HEADERS, ...$headers, 'Authorization' => 'Bearer ' . $this->accessToken];
 
-    /**
-     * @param \Closure(): PsnHttpResponse $request
-     * @return array<array-key, mixed>
-     */
-    private function sendWithRetries(string $url, \Closure $request): array
-    {
         foreach (self::RETRY_DELAYS as $delay) {
             try {
-                return $this->send($url, $request);
+                return $this->send($fullUrl, $headers);
             } catch (PsnConnectionException $exception) {
                 // A timeout has already taken minutes.
                 if ($exception->timedOut) {
@@ -247,7 +184,7 @@ final class PsnClient
             ($this->sleeper)($delay);
         }
 
-        return $this->send($url, $request);
+        return $this->send($fullUrl, $headers);
     }
 
     /**
@@ -263,12 +200,12 @@ final class PsnClient
     }
 
     /**
-     * @param \Closure(): PsnHttpResponse $request
+     * @param array<string, string> $headers
      * @return array<array-key, mixed>
      */
-    private function send(string $url, \Closure $request): array
+    private function send(string $url, #[\SensitiveParameter] array $headers): array
     {
-        $response = $request();
+        $response = $this->transport->get($url, $headers);
         $this->remember($url, $response);
 
         if (!$response->isSuccessful()) {

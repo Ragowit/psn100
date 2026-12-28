@@ -121,26 +121,6 @@ final class PsnClientTest extends TestCase
         $this->assertThrows(PsnNotFoundException::class, static fn (): array => $client->profileByOnlineId('Nobody'));
     }
 
-    public function testSearchIsSentAsJsonAndRetried(): void
-    {
-        $players = $this->client([
-            new PsnHttpResponse(503, [], ''),
-            FakePsnHttpTransport::json(['domainResponses' => [['results' => [
-                ['socialMetadata' => ['accountId' => '42', 'onlineId' => 'Example', 'country' => 'SE']],
-                ['socialMetadata' => ['accountId' => '43', 'onlineId' => 'Example2']],
-            ]]]]),
-        ])->searchPlayers('Example');
-
-        $this->assertSame(
-            [['42', 'Example', 'SE'], ['43', 'Example2', '']],
-            array_map(static fn (object $player): array => array_values(get_object_vars($player)), $players),
-        );
-        $this->assertSame('https://m.np.playstation.com/api/search/v1/universalSearch', $this->transport->urls[1]);
-        $this->assertSame('application/json', $this->transport->headers[1]['Content-Type']);
-        $this->assertSame('Example', json_decode($this->transport->bodies[1], true)['searchTerm']);
-        $this->assertSame([2], $this->sleeps);
-    }
-
     public function testTrophyListFetchesTheNextPageOnlyWhenNeeded(): void
     {
         $titles = $this->client([

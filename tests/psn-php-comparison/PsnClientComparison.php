@@ -73,7 +73,6 @@ final class PsnClientComparison
         $steps = [
             'profile' => self::readProfiles(...),
             'name lookup' => self::readNameLookups(...),
-            'search' => self::readSearches(...),
         ];
 
         // Open the connections first, as above.
@@ -231,50 +230,6 @@ final class PsnClientComparison
         }
 
         return $profiles;
-    }
-
-    /**
-     * Reads the country of each player, as PlayerCountryResolver does.
-     *
-     * @param array<array-key, string> $onlineIds
-     * @return array<array-key, mixed>
-     */
-    private static function readSearches(Client|PsnClient $client, array $onlineIds): array
-    {
-        $countries = [];
-        foreach ($onlineIds as $onlineId) {
-            $countries[$onlineId] = self::resultOrError(
-                static fn (): string => self::findCountry($client, $onlineId),
-            );
-        }
-
-        return $countries;
-    }
-
-    private static function findCountry(Client|PsnClient $client, string $onlineId): string
-    {
-        if ($client instanceof PsnClient) {
-            foreach ($client->searchPlayers($onlineId) as $player) {
-                if (strcasecmp($player->onlineId, $onlineId) === 0) {
-                    return $player->country;
-                }
-            }
-
-            return 'not found';
-        }
-
-        $position = 0;
-        foreach ($client->users()->search($onlineId) as $player) {
-            if (strcasecmp($player->onlineId(), $onlineId) === 0) {
-                return (string) $player->country();
-            }
-
-            if (++$position >= 50) {
-                break;
-            }
-        }
-
-        return 'not found';
     }
 
     /**

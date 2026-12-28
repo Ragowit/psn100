@@ -197,10 +197,12 @@ updating if a cron run gives up.
 
 ### PlayStation API
 
-- All requests (trophies, profiles, looking up an online ID, searching for players) go
-  through `PSN100\PlayStation\PsnClient`. `tustin/psn-php` only handles login;
+- All requests (trophies, profiles, looking up an online ID) go through
+  `PSN100\PlayStation\PsnClient`. `tustin/psn-php` only handles login;
   `PsnClient::fromLogin()` takes over the access token afterwards. The exception is the
   admin page that compares both ways to read a trophy list.
+- Sony refuses `search/v1/universalSearch` with 403 (checked 2026-12-28), so the scanner does
+  not search for players. A player's country comes from the `npId` of the online ID lookup.
 - The scanner reads all trophies of a title with one request, which leaves out the trophy
   group; the group comes from the `trophy` table, where a trophy id is unique per title.
 - The client retries 429, 5xx, dropped connections and unusable answers twice, then throws.

@@ -29,14 +29,6 @@ final class CountingPsnHttpTransport implements PsnHttpTransport
         return $this->lastResponse = $this->transport->get($this->replaceOrigin($url), $headers);
     }
 
-    #[\Override]
-    public function post(string $url, array $headers, string $body): PsnHttpResponse
-    {
-        $this->requests++;
-
-        return $this->lastResponse = $this->transport->post($this->replaceOrigin($url), $headers, $body);
-    }
-
     private function replaceOrigin(string $url): string
     {
         return $this->replacementOrigin === ''
