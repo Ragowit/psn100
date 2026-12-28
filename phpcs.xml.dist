@@ -4,7 +4,6 @@
 
     <file>wwwroot</file>
     <file>tests</file>
-    <exclude-pattern>wwwroot/vendor/*</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg value="sp"/>

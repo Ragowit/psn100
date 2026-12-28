@@ -5,11 +5,6 @@ parameters:
         - wwwroot/classes
     scanDirectories:
         - wwwroot
-    excludePaths:
-        analyseAndScan:
-            - wwwroot/vendor (?)
-    bootstrapFiles:
-        - wwwroot/vendor/autoload.php
     tmpDir: .phpstan-cache
 
     # PHPDoc types are not enforced at runtime, so keep runtime guards on values

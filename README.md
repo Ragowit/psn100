@@ -14,7 +14,6 @@ PSN 100% is not a community for discussion (forum), gaming/boosting sessions or 
 
 - PHP 8.6 (`pdo_mysql`, `sqlite3`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
 - MySQL 9.7 LTS
-- Composer (only for the admin/cron PSN scanning in `wwwroot/`)
 
 ## Local setup
 
@@ -22,7 +21,6 @@ PSN 100% is not a community for discussion (forum), gaming/boosting sessions or 
 mysql -e "CREATE DATABASE psn100 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
 mysql psn100 < database/psn100.sql
 mysql psn100 < database/histograms.sql   # optional optimizer histograms
-cd wwwroot && composer install
 ```
 
 The app reads `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` from the environment, or from

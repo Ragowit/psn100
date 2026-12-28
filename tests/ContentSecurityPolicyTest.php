@@ -62,7 +62,7 @@ final class ContentSecurityPolicyTest extends TestCase
 
         foreach ($files as $file) {
             $path = $file->getPathname();
-            if ($file->getExtension() !== 'php' || str_contains($path, '/vendor/') || str_contains($path, '/lib/')) {
+            if ($file->getExtension() !== 'php' || str_contains($path, '/lib/')) {
                 continue;
             }
 
