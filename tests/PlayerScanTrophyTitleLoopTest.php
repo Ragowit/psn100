@@ -29,7 +29,7 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
+        $this->database = new PlayerScanTrophyTitleLoopTestDatabase('sqlite::memory:');
         $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->database->exec('CREATE TABLE log (message TEXT NOT NULL)');
         $this->database->exec('CREATE TABLE player_queue (online_id TEXT PRIMARY KEY)');
@@ -151,7 +151,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
     public function testProcessAccessibleTrophyTitlesRetriesTransientFetchExceptions(): void
     {
         $recheck = 'ExampleUser';
-        $missingGameDeletionCheck = ['ExampleUser' => true, 'OtherUser' => true];
         $missingTrophyTitleRetry = ['ExampleUser' => true];
         $trophyTitleCountRetry = ['ExampleUser' => true];
         $invalidTitleDateRetry = ['ExampleUser:NPWR12345_00' => true, 'OtherUser:NPWR99999_00' => true];
@@ -166,7 +165,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             ['id' => 1],
             'ExampleUser',
             $recheck,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
@@ -175,7 +173,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->assertTrue($result->shouldContinueLoop());
         $this->assertSame([5], $this->sleepCalls);
         $this->assertSame('', $recheck);
-        $this->assertSame(['OtherUser' => true], $missingGameDeletionCheck);
         $this->assertSame([], $missingTrophyTitleRetry);
         $this->assertSame([], $trophyTitleCountRetry);
         $this->assertSame(['OtherUser:NPWR99999_00' => true], $invalidTitleDateRetry);
@@ -191,7 +188,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
     public function testProcessAccessibleTrophyTitlesRetriesTypeErrorsQuickly(): void
     {
         $recheck = 'ExampleUser';
-        $missingGameDeletionCheck = ['ExampleUser' => true];
         $missingTrophyTitleRetry = ['ExampleUser' => true];
         $trophyTitleCountRetry = ['ExampleUser' => true];
         $invalidTitleDateRetry = ['ExampleUser:NPWR12345_00' => true];
@@ -206,7 +202,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             ['id' => 1],
             'ExampleUser',
             $recheck,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
@@ -215,7 +210,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->assertTrue($result->shouldContinueLoop());
         $this->assertSame([5], $this->sleepCalls);
         $this->assertSame('', $recheck);
-        $this->assertSame([], $missingGameDeletionCheck);
         $this->assertSame([], $missingTrophyTitleRetry);
         $this->assertSame([], $trophyTitleCountRetry);
         $this->assertSame([], $invalidTitleDateRetry);
@@ -224,7 +218,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
     public function testMissingGameIconLogNamesBothPlayerAndGame(): void
     {
         $recheck = '';
-        $missingGameDeletionCheck = [];
         $missingTrophyTitleRetry = [];
         $trophyTitleCountRetry = [];
         $invalidTitleDateRetry = [];
@@ -237,7 +230,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             ['id' => 1],
             'ExampleUser',
             $recheck,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
@@ -255,7 +247,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
     public function testProcessAccessibleTrophyTitlesRetriesTrophySummaryTypeErrorAtStart(): void
     {
         $recheck = 'ExampleUser';
-        $missingGameDeletionCheck = ['ExampleUser' => true];
         $missingTrophyTitleRetry = ['ExampleUser' => true];
         $trophyTitleCountRetry = ['ExampleUser' => true];
         $invalidTitleDateRetry = ['ExampleUser:NPWR12345_00' => true];
@@ -273,7 +264,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             ['id' => 1],
             'ExampleUser',
             $recheck,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
@@ -282,7 +272,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->assertTrue($result->shouldContinueLoop());
         $this->assertSame([5], $this->sleepCalls);
         $this->assertSame('', $recheck);
-        $this->assertSame([], $missingGameDeletionCheck);
         $this->assertSame([], $missingTrophyTitleRetry);
         $this->assertSame([], $trophyTitleCountRetry);
         $this->assertSame([], $invalidTitleDateRetry);
@@ -304,7 +293,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         );
 
         $recheck = 'ExampleUser';
-        $missingGameDeletionCheck = [];
         $missingTrophyTitleRetry = [];
         $trophyTitleCountRetry = [];
         $invalidTitleDateRetry = [];
@@ -324,7 +312,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             ['id' => 1],
             'ExampleUser',
             $recheck,
-            $missingGameDeletionCheck,
             $missingTrophyTitleRetry,
             $trophyTitleCountRetry,
             $invalidTitleDateRetry,
@@ -338,6 +325,172 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         // $logMessage = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1')->fetchColumn();
         // $this->assertStringContainsString('Failed to fetch trophy summary', (string) $logMessage);
         // $this->assertStringContainsString('null given', (string) $logMessage);
+    }
+
+    public function testDeletesMissingGameInTheSameScanOnceConfirmed(): void
+    {
+        $this->createDeletionFixture();
+
+        $this->scan(new PlayerScanTrophyTitleLoopTestUserWithGameLists([
+            ['NPWR11111_00'], ['NPWR11111_00'], ['NPWR11111_00'], ['NPWR11111_00'],
+        ]));
+
+        $this->assertSame([15, 15, 15], $this->sleepCalls);
+        $this->assertSame(['NPWR11111_00'], $this->localGames());
+    }
+
+    public function testKeepsMissingGameThatPsnListsAgain(): void
+    {
+        $this->createDeletionFixture();
+
+        $this->scan(new PlayerScanTrophyTitleLoopTestUserWithGameLists([
+            ['NPWR11111_00'], ['NPWR11111_00', 'NPWR22222_00'],
+        ]));
+
+        $this->assertSame([15], $this->sleepCalls);
+        $this->assertSame(['NPWR11111_00', 'NPWR22222_00'], $this->localGames());
+    }
+
+    public function testKeepsMissingGameAndRescansWhenConfirmationFails(): void
+    {
+        $this->createDeletionFixture();
+
+        $recheck = $this->scan(new PlayerScanTrophyTitleLoopTestUserWithGameLists([
+            ['NPWR11111_00'], new RuntimeException('timeout'),
+        ]));
+
+        $this->assertSame([15, 5], $this->sleepCalls);
+        $this->assertSame('', $recheck);
+        $this->assertSame(['NPWR11111_00', 'NPWR22222_00'], $this->localGames());
+    }
+
+    public function testDoesNotWaitWhenNoGameIsMissing(): void
+    {
+        $this->createDeletionFixture();
+
+        // Listed twice, so the counts differ although nothing is missing.
+        $this->scan(new PlayerScanTrophyTitleLoopTestUserWithGameLists([
+            ['NPWR11111_00', 'NPWR22222_00', 'NPWR22222_00'],
+        ]));
+
+        $this->assertSame([], $this->sleepCalls);
+        $this->assertSame(['NPWR11111_00', 'NPWR22222_00'], $this->localGames());
+    }
+
+    private function createDeletionFixture(): void
+    {
+        foreach (['bronze', 'silver', 'gold', 'platinum'] as $column) {
+            $this->database->exec("ALTER TABLE trophy_title_player ADD COLUMN {$column} INTEGER DEFAULT 0");
+            $this->database->exec("ALTER TABLE player ADD COLUMN {$column} INTEGER DEFAULT 0");
+        }
+        foreach (['level', 'progress', 'points', 'trophy_count_npwr'] as $column) {
+            $this->database->exec("ALTER TABLE player ADD COLUMN {$column} INTEGER DEFAULT 0");
+        }
+        $this->database->exec('CREATE TABLE trophy_title (np_communication_id TEXT)');
+        $this->database->exec(
+            'CREATE TABLE trophy_title_meta (np_communication_id TEXT, parent_np_communication_id TEXT, status INTEGER)'
+        );
+        $this->database->exec('CREATE TABLE trophy_group_player (account_id TEXT, np_communication_id TEXT)');
+        $this->database->exec('CREATE TABLE trophy (id INTEGER, np_communication_id TEXT)');
+        $this->database->exec('CREATE TABLE trophy_earned (account_id TEXT, trophy_id INTEGER)');
+        $this->database->exec(
+            "INSERT INTO player (account_id, online_id) VALUES (2498580493801829235, 'ExampleUser')"
+        );
+        $this->database->exec(
+            "INSERT INTO trophy_title_player (account_id, np_communication_id, last_updated_date) VALUES
+                ('2498580493801829235', 'NPWR11111_00', '2024-01-01T00:00:00Z'),
+                ('2498580493801829235', 'NPWR22222_00', '2024-01-01T00:00:00Z')"
+        );
+    }
+
+    private function scan(object $user): string
+    {
+        $recheck = 'ExampleUser';
+        $missingTrophyTitleRetry = [];
+        $trophyTitleCountRetry = [];
+        $invalidTitleDateRetry = [];
+
+        $result = $this->trophyTitleLoop->processAccessibleTrophyTitles(
+            new stdClass(),
+            static fn (): never => throw new RuntimeException('No different worker is available.'),
+            $user,
+            ['online_id' => 'ExampleUser'],
+            ['id' => 1],
+            'ExampleUser',
+            $recheck,
+            $missingTrophyTitleRetry,
+            $trophyTitleCountRetry,
+            $invalidTitleDateRetry,
+        );
+
+        // The summary has a trophy that is not stored here, so a finished first pass asks for a second one.
+        $this->assertTrue($result->shouldContinueLoop());
+
+        return $recheck;
+    }
+
+    /** @return list<string> */
+    private function localGames(): array
+    {
+        return $this->database->query('SELECT np_communication_id FROM trophy_title_player ORDER BY 1')
+            ->fetchAll(PDO::FETCH_COLUMN);
+    }
+}
+
+/**
+ * SQLite needs AS before the table alias in a DELETE, which MySQL accepts without.
+ */
+final class PlayerScanTrophyTitleLoopTestDatabase extends PDO
+{
+    #[\Override]
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        return parent::prepare(
+            (string) preg_replace('/^DELETE FROM (\w+) (tgp|ttp) /', 'DELETE FROM $1 AS $2 ', $query),
+            $options
+        );
+    }
+}
+
+final class PlayerScanTrophyTitleLoopTestUserWithGameLists
+{
+    private int $calls = 0;
+
+    /** @param list<list<string>|Throwable> $answers */
+    public function __construct(private readonly array $answers)
+    {
+    }
+
+    public function accountId(): string
+    {
+        return '2498580493801829235';
+    }
+
+    public function onlineId(): string
+    {
+        return 'ExampleUser';
+    }
+
+    public function trophySummary(): PlayerScanTrophyTitleLoopTestTrophySummary
+    {
+        return new PlayerScanTrophyTitleLoopTestTrophySummary(1);
+    }
+
+    public function trophyTitles(): PlayerScanTrophyTitleLoopTestTrophyTitleCollection
+    {
+        $answer = $this->answers[$this->calls++];
+        if ($answer instanceof Throwable) {
+            throw $answer;
+        }
+
+        return new PlayerScanTrophyTitleLoopTestTrophyTitleCollection(array_map(
+            static fn (string $game): object => new PlayerScanTrophyTitleLoopTestTrophyTitle(
+                $game,
+                '2024-01-01T00:00:00Z',
+                'Example Game'
+            ),
+            $answer
+        ));
     }
 }
 
@@ -463,6 +616,10 @@ final class PlayerScanTrophyTitleLoopTestTrophyTitleCollection implements Iterat
 
 final class PlayerScanTrophyTitleLoopTestTrophySummary
 {
+    public function __construct(private readonly int $bronze = 0)
+    {
+    }
+
     public function platinum(): int
     {
         return 0;
@@ -480,7 +637,7 @@ final class PlayerScanTrophyTitleLoopTestTrophySummary
 
     public function bronze(): int
     {
-        return 0;
+        return $this->bronze;
     }
 }
 

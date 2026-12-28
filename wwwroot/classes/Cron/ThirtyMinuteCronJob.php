@@ -180,7 +180,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     public function run(): void
     {
         $recheck = "";
-        $missingGameDeletionCheck = [];
         $missingTrophyTitleRetry = [];
         $trophyTitleCountRetry = [];
         $invalidTitleDateRetry = [];
@@ -279,7 +278,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                             $worker,
                             $onlineId,
                             $recheck,
-                            $missingGameDeletionCheck,
                             $missingTrophyTitleRetry,
                             $trophyTitleCountRetry,
                             $invalidTitleDateRetry,
@@ -298,7 +296,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                         $user->onlineId(),
                     );
 
-                    unset($missingGameDeletionCheck[$onlineId]);
                     unset($missingTrophyTitleRetry[$onlineId]);
                     unset($trophyTitleCountRetry[$onlineId]);
                     $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer(
@@ -309,7 +306,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             } catch (PsnNotFoundException $exception) {
                 sleep(2);
                 $recheck = '';
-                unset($missingGameDeletionCheck[$onlineId]);
                 unset($missingTrophyTitleRetry[$onlineId]);
                 unset($trophyTitleCountRetry[$onlineId]);
                 $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);
@@ -318,7 +314,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             } catch (PsnUnauthorizedException $exception) {
                 sleep(2);
                 $recheck = '';
-                unset($missingGameDeletionCheck[$onlineId]);
                 unset($missingTrophyTitleRetry[$onlineId]);
                 unset($trophyTitleCountRetry[$onlineId]);
                 $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);
@@ -352,7 +347,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 );
                 sleep($waitSeconds);
                 $recheck = '';
-                unset($missingGameDeletionCheck[$onlineId]);
                 unset($missingTrophyTitleRetry[$onlineId]);
                 unset($trophyTitleCountRetry[$onlineId]);
                 $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);

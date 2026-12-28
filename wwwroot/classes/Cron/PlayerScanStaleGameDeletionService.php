@@ -29,25 +29,30 @@ final readonly class PlayerScanStaleGameDeletionService
     }
 
     /**
+     * The player's games here that PSN did not list. None when PSN listed no games at all, because that is
+     * more likely a bad answer than a player who deleted everything.
+     *
      * @param list<string> $scannedGames
+     * @return list<string>
      */
-    public function shouldDeleteMissingZeroPercentGames(int $psnGameCount, int $ourGameCount, array $scannedGames): bool
+    public function findMissingGames(string $accountId, array $scannedGames): array
     {
-        if ($psnGameCount <= 0 || $scannedGames === []) {
-            return false;
+        if ($scannedGames === []) {
+            return [];
         }
 
-        return $psnGameCount !== $ourGameCount;
+        $query = $this->database->prepare("SELECT ttp.np_communication_id
+            FROM   trophy_title_player ttp
+            WHERE  ttp.account_id = :account_id AND ttp.np_communication_id LIKE 'N%'");
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+
+        return array_values(array_diff($query->fetchAll(PDO::FETCH_COLUMN), $scannedGames));
     }
 
-    public function shouldSuppressDeletionForIncompleteScan(
-        bool $shouldDeleteMissingGames,
-        int $gameCountDelta,
-        bool $scanCompletedCleanly,
-    ): bool {
-        return $shouldDeleteMissingGames
-            && $gameCountDelta <= -50
-            && !$scanCompletedCleanly;
+    public function shouldSuppressDeletionForIncompleteScan(int $gameCountDelta, bool $scanCompletedCleanly): bool
+    {
+        return $gameCountDelta <= -50 && !$scanCompletedCleanly;
     }
 
     public function shouldRetryWhenSonyReturnsNoGames(int $psnGameCount, int $ourGameCount): bool
@@ -56,23 +61,11 @@ final readonly class PlayerScanStaleGameDeletionService
     }
 
     /**
-     * @param list<string> $scannedGames
+     * @param list<string> $games
      */
-    public function deleteMissingZeroPercentGames(string $accountId, array $scannedGames): void
+    public function deleteGames(string $accountId, array $games): void
     {
-        $query = $this->database->prepare("SELECT ttp.np_communication_id
-            FROM   trophy_title_player ttp
-            WHERE  ttp.account_id = :account_id AND ttp.np_communication_id LIKE 'N%'");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-        $playerGames = $query->fetchAll();
-
-        foreach ($playerGames as $playerGame) {
-            $game = $playerGame['np_communication_id'];
-            if (in_array($game, $scannedGames, true)) {
-                continue;
-            }
-
+        foreach ($games as $game) {
             $this->deleteMergedParentIfNoStackRemains($accountId, $game);
             $this->deletePlayerGameProgress($accountId, $game);
         }
