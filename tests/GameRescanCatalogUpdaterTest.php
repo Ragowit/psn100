@@ -9,6 +9,7 @@ use PSN100\Admin\GameRescanProgressReporter;
 use PSN100\Admin\PsnTrophyApiAdapter;
 use PSN100\Admin\PsnTrophyGroupApiAdapter;
 use PSN100\ImageHashCalculator;
+use PSN100\PlayStation\PsnTrophyClient;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
@@ -105,7 +106,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $groups = $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -139,7 +140,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -187,7 +188,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
 
         $differenceTracker = new GameRescanDifferenceTracker();
         $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             new GameRescanCatalogUpdaterTestTrophyTitle('Details', '01.00'),
             'NPWR00001_00',
             new GameRescanProgressReporter(),
@@ -232,7 +233,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
 
         $differenceTracker = new GameRescanDifferenceTracker();
         $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             new GameRescanCatalogUpdaterTestTrophyTitle('Details', '01.00'),
             'NPWR00001_00',
             new GameRescanProgressReporter(),
@@ -262,11 +263,11 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         $trophyTitle = new GameRescanCatalogUpdaterTestTrophyTitle(
             detail: 'Details',
             setVersion: '01.00',
-            platforms: [new GameRescanCatalogUpdaterTestPlatform('PS5')],
+            platforms: ['PS5'],
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -294,13 +295,13 @@ final class GameRescanCatalogUpdaterTest extends TestCase
             detail: 'Details',
             setVersion: '01.00',
             platforms: [
-                new GameRescanCatalogUpdaterTestPlatform('PS5'),
-                new GameRescanCatalogUpdaterTestPlatform('PSPC'),
+                'PS5',
+                'PSPC',
             ],
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new \Tustin\PlayStation\Client(),
+            new PsnTrophyClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -331,7 +332,7 @@ final class StubGameRescanGroupDataFetcher implements GameRescanGroupDataFetcher
     }
 
     #[\Override]
-    public function fetchGroupData(\Tustin\PlayStation\Client $client, string $npCommunicationId): array
+    public function fetchGroupData(PsnTrophyClient $client, string $npCommunicationId): array
     {
         return $this->groupData;
     }
@@ -340,12 +341,12 @@ final class StubGameRescanGroupDataFetcher implements GameRescanGroupDataFetcher
 final class GameRescanCatalogUpdaterTestTrophyTitle
 {
     /**
-     * @param list<GameRescanCatalogUpdaterTestPlatform> $platforms
+     * @param list<string> $platforms
      */
     public function __construct(
         private readonly string $detail,
         private readonly string $setVersion,
-        private readonly array $platforms = [new GameRescanCatalogUpdaterTestPlatform('PS5')],
+        private readonly array $platforms = ['PS5'],
     ) {
     }
 
@@ -365,17 +366,10 @@ final class GameRescanCatalogUpdaterTestTrophyTitle
     }
 
     /**
-     * @return list<GameRescanCatalogUpdaterTestPlatform>
+     * @return list<string>
      */
-    public function platform(): array
+    public function platforms(): array
     {
         return $this->platforms;
-    }
-}
-
-final class GameRescanCatalogUpdaterTestPlatform
-{
-    public function __construct(public readonly string $value)
-    {
     }
 }

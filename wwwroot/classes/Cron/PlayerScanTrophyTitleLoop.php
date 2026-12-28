@@ -6,11 +6,11 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
+use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use Throwable;
-use Tustin\PlayStation\Client;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
-use Tustin\PlayStation\Model\User;
 use TypeError;
 
 /**
@@ -38,11 +38,11 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param Client $client
-     * @param User $user
+     * @param PsnTrophyClient $client
+     * @param TrophyUser $user
      * @param array<string, mixed> $player
      * @param array<string, mixed> $worker
-     * @param callable(): Client $verificationClientFactory
+     * @param callable(): PsnTrophyClient $verificationClientFactory
      * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry
@@ -64,8 +64,8 @@ final readonly class PlayerScanTrophyTitleLoop
         try {
             $totalTrophiesStart = $this->fetchTotalEarnedTrophies($user);
         } catch (TypeError | Exception $exception) {
-            // Guzzle can TypeError when httpErrors middleware gets a null response
-            // after a transient network failure; treat like other PSN fetch retries.
+            // An error status, a network failure or an unusable answer; treat like other
+            // PSN fetch retries.
             return $this->retryAfterTransientTrophySummaryFailure(
                 $exception,
                 (int) $worker['id'],
@@ -93,8 +93,7 @@ final readonly class PlayerScanTrophyTitleLoop
 
         $trophyTitleFetchCompleted = false;
         try {
-            $trophyTitleCollection = $user->trophyTitles();
-            $trophyTitles = iterator_to_array($trophyTitleCollection->getIterator());
+            $trophyTitles = iterator_to_array($user->trophyTitles(), false);
         } catch (TypeError) {
             // A failed fetch is not a clean confirmation of missing titles, so reset
             // deletion/retry guards before asking the worker to try again.
@@ -200,6 +199,11 @@ final readonly class PlayerScanTrophyTitleLoop
                 break;
             }
 
+            $trophyTitle = $this->trophyTitleRefresher->ensureOwnTitleData(
+                $user,
+                $trophyTitle,
+                (string) $player['online_id']
+            );
             $trophyTitle = $this->trophyTitleRefresher->ensureValidTrophyTitleLastUpdatedDate(
                 $user,
                 $trophyTitle,
@@ -311,8 +315,7 @@ final readonly class PlayerScanTrophyTitleLoop
         try {
             $totalTrophiesEnd = $this->fetchTotalEarnedTrophies($user);
         } catch (TypeError | Exception $exception) {
-            // End-of-scan trophy summary can hit the same Guzzle null-response TypeError
-            // (or transient cURL failures) as earlier PSN fetches.
+            // End-of-scan trophy summary can fail in the same ways as earlier PSN fetches.
             return $this->retryAfterTransientTrophySummaryFailure(
                 $exception,
                 (int) $worker['id'],
@@ -415,7 +418,7 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      */
     private function fetchTotalEarnedTrophies(object $user): int
     {

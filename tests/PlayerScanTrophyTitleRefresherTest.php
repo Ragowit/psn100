@@ -25,6 +25,8 @@ final class PlayerScanTrophyTitleRefresherTest extends TestCase
             $logger,
             new PlayerScanTitleMetadataHelper(),
             new WorkerScanCoordinator($this->database),
+            static function (int $seconds): void {
+            },
         );
     }
 
@@ -143,6 +145,51 @@ final class PlayerScanTrophyTitleRefresherTest extends TestCase
 
         $logMessage = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1')->fetchColumn();
         $this->assertStringContainsString('missing an icon', (string) $logMessage);
+    }
+
+    public function testOwnTitleDataIsNotFetchedAgain(): void
+    {
+        $title = self::titleWithIconOf('NPWR40855_00');
+        $user = new PlayerScanTrophyTitleRefresherTestUser([]);
+
+        $this->assertSame($title, $this->refresher->ensureOwnTitleData($user, $title, 'ExampleUser'));
+        $this->assertSame(0, $user->getFetchCount());
+    }
+
+    public function testDataFromAnotherTitleIsFetchedAgain(): void
+    {
+        $user = new PlayerScanTrophyTitleRefresherTestUser([[self::titleWithIconOf('NPWR40855_00')]]);
+        $title = $this->refresher->ensureOwnTitleData($user, self::titleWithIconOf('NPWR13822_00'), 'ExampleUser');
+
+        $this->assertStringContainsString('NPWR40855_00', $title->iconUrl());
+        $this->assertSame(1, $user->getFetchCount());
+
+        $message = (string) $this->database->query('SELECT message FROM log')->fetchColumn();
+        $this->assertStringContainsString('data from NPWR13822_00 in the entry for NPWR40855_00', $message);
+        $this->assertStringContainsString('returned the right data', $message);
+    }
+
+    public function testLastingDataFromAnotherTitleDoesNotBlockTheScan(): void
+    {
+        $wrongTitle = self::titleWithIconOf('NPWR13822_00');
+        $user = new PlayerScanTrophyTitleRefresherTestUser([[$wrongTitle]]);
+
+        $this->assertSame($wrongTitle, $this->refresher->ensureOwnTitleData($user, $wrongTitle, 'ExampleUser'));
+        $this->assertSame(1, $user->getFetchCount());
+        $this->assertStringContainsString(
+            'returned the wrong data again',
+            (string) $this->database->query('SELECT message FROM log')->fetchColumn(),
+        );
+    }
+
+    private static function titleWithIconOf(string $iconOwner): PlayerScanTrophyTitleRefresherTestTrophyTitle
+    {
+        return new PlayerScanTrophyTitleRefresherTestTrophyTitle(
+            'NPWR40855_00',
+            '2024-06-15T10:30:00Z',
+            'Sniper Elite: Resistance',
+            sprintf('https://image.api.playstation.com/trophy/np/%s_00E63FD8/ABC.PNG', $iconOwner),
+        );
     }
 }
 

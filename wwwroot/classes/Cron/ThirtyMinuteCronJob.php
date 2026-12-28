@@ -14,13 +14,16 @@ use PSN100\CheatDetection\CheatCheckRunner;
 use PSN100\CheatDetection\CheatFlagService;
 use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
+use PSN100\PlayStation\CurlPsnHttpTransport;
+use PSN100\PlayStation\PsnHttpTransport;
+use PSN100\PlayStation\PsnNotFoundException;
+use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
 use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeService;
 use Throwable;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
 use TypeError;
 
 final readonly class ThirtyMinuteCronJob implements CronJobInterface
@@ -45,6 +48,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly FlaggedPlayerChecker $flaggedPlayerChecker;
     private readonly CheatCheckRunner $cheatCheckRunner;
     private readonly CodeChangeWatcher $codeChangeWatcher;
+    private readonly PsnHttpTransport $trophyTransport;
 
     public function __construct(
         private PDO $database,
@@ -71,6 +75,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?CheatCheckRunner $cheatCheckRunner = null,
         ?CodeChangeWatcher $codeChangeWatcher = null,
         ?FlaggedPlayerChecker $flaggedPlayerChecker = null,
+        ?PsnHttpTransport $trophyTransport = null,
     ) {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
             ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
@@ -150,6 +155,9 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $logger
         );
         $this->codeChangeWatcher = $codeChangeWatcher ?? CodeChangeWatcher::forApplicationCode();
+        // Shared by all scans, so the connection stays open from one player to the next. The verification
+        // worker gets its own, so its answers do not come over the connection they are compared with.
+        $this->trophyTransport = $trophyTransport ?? new CurlPsnHttpTransport();
     }
 
     /**
@@ -180,6 +188,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $loginResult = $this->workerLoginSession->authenticate($this->workerId);
             $client = $loginResult['client'];
             $worker = $loginResult['worker'];
+            $trophyClient = PsnTrophyClient::fromLogin($client, $this->trophyTransport);
 
             try {
                 $player = $this->playerScanQueueSelector->selectNextCandidate((int) $worker['id']);
@@ -205,7 +214,13 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $accountId = (string) ($player['account_id'] ?? '');
 
             if ($accountId !== '' && $this->flaggedPlayerChecker->isFlagged($accountId)) {
-                $this->flaggedPlayerChecker->check($client, $accountId, $onlineId, (int) $worker['id']);
+                $this->flaggedPlayerChecker->check(
+                    $client,
+                    $trophyClient,
+                    $accountId,
+                    $onlineId,
+                    (int) $worker['id'],
+                );
 
                 continue;
             }
@@ -222,12 +237,14 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             }
 
             $player = $profileSyncResult->player;
-            $user = $profileSyncResult->user;
+            $profileUser = $profileSyncResult->user;
             $country = PlayerCountryCode::orUnknown($profileSyncResult->country);
 
-            if ($user === null) {
+            if ($profileUser === null) {
                 continue;
             }
+
+            $user = $trophyClient->user((string) $profileUser->accountId(), (string) $profileUser->onlineId());
 
             $trophySummaryAccess = $this->privacyService->resolveTrophySummaryLevel($user, (int) $worker['id']);
 
@@ -247,9 +264,9 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                         // requests, image downloads, or its intentional retry sleeps.
                         // This also keeps live worker progress and diagnostics visible.
                         $loopResult = $this->trophyTitleLoop->processAccessibleTrophyTitles(
-                            $client,
-                            fn (): object => $this->workerAuthenticator->authenticateWithDifferentWorker(
-                                (int) $worker['id']
+                            $trophyClient,
+                            fn (): PsnTrophyClient => PsnTrophyClient::fromLogin(
+                                $this->workerAuthenticator->authenticateWithDifferentWorker((int) $worker['id'])
                             ),
                             $user,
                             $player,
@@ -283,7 +300,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                         $onlineId
                     );
                 }
-            } catch (NotFoundHttpException $exception) {
+            } catch (PsnNotFoundException $exception) {
                 sleep(2);
                 $recheck = '';
                 unset($missingGameDeletionCheck[$onlineId]);
@@ -292,7 +309,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 $this->titleMetadataHelper->clearInvalidTitleDateRetriesForPlayer($invalidTitleDateRetry, $onlineId);
 
                 continue;
-            } catch (UnauthorizedHttpException $exception) {
+            } catch (PsnUnauthorizedException $exception) {
                 sleep(2);
                 $recheck = '';
                 unset($missingGameDeletionCheck[$onlineId]);

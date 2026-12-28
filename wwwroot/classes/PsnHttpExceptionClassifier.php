@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace PSN100;
 
 use GuzzleHttp\Exception\TransferException;
+use PSN100\PlayStation\PsnApiException;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnInvalidResponseException;
 use Throwable;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 
@@ -79,7 +82,15 @@ final readonly class PsnHttpExceptionClassifier
     public static function isTransient(Throwable $exception): bool
     {
         for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
-            if ($current instanceof UnauthorizedHttpException) {
+            if ($current instanceof PsnApiException) {
+                return $current->isTransient();
+            }
+
+            if (
+                $current instanceof UnauthorizedHttpException
+                || $current instanceof PsnConnectionException
+                || $current instanceof PsnInvalidResponseException
+            ) {
                 return true;
             }
 

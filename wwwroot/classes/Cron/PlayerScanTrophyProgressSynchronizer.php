@@ -6,12 +6,12 @@ namespace PSN100\Cron;
 
 use PDO;
 use PSN100\AutomaticTrophyTitleMergeService;
+use PSN100\PlayStation\PsnNotFoundException;
+use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophyGroup;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\PlayStation\Model\Trophy\Trophy;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
-use Tustin\PlayStation\Model\User;
 
 /**
  * Fetches earned trophy progress for one title during player scans and recalculates
@@ -32,7 +32,7 @@ final readonly class PlayerScanTrophyProgressSynchronizer
     }
 
     /**
-     * @param User $user
+     * @param TrophyUser $user
      * @param UserTrophyTitle $trophyTitle
      * @param list<string> $mergeParentsToRecompute
      */
@@ -48,6 +48,7 @@ final readonly class PlayerScanTrophyProgressSynchronizer
             sprintf('Fetching trophy groups for %s (%s)', $trophyTitle->name(), $npCommunicationId)
         );
 
+        /** @var UserTrophyGroup $trophyGroup */
         foreach ($trophyGroups as $trophyGroup) {
             $groupTrophies = $this->retryNotFound(
                 fn (): iterable => $trophyGroup->trophies(),
@@ -59,10 +60,9 @@ final readonly class PlayerScanTrophyProgressSynchronizer
                 )
             );
 
-            /** @var Trophy $trophy */
             foreach ($groupTrophies as $trophy) {
                 $trophyEarned = $trophy->earned();
-                $progress = (clone $trophy)->progress();
+                $progress = $trophy->progress();
                 if ($trophyEarned || ($progress !== '' && (int) $progress > 0)) {
                     $this->earnedTrophyPersister->persistEarnedTrophy(
                         $npCommunicationId,
@@ -131,7 +131,7 @@ final readonly class PlayerScanTrophyProgressSynchronizer
         while (true) {
             try {
                 return $operation();
-            } catch (NotFoundHttpException $exception) {
+            } catch (PsnNotFoundException $exception) {
                 $attempt++;
 
                 if ($attempt >= $maxAttempts) {

@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+use PSN100\PlayStation\TrophyUser;
+use Tustin\PlayStation\Model\User;
+
+/**
+ * Reads the same trophies with tustin/psn-php and with our own client, and measures both.
+ */
+final class PsnClientComparison
+{
+    /** @var array<string, array<string, array{seconds: list<float>, requests: list<int>, memory: list<int>}>> */
+    private array $measurements = [];
+
+    /** @var list<string> */
+    private array $differences = [];
+
+    /**
+     * @param Closure(): int $psnPhpRequests Number of requests psn-php has sent so far.
+     * @param Closure(): int $ownRequests Number of requests our client has sent so far.
+     */
+    public function __construct(
+        private readonly Closure $psnPhpRequests,
+        private readonly Closure $ownRequests,
+    ) {
+    }
+
+    /**
+     * @param list<string> $npCommunicationIds Titles whose trophies are read.
+     */
+    public function compare(User $psnPhpUser, TrophyUser $ownUser, array $npCommunicationIds, int $rounds): void
+    {
+        // Open both connections first, so neither client is charged for the other's handshake.
+        self::readSummary($psnPhpUser);
+        self::readSummary($ownUser);
+
+        for ($round = 0; $round < $rounds; $round++) {
+            $this->compareStep('summary', $round, self::readSummary(...), $psnPhpUser, $ownUser);
+            $this->compareStep('title list', $round, self::readTitles(...), $psnPhpUser, $ownUser);
+            $this->compareStep(
+                'trophies',
+                $round,
+                static fn (object $user): array => self::readTrophies($user, $npCommunicationIds),
+                $psnPhpUser,
+                $ownUser,
+            );
+        }
+    }
+
+    /**
+     * Prints a table and the differences.
+     *
+     * @return bool True when the results are the same and our client is not worse.
+     */
+    public function report(): bool
+    {
+        $isAsGood = $this->differences === [];
+        printf("%-12s %-8s %10s %10s %10s\n", 'step', 'client', 'ms', 'requests', 'peak KB');
+
+        foreach ($this->measurements as $step => $clients) {
+            $medians = [];
+            foreach ($clients as $client => $measured) {
+                $medians[$client] = [
+                    'ms' => self::median($measured['seconds']) * 1000,
+                    'requests' => self::median($measured['requests']),
+                    'memory' => self::median($measured['memory']) / 1024,
+                ];
+                printf("%-12s %-8s %10.1f %10d %10d\n", $step, $client, ...array_values($medians[$client]));
+            }
+
+            // Timings vary a little between runs. Requests and memory do not.
+            $isAsGood = $isAsGood
+                && $medians['own']['requests'] <= $medians['psn-php']['requests']
+                && $medians['own']['memory'] <= $medians['psn-php']['memory'] * 1.1 + 64
+                && $medians['own']['ms'] <= $medians['psn-php']['ms'] * 1.25 + 10;
+        }
+
+        printf("differences: %d\n", count($this->differences));
+        foreach (array_slice($this->differences, 0, 20) as $difference) {
+            echo '  ', $difference, "\n";
+        }
+
+        return $isAsGood;
+    }
+
+    /**
+     * @param Closure(object): array<array-key, mixed> $read
+     */
+    private function compareStep(string $step, int $round, Closure $read, User $psnPhpUser, TrophyUser $ownUser): void
+    {
+        $results = [];
+        $users = ['psn-php' => $psnPhpUser, 'own' => $ownUser];
+
+        // Take turns going first, in case Sony answers a repeated question faster.
+        foreach ($round % 2 === 0 ? $users : array_reverse($users) as $client => $user) {
+            $countRequests = $client === 'own' ? $this->ownRequests : $this->psnPhpRequests;
+            gc_collect_cycles();
+            $requestsBefore = $countRequests();
+            memory_reset_peak_usage();
+            $memoryBefore = memory_get_usage();
+            $startedAt = hrtime(true);
+            $results[$client] = $read($user);
+            $this->measurements[$step][$client]['seconds'][] = (hrtime(true) - $startedAt) / 1e9;
+            $this->measurements[$step][$client]['memory'][] = memory_get_peak_usage() - $memoryBefore;
+            $this->measurements[$step][$client]['requests'][] = $countRequests() - $requestsBefore;
+        }
+
+        foreach (array_keys($results['psn-php'] + $results['own']) as $key) {
+            $expected = $results['psn-php'][$key] ?? null;
+            $actual = $results['own'][$key] ?? null;
+
+            if ($expected !== $actual) {
+                $this->differences[] = sprintf(
+                    '%s %s: psn-php %s, own %s',
+                    $step,
+                    $key,
+                    mb_strimwidth((string) json_encode($expected, JSON_UNESCAPED_SLASHES), 0, 300, '…'),
+                    mb_strimwidth((string) json_encode($actual, JSON_UNESCAPED_SLASHES), 0, 300, '…'),
+                );
+            }
+        }
+    }
+
+    /**
+     * @param User|TrophyUser $user
+     * @return array<string, int>
+     */
+    private static function readSummary(object $user): array
+    {
+        $summary = $user->trophySummary();
+
+        return [
+            'level' => $summary->level(),
+            'bronze' => $summary->bronze(),
+            'silver' => $summary->silver(),
+            'gold' => $summary->gold(),
+            'platinum' => $summary->platinum(),
+        ];
+    }
+
+    /**
+     * Holds all title objects at once, as the scanner does.
+     *
+     * @param User|TrophyUser $user
+     * @return array<string, list<string>>
+     */
+    private static function readTitles(object $user): array
+    {
+        $titles = [];
+        foreach (iterator_to_array($user->trophyTitles(), false) as $title) {
+            $platforms = $user instanceof User
+                ? array_map(static fn (?UnitEnum $platform): string => $platform->value ?? '?', $title->platform())
+                : $title->platforms();
+            $titles[$title->npCommunicationId()] = [
+                $title->name(),
+                $title->detail(),
+                $title->iconUrl(),
+                $title->trophySetVersion(),
+                $title->lastUpdatedDateTime(),
+                implode(',', $platforms),
+            ];
+        }
+
+        return $titles;
+    }
+
+    /**
+     * Reads what PlayerScanTrophyProgressSynchronizer reads.
+     *
+     * @param User|TrophyUser $user
+     * @param list<string> $npCommunicationIds
+     * @return array<string, list<bool|string>>
+     */
+    private static function readTrophies(object $user, array $npCommunicationIds): array
+    {
+        $trophies = [];
+        foreach ($user->trophyTitles() as $title) {
+            if (!in_array($title->npCommunicationId(), $npCommunicationIds, true)) {
+                continue;
+            }
+
+            foreach ($title->trophyGroups() as $group) {
+                foreach ($group->trophies() as $trophy) {
+                    $key = implode('/', [$title->npCommunicationId(), $group->id(), $trophy->id()]);
+                    // The clone is how the scanner read it with psn-php, which loses the player's
+                    // data when it looks up a missing progress value.
+                    $progress = (clone $trophy)->progress();
+                    $trophies[$key] = [$trophy->earned(), $progress];
+
+                    if ($trophy->earned()) {
+                        $trophies[$key][] = $trophy->earnedDateTime();
+                    }
+                }
+            }
+        }
+
+        return $trophies;
+    }
+
+    /**
+     * @param list<int|float> $values
+     */
+    private static function median(array $values): int|float
+    {
+        sort($values);
+
+        return $values[intdiv(count($values), 2)];
+    }
+}

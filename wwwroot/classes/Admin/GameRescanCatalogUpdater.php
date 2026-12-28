@@ -6,12 +6,12 @@ namespace PSN100\Admin;
 
 use PDO;
 use PSN100\Platform;
+use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
 use PSN100\TrophyMetaRepository;
-use Tustin\PlayStation\Client;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
 
 /**
  * Refreshes trophy title, group, and trophy catalog rows during admin game rescans.
@@ -33,7 +33,7 @@ final readonly class GameRescanCatalogUpdater
      * @return list<PsnTrophyGroupApiAdapter>
      */
     public function updateFromPsn(
-        Client $client,
+        PsnTrophyClient $client,
         object $trophyTitle,
         string $npCommunicationId,
         GameRescanProgressReporter $progressReporter,
@@ -334,8 +334,7 @@ final readonly class GameRescanCatalogUpdater
     private function buildPlatformList(object $trophyTitle, array $existingPlatforms): string
     {
         $platforms = [];
-        foreach ($trophyTitle->platform() as $platform) {
-            $platformValue = $platform->value;
+        foreach ($trophyTitle->platforms() as $platformValue) {
             if ($platformValue === 'PSPC') {
                 $platformValue = Platform::Pc->label();
             }

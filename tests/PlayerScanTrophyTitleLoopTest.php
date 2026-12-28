@@ -446,7 +446,7 @@ final class PlayerScanTrophyTitleLoopTestUserThatThrowsOnEndTrophySummary
     }
 }
 
-final class PlayerScanTrophyTitleLoopTestTrophyTitleCollection
+final class PlayerScanTrophyTitleLoopTestTrophyTitleCollection implements IteratorAggregate
 {
     /**
      * @param list<object> $titles

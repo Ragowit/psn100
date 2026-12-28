@@ -6,12 +6,15 @@ use PSN100\Cron\FlaggedPlayerChecker;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnTrophyClient;
 use Tustin\Haste\Exception\NotFoundHttpException;
 use Tustin\Haste\Exception\UnauthorizedHttpException;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/PsnClientStubs.php';
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 final class FlaggedPlayerCheckerTest extends TestCase
 {
@@ -99,7 +102,7 @@ final class FlaggedPlayerCheckerTest extends TestCase
 
     public function testPrivateProfileStartsTheRetentionPeriodAndKeepsTheTag(): void
     {
-        $this->check('', new RuntimeException('private'));
+        $this->check('', new PsnHttpResponse(403, [], '{}'));
 
         $this->assertSame([1, self::NOW, self::NOW], $this->player());
     }
@@ -143,12 +146,11 @@ final class FlaggedPlayerCheckerTest extends TestCase
         $this->assertSame([1, '2025-12-11 12:00:00', null], $this->player());
     }
 
-    private function check(string|Throwable $aboutMe, ?Exception $trophyFailure = null): void
+    private function check(string|Throwable $aboutMe, ?PsnHttpResponse $trophyFailure = null): void
     {
-        $user = new class ($aboutMe, $trophyFailure) {
+        $user = new class ($aboutMe) {
             public function __construct(
                 private readonly string|Throwable $aboutMe,
-                private readonly ?Exception $trophyFailure,
             ) {
             }
 
@@ -166,20 +168,6 @@ final class FlaggedPlayerCheckerTest extends TestCase
             {
                 return is_string($this->aboutMe) ? $this->aboutMe : throw $this->aboutMe;
             }
-
-            public function trophySummary(): object
-            {
-                if ($this->trophyFailure !== null) {
-                    throw $this->trophyFailure;
-                }
-
-                return new class {
-                    public function level(): int
-                    {
-                        return 1;
-                    }
-                };
-            }
         };
         $client = new Client();
         $client->onFindUser = function () use ($user): object {
@@ -188,7 +176,14 @@ final class FlaggedPlayerCheckerTest extends TestCase
             return $user;
         };
 
-        $this->checker->check($client, '100', 'Cheater', 1);
+        $summary = $trophyFailure ?? FakePsnHttpTransport::json([
+            'trophyLevel' => 1,
+            'earnedTrophies' => ['bronze' => 0, 'silver' => 0, 'gold' => 0, 'platinum' => 0],
+        ]);
+        // A failure is checked once more before the profile counts as private.
+        $trophyClient = new PsnTrophyClient('token', new FakePsnHttpTransport([$summary, $summary]));
+
+        $this->checker->check($client, $trophyClient, '100', 'Cheater', 1);
     }
 
     /**

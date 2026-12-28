@@ -74,3 +74,6 @@ jobs:
 
       - name: Run PHPStan
         run: phpstan analyse --no-progress --memory-limit=2G
+
+      - name: Compare our PSN client with psn-php
+        run: php tests/psn-php-comparison/compare.php

@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use PDO;
 use PSN100\CommaSeparatedValues;
 use PSN100\NpServiceName;
+use PSN100\PlayStation\PsnTrophyClient;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
@@ -30,6 +31,10 @@ final readonly class PsnGameLookupService
     private PsnTrophyApiPayloadInspector $payloadInspector;
     private PsnTrophyGroupAssembler $trophyGroupAssembler;
 
+    /**
+     * @param null|\Closure(Client): PsnTrophyClient $trophyClientFactory Turns the client that logged in into the one
+     *     that sends the trophy requests. Null sends them with the client that logged in.
+     */
     public function __construct(
         private PDO $database,
         callable $workerFetcher,
@@ -38,6 +43,7 @@ final readonly class PsnGameLookupService
         ?PlayStationWorkerAuthenticator $workerAuthenticator = null,
         ?PsnTrophyApiPayloadInspector $payloadInspector = null,
         ?PsnTrophyGroupAssembler $trophyGroupAssembler = null,
+        private ?\Closure $trophyClientFactory = null,
     ) {
         $this->workerAuthenticator = $workerAuthenticator ?? new PlayStationWorkerAuthenticator(
             $workerFetcher,
@@ -62,6 +68,7 @@ final readonly class PsnGameLookupService
                 #[\SensitiveParameter
             ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken),
             PlayStationWorkerAuthenticator::fromWorkerService($workerService),
+            trophyClientFactory: static fn (Client $client): PsnTrophyClient => PsnTrophyClient::fromLogin($client),
         );
     }
 
@@ -259,7 +266,9 @@ final readonly class PsnGameLookupService
 
     private function createAuthenticatedClient(): object
     {
-        return $this->workerAuthenticator->authenticateWithNextAvailableWorker();
+        $client = $this->workerAuthenticator->authenticateWithNextAvailableWorker();
+
+        return $this->trophyClientFactory === null ? $client : ($this->trophyClientFactory)($client);
     }
 
     /**

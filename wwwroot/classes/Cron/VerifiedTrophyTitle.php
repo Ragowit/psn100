@@ -6,7 +6,7 @@ namespace PSN100\Cron;
 
 use PSN100\CommaSeparatedValues;
 use PSN100\Platform;
-use Tustin\PlayStation\Model\Trophy\UserTrophyTitle;
+use PSN100\PlayStation\UserTrophyTitle;
 
 /**
  * Title metadata taken from the trophy groups payload that two workers agreed on.
