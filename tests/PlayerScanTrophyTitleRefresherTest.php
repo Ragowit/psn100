@@ -164,9 +164,8 @@ final class PlayerScanTrophyTitleRefresherTest extends TestCase
         $this->assertStringContainsString('NPWR40855_00', $title->iconUrl());
         $this->assertSame(1, $user->getFetchCount());
 
-        $message = (string) $this->database->query('SELECT message FROM log')->fetchColumn();
-        $this->assertStringContainsString('data from NPWR13822_00 in the entry for NPWR40855_00', $message);
-        $this->assertStringContainsString('returned the right data', $message);
+        // The right data is used, so there is nothing to act on.
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
     }
 
     public function testLastingDataFromAnotherTitleDoesNotBlockTheScan(): void
@@ -176,10 +175,10 @@ final class PlayerScanTrophyTitleRefresherTest extends TestCase
 
         $this->assertSame($wrongTitle, $this->refresher->ensureOwnTitleData($user, $wrongTitle, 'ExampleUser'));
         $this->assertSame(1, $user->getFetchCount());
-        $this->assertStringContainsString(
-            'returned the wrong data again',
-            (string) $this->database->query('SELECT message FROM log')->fetchColumn(),
-        );
+
+        $message = (string) $this->database->query('SELECT message FROM log')->fetchColumn();
+        $this->assertStringContainsString('data from NPWR13822_00 in the entry for NPWR40855_00', $message);
+        $this->assertStringContainsString('returned the wrong data again', $message);
     }
 
     private static function titleWithIconOf(string $iconOwner): PlayerScanTrophyTitleRefresherTestTrophyTitle
