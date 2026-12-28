@@ -80,9 +80,25 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             return PlayerScanTitleCatalogSyncResult::restartScan();
         }
 
-        if ($this->canonicalizeApiData($trophyData) !== $this->canonicalizeApiData($verificationTrophyData)) {
+        $canonicalTrophyData = $this->canonicalizeApiData($trophyData);
+        $canonicalVerificationData = $this->canonicalizeApiData($verificationTrophyData);
+        if ($canonicalTrophyData !== $canonicalVerificationData) {
             $this->logger->log(sprintf(
-                'Trophy data fetched by two workers did not match for %s (%s). Restarting scan without inserting it.',
+                'Trophy data fetched by two workers did not match for %s (%s). Restarting scan without inserting it. '
+                . 'Differences: %s',
+                $trophyTitle->name(),
+                $npid,
+                implode('; ', TrophyPayloadDifference::describe($canonicalTrophyData, $canonicalVerificationData)),
+            ));
+
+            return PlayerScanTitleCatalogSyncResult::restartScan();
+        }
+
+        $verifiedTitle = VerifiedTrophyTitle::fromTrophyData($npid, $trophyData);
+        if ($verifiedTitle === null) {
+            $this->logger->log(sprintf(
+                'Trophy data for %s (%s) did not include complete title metadata. Restarting scan without inserting '
+                . 'it.',
                 $trophyTitle->name(),
                 $npid,
             ));
@@ -90,9 +106,20 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             return PlayerScanTitleCatalogSyncResult::restartScan();
         }
 
+        $listDifferences = $verifiedTitle->describeDifferences($trophyTitle);
+        if ($listDifferences !== []) {
+            $this->logger->log(sprintf(
+                'The player\'s trophy list returned different title data than the trophy groups for %s (%s). Using the '
+                . 'data verified by two workers. Differences: %s',
+                $verifiedTitle->name,
+                $npid,
+                implode('; ', $listDifferences),
+            ));
+        }
+
         // No catalog write may happen until two independently authenticated workers
-        // have returned the same payload.
-        $headerSyncResult = $this->titleHeaderSynchronizer()->sync($trophyTitle);
+        // have returned the same payload, and only data from that payload is written.
+        $headerSyncResult = $this->titleHeaderSynchronizer()->sync($verifiedTitle);
         $titleDataChanged = $headerSyncResult->titleDataChanged;
         $titleNeedsUpdate = $headerSyncResult->titleNeedsUpdate;
         $isNewTitle = $headerSyncResult->isNewTitle;
@@ -181,7 +208,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             if ($groupTrophies === []) {
                 $this->logger->log(sprintf(
                     'Unable to sync trophies for %s (%s/%s): trophy group payload did not include any trophies.',
-                    $trophyTitle->name(),
+                    $verifiedTitle->name,
                     $npid,
                     $trophyGroupId
                 ));
@@ -362,7 +389,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                 if (GameAvailabilityStatus::fromInt((int) $status) === GameAvailabilityStatus::MERGED) {
                     $this->logger->log(sprintf(
                         'New trophies added for %s. %s, %s, %s',
-                        $trophyTitle->name(),
+                        $verifiedTitle->name,
                         $npid,
                         $trophyGroupId,
                         $trophyGroupName
@@ -370,7 +397,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                 } else {
                     $this->logger->log(sprintf(
                         'SET VERSION for %s. %s, %s, %s',
-                        $trophyTitle->name(),
+                        $verifiedTitle->name,
                         $npid,
                         $trophyGroupId,
                         $trophyGroupName
@@ -395,14 +422,6 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             $sideEffectResult->titleId,
             $sideEffectResult->mergeParentsToRecompute,
         );
-    }
-
-    /**
-     * @param UserTrophyTitle $trophyTitle
-     */
-    public function formatPlatformListFromTitle(object $trophyTitle): string
-    {
-        return $this->titleHeaderSynchronizer()->formatPlatformListFromTitle($trophyTitle);
     }
 
     /**

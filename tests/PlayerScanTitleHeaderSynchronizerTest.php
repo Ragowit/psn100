@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTitleHeaderSynchronizer;
+use PSN100\Cron\VerifiedTrophyTitle;
 use PSN100\ImageHashCalculator;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
@@ -60,19 +61,6 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
         $this->removeDirectory($this->titleIconDirectory);
     }
 
-    public function testFormatPlatformListFromTitleMapsPspcToPc(): void
-    {
-        $platforms = $this->synchronizer->formatPlatformListFromTitle(new PlayerScanTitleHeaderTestTrophyTitle(
-            'NPWR12345_00',
-            [
-                new PlayerScanTitleHeaderTestPlatform('PS5'),
-                new PlayerScanTitleHeaderTestPlatform('PSPC'),
-            ],
-        ));
-
-        $this->assertSame('PS5,PC', $platforms);
-    }
-
     public function testSyncInsertsTrophyTitleMetaRowWhenTitleAlreadyExists(): void
     {
         file_put_contents($this->titleIconDirectory . 'existing.png', 'icon-bytes');
@@ -81,7 +69,7 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
             VALUES ('NPWR12345_00', 'Example Game', 'Details', 'existing.png', 'PS5', '01.00')"
         );
 
-        $result = $this->synchronizer->sync(new PlayerScanTitleHeaderTestTrophyTitle('NPWR12345_00'));
+        $result = $this->synchronizer->sync($this->title('NPWR12345_00'));
 
         $this->assertFalse($result->titleDataChanged);
         $this->assertFalse($result->titleNeedsUpdate);
@@ -104,10 +92,10 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
             VALUES ('NPWR12345_00', 'Example Game', 'Stored detail', 'existing.png', 'PS5', '02.00')"
         );
 
-        $result = $this->synchronizer->sync(new PlayerScanTitleHeaderTestTrophyTitle(
+        $result = $this->synchronizer->sync($this->title(
             'NPWR12345_00',
             detail: 'Incoming detail',
-            trophySetVersion: '01.00',
+            setVersion: '01.00',
         ));
 
         $this->assertFalse($result->titleDataChanged);
@@ -127,7 +115,7 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
 
     public function testSyncFormatsArchivePrefixWhenInsertingTitle(): void
     {
-        $result = $this->synchronizer->sync(new PlayerScanTitleHeaderTestTrophyTitle(
+        $result = $this->synchronizer->sync($this->title(
             'NPWR12345_00',
             name: 'Arcade Archives Ace Driver',
         ));
@@ -153,7 +141,7 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
             VALUES ('NPWR12345_00', 'Console Archives: Cool Boarders', 'Old details', 'existing.png', 'PS5', '01.00')"
         );
 
-        $result = $this->synchronizer->sync(new PlayerScanTitleHeaderTestTrophyTitle(
+        $result = $this->synchronizer->sync($this->title(
             'NPWR12345_00',
             detail: 'Updated details',
             name: 'Console Archives Cool Boarders',
@@ -176,7 +164,7 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
             VALUES ('NPWR12345_00', 'Dig Dug (Arcade Archives)', 'Details', 'existing.png', 'PS5', '01.00')"
         );
 
-        $result = $this->synchronizer->sync(new PlayerScanTitleHeaderTestTrophyTitle(
+        $result = $this->synchronizer->sync($this->title(
             'NPWR12345_00',
             name: 'Arcade Archives Dig Dug',
         ));
@@ -190,6 +178,22 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
         $query->execute();
 
         $this->assertSame('Dig Dug (Arcade Archives)', $query->fetchColumn());
+    }
+
+    private function title(
+        string $npCommunicationId,
+        string $detail = 'Details',
+        string $setVersion = '01.00',
+        string $name = 'Example Game',
+    ): VerifiedTrophyTitle {
+        return new VerifiedTrophyTitle(
+            $npCommunicationId,
+            $name,
+            $detail,
+            'https://example.test/icon.png',
+            $setVersion,
+            ['PS5'],
+        );
     }
 
     private function removeDirectory(string $directory): void
@@ -217,61 +221,6 @@ final class PlayerScanTitleHeaderSynchronizerTest extends TestCase
         }
 
         rmdir($directory);
-    }
-}
-
-final class PlayerScanTitleHeaderTestPlatform
-{
-    public function __construct(public readonly string $value)
-    {
-    }
-}
-
-final class PlayerScanTitleHeaderTestTrophyTitle
-{
-    /**
-     * @param list<PlayerScanTitleHeaderTestPlatform> $platforms
-     */
-    public function __construct(
-        private readonly string $npCommunicationId,
-        private readonly array $platforms = [new PlayerScanTitleHeaderTestPlatform('PS5')],
-        private readonly string $detail = 'Details',
-        private readonly string $trophySetVersion = '01.00',
-        private readonly string $name = 'Example Game',
-    ) {
-    }
-
-    public function npCommunicationId(): string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function name(): string
-    {
-        return $this->name;
-    }
-
-    public function detail(): string
-    {
-        return $this->detail;
-    }
-
-    public function iconUrl(): string
-    {
-        return 'https://example.test/icon.png';
-    }
-
-    /**
-     * @return list<PlayerScanTitleHeaderTestPlatform>
-     */
-    public function platform(): array
-    {
-        return $this->platforms;
-    }
-
-    public function trophySetVersion(): string
-    {
-        return $this->trophySetVersion;
     }
 }
 
