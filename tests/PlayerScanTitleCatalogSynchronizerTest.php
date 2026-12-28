@@ -57,7 +57,68 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
         $this->assertSame(2, $fetches);
         $messages = $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertCount(1, $messages);
-        $this->assertStringContainsString('trophies.0.trophyName: "Expected" vs "Wrong"', $messages[0]);
+        $this->assertStringContainsString('trophies.id 1.trophyName: "Expected" vs "Wrong"', $messages[0]);
+    }
+
+    public function testSynchronizeCatalogAcceptsGroupsAndTrophiesInAnotherOrder(): void
+    {
+        [$result, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
+            $trophyData['trophyGroups'][0]['trophies'] = array_reverse($trophyData['trophyGroups'][0]['trophies']);
+            $trophyData['trophyGroups'] = array_reverse($trophyData['trophyGroups']);
+
+            return $trophyData;
+        });
+
+        // The incomplete title metadata stops the scan, but only after the payloads matched.
+        $this->assertTrue($result->restartScan);
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('did not include complete title metadata', $messages[0]);
+    }
+
+    public function testSynchronizeCatalogNamesTheGroupMissingFromOnePayload(): void
+    {
+        [$result, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
+            array_shift($trophyData['trophyGroups']);
+
+            return $trophyData;
+        });
+
+        $this->assertTrue($result->restartScan);
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('Differences: trophyGroups.id default: {', $messages[0]);
+        $this->assertStringContainsString('vs (missing)', $messages[0]);
+        $this->assertFalse(str_contains($messages[0], 'id 001'));
+    }
+
+    /**
+     * @param \Closure(array<string, mixed>): array<string, mixed> $alterVerification
+     * @return array{PlayerScanTitleCatalogSyncResult, list<string>}
+     */
+    private function synchronizeWithVerification(\Closure $alterVerification): array
+    {
+        $database = new PDO('sqlite::memory:');
+        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $database->exec('CREATE TABLE log (message TEXT NOT NULL)');
+        $trophyData = ['trophyGroups' => [
+            ['trophyGroupId' => 'default', 'trophies' => [['trophyId' => 0], ['trophyId' => 1]]],
+            ['trophyGroupId' => '001', 'trophies' => [['trophyId' => 51]]],
+        ]];
+        $payloads = [$trophyData, $alterVerification($trophyData)];
+        $synchronizer = new PlayerScanTitleCatalogSynchronizer(
+            $database,
+            new Psn100Logger($database),
+            trophyDataFetcher: static function () use (&$payloads): array {
+                return array_shift($payloads) ?? [];
+            },
+        );
+
+        $result = $synchronizer->synchronizeCatalog(
+            new PlayerScanTitleCatalogTestTrophyTitle('NPWR12345_00'),
+            new stdClass(),
+            new stdClass(),
+        );
+
+        return [$result, $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN)];
     }
 
     public function testSynchronizeCatalogIgnoresAnotherGamesDataInPlayersTrophyList(): void

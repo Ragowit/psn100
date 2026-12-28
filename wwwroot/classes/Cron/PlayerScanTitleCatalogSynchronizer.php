@@ -438,7 +438,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     }
 
     /**
-     * Ignore JSON object key order while retaining list order and scalar types.
+     * Ignore JSON object key order and the order of groups and trophies, which are
+     * identified by their id and never stored by position. Everything else must match.
      *
      * @param array<string|int, mixed> $data
      * @return array<string|int, mixed>
@@ -447,15 +448,41 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     {
         foreach ($data as $key => $value) {
             if (is_array($value)) {
-                $data[$key] = $this->canonicalizeApiData($value);
+                $idField = match ($key) {
+                    'trophyGroups' => 'trophyGroupId',
+                    'trophies' => 'trophyId',
+                    default => null,
+                };
+                $data[$key] = $this->canonicalizeApiData(
+                    $idField === null ? $value : $this->keyById($value, $idField)
+                );
             }
         }
 
         if (!array_is_list($data)) {
-            ksort($data);
+            ksort($data, SORT_STRING);
         }
 
         return $data;
+    }
+
+    /**
+     * @param array<string|int, mixed> $items
+     * @return array<string|int, mixed> The items unchanged when an id is missing or used twice.
+     */
+    private function keyById(array $items, string $idField): array
+    {
+        $keyed = [];
+        foreach ($items as $item) {
+            $id = is_array($item) ? ($item[$idField] ?? null) : null;
+            if (!is_string($id) && !is_int($id)) {
+                return $items;
+            }
+
+            $keyed['id ' . $id] = $item;
+        }
+
+        return count($keyed) === count($items) ? $keyed : $items;
     }
 
     private function psnGameLookup(): PsnGameLookupService
