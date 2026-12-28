@@ -7,6 +7,7 @@ namespace PSN100\Admin;
 use Exception;
 use PDO;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\TrophyIconUrl;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophyTitle;
 use RuntimeException;
@@ -23,10 +24,15 @@ final readonly class GameRescanPsnAccessor
     private const string ORIGINAL_GAME_PREFIX = 'NPWR';
     private const int LOGIN_RETRY_DELAY_SECONDS = 300;
     private const int ACCESSIBLE_PLAYER_PROBE_BATCH_SIZE = 100;
+    private const int MAX_TITLE_ATTEMPTS = 3;
+    private const int TITLE_RETRY_DELAY_SECONDS = 2;
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
 
+    /** @param \Closure(int): mixed $sleeper */
     public function __construct(
         private PDO $database,
         private PlayStationWorkerAuthenticator $workerAuthenticator,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 
@@ -106,10 +112,48 @@ final readonly class GameRescanPsnAccessor
     }
 
     /**
+     * Sony sometimes fills a title's entry with another game's data. The icon gives it away, and a
+     * new request usually returns the right data. A rescan writes the entry to the catalog without
+     * comparing it with another worker's answer, so an entry that stays wrong is never returned.
+     *
+     * @param TrophyUser $user
+     * @return UserTrophyTitle|null
+     * @throws RuntimeException When every answer had another game's data.
+     */
+    public function findTrophyTitleForUser(object $user, string $npCommunicationId): ?object
+    {
+        $attempt = 1;
+
+        while (true) {
+            $trophyTitle = $this->fetchTrophyTitle($user, $npCommunicationId);
+            $otherOwner = $trophyTitle === null
+                ? null
+                : TrophyIconUrl::findOtherOwner($trophyTitle->iconUrl(), $npCommunicationId);
+
+            if ($otherOwner === null) {
+                return $trophyTitle;
+            }
+
+            if ($attempt >= self::MAX_TITLE_ATTEMPTS) {
+                throw new RuntimeException(sprintf(
+                    'Sony returned data from %s for this game (%s) %d times in a row. Nothing was changed. '
+                    . 'Please try again later.',
+                    $otherOwner,
+                    $npCommunicationId,
+                    $attempt,
+                ));
+            }
+
+            $attempt++;
+            ($this->sleeper)(self::TITLE_RETRY_DELAY_SECONDS);
+        }
+    }
+
+    /**
      * @param TrophyUser $user
      * @return UserTrophyTitle|null
      */
-    public function findTrophyTitleForUser(object $user, string $npCommunicationId): ?object
+    private function fetchTrophyTitle(object $user, string $npCommunicationId): ?object
     {
         foreach ($user->trophyTitles() as $trophyTitle) {
             if ($trophyTitle->npCommunicationId() === $npCommunicationId) {

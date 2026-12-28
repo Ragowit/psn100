@@ -135,15 +135,18 @@ final readonly class PlayerScanTrophyTitleRefresher
 
         ($this->sleeper)(2);
         $refreshedTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
-        $isCorrected = TrophyIconUrl::findOtherOwner((string) $refreshedTitle->iconUrl(), $npCommunicationId) === null;
+
+        if (TrophyIconUrl::findOtherOwner((string) $refreshedTitle->iconUrl(), $npCommunicationId) === null) {
+            // Not logged: only the right data is used, so there is nothing to act on.
+            return $refreshedTitle;
+        }
 
         $this->logger->log(sprintf(
-            'The trophy list of %s had data from %s in the entry for %s. A new request returned %s. '
+            'The trophy list of %s had data from %s in the entry for %s. A new request returned the wrong data again. '
             . 'Response headers: %s',
             $onlineId,
             $otherOwner,
             $npCommunicationId,
-            $isCorrected ? 'the right data' : 'the wrong data again',
             $trophyTitle instanceof UserTrophyTitle ? $trophyTitle->describeResponse() : '',
         ));
 
