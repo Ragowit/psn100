@@ -19,6 +19,20 @@ jobs:
     name: php tests/run.php (PHP 8.6)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      mysql:
+        # Same release series as production. The *MysqlTest and *IntegrationTest classes use it.
+        image: mysql:9.7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: psn100
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping --host=127.0.0.1 --user=root --password=root"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,6 +47,12 @@ jobs:
 
       - name: Run test suite
         run: php tests/run.php
+        env:
+          PSN100_INTEGRATION_TEST_DB: '1'
+          DB_HOST: 127.0.0.1
+          DB_NAME: psn100
+          DB_USER: root
+          DB_PASSWORD: root
 
   coding-standard:
     name: phpcs (PSR-12)

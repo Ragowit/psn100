@@ -28,7 +28,9 @@ final class PlayerLogServiceTest extends TestCase
             CREATE TABLE trophy_meta (trophy_id INTEGER, rarity_percent REAL, in_game_rarity_percent REAL,
                 status INTEGER);
             CREATE TABLE trophy_earned (trophy_id INTEGER, account_id INTEGER, earned_date TEXT, progress INTEGER,
-                earned INTEGER);'
+                earned INTEGER);
+            CREATE TABLE trophy_title_player (np_communication_id TEXT, account_id INTEGER, bronze INTEGER,
+                silver INTEGER, gold INTEGER, platinum INTEGER);'
         );
         // Game 3 is merged, trophy 4 is unobtainable, trophy 5 is not earned.
         $this->database->exec(
@@ -41,7 +43,9 @@ final class PlayerLogServiceTest extends TestCase
                 (1, 100, '2026-01-01 00:00:00', 7, 1), (2, 100, '2026-01-02 00:00:00', NULL, 1),
                 (3, 100, '2026-01-03 00:00:00', 9, 1), (4, 100, '2026-01-04 00:00:00', NULL, 1),
                 (5, 100, NULL, 3, 0), (6, 100, '2026-01-05 00:00:00', NULL, 1),
-                (1, 200, '2026-02-01 00:00:00', 99, 1);"
+                (1, 200, '2026-02-01 00:00:00', 99, 1);
+            INSERT INTO trophy_title_player VALUES ('NP1', 100, 2, 0, 0, 0), ('NP2', 100, 1, 0, 0, 0),
+                ('NP3', 100, 1, 0, 0, 0), ('NP1', 200, 1, 0, 0, 0);"
         );
         foreach ([1 => 'NP1', 2 => 'NP1', 3 => 'NP2', 4 => 'NP1', 5 => 'NP1', 6 => 'NP3'] as $id => $npId) {
             $this->database->exec(
@@ -84,6 +88,14 @@ final class PlayerLogServiceTest extends TestCase
     {
         $this->assertSame([3], $this->trophyIds(['ps5' => 'true']));
         $this->assertSame([3, 2, 1], $this->trophyIds(['ps5' => 'true', 'ps4' => 'true']));
+
+        $ps4 = PlayerLogFilter::fromArray(['ps4' => 'true']);
+        $this->assertSame(2, $this->service->countTrophies(self::ACCOUNT_ID, $ps4));
+    }
+
+    public function testCountsZeroForAPlayerWithoutGames(): void
+    {
+        $this->assertSame(0, $this->service->countTrophies(300, PlayerLogFilter::fromArray([])));
     }
 
     /**

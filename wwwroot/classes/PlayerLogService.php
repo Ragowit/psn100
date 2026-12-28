@@ -14,22 +14,21 @@ readonly class PlayerLogService
     {
     }
 
+    /**
+     * Counts from the stored totals per game instead of joining every earned trophy to its game.
+     */
     public function countTrophies(int $accountId, PlayerLogFilter $filter): int
     {
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
-        $unobtainableStatus = TrophyMetaStatus::Unobtainable->value;
+        $earned = TrophyTotalsSql::EARNED;
 
         $sql = <<<SQL
-            SELECT COUNT(*)
-            FROM trophy_earned te
-            JOIN trophy t ON t.id = te.trophy_id
-            LEFT JOIN trophy_meta tm ON tm.trophy_id = t.id
-            JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
-            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
-            WHERE ttm.status != {$mergedStatus}
-                AND te.account_id = :account_id
-                AND te.earned = 1
-                AND (tm.status IS NULL OR tm.status != {$unobtainableStatus})
+            SELECT COALESCE(SUM({$earned}), 0)
+            FROM trophy_title_player ttp
+            JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
+            WHERE ttp.account_id = :account_id
+                AND ttm.status != {$mergedStatus}
         SQL;
 
         $sql .= $this->buildPlatformClause($filter);

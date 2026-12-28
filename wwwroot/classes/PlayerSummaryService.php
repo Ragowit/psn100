@@ -35,6 +35,7 @@ readonly class PlayerSummaryService
     private function fetchSummaryRow(int $accountId): array
     {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
+        $unearned = TrophyTotalsSql::UNEARNED;
 
         $query = $this->database->prepare(
             <<<SQL
@@ -42,12 +43,7 @@ readonly class PlayerSummaryService
                 CAST(COUNT(*) AS UNSIGNED)                                  AS number_of_games,
                 CAST(COALESCE(SUM(ttp.progress = 100), 0) AS UNSIGNED)      AS number_of_completed_games,
                 ROUND(AVG(ttp.progress), 2)                                 AS average_progress,
-                CAST(COALESCE(SUM(
-                    CASE WHEN tt.bronze > ttp.bronze THEN tt.bronze - ttp.bronze ELSE 0 END +
-                    CASE WHEN tt.silver > ttp.silver THEN tt.silver - ttp.silver ELSE 0 END +
-                    CASE WHEN tt.gold > ttp.gold THEN tt.gold - ttp.gold ELSE 0 END +
-                    CASE WHEN tt.platinum > ttp.platinum THEN tt.platinum - ttp.platinum ELSE 0 END
-                ), 0) AS UNSIGNED)                                          AS unearned_trophies
+                CAST(COALESCE(SUM({$unearned}), 0) AS UNSIGNED)             AS unearned_trophies
             FROM
                 trophy_title_player ttp
                 INNER JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id

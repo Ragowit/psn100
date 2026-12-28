@@ -25,7 +25,11 @@ final class PlayerAdvisorServiceTest extends TestCase
                 np_communication_id TEXT NOT NULL,
                 name TEXT NOT NULL,
                 icon_url TEXT NOT NULL,
-                platform TEXT NOT NULL
+                platform TEXT NOT NULL,
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0
             )'
         );
 
@@ -78,15 +82,12 @@ final class PlayerAdvisorServiceTest extends TestCase
             'CREATE TABLE trophy_title_player (
                 np_communication_id TEXT NOT NULL,
                 account_id INTEGER NOT NULL,
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0,
                 progress INTEGER NOT NULL DEFAULT 0,
-                last_updated_date TEXT NOT NULL,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_common INTEGER NOT NULL DEFAULT 0,
-                in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-                in_game_rare INTEGER NOT NULL DEFAULT 0,
-                in_game_epic INTEGER NOT NULL DEFAULT 0,
-                in_game_legendary INTEGER NOT NULL DEFAULT 0
+                last_updated_date TEXT NOT NULL
             )'
         );
 
@@ -106,10 +107,10 @@ final class PlayerAdvisorServiceTest extends TestCase
     {
         $this->database->exec(
             <<<'SQL'
-            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform) VALUES
-                ('NPWR-PS5-1', 'Game PS5', 'game-ps5.png', 'PS5'),
-                ('NPWR-PS5-2', 'Game PS5 Earned', 'game-ps5-earned.png', 'PS5'),
-                ('NPWR-PS4-1', 'Game PS4', 'game-ps4.png', 'PS4')
+            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform, bronze) VALUES
+                ('NPWR-PS5-1', 'Game PS5', 'game-ps5.png', 'PS5', 1),
+                ('NPWR-PS5-2', 'Game PS5 Earned', 'game-ps5-earned.png', 'PS5', 1),
+                ('NPWR-PS4-1', 'Game PS4', 'game-ps4.png', 'PS4', 1)
             SQL
         );
 
@@ -142,10 +143,10 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $this->database->exec(
             <<<'SQL'
-            INSERT INTO trophy_title_player (np_communication_id, account_id, last_updated_date) VALUES
-                ('NPWR-PS5-1', 42, '2024-01-01 10:00:00'),
-                ('NPWR-PS5-2', 42, '2024-01-01 11:00:00'),
-                ('NPWR-PS4-1', 42, '2024-01-01 12:00:00')
+            INSERT INTO trophy_title_player (np_communication_id, account_id, bronze, last_updated_date) VALUES
+                ('NPWR-PS5-1', 42, 0, '2024-01-01 10:00:00'),
+                ('NPWR-PS5-2', 42, 1, '2024-01-01 11:00:00'),
+                ('NPWR-PS4-1', 42, 0, '2024-01-01 12:00:00')
             SQL
         );
 
@@ -167,9 +168,9 @@ final class PlayerAdvisorServiceTest extends TestCase
     {
         $this->database->exec(
             <<<'SQL'
-            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform) VALUES
-                ('NPWR-1', 'Started Game', 'game-1.png', 'PS5'),
-                ('NPWR-2', 'Completed Game', 'game-2.png', 'PS5');
+            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform, bronze) VALUES
+                ('NPWR-1', 'Started Game', 'game-1.png', 'PS5', 1),
+                ('NPWR-2', 'Completed Game', 'game-2.png', 'PS5', 1);
             INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR-1', 0), ('NPWR-2', 0);
             INSERT INTO trophy (id, np_communication_id, order_id, type, name, detail, icon_url) VALUES
                 (1, 'NPWR-1', 1, 'bronze', 'Left', 'Not earned', 'trophy-1.png'),
@@ -323,15 +324,40 @@ final class PlayerAdvisorServiceTest extends TestCase
         $this->assertSame(25.0, $trophies[0]->getInGameRarityPercent());
     }
 
-    public function testAdvisorQueriesUseSingleTrophyEarnedLeftJoinForUnearnedTrophies(): void
+    public function testPagesDoNotOverlapWhenTrophiesShareRarityAndDate(): void
+    {
+        $this->database->exec(
+            <<<'SQL'
+            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform, bronze) VALUES
+                ('NPWR-1', 'Game', 'game-1.png', 'PS5', 4);
+            INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR-1', 0);
+            INSERT INTO trophy (id, np_communication_id, order_id, type, name, detail, icon_url) VALUES
+                (4, 'NPWR-1', 1, 'bronze', 'A', '', 'trophy-4.png'),
+                (2, 'NPWR-1', 2, 'bronze', 'B', '', 'trophy-2.png'),
+                (3, 'NPWR-1', 3, 'bronze', 'C', '', 'trophy-3.png'),
+                (1, 'NPWR-1', 4, 'bronze', 'D', '', 'trophy-1.png');
+            INSERT INTO trophy_meta (trophy_id, rarity_percent, status) VALUES (1, 5.0, 0), (2, 5.0, 0), (3, 5.0, 0), (4, 5.0, 0);
+            INSERT INTO trophy_title_player (np_communication_id, account_id, last_updated_date) VALUES
+                ('NPWR-1', 42, '2024-01-01 10:00:00')
+            SQL
+        );
+
+        $filter = PlayerAdvisorFilter::fromArray([]);
+        $toId = static fn(PlayerAdvisableTrophy $trophy): int => $trophy->getTrophyId();
+
+        $this->assertSame([1, 2], array_map($toId, $this->service->getAdvisableTrophies(42, $filter, 0, 2)));
+        $this->assertSame([3, 4], array_map($toId, $this->service->getAdvisableTrophies(42, $filter, 2, 2)));
+    }
+
+    public function testReadsOnlyIndexedColumnsOfTrophyEarnedToPickTheTrophies(): void
     {
         $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/PlayerAdvisorService.php');
+        preg_match_all('/\bte\.(\w+)/', $source, $matches);
+        $columns = array_values(array_unique($matches[1]));
+        sort($columns);
 
-        $this->assertStringContainsString('LEFT JOIN trophy_earned te ON', $source);
-        $this->assertStringContainsString('AND (te.account_id IS NULL OR te.earned = 0)', $source);
-        $this->assertStringContainsString('FROM trophy_title_player ttp', $source);
-        $this->assertFalse(str_contains($source, 'AND NOT EXISTS ('));
-        $this->assertFalse(str_contains($source, 'te_completed'));
-        $this->assertFalse(str_contains($source, 'te_progress'));
+        // All of them are in idx_te_account_trophy in database/psn100.sql.
+        $this->assertSame(['account_id', 'earned', 'trophy_id'], $columns);
+        $this->assertStringContainsString('/*+ JOIN_INDEX(te idx_te_account_trophy) */', $source);
     }
 }

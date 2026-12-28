@@ -8,6 +8,32 @@ use PSN100\DatabaseConnectionException;
 
 final class DatabaseConfigTest extends TestCase
 {
+    private const array VARIABLES = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
+
+    /** @var array<string, string|false> */
+    private array $originalValues = [];
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        foreach (self::VARIABLES as $name) {
+            $this->originalValues[$name] = getenv($name);
+        }
+
+        $this->clearDatabaseEnvironment();
+    }
+
+    /**
+     * The MySQL integration tests that run after this class read the same variables.
+     */
+    #[\Override]
+    protected function tearDown(): void
+    {
+        foreach ($this->originalValues as $name => $value) {
+            putenv($value === false ? $name : "{$name}={$value}");
+        }
+    }
+
     public function testFromEnvironmentReadsValuesFromArray(): void
     {
         $config = DatabaseConfig::fromEnvironment([
@@ -30,17 +56,10 @@ final class DatabaseConfigTest extends TestCase
         putenv('DB_USER=psn100');
         putenv('DB_PASSWORD=psn100');
 
-        try {
-            $config = DatabaseConfig::fromEnvironment([]);
+        $config = DatabaseConfig::fromEnvironment([]);
 
-            $this->assertTrue($config->isComplete());
-            $this->assertSame('127.0.0.1', $this->readPrivateProperty($config, 'host'));
-        } finally {
-            putenv('DB_HOST');
-            putenv('DB_NAME');
-            putenv('DB_USER');
-            putenv('DB_PASSWORD');
-        }
+        $this->assertTrue($config->isComplete());
+        $this->assertSame('127.0.0.1', $this->readPrivateProperty($config, 'host'));
     }
 
     public function testIsCompleteRequiresHostDatabaseUserAndPassword(): void
@@ -165,7 +184,7 @@ final class DatabaseConfigTest extends TestCase
 
     private function clearDatabaseEnvironment(): void
     {
-        foreach (['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as $name) {
+        foreach (self::VARIABLES as $name) {
             putenv($name);
         }
     }

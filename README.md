@@ -38,8 +38,9 @@ real client IP from `X-Forwarded-For`.
 php tests/run.php
 ```
 
-Custom runner, no PHPUnit. Most tests use in-memory SQLite and need no MySQL. MySQL
-integration tests run when `PSN100_INTEGRATION_TEST_DB=1` and `DB_*` point at a database.
+Custom runner, no PHPUnit. Most tests use in-memory SQLite and need no MySQL. The MySQL
+tests run when `PSN100_INTEGRATION_TEST_DB=1` and `DB_*` point at a MySQL 9.7 server, as in
+CI. [AGENTS.md](AGENTS.md) has the commands.
 
 ## Merge guideline priorities
 

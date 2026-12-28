@@ -32,7 +32,11 @@ final class PlayerAdvisorPageTest extends TestCase
                 np_communication_id TEXT NOT NULL,
                 name TEXT NOT NULL,
                 icon_url TEXT NOT NULL,
-                platform TEXT NOT NULL
+                platform TEXT NOT NULL,
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE trophy_title_meta (
@@ -63,6 +67,10 @@ final class PlayerAdvisorPageTest extends TestCase
             CREATE TABLE trophy_title_player (
                 np_communication_id TEXT NOT NULL,
                 account_id INTEGER NOT NULL,
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0,
                 progress INTEGER NOT NULL DEFAULT 0,
                 last_updated_date TEXT NOT NULL
             );
@@ -211,5 +219,9 @@ final class PlayerAdvisorPageTest extends TestCase
             ':trophy_id' => $trophyId,
             ':rarity_percent' => $rarityPercent,
         ]);
+
+        $this->database->exec(
+            "UPDATE trophy_title SET bronze = bronze + 1 WHERE np_communication_id = '{$npCommunicationId}'"
+        );
     }
 }
