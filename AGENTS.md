@@ -122,8 +122,8 @@ updating if a cron run gives up.
   `ppa.launchpadcontent.net` host is usually blocked by the sandbox proxy; packages are
   still signature-checked) and makes it the default `php`. Run the tests before
   opening a PR.
-- CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 for every push
-  and pull request to `master`.
+- CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 with a MySQL 9.7
+  service for every push and pull request to `master`, so the MySQL tests below run there.
 - Coding standard: PSR-12, configured in `phpcs.xml.dist`, including the 120-character
   line limit. The line-length, namespace, side-effect and multiple-class sniffs are
   excluded only for `tests/`, whose files keep SQL fixtures on one line and their helper
@@ -136,8 +136,20 @@ updating if a cron run gives up.
   `phpstan.neon.dist`. Run `phpstan analyse --memory-limit=2G` from the repo root. CI
   runs it in the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
   exception; fix new findings instead of adding entries.
-- Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
-  `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
+- The `*MysqlTest` and `*IntegrationTest` classes test statements that SQLite cannot run,
+  such as `ON DUPLICATE KEY UPDATE` with a row alias. They are skipped unless
+  `PSN100_INTEGRATION_TEST_DB=1` and `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point
+  at a MySQL 9.7 server; with the variable set, an unreachable server is an error. New ones
+  get their database from `MysqlTestDatabase::connect()`, which creates a throwaway
+  `psn100_it_*` database from `database/psn100.sql` and drops it when the run ends, so the
+  user must be allowed to create databases. To run them locally:
+
+  ```bash
+  docker run --rm -d --name psn100-test-mysql -p 127.0.0.1:3306:3306 \
+      -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=psn100 mysql:9.7
+  PSN100_INTEGRATION_TEST_DB=1 DB_HOST=127.0.0.1 DB_NAME=psn100 DB_USER=root DB_PASSWORD=root \
+      php tests/run.php
+  ```
 
 ### Security headers
 
