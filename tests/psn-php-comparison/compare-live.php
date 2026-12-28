@@ -15,6 +15,7 @@ use GuzzleHttp\Middleware;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\WorkerService;
 use PSN100\Cron\CronJobBootstrapper;
+use PSN100\PlayStation\PsnApiException;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyIconUrl;
 
@@ -138,6 +139,22 @@ $players = $database->query(
     . PROFILES_TO_COMPARE
 )->fetchAll(PDO::FETCH_KEY_PAIR);
 $comparison->compareProfiles($psnPhp, $own, $players, 3);
+
+// Shows what Sony says when it refuses a search, and how many players lack a country without it.
+try {
+    printf("search: %d results\n", count($own->searchPlayers((string) array_first($players))));
+} catch (PsnApiException $exception) {
+    printf(
+        "search: HTTP %d, %s, %s\n",
+        $exception->getCode(),
+        $transport->lastResponse?->headers['content-type'] ?? 'no content type',
+        mb_strimwidth((string) preg_replace('/\s+/', ' ', $transport->lastResponse->body ?? ''), 0, 300, '…'),
+    );
+}
+printf(
+    "players without a country: %d of %d\n",
+    ...$database->query("SELECT COALESCE(SUM(country = 'zz'), 0), COUNT(*) FROM player")->fetch(PDO::FETCH_NUM),
+);
 
 // The scanner takes the group of each trophy from our catalog instead of from Sony.
 $catalog = $database->prepare('SELECT order_id, group_id FROM trophy WHERE np_communication_id = ?');

@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayStation\PsnApiException;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophy;
 use PSN100\PlayStation\UserTrophyTitle;
+use Tustin\Haste\Exception\AccessDeniedHttpException;
+use Tustin\Haste\Exception\NotFoundHttpException;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
 use Tustin\PlayStation\Client;
 use Tustin\PlayStation\Model\Trophy\Trophy;
 use Tustin\PlayStation\Model\Trophy\UserTrophyTitle as PsnPhpTrophyTitle;
@@ -16,11 +20,16 @@ use Tustin\PlayStation\Model\User;
  */
 final class PsnClientComparison
 {
+    private const string ERROR = 'HTTP ';
+
     /** @var array<string, array<string, array{seconds: list<float>, requests: list<int>, memory: list<int>}>> */
     private array $measurements = [];
 
     /** @var list<string> */
     private array $differences = [];
+
+    /** @var array<string, int> Number of refused requests by step, client and status. */
+    private array $errors = [];
 
     /**
      * @param Closure(): int $psnPhpRequests Number of requests psn-php has sent so far.
@@ -115,6 +124,10 @@ final class PsnClientComparison
                 && $medians['own']['ms'] <= $medians['psn-php']['ms'] * 1.25 + 10;
         }
 
+        foreach ($this->errors as $error => $count) {
+            printf("refused: %s, %d times\n", $error, $count);
+        }
+
         printf("differences: %d\n", count($this->differences));
         foreach (array_slice($this->differences, 0, 20) as $difference) {
             echo '  ', $difference, "\n";
@@ -145,6 +158,15 @@ final class PsnClientComparison
             $this->measurements[$step][$client]['requests'][] = $countRequests() - $requestsBefore;
         }
 
+        foreach ($results as $client => $result) {
+            foreach ($result as $value) {
+                if (is_string($value) && str_starts_with($value, self::ERROR)) {
+                    $error = "{$step}, {$client}: {$value}";
+                    $this->errors[$error] = ($this->errors[$error] ?? 0) + 1;
+                }
+            }
+        }
+
         foreach (array_keys($results['psn-php'] + $results['own']) as $key) {
             $expected = $results['psn-php'][$key] ?? null;
             $actual = $results['own'][$key] ?? null;
@@ -170,16 +192,19 @@ final class PsnClientComparison
         $profiles = [];
         foreach (array_keys($onlineIds) as $accountId) {
             $accountId = (string) $accountId;
-            $user = $client instanceof PsnClient
-                ? $client->userProfile($accountId)
-                : $client->users()->find($accountId);
-            $profiles[$accountId] = [
-                $user->accountId(),
-                $user->onlineId(),
-                $user->aboutMe(),
-                $user->hasPlus(),
-                $user->avatarUrls(),
-            ];
+            $profiles[$accountId] = self::resultOrError(static function () use ($client, $accountId): array {
+                $user = $client instanceof PsnClient
+                    ? $client->userProfile($accountId)
+                    : $client->users()->find($accountId);
+
+                return [
+                    $user->onlineId(),
+                    $user->accountId(),
+                    $user->aboutMe(),
+                    $user->hasPlus(),
+                    $user->avatarUrls(),
+                ];
+            });
         }
 
         return $profiles;
@@ -193,14 +218,16 @@ final class PsnClientComparison
     {
         $profiles = [];
         foreach ($onlineIds as $onlineId) {
-            $profiles[$onlineId] = $client instanceof PsnClient
-                ? $client->profileByOnlineId($onlineId)
-                : json_decode((string) json_encode($client->get(
-                    'https://us-prof.np.community.playstation.net/userProfile/v1/users/'
-                        . rawurlencode($onlineId) . '/profile2',
-                    ['fields' => 'accountId,onlineId,currentOnlineId,npId'],
-                    ['content-type' => 'application/json'],
-                )), true);
+            $profiles[$onlineId] = self::resultOrError(
+                static fn (): mixed => $client instanceof PsnClient
+                    ? $client->profileByOnlineId($onlineId)
+                    : json_decode((string) json_encode($client->get(
+                        'https://us-prof.np.community.playstation.net/userProfile/v1/users/'
+                            . rawurlencode($onlineId) . '/profile2',
+                        ['fields' => 'accountId,onlineId,currentOnlineId,npId'],
+                        ['content-type' => 'application/json'],
+                    )), true),
+            );
         }
 
         return $profiles;
@@ -216,26 +243,56 @@ final class PsnClientComparison
     {
         $countries = [];
         foreach ($onlineIds as $onlineId) {
-            $countries[$onlineId] = 'not found';
-            $position = 0;
-
-            foreach ($client instanceof PsnClient ? $client->searchPlayers($onlineId) : $client->users()->search($onlineId) as $player) {
-                [$foundOnlineId, $country] = $client instanceof PsnClient
-                    ? [$player->onlineId, $player->country]
-                    : [$player->onlineId(), $player->country()];
-
-                if (strcasecmp($foundOnlineId, $onlineId) === 0) {
-                    $countries[$onlineId] = $country;
-                    break;
-                }
-
-                if (++$position >= 50) {
-                    break;
-                }
-            }
+            $countries[$onlineId] = self::resultOrError(
+                static fn (): string => self::findCountry($client, $onlineId),
+            );
         }
 
         return $countries;
+    }
+
+    private static function findCountry(Client|PsnClient $client, string $onlineId): string
+    {
+        if ($client instanceof PsnClient) {
+            foreach ($client->searchPlayers($onlineId) as $player) {
+                if (strcasecmp($player->onlineId, $onlineId) === 0) {
+                    return $player->country;
+                }
+            }
+
+            return 'not found';
+        }
+
+        $position = 0;
+        foreach ($client->users()->search($onlineId) as $player) {
+            if (strcasecmp($player->onlineId(), $onlineId) === 0) {
+                return (string) $player->country();
+            }
+
+            if (++$position >= 50) {
+                break;
+            }
+        }
+
+        return 'not found';
+    }
+
+    /**
+     * A refusal is a result too: both clients should get the same one.
+     */
+    private static function resultOrError(Closure $read): mixed
+    {
+        try {
+            return $read();
+        } catch (UnauthorizedHttpException) {
+            return self::ERROR . '401';
+        } catch (AccessDeniedHttpException) {
+            return self::ERROR . '403';
+        } catch (NotFoundHttpException) {
+            return self::ERROR . '404';
+        } catch (PsnApiException $exception) {
+            return self::ERROR . $exception->getCode();
+        }
     }
 
     /**
