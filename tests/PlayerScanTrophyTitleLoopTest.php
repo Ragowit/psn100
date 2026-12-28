@@ -266,7 +266,7 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             new PlayerScanTrophyTitleLoopTestUserThatThrowsOnTrophySummary(
                 new TypeError(
                     'PSN100\PlayStation\PsnPayload::__construct(): Argument #1 ($data) must be of type'
-                    . ' Psr\Http\Message\ResponseInterface, null given'
+                    . ' array, null given'
                 )
             ),
             ['online_id' => 'ExampleUser'],
@@ -317,7 +317,7 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             new PlayerScanTrophyTitleLoopTestUserThatThrowsOnEndTrophySummary(
                 new TypeError(
                     'PSN100\PlayStation\PsnPayload::__construct(): Argument #1 ($data) must be of type'
-                    . ' Psr\Http\Message\ResponseInterface, null given'
+                    . ' array, null given'
                 )
             ),
             ['online_id' => 'ExampleUser'],
