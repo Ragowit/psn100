@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Compares our trophy client with tustin/psn-php against PSN itself. Run it on the server.
+ * Compares our PlayStation client with tustin/psn-php against PSN itself. Run it on the server.
  *
  * It logs in with one worker, which stores a new refresh token for that worker like every
  * login does. Apart from that it only reads.
@@ -15,11 +15,12 @@ use GuzzleHttp\Middleware;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\WorkerService;
 use PSN100\Cron\CronJobBootstrapper;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyIconUrl;
 
 const TITLES_TO_COMPARE = 4;
 const LISTS_TO_CHECK = 6;
+const PROFILES_TO_COMPARE = 10;
 
 $installedRoot = rtrim((string) ($argv[1] ?? ''), '/');
 
@@ -46,7 +47,7 @@ $psnPhp->getHttpClient()->getConfig('handler')->push(Middleware::tap(
     }
 ));
 $transport = new CountingPsnHttpTransport();
-$own = PsnTrophyClient::fromLogin($psnPhp, $transport);
+$own = PsnClient::fromLogin($psnPhp, $transport);
 
 // Recently scanned players with many games. They are known to be public.
 $accountIds = $database->query(
@@ -131,6 +132,13 @@ $comparison = new PsnClientComparison(
 );
 $comparison->compare($psnPhp->users()->find($accountId), $own->user($accountId), $selected, 2);
 
+// Of players that were just scanned, so their profiles exist.
+$players = $database->query(
+    'SELECT account_id, online_id FROM player WHERE status = 0 ORDER BY last_updated_date DESC LIMIT '
+    . PROFILES_TO_COMPARE
+)->fetchAll(PDO::FETCH_KEY_PAIR);
+$comparison->compareProfiles($psnPhp, $own, $players, 3);
+
 // The scanner takes the group of each trophy from our catalog instead of from Sony.
 $catalog = $database->prepare('SELECT order_id, group_id FROM trophy WHERE np_communication_id = ?');
 $checkedTrophies = 0;
@@ -145,7 +153,7 @@ foreach ($own->user($accountId)->trophyTitles() as $title) {
     $catalog->execute([$npCommunicationId]);
     $catalogGroups = $catalog->fetchAll(PDO::FETCH_KEY_PAIR);
     $serviceName = new ReflectionProperty($title, 'npServiceName')->getValue($title);
-    $groupsUrl = PsnTrophyClient::BASE_URL . "users/{$accountId}/npCommunicationIds/{$npCommunicationId}/trophyGroups";
+    $groupsUrl = PsnClient::TROPHY_URL . "users/{$accountId}/npCommunicationIds/{$npCommunicationId}/trophyGroups";
 
     foreach ($own->get($groupsUrl, ['npServiceName' => $serviceName])['trophyGroups'] as $group) {
         $groupId = (string) $group['trophyGroupId'];

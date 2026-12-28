@@ -6,7 +6,7 @@ namespace PSN100\Admin;
 
 use Exception;
 use PDO;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophyTitle;
 use RuntimeException;
@@ -52,16 +52,16 @@ final readonly class GameRescanPsnAccessor
     /**
      * @param callable(int, Throwable): void|null $onLoginFailure
      */
-    public function loginToWorker(?callable $onLoginFailure = null): PsnTrophyClient
+    public function loginToWorker(?callable $onLoginFailure = null): PsnClient
     {
-        return PsnTrophyClient::fromLogin($this->workerAuthenticator->authenticateWithRetry(
+        return PsnClient::fromLogin($this->workerAuthenticator->authenticateWithRetry(
             self::LOGIN_RETRY_DELAY_SECONDS,
             $onLoginFailure,
         ));
     }
 
     /**
-     * @param PsnTrophyClient $client
+     * @param PsnClient $client
      * @return TrophyUser|null
      */
     public function findAccessibleUserWithGame(object $client, string $npCommunicationId): ?object

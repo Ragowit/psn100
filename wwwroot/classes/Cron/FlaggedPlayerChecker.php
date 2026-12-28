@@ -6,14 +6,13 @@ namespace PSN100\Cron;
 
 use DateTimeImmutable;
 use Error;
-use Exception;
 use PDO;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerStatus;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PsnHttpExceptionClassifier;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\PlayStation\Client;
+use Throwable;
 
 /**
  * Checks players tagged as cheaters for an opt-out and for a private or missing profile.
@@ -55,8 +54,7 @@ final readonly class FlaggedPlayerChecker
     }
 
     public function check(
-        Client $client,
-        PsnTrophyClient $trophyClient,
+        PsnClient $client,
         string $accountId,
         string $onlineId,
         int $workerId,
@@ -68,28 +66,22 @@ final readonly class FlaggedPlayerChecker
         );
 
         try {
-            $user = $client->users()->find($accountId);
-            $aboutMe = (string) $user->aboutMe();
-        } catch (Error) {
-            // The client got a response it can't handle, e.g. a TypeError on a null response.
-            $this->pauseBeforeRetrying($workerId);
-
-            if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
-                $this->check($client, $trophyClient, $accountId, $onlineId, $workerId, $attempt + 1);
-            } else {
-                $this->finishCheck($accountId, $onlineId, $workerId, self::DUE_TOMORROW);
-            }
-
-            return;
-        } catch (NotFoundHttpException) {
+            $user = $client->userProfile($accountId);
+        } catch (PsnNotFoundException) {
             $this->privacyService->markAsMissing($accountId, $onlineId);
             $this->workerScanCoordinator->releaseWorkerFromCurrentScan($workerId);
 
             return;
-        } catch (Exception $exception) {
+        } catch (Throwable $exception) {
             $this->pauseBeforeRetrying($workerId);
 
-            if (!PsnHttpExceptionClassifier::isTransient($exception)) {
+            if ($exception instanceof Error || PsnHttpExceptionClassifier::isUnusableAnswer($exception)) {
+                if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
+                    $this->check($client, $accountId, $onlineId, $workerId, $attempt + 1);
+                } else {
+                    $this->finishCheck($accountId, $onlineId, $workerId, self::DUE_TOMORROW);
+                }
+            } elseif (!PsnHttpExceptionClassifier::isTransient($exception)) {
                 // Try again next month, or this player would be picked over and over.
                 $this->finishCheck($accountId, $onlineId, $workerId);
             }
@@ -97,13 +89,13 @@ final readonly class FlaggedPlayerChecker
             return;
         }
 
-        if ($this->optOutService->mustNotBeListed($accountId, $aboutMe)) {
+        if ($this->optOutService->mustNotBeListed($accountId, $user->aboutMe())) {
             $this->profileSynchronizer->optOutPlayer($accountId, [$onlineId], $workerId);
 
             return;
         }
 
-        $trophyUser = $trophyClient->user($accountId, (string) $user->onlineId());
+        $trophyUser = $client->user($accountId, $user->onlineId());
 
         if ($this->privacyService->resolveTrophySummaryLevel($trophyUser, $workerId)->shouldAbortScan()) {
             return;

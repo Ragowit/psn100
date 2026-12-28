@@ -2,23 +2,34 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayStation\PsnApiException;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophy;
 use PSN100\PlayStation\UserTrophyTitle;
+use Tustin\Haste\Exception\AccessDeniedHttpException;
+use Tustin\Haste\Exception\NotFoundHttpException;
+use Tustin\Haste\Exception\UnauthorizedHttpException;
+use Tustin\PlayStation\Client;
 use Tustin\PlayStation\Model\Trophy\Trophy;
 use Tustin\PlayStation\Model\Trophy\UserTrophyTitle as PsnPhpTrophyTitle;
 use Tustin\PlayStation\Model\User;
 
 /**
- * Reads the same trophies with tustin/psn-php and with our own client, and measures both.
+ * Reads the same trophies and profiles with tustin/psn-php and with our own client, and measures both.
  */
 final class PsnClientComparison
 {
+    private const string ERROR = 'HTTP ';
+
     /** @var array<string, array<string, array{seconds: list<float>, requests: list<int>, memory: list<int>}>> */
     private array $measurements = [];
 
     /** @var list<string> */
     private array $differences = [];
+
+    /** @var array<string, int> Number of refused requests by step, client and status. */
+    private array $errors = [];
 
     /**
      * @param Closure(): int $psnPhpRequests Number of requests psn-php has sent so far.
@@ -53,6 +64,38 @@ final class PsnClientComparison
     }
 
     /**
+     * Reads what the scanner needs about each player before it reads any trophies.
+     *
+     * @param array<string, string> $onlineIds Players by account ID.
+     */
+    public function compareProfiles(Client $psnPhp, PsnClient $own, array $onlineIds, int $rounds): void
+    {
+        $steps = [
+            'profile' => self::readProfiles(...),
+            'name lookup' => self::readNameLookups(...),
+        ];
+
+        // Open the connections first, as above.
+        foreach ([$psnPhp, $own] as $client) {
+            $first = array_slice($onlineIds, 0, 1, true);
+            self::readProfiles($client, $first);
+            self::readNameLookups($client, $first);
+        }
+
+        foreach ($steps as $step => $read) {
+            for ($round = 0; $round < $rounds; $round++) {
+                $this->compareStep(
+                    $step,
+                    $round,
+                    static fn (object $client): array => $read($client, $onlineIds),
+                    $psnPhp,
+                    $own,
+                );
+            }
+        }
+    }
+
+    /**
      * Prints a table and the differences.
      *
      * @return bool True when the results are the same and our client is not worse.
@@ -80,6 +123,10 @@ final class PsnClientComparison
                 && $medians['own']['ms'] <= $medians['psn-php']['ms'] * 1.25 + 10;
         }
 
+        foreach ($this->errors as $error => $count) {
+            printf("refused: %s, %d times\n", $error, $count);
+        }
+
         printf("differences: %d\n", count($this->differences));
         foreach (array_slice($this->differences, 0, 20) as $difference) {
             echo '  ', $difference, "\n";
@@ -91,23 +138,32 @@ final class PsnClientComparison
     /**
      * @param Closure(object): array<array-key, mixed> $read
      */
-    private function compareStep(string $step, int $round, Closure $read, User $psnPhpUser, TrophyUser $ownUser): void
+    private function compareStep(string $step, int $round, Closure $read, object $psnPhp, object $own): void
     {
         $results = [];
-        $users = ['psn-php' => $psnPhpUser, 'own' => $ownUser];
+        $sources = ['psn-php' => $psnPhp, 'own' => $own];
 
         // Take turns going first, in case Sony answers a repeated question faster.
-        foreach ($round % 2 === 0 ? $users : array_reverse($users) as $client => $user) {
+        foreach ($round % 2 === 0 ? $sources : array_reverse($sources) as $client => $source) {
             $countRequests = $client === 'own' ? $this->ownRequests : $this->psnPhpRequests;
             gc_collect_cycles();
             $requestsBefore = $countRequests();
             memory_reset_peak_usage();
             $memoryBefore = memory_get_usage();
             $startedAt = hrtime(true);
-            $results[$client] = $read($user);
+            $results[$client] = $read($source);
             $this->measurements[$step][$client]['seconds'][] = (hrtime(true) - $startedAt) / 1e9;
             $this->measurements[$step][$client]['memory'][] = memory_get_peak_usage() - $memoryBefore;
             $this->measurements[$step][$client]['requests'][] = $countRequests() - $requestsBefore;
+        }
+
+        foreach ($results as $client => $result) {
+            foreach ($result as $value) {
+                if (is_string($value) && str_starts_with($value, self::ERROR)) {
+                    $error = "{$step}, {$client}: {$value}";
+                    $this->errors[$error] = ($this->errors[$error] ?? 0) + 1;
+                }
+            }
         }
 
         foreach (array_keys($results['psn-php'] + $results['own']) as $key) {
@@ -123,6 +179,74 @@ final class PsnClientComparison
                     mb_strimwidth((string) json_encode($actual, JSON_UNESCAPED_SLASHES), 0, 300, '…'),
                 );
             }
+        }
+    }
+
+    /**
+     * @param array<array-key, string> $onlineIds
+     * @return array<array-key, mixed>
+     */
+    private static function readProfiles(Client|PsnClient $client, array $onlineIds): array
+    {
+        $profiles = [];
+        foreach (array_keys($onlineIds) as $accountId) {
+            $accountId = (string) $accountId;
+            $profiles[$accountId] = self::resultOrError(static function () use ($client, $accountId): array {
+                $user = $client instanceof PsnClient
+                    ? $client->userProfile($accountId)
+                    : $client->users()->find($accountId);
+
+                return [
+                    $user->onlineId(),
+                    $user->accountId(),
+                    $user->aboutMe(),
+                    $user->hasPlus(),
+                    $user->avatarUrls(),
+                ];
+            });
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * @param array<array-key, string> $onlineIds
+     * @return array<array-key, mixed>
+     */
+    private static function readNameLookups(Client|PsnClient $client, array $onlineIds): array
+    {
+        $profiles = [];
+        foreach ($onlineIds as $onlineId) {
+            $profiles[$onlineId] = self::resultOrError(
+                static fn (): mixed => $client instanceof PsnClient
+                    ? $client->profileByOnlineId($onlineId)
+                    : json_decode((string) json_encode($client->get(
+                        'https://us-prof.np.community.playstation.net/userProfile/v1/users/'
+                            . rawurlencode($onlineId) . '/profile2',
+                        ['fields' => 'accountId,onlineId,currentOnlineId,npId'],
+                        ['content-type' => 'application/json'],
+                    )), true),
+            );
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * A refusal is a result too: both clients should get the same one.
+     */
+    private static function resultOrError(Closure $read): mixed
+    {
+        try {
+            return $read();
+        } catch (UnauthorizedHttpException) {
+            return self::ERROR . '401';
+        } catch (AccessDeniedHttpException) {
+            return self::ERROR . '403';
+        } catch (NotFoundHttpException) {
+            return self::ERROR . '404';
+        } catch (PsnApiException $exception) {
+            return self::ERROR . $exception->getCode();
         }
     }
 

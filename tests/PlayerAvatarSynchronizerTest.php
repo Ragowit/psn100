@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PSN100\Cron\PlayerAvatarSynchronizer;
 use PSN100\ImageHashCalculator;
+use PSN100\PlayStation\UserProfile;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -59,7 +60,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => $avatarUrl,
             'l' => 'https://example.test/avatar-l.png',
             'm' => 'https://example.test/avatar-m.png',
@@ -78,7 +79,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => $avatarUrl,
             'l' => 'file:///does-not-exist.png',
             'm' => 'file:///does-not-exist.png',
@@ -106,7 +107,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => 'file:///does-not-exist-xl.png',
             'l' => $largeAvatarUrl,
             'm' => 'file:///does-not-exist-m.png',
@@ -130,7 +131,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => 'file:///does-not-exist-xl.png',
             'l' => 'file:///does-not-exist-l.png',
             'm' => 'file:///does-not-exist-m.png',
@@ -151,7 +152,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => 'file://' . $phpLookalikePath,
             'l' => 'file://' . $this->avatarSourcePath,
         ]));
@@ -177,7 +178,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             },
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             'xl' => 'https://example.test/avatar-xl.png',
             'l' => 'https://example.test/avatar-l.png',
         ]));
@@ -198,7 +199,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
             $this->avatarStorageDirectory,
         );
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
             's' => 'file://' . $this->avatarSourcePath,
         ]));
 
@@ -214,7 +215,7 @@ final class PlayerAvatarSynchronizerTest extends TestCase
         );
 
         try {
-            @$synchronizer->synchronizeFromPsnUser(new PlayerAvatarSynchronizerTestUser([
+            @$synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
                 'xl' => 'file://' . $this->avatarSourcePath,
             ]));
             $this->fail('Expected a RuntimeException when the avatar cannot be written.');
@@ -230,17 +231,3 @@ final class PlayerAvatarSynchronizerTest extends TestCase
 /**
  * @param array<string, string> $avatarUrls
  */
-final class PlayerAvatarSynchronizerTestUser
-{
-    public function __construct(private readonly array $avatarUrls)
-    {
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function avatarUrls(): array
-    {
-        return $this->avatarUrls;
-    }
-}

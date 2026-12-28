@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 
 /**
  * Fetches PSN trophy group data and adapts raw API payloads to objects used during game rescans.
@@ -20,7 +20,7 @@ final readonly class PsnTrophyLookupGroupDataProvider implements GameRescanGroup
      * @return array<int, array{group: PsnTrophyGroupApiAdapter, trophies: array<int, PsnTrophyApiAdapter>}>
      */
     #[\Override]
-    public function fetchGroupData(PsnTrophyClient $client, string $npCommunicationId): array
+    public function fetchGroupData(PsnClient $client, string $npCommunicationId): array
     {
         $trophyData = $this->psnGameLookupService->fetchTrophyDataForNpCommunicationId($npCommunicationId, $client);
 

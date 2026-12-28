@@ -6,14 +6,10 @@ use PSN100\Cron\FlaggedPlayerChecker;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnHttpResponse;
-use PSN100\PlayStation\PsnTrophyClient;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
-use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 final class FlaggedPlayerCheckerTest extends TestCase
@@ -21,13 +17,15 @@ final class FlaggedPlayerCheckerTest extends TestCase
     private const string OLD_DATE = '2020-01-01 00:00:00';
     private const string NOW = '2026-01-10 12:00:00';
 
+    /** Times the client sends a request that fails at Sony. */
+    private const int ATTEMPTS = 3;
+
     private PDO $database;
     private FlaggedPlayerChecker $checker;
-    private int $lookups = 0;
+    private FakePsnHttpTransport $transport;
 
     protected function setUp(): void
     {
-        $this->lookups = 0;
         $database = new Pdo\Sqlite('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $database->createFunction('NOW', static fn (): string => self::NOW, 0);
@@ -118,7 +116,7 @@ final class FlaggedPlayerCheckerTest extends TestCase
 
     public function testMissingAccountStartsTheRetentionPeriodAndKeepsTheTag(): void
     {
-        $this->check(new NotFoundHttpException('Not found'));
+        $this->check(new PsnHttpResponse(404, [], '{}'));
 
         $this->assertSame([1, self::NOW, self::NOW], $this->player());
         $this->assertSame(0, $this->count('player_queue'));
@@ -126,64 +124,52 @@ final class FlaggedPlayerCheckerTest extends TestCase
 
     public function testOtherFailuresWaitForTheNextMonth(): void
     {
-        $this->check(new RuntimeException('Forbidden', 403));
+        $this->check(new PsnHttpResponse(403, [], '{}'));
 
         $this->assertSame([1, self::NOW, null], $this->player());
     }
 
     public function testRetriesSoonWhenPsnCannotBeReached(): void
     {
-        $this->check(new UnauthorizedHttpException('Access token expired'));
+        $this->check(new PsnHttpResponse(401, [], '{}'));
 
         $this->assertSame([1, self::OLD_DATE, null], $this->player());
     }
 
     public function testInvalidResponseIsTriedAgainAndThenPostponedToTheNextDay(): void
     {
-        $this->check(new TypeError('null response'));
+        foreach ([new PsnHttpResponse(200, [], '{}'), new PsnHttpResponse(500, [], '{}')] as $answer) {
+            $this->setUp();
+            $this->check($answer);
 
-        $this->assertSame(2, $this->lookups);
-        $this->assertSame([1, '2025-12-11 12:00:00', null], $this->player());
+            // Only the server error is worth repeating at once.
+            $this->assertCount($answer->isSuccessful() ? 2 : 2 * self::ATTEMPTS, $this->transport->urls);
+            $this->assertSame([1, '2025-12-11 12:00:00', null], $this->player());
+        }
     }
 
-    private function check(string|Throwable $aboutMe, ?PsnHttpResponse $trophyFailure = null): void
+    private function check(string|PsnHttpResponse $profile, ?PsnHttpResponse $trophyFailure = null): void
     {
-        $user = new class ($aboutMe) {
-            public function __construct(
-                private readonly string|Throwable $aboutMe,
-            ) {
-            }
+        if (is_string($profile)) {
+            $summary = $trophyFailure ?? FakePsnHttpTransport::json([
+                'trophyLevel' => 1,
+                'earnedTrophies' => ['bronze' => 0, 'silver' => 0, 'gold' => 0, 'platinum' => 0],
+            ]);
+            // A failure is checked once more before the profile counts as private.
+            $answers = [
+                FakePsnHttpTransport::json(['onlineId' => 'Cheater', 'aboutMe' => $profile, 'isPlus' => false]),
+                $summary,
+                $summary,
+            ];
+        } else {
+            $answers = array_fill(0, 2 * self::ATTEMPTS, $profile);
+        }
 
-            public function accountId(): string
-            {
-                return '100';
-            }
+        $this->transport = new FakePsnHttpTransport($answers);
+        $client = new PsnClient('token', $this->transport, static function (int $seconds): void {
+        });
 
-            public function onlineId(): string
-            {
-                return 'Cheater';
-            }
-
-            public function aboutMe(): string
-            {
-                return is_string($this->aboutMe) ? $this->aboutMe : throw $this->aboutMe;
-            }
-        };
-        $client = new Client();
-        $client->onFindUser = function () use ($user): object {
-            $this->lookups++;
-
-            return $user;
-        };
-
-        $summary = $trophyFailure ?? FakePsnHttpTransport::json([
-            'trophyLevel' => 1,
-            'earnedTrophies' => ['bronze' => 0, 'silver' => 0, 'gold' => 0, 'platinum' => 0],
-        ]);
-        // A failure is checked once more before the profile counts as private.
-        $trophyClient = new PsnTrophyClient('token', new FakePsnHttpTransport([$summary, $summary]));
-
-        $this->checker->check($client, $trophyClient, '100', 'Cheater', 1);
+        $this->checker->check($client, '100', 'Cheater', 1);
     }
 
     /**

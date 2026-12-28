@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\PlayerCountryResolver;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 
 final class PlayerCountryResolverTest extends TestCase
 {
@@ -87,9 +86,7 @@ final class PlayerCountryResolverTest extends TestCase
         $statement->bindValue(':country', 'zz', PDO::PARAM_STR);
         $statement->execute();
 
-        $client = new \Tustin\PlayStation\Client();
-
-        $country = $this->resolver->resolveCountry($client, $accountId, 'player-one', 'us');
+        $country = $this->resolver->resolveCountry($accountId, 'us');
 
         $this->assertSame('us', $country);
 
@@ -110,10 +107,13 @@ final class PlayerCountryResolverTest extends TestCase
         $statement->bindValue(':country', 'fi', PDO::PARAM_STR);
         $statement->execute();
 
-        $client = new \Tustin\PlayStation\Client();
-
-        $country = $this->resolver->resolveCountry($client, $accountId, 'player-one');
+        $country = $this->resolver->resolveCountry($accountId);
 
         $this->assertSame('fi', $country);
+    }
+
+    public function testResolveCountryIsUnknownForANewPlayerWithoutAnNpId(): void
+    {
+        $this->assertSame('zz', $this->resolver->resolveCountry('12345'));
     }
 }

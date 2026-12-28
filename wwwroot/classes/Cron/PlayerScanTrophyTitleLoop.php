@@ -6,7 +6,7 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
@@ -38,11 +38,11 @@ final readonly class PlayerScanTrophyTitleLoop
     }
 
     /**
-     * @param PsnTrophyClient $client
+     * @param PsnClient $client
      * @param TrophyUser $user
      * @param array<string, mixed> $player
      * @param array<string, mixed> $worker
-     * @param callable(): PsnTrophyClient $verificationClientFactory
+     * @param callable(): PsnClient $verificationClientFactory
      * @param array<string, bool> $missingGameDeletionCheck
      * @param array<string, bool> $missingTrophyTitleRetry
      * @param array<string, bool> $trophyTitleCountRetry

@@ -15,9 +15,9 @@ use PSN100\CheatDetection\CheatFlagService;
 use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayStation\CurlPsnHttpTransport;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnHttpTransport;
 use PSN100\PlayStation\PsnNotFoundException;
-use PSN100\PlayStation\PsnTrophyClient;
 use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
@@ -55,7 +55,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     private readonly FlaggedPlayerChecker $flaggedPlayerChecker;
     private readonly CheatCheckRunner $cheatCheckRunner;
     private readonly CodeChangeWatcher $codeChangeWatcher;
-    private readonly PsnHttpTransport $trophyTransport;
+    private readonly PsnHttpTransport $psnTransport;
 
     public function __construct(
         private PDO $database,
@@ -82,7 +82,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         ?CheatCheckRunner $cheatCheckRunner = null,
         ?CodeChangeWatcher $codeChangeWatcher = null,
         ?FlaggedPlayerChecker $flaggedPlayerChecker = null,
-        ?PsnHttpTransport $trophyTransport = null,
+        ?PsnHttpTransport $psnTransport = null,
     ) {
         $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
             ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
@@ -164,7 +164,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
         $this->codeChangeWatcher = $codeChangeWatcher ?? CodeChangeWatcher::forApplicationCode();
         // Shared by all scans, so the connection stays open from one player to the next. The verification
         // worker gets its own, so its answers do not come over the connection they are compared with.
-        $this->trophyTransport = $trophyTransport ?? new CurlPsnHttpTransport();
+        $this->psnTransport = $psnTransport ?? new CurlPsnHttpTransport();
     }
 
     /**
@@ -193,9 +193,8 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             }
 
             $loginResult = $this->workerLoginSession->authenticate($this->workerId);
-            $client = $loginResult['client'];
             $worker = $loginResult['worker'];
-            $trophyClient = $this->createTrophyClient($client, (int) $worker['id'], $this->trophyTransport);
+            $client = $this->createClient($loginResult['client'], (int) $worker['id'], $this->psnTransport);
 
             try {
                 $player = $this->playerScanQueueSelector->selectNextCandidate((int) $worker['id']);
@@ -223,7 +222,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             if ($accountId !== '' && $this->flaggedPlayerChecker->isFlagged($accountId)) {
                 $this->flaggedPlayerChecker->check(
                     $client,
-                    $trophyClient,
                     $accountId,
                     $onlineId,
                     (int) $worker['id'],
@@ -251,7 +249,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 continue;
             }
 
-            $user = $trophyClient->user((string) $profileUser->accountId(), (string) $profileUser->onlineId());
+            $user = $client->user($profileUser->accountId(), $profileUser->onlineId());
 
             $trophySummaryAccess = $this->privacyService->resolveTrophySummaryLevel($user, (int) $worker['id']);
 
@@ -271,8 +269,8 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                         // requests, image downloads, or its intentional retry sleeps.
                         // This also keeps live worker progress and diagnostics visible.
                         $loopResult = $this->trophyTitleLoop->processAccessibleTrophyTitles(
-                            $trophyClient,
-                            fn (): PsnTrophyClient => $this->createTrophyClient(
+                            $client,
+                            fn (): PsnClient => $this->createClient(
                                 $this->workerAuthenticator->authenticateWithDifferentWorker((int) $worker['id']),
                                 (int) $worker['id'],
                             ),
@@ -371,15 +369,15 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
      * Waits as long as Sony asks for when the rate limit is reached. Starting the scan over would
      * only add a login and more requests.
      *
-     * @param Client $client
+     * @param Client $login
      */
-    private function createTrophyClient(
-        object $client,
+    private function createClient(
+        object $login,
         int $workerId,
         ?PsnHttpTransport $transport = null,
-    ): PsnTrophyClient {
-        return PsnTrophyClient::fromLogin(
-            $client,
+    ): PsnClient {
+        return PsnClient::fromLogin(
+            $login,
             $transport,
             function (int $seconds) use ($workerId): void {
                 if ($seconds >= self::REPORTED_WAIT_SECONDS) {

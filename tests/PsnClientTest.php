@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use PSN100\PlayStation\PsnApiException;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnInvalidResponseException;
 use PSN100\PlayStation\PsnNotFoundException;
-use PSN100\PlayStation\PsnTrophyClient;
 use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\PsnHttpExceptionClassifier;
 
@@ -15,7 +15,7 @@ require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/PsnClientStubs.php';
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 
-final class PsnTrophyClientTest extends TestCase
+final class PsnClientTest extends TestCase
 {
     private const string BASE = 'https://m.np.playstation.com/api/trophy/v1/';
     private const array SUMMARY = [
@@ -62,11 +62,11 @@ final class PsnTrophyClientTest extends TestCase
         };
         $transport = new FakePsnHttpTransport([FakePsnHttpTransport::json(self::SUMMARY)]);
 
-        $this->assertSame(315, PsnTrophyClient::fromLogin($login, $transport)->trophySummary('42')->level());
+        $this->assertSame(315, PsnClient::fromLogin($login, $transport)->trophySummary('42')->level());
         $this->assertSame('Bearer from-login', $transport->headers[0]['Authorization']);
     }
 
-    public function testTokenIsOnlySentToTheTrophyEndpoints(): void
+    public function testTokenIsOnlySentToSony(): void
     {
         $client = $this->client([]);
 
@@ -74,7 +74,51 @@ final class PsnTrophyClientTest extends TestCase
             InvalidArgumentException::class,
             static fn (): array => $client->get('https://example.test/api/trophy/v1/users/42/trophySummary'),
         );
+        $this->assertThrows(
+            InvalidArgumentException::class,
+            static fn (): array => $client->get('https://m.np.playstation.com.example.test/api/'),
+        );
         $this->assertSame([], $this->transport->urls);
+    }
+
+    public function testUserProfileIsRead(): void
+    {
+        $profile = $this->client([FakePsnHttpTransport::json([
+            'onlineId' => 'Example',
+            'aboutMe' => '',
+            'isPlus' => true,
+            'avatars' => [
+                ['size' => 's', 'url' => 'https://example.test/s.png'],
+                ['size' => 'xl', 'url' => 'https://example.test/xl.png'],
+            ],
+        ])])->userProfile('42');
+
+        $this->assertSame(
+            ['42', 'Example', '', true],
+            [$profile->accountId(), $profile->onlineId(), $profile->aboutMe(), $profile->hasPlus()],
+        );
+        $this->assertSame(
+            ['s' => 'https://example.test/s.png', 'xl' => 'https://example.test/xl.png'],
+            $profile->avatarUrls(),
+        );
+        $this->assertSame(
+            ['https://m.np.playstation.com/api/userProfile/v1/internal/users/42/profiles'],
+            $this->transport->urls,
+        );
+    }
+
+    public function testProfileIsFoundByOnlineId(): void
+    {
+        $answer = ['profile' => ['accountId' => '42', 'onlineId' => 'Old', 'currentOnlineId' => 'New']];
+        $client = $this->client([FakePsnHttpTransport::json($answer), new PsnHttpResponse(404, [], '{}')]);
+
+        $this->assertSame($answer, $client->profileByOnlineId('Old'));
+        $this->assertSame(
+            'https://us-prof.np.community.playstation.net/userProfile/v1/users/Old/profile2'
+                . '?fields=accountId%2ConlineId%2CcurrentOnlineId%2CnpId',
+            $this->transport->urls[0],
+        );
+        $this->assertThrows(PsnNotFoundException::class, static fn (): array => $client->profileByOnlineId('Nobody'));
     }
 
     public function testTrophyListFetchesTheNextPageOnlyWhenNeeded(): void
@@ -313,11 +357,11 @@ final class PsnTrophyClientTest extends TestCase
     /**
      * @param list<PsnHttpResponse|PsnConnectionException> $answers
      */
-    private function client(array $answers, int $maxWaitSeconds = 30): PsnTrophyClient
+    private function client(array $answers, int $maxWaitSeconds = 30): PsnClient
     {
         $this->transport = new FakePsnHttpTransport($answers);
 
-        return new PsnTrophyClient('secret-token', $this->transport, function (int $seconds): void {
+        return new PsnClient('secret-token', $this->transport, function (int $seconds): void {
             $this->sleeps[] = $seconds;
         }, $maxWaitSeconds);
     }

@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use PDO;
 use PSN100\CommaSeparatedValues;
 use PSN100\NpServiceName;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
@@ -32,7 +32,7 @@ final readonly class PsnGameLookupService
     private PsnTrophyGroupAssembler $trophyGroupAssembler;
 
     /**
-     * @param null|\Closure(Client): PsnTrophyClient $trophyClientFactory Turns the client that logged in into the one
+     * @param null|\Closure(Client): PsnClient $trophyClientFactory Turns the client that logged in into the one
      *     that sends the trophy requests. Null sends them with the client that logged in.
      */
     public function __construct(
@@ -68,7 +68,7 @@ final readonly class PsnGameLookupService
                 #[\SensitiveParameter
             ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken),
             PlayStationWorkerAuthenticator::fromWorkerService($workerService),
-            trophyClientFactory: static fn (Client $client): PsnTrophyClient => PsnTrophyClient::fromLogin($client),
+            trophyClientFactory: static fn (Client $client): PsnClient => PsnClient::fromLogin($client),
         );
     }
 

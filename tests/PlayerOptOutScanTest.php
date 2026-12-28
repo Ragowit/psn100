@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
+use PSN100\Cron\PlayerAvatarSynchronizer;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\ImageHashCalculator;
 use PSN100\PlayerStatus;
-use Tustin\PlayStation\Client;
+use PSN100\PlayStation\PsnClient;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 /**
  * Follows a player who opts out and in again through the scan that reads their profile.
@@ -53,6 +55,7 @@ final class PlayerOptOutScanTest extends TestCase
             )'
         );
 
+        $this->database->exec('CREATE TABLE psn100_avatars (avatar_url TEXT, md5_hash TEXT, extension TEXT)');
         $this->database->exec('CREATE TABLE cheat_rule (id INTEGER PRIMARY KEY, mode TEXT, is_active INTEGER)');
         $this->database->exec("INSERT INTO cheat_rule VALUES (1, 'auto', 1), (2, 'review', 1)");
         $this->database->exec('CREATE TABLE player_cheat_finding (account_id INTEGER, rule_id INTEGER)');
@@ -205,57 +208,37 @@ final class PlayerOptOutScanTest extends TestCase
     ): PlayerScanProfileSyncResult {
         $this->database->exec("INSERT OR IGNORE INTO player_queue (online_id) VALUES ('{$onlineId}')");
 
-        $user = new class ($aboutMe, $onlineId, $whileFetchingAvatar) {
-            public function __construct(
-                private string $aboutMe,
-                private string $onlineId,
-                private ?Closure $whileFetchingAvatar,
-            ) {
-            }
-
-            public function accountId(): string
-            {
-                return '100';
-            }
-
-            public function onlineId(): string
-            {
-                return $this->onlineId;
-            }
-
-            public function aboutMe(): string
-            {
-                return $this->aboutMe;
-            }
-
-            public function avatarUrls(): ?array
-            {
-                if ($this->whileFetchingAvatar !== null) {
-                    ($this->whileFetchingAvatar)();
+        $client = new PsnClient('token', new FakePsnHttpTransport([
+            FakePsnHttpTransport::json([
+                'profile' => [
+                    'accountId' => '100',
+                    'onlineId' => $onlineId,
+                    'npId' => base64_encode($onlineId . '@b6.se'),
+                ],
+            ]),
+            FakePsnHttpTransport::json([
+                'onlineId' => $onlineId,
+                'aboutMe' => $aboutMe,
+                'isPlus' => false,
+                'avatars' => [['size' => 'xl', 'url' => 'https://example.test/avatar.png']],
+            ]),
+        ]));
+        $avatarSynchronizer = new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageHashCalculator(),
+            remoteFileFetcher: static function () use ($whileFetchingAvatar): null {
+                if ($whileFetchingAvatar !== null) {
+                    $whileFetchingAvatar();
                 }
 
                 return null;
-            }
-
-            public function hasPlus(): bool
-            {
-                return false;
-            }
-        };
-
-        $client = new Client();
-        $client->onGet = static fn (): array => [
-            'profile' => [
-                'accountId' => '100',
-                'onlineId' => $onlineId,
-                'npId' => base64_encode($onlineId . '@b6.se'),
-            ],
-        ];
-        $client->onFindUser = static fn (): object => $user;
+            },
+        );
 
         $synchronizer = new PlayerScanProfileSynchronizer(
             $this->database,
             new WorkerScanCoordinator($this->database),
+            $avatarSynchronizer,
             sleeper: function (int $seconds): void {
                 $this->sleptSeconds[] = $seconds;
             },

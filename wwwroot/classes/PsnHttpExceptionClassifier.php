@@ -105,6 +105,16 @@ final readonly class PsnHttpExceptionClassifier
             && (in_array($statusCode, [401, 408, 429], true) || ($statusCode >= 500 && $statusCode <= 599));
     }
 
+    /**
+     * True when Sony answered, but with a server error or something unreadable. isTransient() is true
+     * as well, but the cause can be this very player, so a caller must not keep trying the same one.
+     */
+    public static function isUnusableAnswer(Throwable $exception): bool
+    {
+        return $exception instanceof PsnInvalidResponseException
+            || ($exception instanceof PsnApiException && $exception->response->statusCode >= 500);
+    }
+
     public static function findResponse(Throwable $exception): ?object
     {
         if (method_exists($exception, 'getResponse')) {

@@ -7,14 +7,16 @@ namespace PSN100\Admin;
 use InvalidArgumentException;
 use JsonException;
 use PDO;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStationClientFactory;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
+use Tustin\PlayStation\Client;
 
 final readonly class PsnPlayerLookupService
 {
-    private const \Closure DEFAULT_CLIENT_FACTORY = static function (): object {
+    private const \Closure DEFAULT_CLIENT_FACTORY = static function (): Client {
         return PlayStationClientFactory::create();
     };
 
@@ -30,7 +32,7 @@ final readonly class PsnPlayerLookupService
     private \Closure $workerFetcher;
 
     /**
-     * @var \Closure(): object
+     * @var \Closure(): Client
      */
     private \Closure $clientFactory;
     /**
@@ -40,12 +42,15 @@ final readonly class PsnPlayerLookupService
 
     /**
      * @param callable(): iterable<Worker> $workerFetcher
-     * @param callable(): object|null $clientFactory
+     * @param null|callable(): Client $clientFactory
+     * @param null|\Closure(Client): PsnClient $psnClientFactory Turns the client that logged in into the one that
+     *     sends the requests. Null sends them with the client that logged in.
      */
     public function __construct(
         callable $workerFetcher,
         ?callable $clientFactory = null,
-        ?callable $refreshTokenSaver = null
+        ?callable $refreshTokenSaver = null,
+        private ?\Closure $psnClientFactory = null,
     ) {
         $this->workerFetcher = $workerFetcher(...);
         $this->clientFactory = ($clientFactory ?? self::DEFAULT_CLIENT_FACTORY)(...);
@@ -63,7 +68,8 @@ final readonly class PsnPlayerLookupService
             static fn (
                 int $workerId,
                 #[\SensitiveParameter
-            ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken)
+            ] string $refreshToken): bool => $workerService->updateWorkerRefreshToken($workerId, $refreshToken),
+            static fn (Client $client): PsnClient => PsnClient::fromLogin($client),
         );
     }
 
@@ -78,7 +84,8 @@ final readonly class PsnPlayerLookupService
             throw new InvalidArgumentException('Online ID cannot be blank.');
         }
 
-        $client = $this->createAuthenticatedClient();
+        $login = $this->createAuthenticatedClient();
+        $client = $this->psnClientFactory === null ? $login : ($this->psnClientFactory)($login);
 
         try {
             $profile = $this->executeUserProfileRequest($client, $normalizedOnlineId);
@@ -116,6 +123,9 @@ final readonly class PsnPlayerLookupService
         return $normalizedProfile;
     }
 
+    /**
+     * @return Client
+     */
     private function createAuthenticatedClient(): object
     {
         $factory = $this->clientFactory;

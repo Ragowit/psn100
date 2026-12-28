@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * Compares our trophy client with tustin/psn-php against a mock server.
+ * Compares our PlayStation client with tustin/psn-php against a mock server.
  * Needs "composer install" in wwwroot/. Exits with 1 if our client is worse in any way.
  *
  * Usage: php tests/psn-php-comparison/compare.php
@@ -12,7 +12,7 @@ declare(strict_types=1);
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Utils;
 use Psr\Http\Message\RequestInterface;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/../../wwwroot/vendor/autoload.php';
@@ -60,7 +60,7 @@ $psnPhp = new Client([
 $psnPhp->setAccessToken('mock-token');
 
 $transport = new CountingPsnHttpTransport("http://127.0.0.1:{$port}");
-$own = new PsnTrophyClient('mock-token', $transport, static function (int $seconds): void {
+$own = new PsnClient('mock-token', $transport, static function (int $seconds): void {
 });
 
 $comparison = new PsnClientComparison(
@@ -70,6 +70,7 @@ $comparison = new PsnClientComparison(
     static fn (): int => $transport->requests,
 );
 $comparison->compare($psnPhp->users()->find('42'), $own->user('42'), ['NPWR00001_00', 'NPWR00003_00'], 5);
+$comparison->compareProfiles($psnPhp, $own, ['42' => 'Player42', '43' => 'Player43'], 5);
 $isAsGood = $comparison->report();
 
 $describe = static function (Closure $read): string {
