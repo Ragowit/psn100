@@ -89,6 +89,22 @@ foreach (array_slice($otherOwners, 0, 20, true) as $npCommunicationId => $owner)
 }
 echo 'response headers: ', $transport->lastResponse?->describeHeaders() ?? '', "\n\n";
 
+// Titles with several trophy groups are the ones that can go wrong.
+$groupCount = $database->prepare('SELECT COUNT(*) FROM trophy_group WHERE np_communication_id = ?');
+$countGroups = static function (string $npCommunicationId) use ($groupCount): int {
+    $groupCount->execute([$npCommunicationId]);
+
+    return (int) $groupCount->fetchColumn();
+};
+foreach ($titlesByPlatform as $platform => $npCommunicationIds) {
+    $groupCounts = array_combine($npCommunicationIds, array_map($countGroups, $npCommunicationIds));
+    arsort($groupCounts);
+    // Not the very largest: psn-php needs a request per trophy.
+    $groupCounts = array_filter($groupCounts, static fn (int $count): bool => $count <= 6);
+    $titlesByPlatform[$platform] = array_keys($groupCounts);
+}
+$titlesByPlatform = array_filter($titlesByPlatform);
+
 // One title per platform first, then more until there are enough.
 $selected = [];
 while (count($selected) < TITLES_TO_COMPARE && $titlesByPlatform !== []) {
@@ -115,4 +131,38 @@ $comparison = new PsnClientComparison(
 );
 $comparison->compare($psnPhp->users()->find($accountId), $own->user($accountId), $selected, 2);
 
-echo $comparison->report() ? "OK: same results and not worse.\n" : "CHECK: different results, or worse.\n";
+// The scanner takes the group of each trophy from our catalog instead of from Sony.
+$catalog = $database->prepare('SELECT order_id, group_id FROM trophy WHERE np_communication_id = ?');
+$checkedTrophies = 0;
+$wrongGroups = [];
+foreach ($own->user($accountId)->trophyTitles() as $title) {
+    $npCommunicationId = $title->npCommunicationId();
+
+    if (!in_array($npCommunicationId, $selected, true)) {
+        continue;
+    }
+
+    $catalog->execute([$npCommunicationId]);
+    $catalogGroups = $catalog->fetchAll(PDO::FETCH_KEY_PAIR);
+    $serviceName = new ReflectionProperty($title, 'npServiceName')->getValue($title);
+    $groupsUrl = PsnTrophyClient::BASE_URL . "users/{$accountId}/npCommunicationIds/{$npCommunicationId}/trophyGroups";
+
+    foreach ($own->get($groupsUrl, ['npServiceName' => $serviceName])['trophyGroups'] as $group) {
+        $groupId = (string) $group['trophyGroupId'];
+        $trophies = $own->get("{$groupsUrl}/{$groupId}/trophies", ['npServiceName' => $serviceName])['trophies'];
+
+        foreach ($trophies as $trophy) {
+            $checkedTrophies++;
+
+            if (($catalogGroups[$trophy['trophyId']] ?? null) !== $groupId) {
+                $wrongGroups[] = "{$npCommunicationId}/{$groupId}/{$trophy['trophyId']}";
+            }
+        }
+    }
+}
+printf("groups: %d trophies checked, %d in another group in our catalog\n", $checkedTrophies, count($wrongGroups));
+foreach (array_slice($wrongGroups, 0, 20) as $wrongGroup) {
+    echo '  ', $wrongGroup, "\n";
+}
+
+echo $comparison->report() && $wrongGroups === [] ? "OK: same results and not worse.\n" : "CHECK: different results, or worse.\n";

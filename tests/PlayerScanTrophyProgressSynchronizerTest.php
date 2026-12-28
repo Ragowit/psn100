@@ -45,13 +45,8 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
             'Example Game',
             '2024-06-15T10:30:00Z',
             [
-                new PlayerScanTrophyProgressSynchronizerTestTrophyGroup(
-                    'default',
-                    [
-                        new PlayerScanTrophyProgressSynchronizerTestTrophy(1, true, '', '2024-06-15T10:30:00Z'),
-                        new PlayerScanTrophyProgressSynchronizerTestTrophy(2, false, '0', ''),
-                    ],
-                ),
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(1, true, '', '2024-06-15T10:30:00Z'),
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(2, false, '0', ''),
             ],
         );
 
@@ -93,12 +88,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
             'Example Game',
             '2024-06-15T10:30:00Z',
             [
-                new PlayerScanTrophyProgressSynchronizerTestTrophyGroup(
-                    'default',
-                    [
-                        new PlayerScanTrophyProgressSynchronizerTestTrophy(1, true, '', '2024-06-15T10:30:00Z'),
-                    ],
-                ),
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(1, true, '', '2024-06-15T10:30:00Z'),
             ],
         );
 
@@ -143,7 +133,6 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
             'Example Game',
             '2024-06-15T10:30:00Z',
             [
-                new PlayerScanTrophyProgressSynchronizerTestTrophyGroup('default', []),
             ],
         );
 
@@ -163,6 +152,83 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
         $this->assertTrue(
             $calculatorDatabase->getTrophyGroupPlayer('NPWR99999_00', 'default', '7') !== null,
             'Merge parent group progress should be recalculated.'
+        );
+    }
+
+    public function testTrophiesArePlacedInTheirCatalogGroups(): void
+    {
+        $calculatorDatabase = new PlayerScanTrophyProgressSynchronizerCalculatorPDO();
+        foreach (['default', '001', '002'] as $groupId) {
+            $calculatorDatabase->setTrophyGroup('NPWR12345_00', $groupId);
+        }
+        $earnedDatabase = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]);
+
+        // Trophy 3 is in the catalog but not in the player's version of the title, and the other way round for 9.
+        $this->synchronizeWithCatalog(
+            $calculatorDatabase,
+            $earnedDatabase,
+            [1 => 'default', 2 => '001', 3 => '002'],
+            [
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(1, true, '', '2024-06-15T10:30:00Z'),
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(2, false, '5', ''),
+                new PlayerScanTrophyProgressSynchronizerTestTrophy(9, false, '', ''),
+            ],
+        );
+
+        $this->assertSame(2, $earnedDatabase->upsertExecutions);
+        $isRecalculated = static fn (string $groupId): bool
+            => $calculatorDatabase->getTrophyGroupPlayer('NPWR12345_00', $groupId, '42') !== null;
+        $this->assertSame([true, true, false], array_map($isRecalculated, ['default', '001', '002']));
+    }
+
+    public function testEarnedTrophyThatIsNotInTheCatalogIsAnError(): void
+    {
+        try {
+            $this->synchronizeWithCatalog(
+                new PlayerScanTrophyProgressSynchronizerCalculatorPDO(),
+                new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]),
+                [],
+                [new PlayerScanTrophyProgressSynchronizerTestTrophy(9, true, '', '2024-06-15T10:30:00Z')],
+            );
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('NPWR12345_00/9 does not exist', $exception->getMessage());
+
+            return;
+        }
+
+        $this->fail('Expected an exception.');
+    }
+
+    /**
+     * @param array<int, string> $groupIds
+     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophy> $trophies
+     */
+    private function synchronizeWithCatalog(
+        PlayerScanTrophyProgressSynchronizerCalculatorPDO $calculatorDatabase,
+        PlayerEarnedTrophyPersisterRecordingPDO $earnedDatabase,
+        array $groupIds,
+        array $trophies,
+    ): void {
+        $database = new PlayerScanTrophyProgressSynchronizerMergePDO([], $groupIds);
+        $synchronizer = new PlayerScanTrophyProgressSynchronizer(
+            $database,
+            new TrophyCalculator($calculatorDatabase),
+            new Psn100Logger(new PDO('sqlite::memory:')),
+            new PlayerEarnedTrophyPersister($earnedDatabase),
+            new AutomaticTrophyTitleMergeService($database, new RecordingTrophyMergeService($database)),
+        );
+
+        $synchronizer->synchronizeTrophyProgress(
+            new PlayerScanTrophyProgressSynchronizerTestUser('42'),
+            new PlayerScanTrophyProgressSynchronizerTestTrophyTitle(
+                'NPWR12345_00',
+                'Example Game',
+                '2024-06-15T10:30:00Z',
+                $trophies,
+            ),
+            'NPWR12345_00',
+            false,
+            [],
         );
     }
 
@@ -319,8 +385,11 @@ final class PlayerScanTrophyProgressSynchronizerMergePDO extends PDO
     /** @var list<MergeParentRow> */
     private array $mergeRows;
 
-    /** @param list<MergeParentRow> $mergeRows */
-    public function __construct(array $mergeRows)
+    /**
+     * @param list<MergeParentRow> $mergeRows
+     * @param array<int, string> $groupIds The title's trophies in the catalog, by trophy id.
+     */
+    public function __construct(array $mergeRows, private readonly array $groupIds = [1 => 'default', 2 => 'default'])
     {
         $this->mergeRows = $mergeRows;
     }
@@ -331,18 +400,27 @@ final class PlayerScanTrophyProgressSynchronizerMergePDO extends PDO
             return new PlayerScanTrophyProgressSynchronizerMergeStatement($this->mergeRows);
         }
 
+        if (str_contains($statement, 'SELECT order_id, group_id FROM trophy')) {
+            $rows = [];
+            foreach ($this->groupIds as $trophyId => $groupId) {
+                $rows[] = ['order_id' => $trophyId, 'group_id' => $groupId];
+            }
+
+            return new PlayerScanTrophyProgressSynchronizerMergeStatement($rows);
+        }
+
         throw new RuntimeException('Unexpected SQL statement: ' . $statement);
     }
 }
 
 final class PlayerScanTrophyProgressSynchronizerMergeStatement extends PDOStatement
 {
-    /** @var list<MergeParentRow> */
+    /** @var list<array<string, int|string>> */
     private array $rows;
 
     private int $position = 0;
 
-    /** @param list<MergeParentRow> $rows */
+    /** @param list<array<string, int|string>> $rows */
     public function __construct(array $rows)
     {
         $this->rows = $rows;
@@ -385,13 +463,13 @@ final class PlayerScanTrophyProgressSynchronizerTestUser
 final class PlayerScanTrophyProgressSynchronizerTestTrophyTitle
 {
     /**
-     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophyGroup> $groups
+     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophy> $trophies
      */
     public function __construct(
         private readonly string $npCommunicationId,
         private readonly string $name,
         private readonly string $lastUpdatedDateTime,
-        private readonly array $groups,
+        private readonly array $trophies,
     ) {
     }
 
@@ -408,29 +486,6 @@ final class PlayerScanTrophyProgressSynchronizerTestTrophyTitle
     public function lastUpdatedDateTime(): string
     {
         return $this->lastUpdatedDateTime;
-    }
-
-    /** @return list<PlayerScanTrophyProgressSynchronizerTestTrophyGroup> */
-    public function trophyGroups(): array
-    {
-        return $this->groups;
-    }
-}
-
-final class PlayerScanTrophyProgressSynchronizerTestTrophyGroup
-{
-    /**
-     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophy> $trophies
-     */
-    public function __construct(
-        private readonly string $id,
-        private readonly array $trophies,
-    ) {
-    }
-
-    public function id(): string
-    {
-        return $this->id;
     }
 
     /** @return list<PlayerScanTrophyProgressSynchronizerTestTrophy> */

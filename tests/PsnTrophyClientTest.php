@@ -138,11 +138,10 @@ final class PsnTrophyClientTest extends TestCase
         $this->assertSame('x-cache=HIT', $title->describeResponse());
     }
 
-    public function testEveryTrophyIsReadWithOneRequestPerGroup(): void
+    public function testAllTrophiesOfATitleAreReadWithOneRequest(): void
     {
         $title = $this->client([
             FakePsnHttpTransport::json(['trophyTitles' => [self::title('NPWR00001_00')], 'totalItemCount' => 1]),
-            FakePsnHttpTransport::json(['trophyGroups' => [['trophyGroupId' => 'default']]]),
             FakePsnHttpTransport::json([
                 'trophies' => [
                     ['trophyId' => 0, 'earned' => true, 'earnedDateTime' => '2024-06-15T10:30:00Z'],
@@ -152,10 +151,6 @@ final class PsnTrophyClientTest extends TestCase
             ]),
         ])->user('42')->trophyTitles()->current();
 
-        $group = $title->trophyGroups()[0];
-        $trophies = $group->trophies();
-
-        $this->assertSame('default', $group->id());
         $this->assertSame(
             [[0, true, '', '2024-06-15T10:30:00Z'], [1, false, '7', '']],
             array_map(
@@ -165,13 +160,12 @@ final class PsnTrophyClientTest extends TestCase
                     $trophy->progress(),
                     $trophy->earnedDateTime(),
                 ],
-                $trophies,
+                $title->trophies(),
             ),
         );
-        $path = self::BASE . 'users/42/npCommunicationIds/NPWR00001_00/trophyGroups';
         $this->assertSame(
-            [$path . '?npServiceName=trophy', $path . '/default/trophies?npServiceName=trophy'],
-            array_slice($this->transport->urls, 1),
+            self::BASE . 'users/42/npCommunicationIds/NPWR00001_00/trophyGroups/all/trophies?npServiceName=trophy',
+            $this->transport->urls[1],
         );
     }
 
@@ -226,6 +220,34 @@ final class PsnTrophyClientTest extends TestCase
         $client = $this->client([new PsnHttpResponse(429, ['retry-after' => '3600'], '')]);
         $this->assertThrows(PsnApiException::class, static fn (): object => $client->trophySummary('42'));
         $this->assertSame([], $this->sleeps);
+    }
+
+    public function testWaitsUntilTheRateLimitIsLifted(): void
+    {
+        $limited = new PsnHttpResponse(429, [
+            'x-ratelimit-next-available' => (string) (time() + 600),
+            'retry-after' => '1',
+        ], '');
+
+        $this->client([$limited, FakePsnHttpTransport::json(self::SUMMARY)], maxWaitSeconds: 900)->trophySummary('42');
+        $this->assertCount(1, $this->sleeps);
+        $this->assertTrue($this->sleeps[0] >= 595 && $this->sleeps[0] <= 600);
+
+        // An admin page can't wait that long.
+        $this->sleeps = [];
+        $client = $this->client([$limited]);
+        $this->assertThrows(PsnApiException::class, static fn (): object => $client->trophySummary('42'));
+        $this->assertSame([], $this->sleeps);
+    }
+
+    public function testRateLimitThatHasAlreadyBeenLiftedUsesTheNormalDelay(): void
+    {
+        $this->client([
+            new PsnHttpResponse(429, ['x-ratelimit-next-available' => '1600000000'], ''),
+            FakePsnHttpTransport::json(self::SUMMARY),
+        ])->trophySummary('42');
+
+        $this->assertSame([2], $this->sleeps);
     }
 
     public function testTimeoutsAreNotRepeated(): void
@@ -291,13 +313,13 @@ final class PsnTrophyClientTest extends TestCase
     /**
      * @param list<PsnHttpResponse|PsnConnectionException> $answers
      */
-    private function client(array $answers): PsnTrophyClient
+    private function client(array $answers, int $maxWaitSeconds = 30): PsnTrophyClient
     {
         $this->transport = new FakePsnHttpTransport($answers);
 
         return new PsnTrophyClient('secret-token', $this->transport, function (int $seconds): void {
             $this->sleeps[] = $seconds;
-        });
+        }, $maxWaitSeconds);
     }
 
     /**

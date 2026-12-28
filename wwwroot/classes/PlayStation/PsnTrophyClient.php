@@ -31,8 +31,8 @@ final class PsnTrophyClient
     /** Seconds to wait before the second and the third attempt. */
     private const array RETRY_DELAYS = [2, 5];
 
-    /** If Sony asks for a longer wait than this, the caller has to decide. */
-    private const int MAX_RETRY_AFTER_SECONDS = 30;
+    /** Longest wait that Sony may ask for. If it is longer, the caller has to decide. */
+    private const int DEFAULT_MAX_WAIT_SECONDS = 30;
 
     private const int TITLES_PER_PAGE = 800;
 
@@ -46,6 +46,7 @@ final class PsnTrophyClient
         #[\SensitiveParameter] private readonly string $accessToken,
         private readonly PsnHttpTransport $transport = new CurlPsnHttpTransport(),
         private readonly \Closure $sleeper = self::DEFAULT_SLEEPER,
+        private readonly int $maxWaitSeconds = self::DEFAULT_MAX_WAIT_SECONDS,
     ) {
     }
 
@@ -53,9 +54,18 @@ final class PsnTrophyClient
      * @param Client $client A client that has logged in.
      */
     #[\NoDiscard]
-    public static function fromLogin(object $client, ?PsnHttpTransport $transport = null): self
-    {
-        return new self($client->getAccessToken()->getToken(), $transport ?? new CurlPsnHttpTransport());
+    public static function fromLogin(
+        object $client,
+        ?PsnHttpTransport $transport = null,
+        \Closure $sleeper = self::DEFAULT_SLEEPER,
+        int $maxWaitSeconds = self::DEFAULT_MAX_WAIT_SECONDS,
+    ): self {
+        return new self(
+            $client->getAccessToken()->getToken(),
+            $transport ?? new CurlPsnHttpTransport(),
+            $sleeper,
+            $maxWaitSeconds,
+        );
     }
 
     #[\NoDiscard]
@@ -98,44 +108,17 @@ final class PsnTrophyClient
     }
 
     /**
-     * @return list<UserTrophyGroup>
-     */
-    public function userTrophyGroups(
-        string $accountId,
-        string $npCommunicationId,
-        string $npServiceName,
-    ): array {
-        $payload = new PsnPayload($this->get(
-            $this->userTitleUrl($accountId, $npCommunicationId) . '/trophyGroups',
-            ['npServiceName' => $npServiceName],
-        ));
-
-        return array_map(
-            fn (PsnPayload $group): UserTrophyGroup => new UserTrophyGroup(
-                $this,
-                $accountId,
-                $npCommunicationId,
-                $npServiceName,
-                $group->requiredString('trophyGroupId'),
-            ),
-            $payload->requiredObjects('trophyGroups'),
-        );
-    }
-
-    /**
+     * The player's progress on every trophy of a title, whatever group the trophies belong to.
+     *
      * @return list<UserTrophy>
      */
-    public function userTrophies(
-        string $accountId,
-        string $npCommunicationId,
-        string $npServiceName,
-        string $trophyGroupId,
-    ): array {
+    public function userTrophies(string $accountId, string $npCommunicationId, string $npServiceName): array
+    {
         $payload = new PsnPayload($this->get(
             sprintf(
-                '%s/trophyGroups/%s/trophies',
-                $this->userTitleUrl($accountId, $npCommunicationId),
-                rawurlencode($trophyGroupId),
+                '%s/npCommunicationIds/%s/trophyGroups/all/trophies',
+                $this->userUrl($accountId),
+                rawurlencode($npCommunicationId),
             ),
             ['npServiceName' => $npServiceName],
         ));
@@ -242,31 +225,44 @@ final class PsnTrophyClient
             return null;
         }
 
-        $retryAfter = $response->headers['retry-after'] ?? '';
+        $retryAt = $this->nextRequestTime($response);
 
-        if ($retryAfter === '') {
-            return $defaultDelay;
-        }
-
-        // Either a number of seconds or a date.
-        $retryAt = ctype_digit($retryAfter) ? time() + (int) $retryAfter : strtotime($retryAfter);
-
-        if ($retryAt === false) {
+        if ($retryAt === null) {
             return $defaultDelay;
         }
 
         $delay = max($defaultDelay, $retryAt - time());
 
-        return $delay <= self::MAX_RETRY_AFTER_SECONDS ? $delay : null;
+        return $delay <= $this->maxWaitSeconds ? $delay : null;
+    }
+
+    /**
+     * @return int|null The Unix time from which Sony accepts requests again, when it says so.
+     */
+    private function nextRequestTime(PsnHttpResponse $response): ?int
+    {
+        // Sent when the rate limit is reached, according to the unofficial documentation:
+        // https://andshrew.github.io/PlayStation-Trophies/#/APIv2?id=api-rate-limit
+        $nextAvailable = $response->headers['x-ratelimit-next-available'] ?? '';
+
+        if (ctype_digit($nextAvailable)) {
+            return (int) $nextAvailable;
+        }
+
+        $retryAfter = $response->headers['retry-after'] ?? '';
+
+        if (ctype_digit($retryAfter)) {
+            return time() + (int) $retryAfter;
+        }
+
+        // Retry-After can also be a date.
+        $retryAt = $retryAfter === '' ? false : strtotime($retryAfter);
+
+        return $retryAt === false ? null : $retryAt;
     }
 
     private function userUrl(string $accountId): string
     {
         return self::BASE_URL . 'users/' . rawurlencode($accountId);
-    }
-
-    private function userTitleUrl(string $accountId, string $npCommunicationId): string
-    {
-        return $this->userUrl($accountId) . '/npCommunicationIds/' . rawurlencode($npCommunicationId);
     }
 }

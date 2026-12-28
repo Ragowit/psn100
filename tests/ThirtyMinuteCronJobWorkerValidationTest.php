@@ -150,7 +150,7 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
         $this->assertTrue($selectionPosition !== false);
         $this->assertTrue($verificationPosition !== false);
         $this->assertTrue($verificationPosition > $selectionPosition);
-        $this->assertStringContainsString('fn (): PsnTrophyClient => PsnTrophyClient::fromLogin(', $source);
+        $this->assertStringContainsString('fn (): PsnTrophyClient => $this->createTrophyClient(', $source);
     }
 
     public function testIsLockWaitTimeoutExceptionDetectsMysqlError1205(): void

@@ -94,9 +94,13 @@ if (preg_match('~^users/[^/]+/npCommunicationIds/(\w+)/trophyGroups$~', $path) =
 }
 
 if (preg_match('~^users/[^/]+/npCommunicationIds/(\w+)/trophyGroups/(\w+)/trophies$~', $path, $matches) === 1) {
-    $firstId = $matches[2] === 'default' ? 0 : 36;
+    [$firstId, $endId] = match ($matches[2]) {
+        'all' => [0, 46],
+        'default' => [0, 36],
+        default => [36, 46],
+    };
     $trophies = [];
-    for ($id = $firstId; $id < $firstId + ($matches[2] === 'default' ? 36 : 10); $id++) {
+    for ($id = $firstId; $id < $endId; $id++) {
         $isEarned = $id % 2 === 0;
         $trophies[] = [
             'trophyId' => $id,

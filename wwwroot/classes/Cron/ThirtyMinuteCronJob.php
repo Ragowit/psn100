@@ -24,10 +24,17 @@ use PSN100\TrophyCalculator;
 use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeService;
 use Throwable;
+use Tustin\PlayStation\Client;
 use TypeError;
 
 final readonly class ThirtyMinuteCronJob implements CronJobInterface
 {
+    /** The rate limit is said to be counted over 15 minutes. */
+    private const int MAX_RATE_LIMIT_WAIT_SECONDS = 900;
+
+    /** Shorter waits are not worth a message on the worker page. */
+    private const int REPORTED_WAIT_SECONDS = 10;
+
     private readonly AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService;
 
     private readonly ImageHashCalculator $imageHashCalculator;
@@ -188,7 +195,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $loginResult = $this->workerLoginSession->authenticate($this->workerId);
             $client = $loginResult['client'];
             $worker = $loginResult['worker'];
-            $trophyClient = PsnTrophyClient::fromLogin($client, $this->trophyTransport);
+            $trophyClient = $this->createTrophyClient($client, (int) $worker['id'], $this->trophyTransport);
 
             try {
                 $player = $this->playerScanQueueSelector->selectNextCandidate((int) $worker['id']);
@@ -265,8 +272,9 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                         // This also keeps live worker progress and diagnostics visible.
                         $loopResult = $this->trophyTitleLoop->processAccessibleTrophyTitles(
                             $trophyClient,
-                            fn (): PsnTrophyClient => PsnTrophyClient::fromLogin(
-                                $this->workerAuthenticator->authenticateWithDifferentWorker((int) $worker['id'])
+                            fn (): PsnTrophyClient => $this->createTrophyClient(
+                                $this->workerAuthenticator->authenticateWithDifferentWorker((int) $worker['id']),
+                                (int) $worker['id'],
                             ),
                             $user,
                             $player,
@@ -357,6 +365,34 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 $this->workerScanCoordinator->setWorkerScanProgress((int) $worker['id'], null);
             }
         }
+    }
+
+    /**
+     * Waits as long as Sony asks for when the rate limit is reached. Starting the scan over would
+     * only add a login and more requests.
+     *
+     * @param Client $client
+     */
+    private function createTrophyClient(
+        object $client,
+        int $workerId,
+        ?PsnHttpTransport $transport = null,
+    ): PsnTrophyClient {
+        return PsnTrophyClient::fromLogin(
+            $client,
+            $transport,
+            function (int $seconds) use ($workerId): void {
+                if ($seconds >= self::REPORTED_WAIT_SECONDS) {
+                    $this->workerScanCoordinator->setWaitingScanProgress(
+                        $workerId,
+                        sprintf('The PlayStation API asked us to wait %d seconds.', $seconds)
+                    );
+                }
+
+                sleep($seconds);
+            },
+            self::MAX_RATE_LIMIT_WAIT_SECONDS,
+        );
     }
 
     private function isLockWaitTimeoutException(Throwable $exception): bool
