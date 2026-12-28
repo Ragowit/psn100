@@ -13,6 +13,7 @@ use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnNotFoundException;
+use PSN100\PlayStation\UserProfile;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
@@ -35,6 +36,7 @@ final readonly class PlayerScanProfileSynchronizer
     private PlayerRepository $playerRepository;
     private PlayerOptOutService $optOutService;
     private PlayerCheatFlagRepository $cheatFlagRepository;
+    private PsnNotFoundConfirmer $notFoundConfirmer;
 
     public function __construct(
         private PDO $database,
@@ -59,6 +61,7 @@ final readonly class PlayerScanProfileSynchronizer
         $this->playerRepository = $playerRepository ?? new PlayerRepository($database);
         $this->optOutService = $optOutService ?? new PlayerOptOutService($database);
         $this->cheatFlagRepository = $cheatFlagRepository ?? new PlayerCheatFlagRepository($database);
+        $this->notFoundConfirmer = new PsnNotFoundConfirmer($sleeper);
     }
 
     /**
@@ -218,7 +221,11 @@ final readonly class PlayerScanProfileSynchronizer
             try {
                 $originalOnlineId = (string) $player['online_id'];
                 $existingAccountId = $this->normalizeAccountIdValue($player['account_id'] ?? null);
-                $profileLookup = $this->lookupPlayerProfile($client, $originalOnlineId);
+                $profileLookup = $this->lookupPlayerProfile(
+                    $client,
+                    $originalOnlineId,
+                    $existingAccountId !== null,
+                );
                 $country = PlayerCountryCode::Unknown->value;
 
                 if ($profileLookup !== null) {
@@ -248,7 +255,7 @@ final readonly class PlayerScanProfileSynchronizer
                     }
 
                     $player['account_id'] = $profileAccountId;
-                    $user = $client->userProfile($profileAccountId);
+                    $user = $this->requestUserProfile($client, $profileAccountId);
 
                     $country = $this->countryResolver->resolveCountry(
                         $profileAccountId,
@@ -262,7 +269,7 @@ final readonly class PlayerScanProfileSynchronizer
                     }
 
                     $player['account_id'] = $existingAccountId;
-                    $user = $client->userProfile($existingAccountId);
+                    $user = $this->requestUserProfile($client, $existingAccountId);
 
                     $resolvedOnlineId = $user->onlineId();
 
@@ -317,13 +324,22 @@ final readonly class PlayerScanProfileSynchronizer
         return PlayerScanProfileSyncResult::skipPlayer();
     }
 
+    private function requestUserProfile(PsnClient $client, string $accountId): UserProfile
+    {
+        return $this->notFoundConfirmer->request(static fn (): UserProfile => $client->userProfile($accountId));
+    }
+
     /**
+     * @param bool $accountIsKnown The account is asked for next when the name is not found, so the
+     *                             name only has to be confirmed when there is no account to ask for.
      * @return array<array-key, mixed>|null
      */
-    private function lookupPlayerProfile(PsnClient $client, string $onlineId): ?array
+    private function lookupPlayerProfile(PsnClient $client, string $onlineId, bool $accountIsKnown): ?array
     {
+        $request = static fn (): array => $client->profileByOnlineId($onlineId);
+
         try {
-            return $client->profileByOnlineId($onlineId);
+            return $accountIsKnown ? $request() : $this->notFoundConfirmer->request($request);
         } catch (PsnNotFoundException) {
             return null;
         }

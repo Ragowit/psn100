@@ -77,6 +77,7 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         $client = self::client([
             FakePsnHttpTransport::json(['profile' => ['accountId' => '100', 'onlineId' => 'NewName']]),
             new PsnHttpResponse(404, [], '{}'),
+            new PsnHttpResponse(404, [], '{}'),
         ]);
 
         $this->synchronizer->synchronizeProfile($client, ['online_id' => 'NewName'], 1, 'NewName');
@@ -89,6 +90,55 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
     }
 
+    public function testSingleNotFoundAnswerDoesNotMarkThePlayerAsMissing(): void
+    {
+        $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'player', 0)");
+        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('player')");
+        $lookup = FakePsnHttpTransport::json(['profile' => ['accountId' => '100', 'onlineId' => 'player']]);
+        $notFound = new PsnHttpResponse(404, [], '{}');
+        // The second answer says nothing about the account, so the player must be left as they are.
+        $unreachable = new PsnConnectionException('Timed out', true);
+
+        // The account is not found, whether or not the name was.
+        foreach ([$lookup, $notFound] as $nameAnswer) {
+            $this->sleptSeconds = [];
+            $this->synchronizer->synchronizeProfile(
+                self::client([$nameAnswer, $notFound, $unreachable]),
+                ['online_id' => 'player', 'account_id' => '100'],
+                1,
+                'player'
+            );
+
+            $this->assertSame([5, 60], $this->sleptSeconds);
+            $this->assertPlayerIsUntouched();
+        }
+    }
+
+    public function testNameOfAnUnknownAccountIsAskedForTwice(): void
+    {
+        $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'player', 0)");
+        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('player')");
+        $notFound = new PsnHttpResponse(404, [], '{}');
+        $player = ['online_id' => 'player'];
+
+        $client = self::client([$notFound, new PsnConnectionException('Timed out', true)]);
+        $this->synchronizer->synchronizeProfile($client, $player, 1, 'player');
+        $this->assertPlayerIsUntouched();
+
+        $this->synchronizer->synchronizeProfile(self::client([$notFound, $notFound]), $player, 1, 'player');
+        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+        $this->assertSame([5, 60, 5], $this->sleptSeconds);
+    }
+
+    private function assertPlayerIsUntouched(): void
+    {
+        $this->assertSame(
+            [0, null],
+            $this->database->query('SELECT status, private_since FROM player')->fetch(PDO::FETCH_NUM)
+        );
+        $this->assertSame(1, (int) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+    }
+
     public function testMissingAccountDoesNotAffectAnotherPlayerStoredUnderTheSameName(): void
     {
         $this->database->exec(
@@ -96,6 +146,7 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         );
         $client = self::client([
             FakePsnHttpTransport::json(['profile' => ['accountId' => '200', 'onlineId' => 'ReusedName']]),
+            new PsnHttpResponse(404, [], '{}'),
             new PsnHttpResponse(404, [], '{}'),
         ]);
 
