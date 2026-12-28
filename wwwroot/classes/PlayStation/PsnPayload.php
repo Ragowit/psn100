@@ -33,6 +33,16 @@ final readonly class PsnPayload
         return $value !== '' ? $value : throw $this->invalid($field);
     }
 
+    /**
+     * Like requiredString(), but the text may be empty.
+     */
+    public function requiredText(string $field): string
+    {
+        $value = $this->data[$field] ?? null;
+
+        return is_string($value) ? $value : throw $this->invalid($field);
+    }
+
     public function requiredInt(string $field): int
     {
         $value = $this->data[$field] ?? null;
@@ -75,6 +85,14 @@ final readonly class PsnPayload
         }
 
         return $objects;
+    }
+
+    /**
+     * @return list<self> Empty when the field is missing.
+     */
+    public function objects(string $field): array
+    {
+        return isset($this->data[$field]) ? $this->requiredObjects($field) : [];
     }
 
     public function nullableInt(string $field): ?int

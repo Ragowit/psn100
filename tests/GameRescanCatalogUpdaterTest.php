@@ -9,7 +9,7 @@ use PSN100\Admin\GameRescanProgressReporter;
 use PSN100\Admin\PsnTrophyApiAdapter;
 use PSN100\Admin\PsnTrophyGroupApiAdapter;
 use PSN100\ImageHashCalculator;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
@@ -106,7 +106,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $groups = $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -140,7 +140,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -188,7 +188,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
 
         $differenceTracker = new GameRescanDifferenceTracker();
         $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             new GameRescanCatalogUpdaterTestTrophyTitle('Details', '01.00'),
             'NPWR00001_00',
             new GameRescanProgressReporter(),
@@ -233,7 +233,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
 
         $differenceTracker = new GameRescanDifferenceTracker();
         $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             new GameRescanCatalogUpdaterTestTrophyTitle('Details', '01.00'),
             'NPWR00001_00',
             new GameRescanProgressReporter(),
@@ -267,7 +267,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -301,7 +301,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
         );
 
         $this->catalogUpdater->updateFromPsn(
-            new PsnTrophyClient('token'),
+            new PsnClient('token'),
             $trophyTitle,
             'NPWR00001_00',
             $progressReporter,
@@ -332,7 +332,7 @@ final class StubGameRescanGroupDataFetcher implements GameRescanGroupDataFetcher
     }
 
     #[\Override]
-    public function fetchGroupData(PsnTrophyClient $client, string $npCommunicationId): array
+    public function fetchGroupData(PsnClient $client, string $npCommunicationId): array
     {
         return $this->groupData;
     }

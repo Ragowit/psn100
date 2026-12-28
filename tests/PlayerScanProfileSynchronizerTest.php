@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\WorkerScanCoordinator;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\PlayStation\Client;
+use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\UserProfile;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 final class PlayerScanProfileSynchronizerTest extends TestCase
 {
@@ -54,7 +55,7 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
 
     public function testKeepsQueueEntryWhenPsnCannotBeReached(): void
     {
-        $result = $this->synchronizeWithFailingLookup(new TransferException('cURL error 28: Operation timed out'));
+        $result = $this->synchronizeWithFailingLookup(new PsnConnectionException('Timed out', true));
 
         $this->assertTrue($result->shouldSkipPlayer());
         $this->assertSame([60], $this->sleptSeconds);
@@ -63,7 +64,7 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
 
     public function testRemovesQueueEntryWhenPsnRefusesTheLookup(): void
     {
-        $result = $this->synchronizeWithFailingLookup(new RuntimeException('Forbidden', 403));
+        $result = $this->synchronizeWithFailingLookup(new PsnHttpResponse(403, [], '{}'));
 
         $this->assertTrue($result->shouldSkipPlayer());
         $this->assertSame([], $this->sleptSeconds);
@@ -73,9 +74,10 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
     public function testMissingAccountIsMarkedWhenItIsStillStoredUnderAnOldName(): void
     {
         $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'OldName', 0)");
-        $client = new Client();
-        $client->onGet = static fn (): array => ['profile' => ['accountId' => '100', 'onlineId' => 'NewName']];
-        $client->onFindUser = static fn (): object => throw new NotFoundHttpException('Not found');
+        $client = self::client([
+            FakePsnHttpTransport::json(['profile' => ['accountId' => '100', 'onlineId' => 'NewName']]),
+            new PsnHttpResponse(404, [], '{}'),
+        ]);
 
         $this->synchronizer->synchronizeProfile($client, ['online_id' => 'NewName'], 1, 'NewName');
 
@@ -92,9 +94,10 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         $this->database->exec(
             "INSERT INTO player (account_id, online_id, status) VALUES ('100', 'ReusedName', 0)"
         );
-        $client = new Client();
-        $client->onGet = static fn (): array => ['profile' => ['accountId' => '200', 'onlineId' => 'ReusedName']];
-        $client->onFindUser = static fn (): object => throw new NotFoundHttpException('Not found');
+        $client = self::client([
+            FakePsnHttpTransport::json(['profile' => ['accountId' => '200', 'onlineId' => 'ReusedName']]),
+            new PsnHttpResponse(404, [], '{}'),
+        ]);
 
         $this->synchronizer->synchronizeProfile($client, ['online_id' => 'ReusedName'], 1, 'ReusedName');
 
@@ -106,16 +109,55 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
         );
     }
 
-    private function synchronizeWithFailingLookup(Exception $failure): PlayerScanProfileSyncResult
+    public function testPlayerIsPostponedWhenSonyKeepsFailing(): void
     {
+        $this->database->exec("INSERT INTO player (account_id, online_id, status) VALUES ('100', 'OldName', 0)");
+
+        foreach ([new PsnHttpResponse(500, [], '{}'), new PsnHttpResponse(200, [], 'no JSON')] as $failure) {
+            $this->sleptSeconds = [];
+            $result = $this->synchronizeWithFailingLookup($failure);
+
+            $this->assertTrue($result->shouldSkipPlayer());
+            $this->assertSame([60], $this->sleptSeconds);
+            $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player_queue')->fetchColumn());
+            $this->assertSame(0, (int) $this->database->query('SELECT status FROM player')->fetchColumn());
+        }
+    }
+
+    public function testAProfileWithoutTheAboutTextIsNotTrusted(): void
+    {
+        $answers = [
+            FakePsnHttpTransport::json(['profile' => ['accountId' => '100', 'onlineId' => 'player']]),
+            FakePsnHttpTransport::json(['onlineId' => 'player', 'isPlus' => false]),
+        ];
+
+        $result = $this->synchronizer->synchronizeProfile(
+            self::client([...$answers, ...$answers]),
+            ['online_id' => 'player'],
+            1,
+            'player'
+        );
+
+        $this->assertTrue($result->shouldSkipPlayer());
+        $this->assertSame([60], $this->sleptSeconds);
+    }
+
+    /**
+     * @param list<PsnHttpResponse|PsnConnectionException> $answers
+     */
+    private static function client(array $answers): PsnClient
+    {
+        return new PsnClient('token', new FakePsnHttpTransport($answers), static function (int $seconds): void {
+        });
+    }
+
+    private function synchronizeWithFailingLookup(
+        PsnHttpResponse|PsnConnectionException $failure
+    ): PlayerScanProfileSyncResult {
         $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('player')");
-        $client = new Client();
-        $client->onGet = static function () use ($failure): never {
-            throw $failure;
-        };
 
         return $this->synchronizer->synchronizeProfile(
-            $client,
+            self::client(array_fill(0, 6, $failure)),
             ['online_id' => 'player', 'account_id' => '100'],
             1,
             'player'
@@ -161,7 +203,7 @@ final class PlayerScanProfileSynchronizerTest extends TestCase
 
     public function testSyncResultHelpers(): void
     {
-        $success = PlayerScanProfileSyncResult::success(['online_id' => 'player'], new stdClass(), 'us');
+        $success = PlayerScanProfileSyncResult::success(['online_id' => 'player'], new UserProfile('100', 'player'), 'us');
         $skip = PlayerScanProfileSyncResult::skipPlayer();
 
         $this->assertTrue($success->isSuccess());

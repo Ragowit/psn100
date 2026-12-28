@@ -26,10 +26,21 @@ final class CountingPsnHttpTransport implements PsnHttpTransport
     {
         $this->requests++;
 
-        if ($this->replacementOrigin !== '') {
-            $url = str_replace('https://m.np.playstation.com', $this->replacementOrigin, $url);
-        }
+        return $this->lastResponse = $this->transport->get($this->replaceOrigin($url), $headers);
+    }
 
-        return $this->lastResponse = $this->transport->get($url, $headers);
+    #[\Override]
+    public function post(string $url, array $headers, string $body): PsnHttpResponse
+    {
+        $this->requests++;
+
+        return $this->lastResponse = $this->transport->post($this->replaceOrigin($url), $headers, $body);
+    }
+
+    private function replaceOrigin(string $url): string
+    {
+        return $this->replacementOrigin === ''
+            ? $url
+            : (string) preg_replace('~^https://[^/]+~', $this->replacementOrigin, $url);
     }
 }

@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\PlayStation\UserTrophy;
 use PSN100\PlayStation\UserTrophyTitle;
+use Tustin\PlayStation\Client;
 use Tustin\PlayStation\Model\Trophy\Trophy;
 use Tustin\PlayStation\Model\Trophy\UserTrophyTitle as PsnPhpTrophyTitle;
 use Tustin\PlayStation\Model\User;
 
 /**
- * Reads the same trophies with tustin/psn-php and with our own client, and measures both.
+ * Reads the same trophies and profiles with tustin/psn-php and with our own client, and measures both.
  */
 final class PsnClientComparison
 {
@@ -53,6 +55,39 @@ final class PsnClientComparison
     }
 
     /**
+     * Reads what the scanner needs about each player before it reads any trophies.
+     *
+     * @param array<string, string> $onlineIds Players by account ID.
+     */
+    public function compareProfiles(Client $psnPhp, PsnClient $own, array $onlineIds, int $rounds): void
+    {
+        $steps = [
+            'profile' => self::readProfiles(...),
+            'name lookup' => self::readNameLookups(...),
+            'search' => self::readSearches(...),
+        ];
+
+        // Open the connections first, as above.
+        foreach ([$psnPhp, $own] as $client) {
+            $first = array_slice($onlineIds, 0, 1, true);
+            self::readProfiles($client, $first);
+            self::readNameLookups($client, $first);
+        }
+
+        foreach ($steps as $step => $read) {
+            for ($round = 0; $round < $rounds; $round++) {
+                $this->compareStep(
+                    $step,
+                    $round,
+                    static fn (object $client): array => $read($client, $onlineIds),
+                    $psnPhp,
+                    $own,
+                );
+            }
+        }
+    }
+
+    /**
      * Prints a table and the differences.
      *
      * @return bool True when the results are the same and our client is not worse.
@@ -91,20 +126,20 @@ final class PsnClientComparison
     /**
      * @param Closure(object): array<array-key, mixed> $read
      */
-    private function compareStep(string $step, int $round, Closure $read, User $psnPhpUser, TrophyUser $ownUser): void
+    private function compareStep(string $step, int $round, Closure $read, object $psnPhp, object $own): void
     {
         $results = [];
-        $users = ['psn-php' => $psnPhpUser, 'own' => $ownUser];
+        $sources = ['psn-php' => $psnPhp, 'own' => $own];
 
         // Take turns going first, in case Sony answers a repeated question faster.
-        foreach ($round % 2 === 0 ? $users : array_reverse($users) as $client => $user) {
+        foreach ($round % 2 === 0 ? $sources : array_reverse($sources) as $client => $source) {
             $countRequests = $client === 'own' ? $this->ownRequests : $this->psnPhpRequests;
             gc_collect_cycles();
             $requestsBefore = $countRequests();
             memory_reset_peak_usage();
             $memoryBefore = memory_get_usage();
             $startedAt = hrtime(true);
-            $results[$client] = $read($user);
+            $results[$client] = $read($source);
             $this->measurements[$step][$client]['seconds'][] = (hrtime(true) - $startedAt) / 1e9;
             $this->measurements[$step][$client]['memory'][] = memory_get_peak_usage() - $memoryBefore;
             $this->measurements[$step][$client]['requests'][] = $countRequests() - $requestsBefore;
@@ -124,6 +159,83 @@ final class PsnClientComparison
                 );
             }
         }
+    }
+
+    /**
+     * @param array<array-key, string> $onlineIds
+     * @return array<array-key, mixed>
+     */
+    private static function readProfiles(Client|PsnClient $client, array $onlineIds): array
+    {
+        $profiles = [];
+        foreach (array_keys($onlineIds) as $accountId) {
+            $accountId = (string) $accountId;
+            $user = $client instanceof PsnClient
+                ? $client->userProfile($accountId)
+                : $client->users()->find($accountId);
+            $profiles[$accountId] = [
+                $user->accountId(),
+                $user->onlineId(),
+                $user->aboutMe(),
+                $user->hasPlus(),
+                $user->avatarUrls(),
+            ];
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * @param array<array-key, string> $onlineIds
+     * @return array<array-key, mixed>
+     */
+    private static function readNameLookups(Client|PsnClient $client, array $onlineIds): array
+    {
+        $profiles = [];
+        foreach ($onlineIds as $onlineId) {
+            $profiles[$onlineId] = $client instanceof PsnClient
+                ? $client->profileByOnlineId($onlineId)
+                : json_decode((string) json_encode($client->get(
+                    'https://us-prof.np.community.playstation.net/userProfile/v1/users/'
+                        . rawurlencode($onlineId) . '/profile2',
+                    ['fields' => 'accountId,onlineId,currentOnlineId,npId'],
+                    ['content-type' => 'application/json'],
+                )), true);
+        }
+
+        return $profiles;
+    }
+
+    /**
+     * Reads the country of each player, as PlayerCountryResolver does.
+     *
+     * @param array<array-key, string> $onlineIds
+     * @return array<array-key, mixed>
+     */
+    private static function readSearches(Client|PsnClient $client, array $onlineIds): array
+    {
+        $countries = [];
+        foreach ($onlineIds as $onlineId) {
+            $countries[$onlineId] = 'not found';
+            $position = 0;
+
+            foreach ($client instanceof PsnClient ? $client->searchPlayers($onlineId) : $client->users()->search($onlineId) as $player) {
+                [$foundOnlineId, $country] = $client instanceof PsnClient
+                    ? [$player->onlineId, $player->country]
+                    : [$player->onlineId(), $player->country()];
+
+                if (strcasecmp($foundOnlineId, $onlineId) === 0) {
+                    $countries[$onlineId] = $country;
+                    break;
+                }
+
+                if (++$position >= 50) {
+                    break;
+                }
+            }
+        }
+
+        return $countries;
     }
 
     /**

@@ -9,7 +9,7 @@ use PSN100\Admin\PsnGameLookupService;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Image\PsnImageResolver;
 use PSN100\ImageHashCalculator;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCatalogSynchronizer;
@@ -29,7 +29,7 @@ use Throwable;
 final readonly class PlayerScanTitleCatalogSynchronizer
 {
     /**
-     * @param null|\Closure(string, PsnTrophyClient): array<string, mixed> $trophyDataFetcher
+     * @param null|\Closure(string, PsnClient): array<string, mixed> $trophyDataFetcher
      */
     public function __construct(
         private PDO $database,
@@ -49,8 +49,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
 
     /**
      * @param UserTrophyTitle $trophyTitle
-     * @param PsnTrophyClient $client
-     * @param PsnTrophyClient $verificationClient
+     * @param PsnClient $client
+     * @param PsnClient $verificationClient
      */
     public function synchronizeCatalog(
         object $trophyTitle,
@@ -427,7 +427,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     }
 
     /**
-     * @param PsnTrophyClient $client
+     * @param PsnClient $client
      * @return array<string, mixed>
      */
     private function fetchTrophyData(string $npCommunicationId, object $client): array
@@ -441,7 +441,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
 
     private function describeRecentResponses(object $client): string
     {
-        return $client instanceof PsnTrophyClient ? $client->describeRecentResponses() : '';
+        return $client instanceof PsnClient ? $client->describeRecentResponses() : '';
     }
 
     /**

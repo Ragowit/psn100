@@ -6,8 +6,9 @@ namespace PSN100\Cron;
 
 use PDO;
 use PSN100\PlayerCountryCode;
+use PSN100\PlayStation\PlayerSearchResult;
+use PSN100\PlayStation\PsnClient;
 use Throwable;
-use Tustin\PlayStation\Client;
 
 /**
  * Resolves and persists player country codes during PSN profile scans.
@@ -46,7 +47,7 @@ final readonly class PlayerCountryResolver
     }
 
     public function resolveCountry(
-        Client $client,
+        PsnClient $client,
         string $accountId,
         string $onlineId,
         ?string $countryFromNpId = null,
@@ -92,40 +93,22 @@ final readonly class PlayerCountryResolver
         return $country;
     }
 
-    public function findPlayerCountry(Client $client, string $onlineId): ?string
+    public function findPlayerCountry(PsnClient $client, string $onlineId): ?string
     {
         $normalizedOnlineId = strtolower($onlineId);
-        $userCounter = 0;
 
         try {
-            foreach ($client->users()->search($onlineId) as $result) {
-                if (strtolower($result->onlineId()) === $normalizedOnlineId) {
-                    $country = $result->country();
-
-                    if (!is_string($country) || $country === '') {
-                        return null;
-                    }
-
-                    $normalizedCountry = PlayerCountryCode::normalize($country);
-
-                    if ($normalizedCountry === null || PlayerCountryCode::isUnknown($normalizedCountry)) {
-                        return null;
-                    }
-
-                    return $normalizedCountry;
-                }
-
-                $userCounter++;
-
-                if ($userCounter >= 50) {
-                    break;
-                }
-            }
+            $player = array_find(
+                $client->searchPlayers($onlineId),
+                static fn (PlayerSearchResult $player): bool => strtolower($player->onlineId) === $normalizedOnlineId
+            );
         } catch (Throwable) {
             return null;
         }
 
-        return null;
+        $country = $player === null ? null : PlayerCountryCode::normalize($player->country);
+
+        return $country === null || PlayerCountryCode::isUnknown($country) ? null : $country;
     }
 
     public function updatePlayerCountry(string $accountId, string $country): void

@@ -8,8 +8,8 @@ use PDO;
 use PSN100\AvatarSize;
 use PSN100\HttpResponseHeaders;
 use PSN100\ImageHashCalculator;
+use PSN100\PlayStation\UserProfile;
 use RuntimeException;
-use Tustin\PlayStation\Model\User;
 
 /**
  * Downloads PSN profile avatars, deduplicates them via perceptual hash, and caches
@@ -38,19 +38,13 @@ final readonly class PlayerAvatarSynchronizer
     ) {
     }
 
-    /**
-     * @param User $user
-     */
-    public function synchronizeFromPsnUser(object $user): string
+    public function synchronizeFromPsnUser(UserProfile $user): string
     {
         $avatarUrls = $user->avatarUrls();
-        if (!is_array($avatarUrls)) {
-            return '';
-        }
 
         foreach (AvatarSize::preferenceOrder() as $size) {
-            $avatarUrl = $avatarUrls[$size->value] ?? null;
-            if (!is_string($avatarUrl) || $avatarUrl === '') {
+            $avatarUrl = $avatarUrls[$size->value] ?? '';
+            if ($avatarUrl === '') {
                 continue;
             }
 

@@ -12,7 +12,7 @@ use Generator;
 final readonly class TrophyUser
 {
     public function __construct(
-        private PsnTrophyClient $client,
+        private PsnClient $client,
         private string $accountId,
         private string $onlineId = '',
     ) {

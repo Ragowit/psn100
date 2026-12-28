@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 /*
- * Router for PHP's built-in server that answers like Sony's trophy endpoints.
+ * Router for PHP's built-in server that answers like Sony's API.
  */
 
 const TITLE_COUNT = 1700;
 const LATENCY_MICROSECONDS = 5000;
 
-$path = substr((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen('/api/trophy/v1/'));
+$fullPath = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$path = substr($fullPath, strlen('/api/trophy/v1/'));
 usleep(LATENCY_MICROSECONDS);
 
 $answer = static function (array $payload, int $statusCode = 200): never {
@@ -22,6 +23,52 @@ $npCommunicationId = static fn (int $index): string => sprintf('NPWR%05d_00', $i
 
 if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer mock-token') {
     $answer(['error' => ['message' => 'Invalid token']], 401);
+}
+
+if (preg_match('~^/api/userProfile/v1/internal/users/(\d+)/profiles$~', $fullPath, $matches) === 1) {
+    $answer([
+        'onlineId' => 'Player' . $matches[1],
+        'aboutMe' => "Åäö® \"quoted\"\nsecond line",
+        'avatars' => array_map(
+            static fn (string $size): array => [
+                'size' => $size,
+                'url' => "https://psn-rsc.prod.dl.playstation.net/psn-rsc/avatar/{$size}.png",
+            ],
+            ['s', 'xl', 'l', 'm'],
+        ),
+        'languages' => ['sv-SE'],
+        'isPlus' => true,
+        'isOfficiallyVerified' => false,
+        'isMe' => false,
+    ]);
+}
+
+if (preg_match('~^/userProfile/v1/users/Player(\d+)/profile2$~', $fullPath, $matches) === 1) {
+    $answer(['profile' => [
+        'accountId' => $matches[1],
+        'onlineId' => 'Player' . $matches[1],
+        'npId' => base64_encode("Player{$matches[1]}@b6.se"),
+    ]]);
+}
+
+if ($fullPath === '/api/search/v1/universalSearch' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $search = json_decode((string) file_get_contents('php://input'), true, 512, JSON_THROW_ON_ERROR);
+    $results = [];
+    for ($index = 0; $index < 50; $index++) {
+        $results[] = [
+            'id' => "result-{$index}",
+            'type' => 'social',
+            'score' => 100 - $index,
+            'socialMetadata' => [
+                'accountId' => (string) (1000 + $index),
+                'onlineId' => $search['searchTerm'] . ($index === 0 ? '' : $index),
+                'country' => 'SE',
+            ],
+        ];
+    }
+    $answer(['domainResponses' => [
+        ['domain' => 'SocialAllAccounts', 'totalResultCount' => 50, 'results' => $results],
+    ]]);
 }
 
 // The account named after a status fails with it, the first time or always.

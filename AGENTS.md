@@ -138,8 +138,8 @@ updating if a cron run gives up.
   types). Run `phpstan analyse --memory-limit=2G` from the repo root. CI runs it in
   the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
   exception; fix new findings instead of adding entries.
-- `php tests/psn-php-comparison/compare.php` reads the same trophies with our
-  `PSN100\PlayStation\PsnTrophyClient` and with `tustin/psn-php` from a mock server and
+- `php tests/psn-php-comparison/compare.php` reads the same trophies and profiles with our
+  `PSN100\PlayStation\PsnClient` and with `tustin/psn-php` from a mock server and
   fails if ours returns something else, sends more requests, or is slower or larger
   (needs `composer install` in `wwwroot/`). CI runs it in the `static-analysis` job.
   `compare-live.php` does the same against PSN with a worker's login, on the server only.
@@ -197,15 +197,17 @@ updating if a cron run gives up.
 
 ### PlayStation API
 
-- All trophy requests (summary, title list, trophies) go through
-  `PSN100\PlayStation\PsnTrophyClient`. `tustin/psn-php` only handles login, profiles and
-  search; `PsnTrophyClient::fromLogin()` takes over the access token after login.
-  The scanner reads all trophies of a title with one request, which leaves out the trophy
+- All requests (trophies, profiles, looking up an online ID, searching for players) go
+  through `PSN100\PlayStation\PsnClient`. `tustin/psn-php` only handles login;
+  `PsnClient::fromLogin()` takes over the access token afterwards. The exception is the
+  admin page that compares both ways to read a trophy list.
+- The scanner reads all trophies of a title with one request, which leaves out the trophy
   group; the group comes from the `trophy` table, where a trophy id is unique per title.
 - The client retries 429, 5xx, dropped connections and unusable answers twice, then throws.
   On 429 it waits until the time Sony gives: up to 30 seconds, or 15 minutes in the scanner.
   Ask `PsnHttpExceptionClassifier::isTransient()` before treating a failure as an answer
-  about a player: only then may a player be marked private or missing.
+  about a player: only then may a player be marked private or missing. When it is also
+  `isUnusableAnswer()`, postpone the player instead of trying the same one forever.
 
 ### Composer
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PSN100\Admin\GameRescanPsnAccessor;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -135,7 +135,7 @@ final class GameRescanPsnAccessorTest extends TestCase
 
         $client = $accessor->loginToWorker();
 
-        $this->assertTrue($client instanceof PsnTrophyClient);
+        $this->assertTrue($client instanceof PsnClient);
     }
 
     private function createAccessor(?PDO $database = null): GameRescanPsnAccessor

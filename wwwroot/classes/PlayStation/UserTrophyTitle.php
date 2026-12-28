@@ -15,7 +15,7 @@ final readonly class UserTrophyTitle
      * @param list<string> $platforms
      */
     public function __construct(
-        private PsnTrophyClient $client,
+        private PsnClient $client,
         private string $accountId,
         private string $npCommunicationId,
         private string $npServiceName,
@@ -35,7 +35,7 @@ final readonly class UserTrophyTitle
      */
     #[\NoDiscard]
     public static function fromPayload(
-        PsnTrophyClient $client,
+        PsnClient $client,
         string $accountId,
         PsnPayload $title,
         ?PsnHttpResponse $response = null,

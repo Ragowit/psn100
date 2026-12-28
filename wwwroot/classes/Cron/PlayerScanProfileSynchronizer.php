@@ -5,19 +5,17 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use Exception;
-use JsonException;
 use PDO;
 use PSN100\CheatDetection\PlayerCheatFlagRepository;
 use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
+use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-use Tustin\Haste\Exception\NotFoundHttpException;
-use Tustin\PlayStation\Client;
-use TypeError;
 
 /**
  * Resolves PSN profile data and upserts player rows during scans.
@@ -67,7 +65,7 @@ final readonly class PlayerScanProfileSynchronizer
      * @param array<string, mixed> $player
      */
     public function synchronizeProfile(
-        Client $client,
+        PsnClient $client,
         array $player,
         int $workerId,
         string $displayOnlineId,
@@ -90,11 +88,11 @@ final readonly class PlayerScanProfileSynchronizer
             return PlayerScanProfileSyncResult::skipPlayer();
         }
 
-        $accountId = (string) $user->accountId();
-        $aboutMe = (string) $user->aboutMe();
+        $accountId = $user->accountId();
+        $aboutMe = $user->aboutMe();
 
         if ($this->optOutService->mustNotBeListed($accountId, $aboutMe)) {
-            $this->optOutPlayer($accountId, [$displayOnlineId, (string) $user->onlineId()], $workerId);
+            $this->optOutPlayer($accountId, [$displayOnlineId, $user->onlineId()], $workerId);
 
             return PlayerScanProfileSyncResult::skipPlayer();
         }
@@ -110,7 +108,7 @@ final readonly class PlayerScanProfileSynchronizer
             $user->onlineId(),
             $country,
             $avatarFilename,
-            (bool) $user->hasPlus(),
+            $user->hasPlus(),
             $aboutMe,
         );
         $this->cheatFlagRepository->restoreFlag($accountId);
@@ -119,7 +117,7 @@ final readonly class PlayerScanProfileSynchronizer
         // An admin may have opted the player out while the avatar was fetched; the row written
         // above would then bring them back.
         if ($this->optOutService->mustNotBeListed($accountId, $aboutMe)) {
-            $this->optOutPlayer($accountId, [$displayOnlineId, (string) $user->onlineId()], $workerId);
+            $this->optOutPlayer($accountId, [$displayOnlineId, $user->onlineId()], $workerId);
 
             return PlayerScanProfileSyncResult::skipPlayer();
         }
@@ -211,7 +209,7 @@ final readonly class PlayerScanProfileSynchronizer
      * @param array<string, mixed> $player
      */
     private function resolvePlayerForScan(
-        Client $client,
+        PsnClient $client,
         array $player,
         int $workerId,
         string $displayOnlineId,
@@ -250,7 +248,7 @@ final readonly class PlayerScanProfileSynchronizer
                     }
 
                     $player['account_id'] = $profileAccountId;
-                    $user = $client->users()->find($profileAccountId);
+                    $user = $client->userProfile($profileAccountId);
 
                     $country = $this->countryResolver->resolveCountry(
                         $client,
@@ -266,9 +264,9 @@ final readonly class PlayerScanProfileSynchronizer
                     }
 
                     $player['account_id'] = $existingAccountId;
-                    $user = $client->users()->find($existingAccountId);
+                    $user = $client->userProfile($existingAccountId);
 
-                    $resolvedOnlineId = (string) $user->onlineId();
+                    $resolvedOnlineId = $user->onlineId();
 
                     if ($resolvedOnlineId !== '' && strcasecmp($resolvedOnlineId, $originalOnlineId) !== 0) {
                         $this->updateQueuedOnlineId($workerId, $originalOnlineId, $resolvedOnlineId);
@@ -284,25 +282,26 @@ final readonly class PlayerScanProfileSynchronizer
                     );
                 }
 
-                $user->aboutMe();
-
                 if (strcasecmp($player['online_id'], $user->onlineId()) !== 0) {
                     $this->updateQueuedOnlineId($workerId, (string) $player['online_id'], $user->onlineId());
                     $player['online_id'] = $user->onlineId();
                 }
 
                 return PlayerScanProfileSyncResult::success($player, $user, $country);
-            } catch (TypeError $exception) {
-                if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
-                    $this->pauseBeforeRetryingInvalidApiResponse($workerId, $displayOnlineId);
+            } catch (Throwable $exception) {
+                if (!$exception instanceof Exception || PsnHttpExceptionClassifier::isUnusableAnswer($exception)) {
+                    if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
+                        $this->pauseBeforeRetryingInvalidApiResponse($workerId, $displayOnlineId);
 
-                    continue;
+                        continue;
+                    }
+
+                    // Not logged: it is noisy and not actionable. The scan is deferred and retried later.
+                    $this->workerScanCoordinator->deferPlayerScanAfterFailure($player, $workerId);
+
+                    return PlayerScanProfileSyncResult::skipPlayer();
                 }
 
-                $this->handleInvalidApiResponse($player, $workerId, $exception);
-
-                return PlayerScanProfileSyncResult::skipPlayer();
-            } catch (Exception $exception) {
                 if (PsnHttpExceptionClassifier::isTransient($exception)) {
                     // PSN could not be reached, so nothing is known about this player. Keep the queue
                     // entry; the next round logs in again and picks the same player.
@@ -318,16 +317,6 @@ final readonly class PlayerScanProfileSynchronizer
                 $this->handlePlayerNotFoundDuringProfileSync($player, $exception);
 
                 return PlayerScanProfileSyncResult::skipPlayer();
-            } catch (Throwable $exception) {
-                if ($attempt < self::MAX_INVALID_API_RESPONSE_ATTEMPTS) {
-                    $this->pauseBeforeRetryingInvalidApiResponse($workerId, $displayOnlineId);
-
-                    continue;
-                }
-
-                $this->handleInvalidApiResponse($player, $workerId, $exception);
-
-                return PlayerScanProfileSyncResult::skipPlayer();
             }
         }
 
@@ -335,30 +324,15 @@ final readonly class PlayerScanProfileSynchronizer
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return array<array-key, mixed>|null
      */
-    private function lookupPlayerProfile(Client $client, string $onlineId): ?array
+    private function lookupPlayerProfile(PsnClient $client, string $onlineId): ?array
     {
-        $path = sprintf(
-            'https://us-prof.np.community.playstation.net/userProfile/v1/users/%s/profile2',
-            rawurlencode($onlineId)
-        );
-
-        $query = [
-            'fields' => 'accountId,onlineId,currentOnlineId,npId',
-        ];
-
         try {
-            $profile = $client->get($path, $query, ['content-type' => 'application/json']);
-        } catch (Throwable $exception) {
-            if (PsnHttpExceptionClassifier::determineStatusCode($exception) === 404) {
-                return null;
-            }
-
-            throw $exception;
+            return $client->profileByOnlineId($onlineId);
+        } catch (PsnNotFoundException) {
+            return null;
         }
-
-        return $this->normalizePlayerProfileResponse($profile);
     }
 
     private function updateQueuedOnlineId(int $workerId, string $previousOnlineId, string $newOnlineId): void
@@ -381,22 +355,13 @@ final readonly class PlayerScanProfileSynchronizer
     /**
      * @param array<string, mixed> $player
      */
-    private function handleInvalidApiResponse(array $player, int $workerId, Throwable $exception): void
-    {
-        // Not logged: it is noisy and not actionable. The scan is deferred and retried later.
-        $this->workerScanCoordinator->deferPlayerScanAfterFailure($player, $workerId);
-    }
-
-    /**
-     * @param array<string, mixed> $player
-     */
     private function handlePlayerNotFoundDuringProfileSync(array $player, Exception $exception): void
     {
         $query = $this->database->prepare('DELETE FROM player_queue WHERE online_id = :online_id');
         $query->bindValue(':online_id', $player['online_id'], PDO::PARAM_STR);
         $query->execute();
 
-        if ($exception instanceof NotFoundHttpException) {
+        if ($exception instanceof PsnNotFoundException) {
             // The name alone is not enough when the account is known: another player may still be
             // stored under it, and must not be marked, or even deleted, in place of this one.
             $lookedUpAccountId = $this->normalizeAccountIdValue($player['account_id'] ?? null);
@@ -432,33 +397,5 @@ final readonly class PlayerScanProfileSynchronizer
         );
 
         ($this->sleeper)(60);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function normalizePlayerProfileResponse(mixed $profile): array
-    {
-        if (is_array($profile)) {
-            return $profile;
-        }
-
-        if (is_object($profile)) {
-            try {
-                $decoded = $profile
-                    |> (fn (object $value): string => json_encode($value, JSON_THROW_ON_ERROR))
-                    |> (fn (string $json): mixed => json_decode($json, true, 512, JSON_THROW_ON_ERROR));
-
-                if (is_array($decoded)) {
-                    return $decoded;
-                }
-            } catch (JsonException) {
-                // Fall back to exposing public properties.
-            }
-
-            return get_object_vars($profile);
-        }
-
-        return [];
     }
 }

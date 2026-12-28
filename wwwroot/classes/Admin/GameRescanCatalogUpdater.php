@@ -6,7 +6,7 @@ namespace PSN100\Admin;
 
 use PDO;
 use PSN100\Platform;
-use PSN100\PlayStation\PsnTrophyClient;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyImageDirectories;
@@ -33,7 +33,7 @@ final readonly class GameRescanCatalogUpdater
      * @return list<PsnTrophyGroupApiAdapter>
      */
     public function updateFromPsn(
-        PsnTrophyClient $client,
+        PsnClient $client,
         object $trophyTitle,
         string $npCommunicationId,
         GameRescanProgressReporter $progressReporter,

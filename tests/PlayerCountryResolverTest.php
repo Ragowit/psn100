@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerCountryResolver;
+use PSN100\PlayStation\PsnClient;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 final class PlayerCountryResolverTest extends TestCase
 {
@@ -87,7 +88,7 @@ final class PlayerCountryResolverTest extends TestCase
         $statement->bindValue(':country', 'zz', PDO::PARAM_STR);
         $statement->execute();
 
-        $client = new \Tustin\PlayStation\Client();
+        $client = new PsnClient('token', new FakePsnHttpTransport([]));
 
         $country = $this->resolver->resolveCountry($client, $accountId, 'player-one', 'us');
 
@@ -110,10 +111,41 @@ final class PlayerCountryResolverTest extends TestCase
         $statement->bindValue(':country', 'fi', PDO::PARAM_STR);
         $statement->execute();
 
-        $client = new \Tustin\PlayStation\Client();
+        $client = new PsnClient('token', new FakePsnHttpTransport([]));
 
         $country = $this->resolver->resolveCountry($client, $accountId, 'player-one');
 
         $this->assertSame('fi', $country);
+    }
+
+    public function testResolveCountrySearchesForPlayersWithoutAKnownCountry(): void
+    {
+        $this->database->exec("INSERT INTO player (account_id, online_id, country) VALUES ('2', 'Player-One', 'zz')");
+        $result = static fn (string $accountId, string $onlineId, string $country): array => [
+            'socialMetadata' => ['accountId' => $accountId, 'onlineId' => $onlineId, 'country' => $country],
+        ];
+        $answer = FakePsnHttpTransport::json(['domainResponses' => [
+            ['results' => [$result('1', 'player-one-2', 'US'), $result('2', 'PLAYER-one', 'SE')]],
+        ]]);
+        $client = new PsnClient('token', new FakePsnHttpTransport([$answer]));
+
+        $this->assertSame('se', $this->resolver->resolveCountry($client, '2', 'Player-One'));
+        $this->assertSame('se', $this->resolver->fetchStoredCountryByAccountId('2'));
+    }
+
+    public function testFindPlayerCountryReturnsNullWithoutAUsableAnswer(): void
+    {
+        $answers = [
+            FakePsnHttpTransport::json(['domainResponses' => [['results' => []]]]),
+            FakePsnHttpTransport::json(['domainResponses' => [
+                ['results' => [['socialMetadata' => ['accountId' => '2', 'onlineId' => 'player-one']]]],
+            ]]),
+            FakePsnHttpTransport::json([], 403),
+        ];
+
+        foreach ($answers as $answer) {
+            $client = new PsnClient('token', new FakePsnHttpTransport([$answer]));
+            $this->assertSame(null, $this->resolver->findPlayerCountry($client, 'player-one'));
+        }
     }
 }

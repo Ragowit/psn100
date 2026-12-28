@@ -10,15 +10,20 @@ use JsonException;
 use Tustin\PlayStation\Client;
 
 /**
- * Talks to Sony's trophy endpoints. tustin/psn-php still handles login, profiles and search.
+ * Reads trophies and profiles from Sony, and searches for players. tustin/psn-php still handles login.
  *
  * Every failure is an exception: PsnApiException for an error status, PsnConnectionException
  * when no response arrived and PsnInvalidResponseException for an unusable one. Short outages
  * are retried here; anything longer is left to the caller's own waiting and retrying.
  */
-final class PsnTrophyClient
+final class PsnClient
 {
-    public const string BASE_URL = 'https://m.np.playstation.com/api/trophy/v1/';
+    public const string TROPHY_URL = self::API_URL . 'trophy/v1/';
+
+    private const string API_URL = 'https://m.np.playstation.com/api/';
+
+    /** The only address that finds a profile by its online ID. */
+    private const string LEGACY_PROFILE_URL = 'https://us-prof.np.community.playstation.net/userProfile/v1/users/';
 
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
@@ -35,6 +40,9 @@ final class PsnTrophyClient
     private const int DEFAULT_MAX_WAIT_SECONDS = 30;
 
     private const int TITLES_PER_PAGE = 800;
+
+    /** Sony's maximum. */
+    private const int SEARCH_RESULTS = 50;
 
     /** A title lookup takes two requests, so both can be described afterwards. */
     private const int REMEMBERED_RESPONSES = 2;
@@ -126,24 +134,105 @@ final class PsnTrophyClient
         return array_map(UserTrophy::fromPayload(...), $payload->requiredObjects('trophies'));
     }
 
+    public function userProfile(string $accountId): UserProfile
+    {
+        $url = self::API_URL . 'userProfile/v1/internal/users/' . rawurlencode($accountId) . '/profiles';
+
+        return UserProfile::fromPayload($accountId, new PsnPayload($this->get($url)));
+    }
+
     /**
-     * @param string $url An address below BASE_URL. The access token is never sent anywhere else.
+     * Finds the account behind an online ID, also when the player has changed it since.
+     *
+     * @return array<array-key, mixed> Sony's answer, with the account under "profile".
+     * @throws PsnNotFoundException When nobody has or had the online ID.
+     */
+    public function profileByOnlineId(string $onlineId): array
+    {
+        return $this->get(
+            self::LEGACY_PROFILE_URL . rawurlencode($onlineId) . '/profile2',
+            ['fields' => 'accountId,onlineId,currentOnlineId,npId'],
+        );
+    }
+
+    /**
+     * @return list<PlayerSearchResult> The best matches, at most 50.
+     */
+    public function searchPlayers(string $searchTerm): array
+    {
+        $payload = new PsnPayload($this->postJson(self::API_URL . 'search/v1/universalSearch', [
+            'age' => '69',
+            'countryCode' => 'us',
+            'domainRequests' => [
+                [
+                    'domain' => 'SocialAllAccounts',
+                    'pagination' => ['cursor' => '', 'pageSize' => (string) self::SEARCH_RESULTS],
+                ],
+            ],
+            'languageCode' => 'en',
+            'searchTerm' => $searchTerm,
+        ]));
+        $domain = $payload->requiredObjects('domainResponses')[0] ?? null;
+
+        return array_map(PlayerSearchResult::fromPayload(...), $domain?->requiredObjects('results') ?? []);
+    }
+
+    /**
+     * @param string $url An address at Sony's API. The access token is never sent anywhere else.
      * @param array<string, string|int> $query
      * @param array<string, string> $headers
      * @return array<array-key, mixed>
      */
     public function get(string $url, array $query = [], array $headers = []): array
     {
-        if (!str_starts_with($url, self::BASE_URL)) {
-            throw new InvalidArgumentException('Only trophy endpoints can be requested.');
+        $fullUrl = $query === [] ? $url : $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+        $headers = $this->requestHeaders($url, $headers);
+
+        return $this->sendWithRetries(
+            $fullUrl,
+            fn (): PsnHttpResponse => $this->transport->get($fullUrl, $headers),
+        );
+    }
+
+    /**
+     * Only for requests that change nothing at Sony, because they may be sent more than once.
+     *
+     * @param array<string, mixed> $body
+     * @return array<array-key, mixed>
+     */
+    private function postJson(string $url, array $body): array
+    {
+        $headers = $this->requestHeaders($url, ['Content-Type' => 'application/json']);
+        $json = json_encode($body, JSON_THROW_ON_ERROR);
+
+        return $this->sendWithRetries(
+            $url,
+            fn (): PsnHttpResponse => $this->transport->post($url, $headers, $json),
+        );
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @return array<string, string>
+     */
+    private function requestHeaders(string $url, array $headers): array
+    {
+        if (!str_starts_with($url, self::API_URL) && !str_starts_with($url, self::LEGACY_PROFILE_URL)) {
+            throw new InvalidArgumentException("Only Sony's API can be requested.");
         }
 
-        $fullUrl = $query === [] ? $url : $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-        $headers = [...self::HEADERS, ...$headers, 'Authorization' => 'Bearer ' . $this->accessToken];
+        return [...self::HEADERS, ...$headers, 'Authorization' => 'Bearer ' . $this->accessToken];
+    }
 
+    /**
+     * @param \Closure(): PsnHttpResponse $request
+     * @return array<array-key, mixed>
+     */
+    private function sendWithRetries(string $url, \Closure $request): array
+    {
         foreach (self::RETRY_DELAYS as $delay) {
             try {
-                return $this->send($fullUrl, $headers);
+                return $this->send($url, $request);
             } catch (PsnConnectionException $exception) {
                 // A timeout has already taken minutes.
                 if ($exception->timedOut) {
@@ -158,7 +247,7 @@ final class PsnTrophyClient
             ($this->sleeper)($delay);
         }
 
-        return $this->send($fullUrl, $headers);
+        return $this->send($url, $request);
     }
 
     /**
@@ -174,12 +263,12 @@ final class PsnTrophyClient
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param \Closure(): PsnHttpResponse $request
      * @return array<array-key, mixed>
      */
-    private function send(string $url, #[\SensitiveParameter] array $headers): array
+    private function send(string $url, \Closure $request): array
     {
-        $response = $this->transport->get($url, $headers);
+        $response = $request();
         $this->remember($url, $response);
 
         if (!$response->isSuccessful()) {
@@ -204,7 +293,7 @@ final class PsnTrophyClient
 
     private function remember(string $url, PsnHttpResponse $response): void
     {
-        $path = substr((string) strtok($url, '?'), strlen(self::BASE_URL));
+        $path = str_replace([self::TROPHY_URL, self::API_URL], '', (string) strtok($url, '?'));
         $this->recentResponses = array_slice(
             [...$this->recentResponses, ['path' => $path, 'response' => $response->withoutBody()]],
             -self::REMEMBERED_RESPONSES,
@@ -263,6 +352,6 @@ final class PsnTrophyClient
 
     private function userUrl(string $accountId): string
     {
-        return self::BASE_URL . 'users/' . rawurlencode($accountId);
+        return self::TROPHY_URL . 'users/' . rawurlencode($accountId);
     }
 }
