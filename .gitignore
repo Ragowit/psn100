@@ -1,4 +1,2 @@
 wwwroot/admin/.htpasswd
-wwwroot/composer.lock
-wwwroot/vendor/
 .phpstan-cache/

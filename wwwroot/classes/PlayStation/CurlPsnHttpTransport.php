@@ -6,24 +6,50 @@ namespace PSN100\PlayStation;
 
 use CurlHandle;
 use InvalidArgumentException;
-use PSN100\PlayStationClientFactory;
 
 /**
  * Sends requests over one cURL handle, which keeps the connection to Sony open between requests.
  */
 final class CurlPsnHttpTransport implements PsnHttpTransport
 {
+    private const int CONNECT_TIMEOUT_SECONDS = 15;
+
+    /** For the whole request. Generous, so large trophy lists still finish. */
+    private const int REQUEST_TIMEOUT_SECONDS = 120;
+
     private ?CurlHandle $handle = null;
 
     public function __construct(
-        private readonly int $connectTimeoutSeconds = PlayStationClientFactory::CONNECT_TIMEOUT_SECONDS,
-        private readonly int $timeoutSeconds = PlayStationClientFactory::REQUEST_TIMEOUT_SECONDS,
+        private readonly int $connectTimeoutSeconds = self::CONNECT_TIMEOUT_SECONDS,
+        private readonly int $timeoutSeconds = self::REQUEST_TIMEOUT_SECONDS,
     ) {
     }
 
     #[\Override]
-    public function get(string $url, array $headers): PsnHttpResponse
+    public function get(string $url, #[\SensitiveParameter] array $headers): PsnHttpResponse
     {
+        return $this->send($url, $headers, [CURLOPT_HTTPGET => true]);
+    }
+
+    #[\Override]
+    public function post(
+        string $url,
+        #[\SensitiveParameter] array $headers,
+        #[\SensitiveParameter] array $form,
+    ): PsnHttpResponse {
+        // A string is sent as application/x-www-form-urlencoded.
+        return $this->send($url, $headers, [CURLOPT_POSTFIELDS => http_build_query($form)]);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param array<int, bool|string> $methodOptions
+     */
+    private function send(
+        string $url,
+        #[\SensitiveParameter] array $headers,
+        #[\SensitiveParameter] array $methodOptions,
+    ): PsnHttpResponse {
         $handle = $this->handle ??= $this->createHandle();
         $responseHeaders = [];
 
@@ -31,7 +57,7 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
             throw new InvalidArgumentException('The address must not be empty.');
         }
 
-        curl_setopt_array($handle, [
+        curl_setopt_array($handle, $methodOptions + [
             CURLOPT_URL => $url,
             CURLOPT_HTTPHEADER => array_map(
                 static fn (string $name, string $value): string => $name . ': ' . $value,
@@ -76,7 +102,6 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
         }
 
         curl_setopt_array($handle, [
-            CURLOPT_HTTPGET => true,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,

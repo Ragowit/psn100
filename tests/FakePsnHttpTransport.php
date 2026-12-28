@@ -17,6 +17,9 @@ final class FakePsnHttpTransport implements PsnHttpTransport
     /** @var list<array<string, string>> */
     public array $headers = [];
 
+    /** @var list<array<string, string>> The forms that were posted. */
+    public array $forms = [];
+
     /** @param list<PsnHttpResponse|PsnConnectionException> $answers */
     public function __construct(private array $answers)
     {
@@ -39,5 +42,13 @@ final class FakePsnHttpTransport implements PsnHttpTransport
         $answer = array_shift($this->answers) ?? throw new LogicException('Unexpected request: ' . $url);
 
         return $answer instanceof PsnHttpResponse ? $answer : throw $answer;
+    }
+
+    #[\Override]
+    public function post(string $url, array $headers, array $form): PsnHttpResponse
+    {
+        $this->forms[] = $form;
+
+        return $this->get($url, $headers);
     }
 }

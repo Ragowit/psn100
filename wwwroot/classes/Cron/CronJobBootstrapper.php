@@ -47,15 +47,11 @@ final class CronJobBootstrapper
         return new self($projectRoot, $application ?? CronJobApplication::create(), $connector, $sleeper);
     }
 
-    public function bootstrap(bool $loadComposerAutoload = false): void
+    public function bootstrap(): void
     {
         CronCliAccessGuard::requireCliExecution();
 
         $this->application->configureEnvironment();
-
-        if ($loadComposerAutoload) {
-            $this->requireProjectFile('vendor/autoload.php');
-        }
 
         $initScript = $this->getProjectFilePath('init.php');
         require $initScript;
@@ -139,17 +135,6 @@ final class CronJobBootstrapper
         }
 
         return $this->database;
-    }
-
-    private function requireProjectFile(string $relativePath, bool $requireOnce = true): void
-    {
-        $fullPath = $this->getProjectFilePath($relativePath);
-        if ($requireOnce) {
-            require_once $fullPath;
-            return;
-        }
-
-        require $fullPath;
     }
 
     private function getProjectFilePath(string $relativePath): string

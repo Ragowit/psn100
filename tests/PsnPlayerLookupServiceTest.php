@@ -91,9 +91,7 @@ final class PsnPlayerLookupServiceTest extends TestCase
             static fn (): array => [$worker],
             static fn (): object => new StubClient(
                 profileHandler: static function (string $path = '', array $query = [], array $headers = []): object {
-                    $response = new StubResponse(404);
-
-                    throw new StubHttpException('Not Found', $response);
+                    throw new RuntimeException('Not Found', 404);
                 }
             )
         );
@@ -123,9 +121,7 @@ final class PsnPlayerLookupServiceTest extends TestCase
                     ];
                 },
                 summaryHandler: static function (string $path = '', array $query = [], array $headers = []): object {
-                    $response = new StubResponse(503);
-
-                    throw new StubHttpException('Service Unavailable', $response);
+                    throw new RuntimeException('Service Unavailable', 503);
                 }
             )
         );
@@ -193,14 +189,9 @@ final class PsnPlayerLookupServiceTest extends TestCase
                 {
                 }
 
-                public function getRefreshToken(): object
+                public function refreshToken(): string
                 {
-                    return new class {
-                        public function getToken(): string
-                        {
-                            return 'refresh-token';
-                        }
-                    };
+                    return 'refresh-token';
                 }
 
                 public function get(string $path = '', array $query = [], array $headers = []): object
@@ -265,9 +256,7 @@ final class PsnPlayerLookupServiceTest extends TestCase
             static fn (): array => [$worker],
             static fn (): object => new StubClient(
                 profileHandler: static function (string $path = '', array $query = [], array $headers = []): object {
-                    $response = new StubResponse(404);
-
-                    throw new StubHttpException('Not Found', $response);
+                    throw new RuntimeException('Not Found', 404);
                 }
             )
         );
@@ -366,36 +355,5 @@ final class StubClient
         }
 
         return ($this->profileHandler)($path, $query, $headers);
-    }
-}
-
-final class StubResponse
-{
-    private int $statusCode;
-
-    public function __construct(int $statusCode)
-    {
-        $this->statusCode = $statusCode;
-    }
-
-    public function getStatusCode(): int
-    {
-        return $this->statusCode;
-    }
-}
-
-final class StubHttpException extends RuntimeException
-{
-    private StubResponse $response;
-
-    public function __construct(string $message, StubResponse $response)
-    {
-        parent::__construct($message);
-        $this->response = $response;
-    }
-
-    public function getResponse(): StubResponse
-    {
-        return $this->response;
     }
 }

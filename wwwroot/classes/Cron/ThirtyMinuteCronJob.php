@@ -16,6 +16,7 @@ use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayStation\CurlPsnHttpTransport;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnLogin;
 use PSN100\PlayStation\PsnHttpTransport;
 use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PlayStation\PsnUnauthorizedException;
@@ -24,7 +25,6 @@ use PSN100\TrophyCalculator;
 use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeService;
 use Throwable;
-use Tustin\PlayStation\Client;
 use TypeError;
 
 final readonly class ThirtyMinuteCronJob implements CronJobInterface
@@ -194,7 +194,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
 
             $loginResult = $this->workerLoginSession->authenticate($this->workerId);
             $worker = $loginResult['worker'];
-            $client = $this->createClient($loginResult['client'], (int) $worker['id'], $this->psnTransport);
+            $client = $this->createClient($loginResult['login'], (int) $worker['id'], $this->psnTransport);
 
             try {
                 $player = $this->playerScanQueueSelector->selectNextCandidate((int) $worker['id']);
@@ -325,10 +325,9 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
 
                 continue;
             } catch (TypeError | Exception $exception) {
-                // Transient PSN/network failures (e.g. Guzzle/cURL transfer errors) should
+                // Transient PSN/network failures (e.g. cURL transfer errors) should
                 // back off and keep the worker alive instead of terminating the cron job.
-                // Guzzle's httpErrors middleware can also TypeError when a null response
-                // reaches a ResponseInterface-typed onFulfilled handler after a network failure.
+                // A TypeError here means an answer that we did not expect.
                 // Lock wait timeouts and deadlocks usually clear quickly, so retry sooner
                 // than other errors.
                 $isQuickDbRetry = $this->isLockWaitTimeoutException($exception)
@@ -368,11 +367,9 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     /**
      * Waits as long as Sony asks for when the rate limit is reached. Starting the scan over would
      * only add a login and more requests.
-     *
-     * @param Client $login
      */
     private function createClient(
-        object $login,
+        PsnLogin $login,
         int $workerId,
         ?PsnHttpTransport $transport = null,
     ): PsnClient {

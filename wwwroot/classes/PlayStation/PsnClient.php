@@ -6,11 +6,9 @@ namespace PSN100\PlayStation;
 
 use Generator;
 use InvalidArgumentException;
-use JsonException;
-use Tustin\PlayStation\Client;
 
 /**
- * Reads trophies and profiles from Sony. tustin/psn-php still handles login.
+ * Reads trophies and profiles from Sony, with the access token of a PsnLogin.
  *
  * Every failure is an exception: PsnApiException for an error status, PsnConnectionException
  * when no response arrived and PsnInvalidResponseException for an unusable one. Short outages
@@ -27,8 +25,8 @@ final class PsnClient
 
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
-    /** Same identity as psn-php uses, because the access token was issued to it. */
-    private const array HEADERS = [
+    /** The PlayStation app that the access token is issued to. Used for the login as well. */
+    public const array HEADERS = [
         'User-Agent' => 'PlayStation/21090100 CFNetwork/1126 Darwin/19.5.0',
         'Accept-Language' => 'en-US',
     ];
@@ -55,18 +53,15 @@ final class PsnClient
     ) {
     }
 
-    /**
-     * @param Client $client A client that has logged in.
-     */
     #[\NoDiscard]
     public static function fromLogin(
-        object $client,
+        PsnLogin $login,
         ?PsnHttpTransport $transport = null,
         \Closure $sleeper = self::DEFAULT_SLEEPER,
         int $maxWaitSeconds = self::DEFAULT_MAX_WAIT_SECONDS,
     ): self {
         return new self(
-            $client->getAccessToken()->getToken(),
+            $login->accessToken(),
             $transport ?? new CurlPsnHttpTransport(),
             $sleeper,
             $maxWaitSeconds,
@@ -208,24 +203,7 @@ final class PsnClient
         $response = $this->transport->get($url, $headers);
         $this->remember($url, $response);
 
-        if (!$response->isSuccessful()) {
-            throw PsnApiException::fromResponse($url, $response);
-        }
-
-        try {
-            $payload = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $exception) {
-            // Not chained: PsnHttpExceptionClassifier would take the JSON error code for an HTTP status.
-            throw new PsnInvalidResponseException(
-                'PlayStation API response is not valid JSON: ' . $exception->getMessage(),
-            );
-        }
-
-        if (!is_array($payload)) {
-            throw new PsnInvalidResponseException('PlayStation API response is not a JSON object.');
-        }
-
-        return $payload;
+        return $response->decode($url);
     }
 
     private function remember(string $url, PsnHttpResponse $response): void

@@ -10,7 +10,6 @@ separate install package; this file only covers what the app needs from it.
 - [ ] `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` reach both php-fpm and cron, as environment
   variables or in `/etc/psn100/database.env` (see [Database credentials](#database-credentials))
 - [ ] `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` reach cron (see [IGDB](#igdb))
-- [ ] `composer install` has been run in `wwwroot/` (admin/cron PSN scanning)
 - [ ] nginx routes, blocks and protects paths as below
 - [ ] At least one `admin_user` row exists
 - [ ] Cron jobs run via the PHP CLI
@@ -34,8 +33,8 @@ without histograms; see the comments in the script.
 The document root is `wwwroot/`. The server block must:
 
 - send unknown paths to the front controller: `try_files $uri $uri/ /index.php?$query_string;`
-- return 403 for `/cron`, `/config`, `/classes`, `/vendor`, dotfiles, `composer.json`,
-  `composer.lock`, `database.php` and `init.php`
+- return 403 for `/cron`, `/config`, `/classes`, dotfiles, `database.php` and
+  `init.php`
 - protect `/admin/` with `auth_basic` and an htpasswd file kept outside the document root
 - use the client IP from Cloudflare (`real_ip_header CF-Connecting-IP` plus Cloudflare's
   ranges in `set_real_ip_from`)
@@ -153,7 +152,6 @@ are kept, so the tag returns if they are added again. Existing databases run
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/              # 200
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/cron/hourly.php  # 403
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/database.php  # 403
-curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/vendor/       # 403
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/admin/        # 401
 ```
 

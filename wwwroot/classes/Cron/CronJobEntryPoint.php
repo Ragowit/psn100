@@ -31,7 +31,7 @@ final readonly class CronJobEntryPoint
      *
      * @param class-string<CronJobInterface> $cronJobClass
      */
-    public function runJob(string $cronJobClass, bool $loadComposerAutoload = false): void
+    public function runJob(string $cronJobClass): void
     {
         if (!is_subclass_of($cronJobClass, CronJobInterface::class)) {
             throw new InvalidArgumentException(sprintf(
@@ -42,17 +42,16 @@ final readonly class CronJobEntryPoint
         }
 
         $this->runWithFactory(
-            static fn(\PDO $database): CronJobInterface => new $cronJobClass($database),
-            $loadComposerAutoload
+            static fn(\PDO $database): CronJobInterface => new $cronJobClass($database)
         );
     }
 
     /**
      * @param callable(\PDO):CronJobInterface $factory
      */
-    public function runWithFactory(callable $factory, bool $loadComposerAutoload = false): void
+    public function runWithFactory(callable $factory): void
     {
-        $this->bootstrapper->bootstrap($loadComposerAutoload);
+        $this->bootstrapper->bootstrap();
 
         $this->bootstrapper->runWithReconnect(static function (\PDO $database) use ($factory): CronJobInterface {
             $job = $factory($database);

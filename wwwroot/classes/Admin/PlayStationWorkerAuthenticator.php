@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\Cron\ThirtyMinuteCronJob;
-use PSN100\PlayStationClientFactory;
+use PSN100\PlayStation\PsnLogin;
+use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
-use Tustin\PlayStation\Client;
-use TypeError;
 
 /**
  * Authenticates PlayStation API worker accounts and persists refreshed tokens.
@@ -19,8 +17,8 @@ use TypeError;
  */
 final readonly class PlayStationWorkerAuthenticator
 {
-    private const \Closure DEFAULT_CLIENT_FACTORY = static function (): object {
-        return PlayStationClientFactory::create();
+    private const \Closure DEFAULT_LOGIN_FACTORY = static function (): PsnLogin {
+        return new PsnLogin();
     };
 
     private const \Closure DEFAULT_REFRESH_TOKEN_SAVER = static function (
@@ -37,9 +35,9 @@ final readonly class PlayStationWorkerAuthenticator
     private \Closure $workerFetcher;
 
     /**
-     * @var \Closure(): Client
+     * @var \Closure(): PsnLogin
      */
-    private \Closure $clientFactory;
+    private \Closure $loginFactory;
 
     /**
      * @var \Closure(int, string): void
@@ -58,13 +56,13 @@ final readonly class PlayStationWorkerAuthenticator
 
     public function __construct(
         callable $workerFetcher,
-        ?callable $clientFactory = null,
+        ?callable $loginFactory = null,
         ?callable $refreshTokenSaver = null,
         ?callable $sleeper = null,
         ?callable $refreshTokenPersistenceFailureHandler = null,
     ) {
         $this->workerFetcher = $workerFetcher(...);
-        $this->clientFactory = ($clientFactory ?? self::DEFAULT_CLIENT_FACTORY)(...);
+        $this->loginFactory = ($loginFactory ?? self::DEFAULT_LOGIN_FACTORY)(...);
         $this->refreshTokenSaver = ($refreshTokenSaver ?? self::DEFAULT_REFRESH_TOKEN_SAVER)(...);
         $this->sleeper = ($sleeper ?? self::DEFAULT_SLEEPER)(...);
         $this->refreshTokenPersistenceFailureHandler = $refreshTokenPersistenceFailureHandler !== null
@@ -75,12 +73,12 @@ final readonly class PlayStationWorkerAuthenticator
     #[\NoDiscard]
     public static function fromWorkerService(
         WorkerService $workerService,
-        ?callable $clientFactory = null,
+        ?callable $loginFactory = null,
         ?callable $refreshTokenPersistenceFailureHandler = null,
     ): self {
         return new self(
             static fn (): array => $workerService->fetchWorkers(),
-            $clientFactory,
+            $loginFactory,
             static function (int $workerId, #[\SensitiveParameter] string $refreshToken) use ($workerService): void {
                 $workerService->updateWorkerRefreshToken($workerId, $refreshToken);
             },
@@ -90,7 +88,7 @@ final readonly class PlayStationWorkerAuthenticator
     }
 
     /**
-     * @return Client Authenticated PlayStation API client.
+     * @return PsnLogin The login of a worker.
      */
     public function authenticateWorker(Worker $worker): object
     {
@@ -101,15 +99,15 @@ final readonly class PlayStationWorkerAuthenticator
             throw new RuntimeException('Worker has no credentials configured.');
         }
 
-        $client = ($this->clientFactory)();
-        $this->loginClient($client, $refreshToken, $npsso);
-        $this->persistRefreshTokenBestEffort($worker->getId(), $client);
+        $login = ($this->loginFactory)();
+        $this->logIn($login, $refreshToken, $npsso);
+        $this->persistRefreshTokenBestEffort($worker->getId(), $login);
 
-        return $client;
+        return $login;
     }
 
     /**
-     * @return Client Authenticated PlayStation API client.
+     * @return PsnLogin The login of a worker.
      */
     public function authenticateWithNextAvailableWorker(): object
     {
@@ -129,7 +127,7 @@ final readonly class PlayStationWorkerAuthenticator
     }
 
     /**
-     * @return Client Authenticated PlayStation API client for a worker other than the excluded worker.
+     * @return PsnLogin The login of a worker other than the excluded worker.
      */
     public function authenticateWithDifferentWorker(int $excludedWorkerId): object
     {
@@ -153,7 +151,7 @@ final readonly class PlayStationWorkerAuthenticator
 
     /**
      * @param callable(int, Throwable): void|null $onLoginFailure
-     * @return Client Authenticated PlayStation API client.
+     * @return PsnLogin The login of a worker.
      */
     public function authenticateWithRetry(
         int $retryDelaySeconds = 300,
@@ -171,8 +169,6 @@ final readonly class PlayStationWorkerAuthenticator
 
                 try {
                     return $this->authenticateWorker($worker);
-                } catch (TypeError) {
-                    // Something odd, try next worker.
                 } catch (Throwable $exception) {
                     if ($onLoginFailureClosure !== null) {
                         $onLoginFailureClosure($worker->getId(), $exception);
@@ -184,61 +180,51 @@ final readonly class PlayStationWorkerAuthenticator
         }
     }
 
-    private function loginClient(
-        object $client,
+    /**
+     * @param PsnLogin $login
+     */
+    private function logIn(
+        object $login,
         #[\SensitiveParameter] string $refreshToken,
         #[\SensitiveParameter] string $npsso,
     ): void {
-        if ($refreshToken !== '' && method_exists($client, 'loginWithRefreshToken')) {
-            try {
-                $client->loginWithRefreshToken($refreshToken);
+        if ($refreshToken === '') {
+            $login->loginWithNpsso($npsso);
 
-                return;
-            } catch (Throwable $exception) {
-                if ($npsso === '') {
-                    throw $exception;
-                }
+            return;
+        }
+
+        try {
+            $login->loginWithRefreshToken($refreshToken);
+        } catch (Throwable $refreshFailure) {
+            if ($npsso === '') {
+                throw $refreshFailure;
+            }
+
+            try {
+                $login->loginWithNpsso($npsso);
+            } catch (Throwable $npssoFailure) {
+                // An old NPSSO says nothing about the refresh token, which may work again in a minute.
+                throw PsnHttpExceptionClassifier::isTransient($refreshFailure) ? $refreshFailure : $npssoFailure;
             }
         }
-
-        if ($npsso === '') {
-            throw new RuntimeException('Worker has no credentials configured.');
-        }
-
-        if (!method_exists($client, 'loginWithNpsso')) {
-            throw new RuntimeException('The PlayStation client does not support NPSSO authentication.');
-        }
-
-        $client->loginWithNpsso($npsso);
     }
 
-    private function persistRefreshTokenBestEffort(int $workerId, object $client): void
+    /**
+     * @param PsnLogin $login
+     */
+    private function persistRefreshTokenBestEffort(int $workerId, object $login): void
     {
         try {
-            $this->saveRefreshToken($workerId, $client);
+            $refreshToken = $login->refreshToken();
+
+            if ($refreshToken !== '') {
+                ($this->refreshTokenSaver)($workerId, $refreshToken);
+            }
         } catch (Throwable $exception) {
             if ($this->refreshTokenPersistenceFailureHandler !== null) {
                 ($this->refreshTokenPersistenceFailureHandler)($workerId, $exception->getMessage());
             }
         }
-    }
-
-    private function saveRefreshToken(int $workerId, object $client): void
-    {
-        if (!method_exists($client, 'getRefreshToken')) {
-            return;
-        }
-
-        $refreshToken = $client->getRefreshToken();
-        if (!is_object($refreshToken) || !method_exists($refreshToken, 'getToken')) {
-            return;
-        }
-
-        $tokenValue = $refreshToken->getToken();
-        if (!is_string($tokenValue) || $tokenValue === '') {
-            return;
-        }
-
-        ($this->refreshTokenSaver)($workerId, $tokenValue);
     }
 }

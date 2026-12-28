@@ -7,7 +7,6 @@ use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\StaticAsset;
 
-require_once("../vendor/autoload.php");
 require_once __DIR__ . '/bootstrap.php';
 ?>
 <!doctype html>

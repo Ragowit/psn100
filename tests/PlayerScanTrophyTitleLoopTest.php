@@ -265,8 +265,8 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             static fn (): object => new stdClass(),
             new PlayerScanTrophyTitleLoopTestUserThatThrowsOnTrophySummary(
                 new TypeError(
-                    'GuzzleHttp\Middleware::{closure}(): Argument #1 ($response) must be of type'
-                    . ' Psr\Http\Message\ResponseInterface, null given'
+                    'PSN100\PlayStation\PsnPayload::__construct(): Argument #1 ($data) must be of type'
+                    . ' array, null given'
                 )
             ),
             ['online_id' => 'ExampleUser'],
@@ -316,8 +316,8 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             },
             new PlayerScanTrophyTitleLoopTestUserThatThrowsOnEndTrophySummary(
                 new TypeError(
-                    'GuzzleHttp\Middleware::{closure}(): Argument #1 ($response) must be of type'
-                    . ' Psr\Http\Message\ResponseInterface, null given'
+                    'PSN100\PlayStation\PsnPayload::__construct(): Argument #1 ($data) must be of type'
+                    . ' array, null given'
                 )
             ),
             ['online_id' => 'ExampleUser'],

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\PlayStation;
 
+use JsonException;
+
 final readonly class PsnHttpResponse
 {
     /** Headers that say nothing about where an answer came from, or that must not be logged. */
@@ -33,6 +35,33 @@ final readonly class PsnHttpResponse
     public function isSuccessful(): bool
     {
         return $this->statusCode >= 200 && $this->statusCode < 300;
+    }
+
+    /**
+     * @param string $url The requested address, for the exception message.
+     * @return array<array-key, mixed>
+     */
+    #[\NoDiscard]
+    public function decode(string $url): array
+    {
+        if (!$this->isSuccessful()) {
+            throw PsnApiException::fromResponse($url, $this);
+        }
+
+        try {
+            $payload = json_decode($this->body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            // Not chained: PsnHttpExceptionClassifier would take the JSON error code for an HTTP status.
+            throw new PsnInvalidResponseException(
+                'PlayStation API response is not valid JSON: ' . $exception->getMessage(),
+            );
+        }
+
+        if (!is_array($payload)) {
+            throw new PsnInvalidResponseException('PlayStation API response is not a JSON object.');
+        }
+
+        return $payload;
     }
 
     /**

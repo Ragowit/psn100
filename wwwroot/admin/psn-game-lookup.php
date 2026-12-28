@@ -8,7 +8,6 @@ use PSN100\BootstrapAssets;
 use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../vendor/autoload.php';
 
 $gameId = (string) ($_GET['gameId'] ?? '');
 $lookupService = PsnGameLookupService::fromDatabase($database);

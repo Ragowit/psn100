@@ -7,9 +7,8 @@ domain logic in `wwwroot/classes/`, and a custom test suite in `tests/`.
 ## Cursor Cloud specific instructions
 
 Use PHP 8.6 (CLI + `pdo_mysql`, `sqlite3`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`,
-`gmp`, `zip`). The VM image includes Composer and MySQL 8.0. The
-startup update script runs `composer install` for `wwwroot/`. The notes below cover
-the non-obvious steps to actually run the services.
+`gmp`, `zip`). There are no Composer dependencies. The VM image includes MySQL 8.0. The
+notes below cover the non-obvious steps to actually run the services.
 
 ### Database (MySQL)
 
@@ -134,15 +133,9 @@ updating if a cron run gives up.
   Check with `phpcs` and auto-fix with `phpcbf` (PHP_CodeSniffer 4.x) from the repo
   root. CI runs `phpcs` in the `coding-standard` job.
 - Static analysis: PHPStan level 8 on `wwwroot/classes`, configured in
-  `phpstan.neon.dist` (needs `composer install` in `wwwroot/` for the PSN client
-  types). Run `phpstan analyse --memory-limit=2G` from the repo root. CI runs it in
-  the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
+  `phpstan.neon.dist`. Run `phpstan analyse --memory-limit=2G` from the repo root. CI
+  runs it in the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
   exception; fix new findings instead of adding entries.
-- `php tests/psn-php-comparison/compare.php` reads the same trophies and profiles with our
-  `PSN100\PlayStation\PsnClient` and with `tustin/psn-php` from a mock server and
-  fails if ours returns something else, sends more requests, or is slower or larger
-  (needs `composer install` in `wwwroot/`). CI runs it in the `static-analysis` job.
-  `compare-live.php` does the same against PSN with a worker's login, on the server only.
 - Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
   `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
 
@@ -197,10 +190,13 @@ updating if a cron run gives up.
 
 ### PlayStation API
 
-- All requests (trophies, profiles, looking up an online ID) go through
-  `PSN100\PlayStation\PsnClient`. `tustin/psn-php` only handles login;
-  `PsnClient::fromLogin()` takes over the access token afterwards. The exception is the
-  admin page that compares both ways to read a trophy list.
+- `PSN100\PlayStation\PsnLogin` logs in with a worker's refresh token or NPSSO, and
+  `PsnClient::fromLogin()` takes over for all requests (trophies, profiles, looking up an
+  online ID). `PlayStationWorkerAuthenticator` picks the worker, falls back from the refresh
+  token to the NPSSO, and stores the new refresh token. Login requests are never retried in
+  `PsnLogin`; the callers wait and log in again.
+- Unofficial API documentation: https://andshrew.github.io/PlayStation-Trophies/. Read it
+  before changing or adding a request.
 - Sony refuses `search/v1/universalSearch` with 403 (checked 2026-12-28), so the scanner does
   not search for players. A player's country comes from the `npId` of the online ID lookup.
 - The scanner reads all trophies of a title with one request, which leaves out the trophy
@@ -210,9 +206,3 @@ updating if a cron run gives up.
   Ask `PsnHttpExceptionClassifier::isTransient()` before treating a failure as an answer
   about a player: only then may a player be marked private or missing. When it is also
   `isUnusableAnswer()`, postpone the player instead of trying the same one forever.
-
-### Composer
-
-- The website + tests run without Composer; `wwwroot/composer.json` deps
-  (`tustin/psn-php`) are only used by the admin/cron PSN-scanning scripts. `vendor/`
-  is gitignored.

@@ -71,7 +71,7 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
                 {
                 }
 
-                public function getRefreshToken(): object
+                public function refreshToken(): string
                 {
                     throw new RuntimeException('db unavailable');
                 }
@@ -98,11 +98,7 @@ final class ThirtyMinuteCronJobWorkerValidationTest extends TestCase
 
         $this->assertStringContainsString('} catch (TypeError | Exception $exception) {', $source);
         $this->assertStringContainsString(
-            'Transient PSN/network failures (e.g. Guzzle/cURL transfer errors)',
-            $source
-        );
-        $this->assertStringContainsString(
-            'Guzzle\'s httpErrors middleware can also TypeError when a null response',
+            'Transient PSN/network failures (e.g. cURL transfer errors)',
             $source
         );
         $this->assertStringContainsString(

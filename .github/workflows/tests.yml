@@ -60,20 +60,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up PHP 8.6 with PHPStan and Composer
+      - name: Set up PHP 8.6 with PHPStan
         uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea # v2
         with:
           php-version: '8.6'
           extensions: pdo, pdo_sqlite, pdo_mysql, mbstring, intl, curl, gd, bcmath, gmp, zip
           coverage: none
-          tools: composer, phpstan:2.4.0
-
-      - name: Install Composer dependencies
-        working-directory: wwwroot
-        run: composer install --no-interaction --no-progress
+          tools: phpstan:2.4.0
 
       - name: Run PHPStan
         run: phpstan analyse --no-progress --memory-limit=2G
-
-      - name: Compare our PSN client with psn-php
-        run: php tests/psn-php-comparison/compare.php
