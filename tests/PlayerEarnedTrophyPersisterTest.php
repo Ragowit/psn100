@@ -70,14 +70,9 @@ final class PlayerEarnedTrophyPersisterTest extends TestCase
 
         $this->assertSame(2, $pdo->upsertExecutions, 'Expected child and parent trophy upserts.');
         $this->assertSame(1, $pdo->lookupExecutions, 'Child and parent ids should come from one lookup.');
-        $this->assertTrue(
-            str_contains($pdo->upsertSql[1], 'IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)'),
-            'Parent upsert should use parent-specific earned merge rule.'
-        );
-        $this->assertTrue(
-            str_contains($pdo->upsertSql[1], 'trophy_earned.earned_date < new.earned_date'),
-            'Parent upsert should keep the earliest earned date.'
-        );
+        // PlayerEarnedTrophyPersisterMysqlTest covers how the values are combined.
+        $this->assertStringContainsString('earned = GREATEST(trophy_earned.earned, new.earned)', $pdo->upsertSql[1]);
+        $this->assertStringContainsString('COALESCE(trophy_earned.earned_date, new.earned_date)', $pdo->upsertSql[1]);
 
         $this->assertSame([
             ':trophy_id' => 9001,

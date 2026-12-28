@@ -118,6 +118,11 @@ final readonly class PlayerEarnedTrophyPersister
         $query->execute();
     }
 
+    /**
+     * A merge parent combines its children: the earliest date, the highest progress, and earned if any
+     * child is. A value one child lacks must not erase it for the others, and LEAST() and GREATEST()
+     * return NULL when either side is NULL, hence the COALESCE() pairs.
+     */
     private function upsertParentEarnedTrophy(
         int $trophyId,
         string $accountId,
@@ -130,17 +135,15 @@ final readonly class PlayerEarnedTrophyPersister
             INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
             VALUES (:trophy_id, :account_id, :earned_date, :progress, :earned) AS new
             ON DUPLICATE KEY UPDATE
-                earned_date = IF(
-                    trophy_earned.earned_date < new.earned_date,
-                    trophy_earned.earned_date,
-                    new.earned_date
+                earned_date = LEAST(
+                    COALESCE(trophy_earned.earned_date, new.earned_date),
+                    COALESCE(new.earned_date, trophy_earned.earned_date)
                 ),
-                progress = IF(trophy_earned.progress IS NULL, new.progress,
-                    IF(new.progress IS NULL, trophy_earned.progress,
-                        IF(trophy_earned.progress > new.progress, trophy_earned.progress, new.progress)
-                    )
+                progress = GREATEST(
+                    COALESCE(trophy_earned.progress, new.progress),
+                    COALESCE(new.progress, trophy_earned.progress)
                 ),
-                earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)
+                earned = GREATEST(trophy_earned.earned, new.earned)
             SQL
         );
         $this->bindEarnedValues($query, $trophyId, $accountId, $earnedDate, $progress, $earned);
