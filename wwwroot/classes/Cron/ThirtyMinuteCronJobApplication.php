@@ -48,6 +48,6 @@ final readonly class ThirtyMinuteCronJobApplication
             $historyRecorder = new TrophyHistoryRecorder($database, $logger);
 
             return new ThirtyMinuteCronJob($database, $trophyCalculator, $logger, $historyRecorder, $workerId);
-        }, true);
+        });
     }
 }

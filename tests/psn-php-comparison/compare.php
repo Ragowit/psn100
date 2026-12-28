@@ -13,6 +13,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Utils;
 use Psr\Http\Message\RequestInterface;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnLogin;
 use Tustin\PlayStation\Client;
 
 require_once __DIR__ . '/../../wwwroot/vendor/autoload.php';
@@ -47,16 +48,19 @@ for ($attempt = 0; @fsockopen('127.0.0.1', $port) === false; $attempt++) {
 
 $psnPhpRequests = 0;
 $send = Utils::chooseHandler();
-$psnPhp = new Client([
-    'handler' => HandlerStack::create(
-        static function (RequestInterface $request, array $options) use ($send, $port, &$psnPhpRequests): mixed {
-            $psnPhpRequests++;
-            $uri = $request->getUri()->withScheme('http')->withHost('127.0.0.1')->withPort($port);
+$createPsnPhp = static function () use ($send, $port, &$psnPhpRequests): Client {
+    return new Client([
+        'handler' => HandlerStack::create(
+            static function (RequestInterface $request, array $options) use ($send, $port, &$psnPhpRequests): mixed {
+                $psnPhpRequests++;
+                $uri = $request->getUri()->withScheme('http')->withHost('127.0.0.1')->withPort($port);
 
-            return $send($request->withUri($uri), $options);
-        }
-    ),
-]);
+                return $send($request->withUri($uri), $options);
+            }
+        ),
+    ]);
+};
+$psnPhp = $createPsnPhp();
 $psnPhp->setAccessToken('mock-token');
 
 $transport = new CountingPsnHttpTransport("http://127.0.0.1:{$port}");
@@ -92,6 +96,58 @@ foreach (['once-429', 'once-503', 'always-429', 'always-503', 'always-401', 'alw
     );
 
     if (str_starts_with($failure, 'once') && $ownResult !== 'level 512') {
+        $isAsGood = false;
+    }
+}
+
+echo "\nlogin\n";
+$logins = [
+    'NPSSO' => ['loginWithNpsso', 'good-npsso', true],
+    'refresh token' => ['loginWithRefreshToken', 'good-refresh+token', true],
+    'bad NPSSO' => ['loginWithNpsso', 'bad', false],
+    'bad refresh token' => ['loginWithRefreshToken', 'bad', false],
+];
+foreach ($logins as $name => [$method, $credential, $isAccepted]) {
+    $attempts = [];
+    $clients = [
+        'psn-php' => static function () use ($createPsnPhp, $method, $credential): string {
+            $client = $createPsnPhp();
+            $client->$method($credential);
+
+            return $client->getAccessToken()->getToken() . ' ' . $client->getRefreshToken()->getToken();
+        },
+        'own' => static function () use ($transport, $method, $credential): string {
+            $login = new PsnLogin($transport);
+            $login->$method($credential);
+
+            return $login->accessToken() . ' ' . $login->refreshToken();
+        },
+    ];
+    foreach ($clients as $client => $logIn) {
+        $requestsBefore = $psnPhpRequests + $transport->requests;
+        $start = hrtime(true);
+        try {
+            $result = $logIn();
+        } catch (Throwable $exception) {
+            $result = 'refused: ' . $exception::class;
+        }
+        $attempts[$client] = [
+            'result' => $result,
+            'requests' => $psnPhpRequests + $transport->requests - $requestsBefore,
+            'ms' => (hrtime(true) - $start) / 1e6,
+        ];
+        printf("%-18s %-8s %d requests %7.1f ms  %s\n", $name, $client, ...[
+            $attempts[$client]['requests'],
+            $attempts[$client]['ms'],
+            $result,
+        ]);
+    }
+    $isRefused = str_starts_with($attempts['own']['result'], 'refused');
+    if (
+        $attempts['own']['requests'] > $attempts['psn-php']['requests']
+        || $isRefused === $isAccepted
+        || ($isAccepted && $attempts['own']['result'] !== $attempts['psn-php']['result'])
+    ) {
         $isAsGood = false;
     }
 }

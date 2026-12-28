@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PSN100\PlayStation\PsnApiException;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnLogin;
 use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnInvalidResponseException;
@@ -12,7 +13,6 @@ use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\PsnHttpExceptionClassifier;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 
 final class PsnClientTest extends TestCase
@@ -47,19 +47,12 @@ final class PsnClientTest extends TestCase
         $this->assertSame('en-US', $this->transport->headers[0]['Accept-Language']);
     }
 
-    public function testTokenIsTakenFromTheClientThatLoggedIn(): void
+    public function testTokenIsTakenFromTheLogin(): void
     {
-        $login = new class {
-            public function getAccessToken(): object
-            {
-                return new class {
-                    public function getToken(): string
-                    {
-                        return 'from-login';
-                    }
-                };
-            }
-        };
+        $login = new PsnLogin(new FakePsnHttpTransport([
+            FakePsnHttpTransport::json(['access_token' => 'from-login']),
+        ]));
+        $login->loginWithRefreshToken('refresh-token');
         $transport = new FakePsnHttpTransport([FakePsnHttpTransport::json(self::SUMMARY)]);
 
         $this->assertSame(315, PsnClient::fromLogin($login, $transport)->trophySummary('42')->level());

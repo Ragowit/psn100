@@ -17,7 +17,6 @@ use PSN100\TrophyMetaRepository;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/ImageHashCalculatorTest.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 
 final class GameRescanCatalogUpdaterTest extends TestCase
 {

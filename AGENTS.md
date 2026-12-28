@@ -142,7 +142,7 @@ updating if a cron run gives up.
   `PSN100\PlayStation\PsnClient` and with `tustin/psn-php` from a mock server and
   fails if ours returns something else, sends more requests, or is slower or larger
   (needs `composer install` in `wwwroot/`). CI runs it in the `static-analysis` job.
-  `compare-live.php` does the same against PSN with a worker's login, on the server only.
+  `compare-login-live.php` compares the logins against PSN itself, on the server only.
 - Optional MySQL integration tests are skipped unless `PSN100_INTEGRATION_TEST_DB=1` and
   `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point at a reachable database.
 
@@ -197,10 +197,13 @@ updating if a cron run gives up.
 
 ### PlayStation API
 
-- All requests (trophies, profiles, looking up an online ID) go through
-  `PSN100\PlayStation\PsnClient`. `tustin/psn-php` only handles login;
-  `PsnClient::fromLogin()` takes over the access token afterwards. The exception is the
-  admin page that compares both ways to read a trophy list.
+- `PSN100\PlayStation\PsnLogin` logs in with a worker's refresh token or NPSSO, and
+  `PsnClient::fromLogin()` takes over for all requests (trophies, profiles, looking up an
+  online ID). `PlayStationWorkerAuthenticator` picks the worker, falls back from the refresh
+  token to the NPSSO, and stores the new refresh token. Login requests are never retried in
+  `PsnLogin`; the callers wait and log in again.
+- Unofficial API documentation: https://andshrew.github.io/PlayStation-Trophies/. Read it
+  before changing or adding a request.
 - Sony refuses `search/v1/universalSearch` with 403 (checked 2026-12-28), so the scanner does
   not search for players. A player's country comes from the `npId` of the online ID lookup.
 - The scanner reads all trophies of a title with one request, which leaves out the trophy

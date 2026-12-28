@@ -21,6 +21,46 @@ $answer = static function (array $payload, int $statusCode = 200): never {
 };
 $npCommunicationId = static fn (int $index): string => sprintf('NPWR%05d_00', $index);
 
+if ($fullPath === '/api/authz/v3/oauth/authorize') {
+    $isAccepted = ($_COOKIE['npsso'] ?? '') === 'good-npsso'
+        && $_GET['client_id'] === '09515159-7237-4370-9b40-3806e67c0891'
+        && $_GET['response_type'] === 'code'
+        && $_GET['scope'] === 'psn:mobile.v2.core psn:clientapp'
+        && $_GET['redirect_uri'] === 'com.scee.psxandroid.scecompcall://redirect';
+    header(
+        'Location: com.scee.psxandroid.scecompcall://redirect?'
+            . ($isAccepted ? 'code=v3.c%2Fode&cid=1' : 'error=login_required&error_code=4165'),
+        true,
+        302,
+    );
+    exit;
+}
+
+if ($fullPath === '/api/authz/v3/oauth/token') {
+    $isAccepted = $_SERVER['REQUEST_METHOD'] === 'POST'
+        && ($_SERVER['PHP_AUTH_USER'] ?? '') === '09515159-7237-4370-9b40-3806e67c0891'
+        && ($_SERVER['PHP_AUTH_PW'] ?? '') === 'ucPjka5tntB2KqsP'
+        && $_POST['token_format'] === 'jwt'
+        && match ($_POST['grant_type']) {
+            'authorization_code' => $_POST['code'] === 'v3.c/ode'
+                && $_POST['redirect_uri'] === 'com.scee.psxandroid.scecompcall://redirect',
+            'refresh_token' => $_POST['refresh_token'] === 'good-refresh+token'
+                && $_POST['scope'] === 'psn:mobile.v2.core psn:clientapp',
+        };
+    $answer(
+        $isAccepted
+            ? [
+                'access_token' => 'mock-token',
+                'token_type' => 'bearer',
+                'refresh_token' => 'next-refresh-token',
+                'expires_in' => 3599,
+                'refresh_token_expires_in' => 5183999,
+            ]
+            : ['error' => 'invalid_grant', 'error_code' => 4159],
+        $isAccepted ? 200 : 400,
+    );
+}
+
 if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer mock-token') {
     $answer(['error' => ['message' => 'Invalid token']], 401);
 }

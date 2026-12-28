@@ -56,13 +56,10 @@ final class CodeChangeWatcher
     {
         $wwwroot = dirname(__DIR__, 2);
 
-        // Composer rewrites vendor/composer/installed.php on every install or update, so watching it
-        // catches dependency updates without scanning all of vendor/.
         return new self([
             $wwwroot . '/classes',
             $wwwroot . '/cron',
             $wwwroot . '/autoload.php',
-            $wwwroot . '/vendor/composer/installed.php',
         ]);
     }
 

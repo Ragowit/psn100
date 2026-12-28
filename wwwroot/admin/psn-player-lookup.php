@@ -8,7 +8,6 @@ use PSN100\BootstrapAssets;
 use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once '../vendor/autoload.php';
 
 $onlineId = (string) ($_GET['onlineId'] ?? '');
 $lookupService = PsnPlayerLookupService::fromDatabase($database);

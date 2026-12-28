@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnLoginRejectedException;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -37,7 +39,7 @@ final class PlayStationWorkerAuthenticatorTest extends TestCase
         $authenticator = new PlayStationWorkerAuthenticator(
             static fn (): array => [$worker],
             static function () use (&$clients): object {
-                $client = new WorkerAuthStubClient(refreshTokenShouldFail: true);
+                $client = new WorkerAuthStubClient(refreshFailure: new RuntimeException('Refresh token expired.'));
                 $clients[] = $client;
 
                 return $client;
@@ -47,6 +49,28 @@ final class PlayStationWorkerAuthenticatorTest extends TestCase
         $authenticator->authenticateWorker($worker);
 
         $this->assertSame(['refresh:expired-refresh-token', 'npsso:valid-npsso'], $clients[0]->loginMethods);
+    }
+
+    public function testOutageDuringRefreshIsNotReportedAsRejectedNpsso(): void
+    {
+        $worker = new Worker(2, 'refresh-token', 'old-npsso', '', new DateTimeImmutable('2024-01-01'), null);
+        $outage = new PsnConnectionException('Could not resolve host');
+        $refusal = new RuntimeException('Refresh token expired.');
+        $rejection = new PsnLoginRejectedException('Sony did not accept the NPSSO.');
+
+        foreach ([[$outage, $outage], [$refusal, $rejection]] as [$refreshFailure, $expected]) {
+            $authenticator = new PlayStationWorkerAuthenticator(
+                static fn (): array => [$worker],
+                static fn (): object => new WorkerAuthStubClient($refreshFailure, $rejection),
+            );
+
+            try {
+                $authenticator->authenticateWorker($worker);
+                $this->fail('Expected the login to fail.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame($expected, $exception);
+            }
+        }
     }
 
     public function testAuthenticateWorkerThrowsWhenNoCredentialsConfigured(): void
@@ -226,7 +250,8 @@ final class WorkerAuthStubClient
     public array $loginMethods = [];
 
     public function __construct(
-        private readonly bool $refreshTokenShouldFail = false,
+        private readonly ?Throwable $refreshFailure = null,
+        private readonly ?Throwable $npssoFailure = null,
         private readonly string $refreshTokenToReturn = '',
         private readonly int $shouldFailUntilAttempt = 0,
     ) {
@@ -236,28 +261,23 @@ final class WorkerAuthStubClient
     {
         $this->recordLogin('refresh', $refreshToken);
 
-        if ($this->refreshTokenShouldFail) {
-            throw new RuntimeException('Refresh token expired.');
+        if ($this->refreshFailure !== null) {
+            throw $this->refreshFailure;
         }
     }
 
     public function loginWithNpsso(string $npsso): void
     {
         $this->recordLogin('npsso', $npsso);
+
+        if ($this->npssoFailure !== null) {
+            throw $this->npssoFailure;
+        }
     }
 
-    public function getRefreshToken(): object
+    public function refreshToken(): string
     {
-        return new class ($this->refreshTokenToReturn) {
-            public function __construct(private readonly string $token)
-            {
-            }
-
-            public function getToken(): string
-            {
-                return $this->token;
-            }
-        };
+        return $this->refreshTokenToReturn;
     }
 
     private function recordLogin(string $method, string $value): void

@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
-use GuzzleHttp\Exception\TransferException;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Cron\CronWorkerLoginSession;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnInvalidResponseException;
+use PSN100\PlayStation\PsnLoginRejectedException;
+use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\Psn100Logger;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 
 final class CronWorkerLoginSessionTest extends TestCase
 {
@@ -58,7 +60,7 @@ final class CronWorkerLoginSessionTest extends TestCase
         $this->assertSame('Worker 999 not found in setting table', $message !== false ? (string) $message : '');
     }
 
-    public function testAuthenticateRetriesAfterTypeErrorThenSucceeds(): void
+    public function testAuthenticateRetriesAfterUnusableAnswerThenSucceeds(): void
     {
         $attempts = 0;
         $authenticator = new PlayStationWorkerAuthenticator(
@@ -67,7 +69,7 @@ final class CronWorkerLoginSessionTest extends TestCase
                 $attempts++;
 
                 if ($attempts === 1) {
-                    throw new TypeError('Unexpected API response shape');
+                    throw new PsnInvalidResponseException('Unexpected API response shape');
                 }
 
                 return self::createAuthenticatedClientStub();
@@ -79,7 +81,7 @@ final class CronWorkerLoginSessionTest extends TestCase
 
         $this->assertSame(2, $attempts);
         $this->assertSame([60], $this->sleptSeconds);
-        $this->assertTrue(is_object($result['client']));
+        $this->assertTrue(is_object($result['login']));
         $this->assertSame('1', (string) ($result['worker']['id'] ?? ''));
 
         $setting = $this->fetchSetting(1);
@@ -119,7 +121,7 @@ final class CronWorkerLoginSessionTest extends TestCase
 
         $this->assertSame(2, $attempts);
         $this->assertSame([60 * 30], $this->sleptSeconds);
-        $this->assertTrue(is_object($result['client']));
+        $this->assertTrue(is_object($result['login']));
 
         $setting = $this->fetchSetting(1);
         $this->assertSame('1', (string) $setting['scanning']);
@@ -133,7 +135,7 @@ final class CronWorkerLoginSessionTest extends TestCase
     public function testAuthenticateRetriesSoonAfterNetworkFailure(): void
     {
         $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
-            new TransferException('cURL error 6: Could not resolve host')
+            new PsnConnectionException('cURL error 6: Could not resolve host')
         ))->authenticate(1);
 
         $this->assertSame([60], $this->sleptSeconds);
@@ -143,7 +145,16 @@ final class CronWorkerLoginSessionTest extends TestCase
     public function testAuthenticateWaitsLongAfterRejectedLogin(): void
     {
         $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
-            new UnauthorizedHttpException('Bad credentials')
+            new PsnUnauthorizedException('Bad credentials', new PsnHttpResponse(401, [], ''))
+        ))->authenticate(1);
+
+        $this->assertSame([60 * 30], $this->sleptSeconds);
+    }
+
+    public function testAuthenticateWaitsLongAfterRejectedNpsso(): void
+    {
+        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
+            new PsnLoginRejectedException('Sony did not accept the NPSSO.')
         ))->authenticate(1);
 
         $this->assertSame([60 * 30], $this->sleptSeconds);
@@ -187,14 +198,9 @@ final class CronWorkerLoginSessionTest extends TestCase
             {
             }
 
-            public function getRefreshToken(): object
+            public function refreshToken(): string
             {
-                return new class {
-                    public function getToken(): string
-                    {
-                        return '';
-                    }
-                };
+                return '';
             }
         };
 

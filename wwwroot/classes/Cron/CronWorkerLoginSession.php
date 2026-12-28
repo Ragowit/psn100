@@ -9,12 +9,11 @@ use Exception;
 use PDO;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
+use PSN100\PlayStation\PsnLogin;
+use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\Psn100Logger;
 use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
-use Tustin\PlayStation\Client;
-use TypeError;
 
 /**
  * Loads a worker row from the setting table and authenticates with infinite retry.
@@ -36,7 +35,7 @@ final readonly class CronWorkerLoginSession
     }
 
     /**
-     * @return array{client: Client, worker: array<string, mixed>}
+     * @return array{login: PsnLogin, worker: array<string, mixed>}
      */
     public function authenticate(int $workerId): array
     {
@@ -52,20 +51,17 @@ final readonly class CronWorkerLoginSession
                     new DateTimeImmutable('1970-01-01 00:00:00'),
                     null,
                 );
-                $client = $this->workerAuthenticator->authenticateWorker($workerAccount);
+                $login = $this->workerAuthenticator->authenticateWorker($workerAccount);
 
                 return [
-                    'client' => $client,
+                    'login' => $login,
                     'worker' => $worker,
                 ];
-            } catch (TypeError) {
-                $this->workerScanCoordinator->setWaitingScanProgress(
-                    (int) $worker['id'],
-                    'Encountered a login problem. Waiting 1 minute before retrying.'
-                );
-                $this->pause(60);
             } catch (Exception $exception) {
-                if (PsnHttpExceptionClassifier::isTransient($exception) && !$this->isRejectedLogin($exception)) {
+                if (
+                    PsnHttpExceptionClassifier::isTransient($exception)
+                    && !$exception instanceof PsnUnauthorizedException
+                ) {
                     // A short network problem, not bad credentials: do not idle the worker for half an hour.
                     $this->workerScanCoordinator->setWaitingScanProgress(
                         (int) $worker['id'],
@@ -116,12 +112,6 @@ final readonly class CronWorkerLoginSession
         }
 
         return $worker;
-    }
-
-    private function isRejectedLogin(Exception $exception): bool
-    {
-        return $exception instanceof UnauthorizedHttpException
-            || PsnHttpExceptionClassifier::determineStatusCode($exception) === 401;
     }
 
     private function pause(int $seconds): void

@@ -46,7 +46,6 @@ final readonly class AdminNavigation
             new AdminNavigationItem('Player Queue', '/admin/queue.php'),
             new AdminNavigationItem('PSN Game Lookup', '/admin/psn-game-lookup.php'),
             new AdminNavigationItem('PSN Player Lookup', '/admin/psn-player-lookup.php'),
-            new AdminNavigationItem('PSN Trophy Title Compare', '/admin/psn-trophy-title-compare.php'),
             new AdminNavigationItem('PSNP+', '/admin/psnp-plus.php', AdminPendingTask::PsnpPlusDifference),
             new AdminNavigationItem('Reported Players', '/admin/report.php', AdminPendingTask::PlayerReport),
             new AdminNavigationItem('Rescan Game', '/admin/rescan.php'),

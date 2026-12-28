@@ -10,10 +10,6 @@ use PSN100\Cron\VerifiedTrophyTitle;
 
 require_once __DIR__ . '/TestCase.php';
 
-if (!class_exists('Tustin\\Haste\\Exception\\NotFoundHttpException')) {
-    eval('namespace Tustin\\Haste\\Exception; final class NotFoundHttpException extends \RuntimeException {}');
-}
-
 final class PsnGameLookupServiceTest extends TestCase
 {
     private PDO $database;
@@ -644,7 +640,7 @@ final class PsnGameLookupServiceTest extends TestCase
         $this->assertSame(['npLanguage' => 'en-US', 'npServiceName' => 'trophy'], $attempts[3]['query']);
     }
 
-    public function testLookupByGameIdRetriesForKnownHasteExceptionWithoutStatusCode(): void
+    public function testLookupByGameIdDoesNotRetryAfterServerError(): void
     {
         $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (54139, 'NPWR51065_00', 'Retry Game')");
 
@@ -660,44 +656,7 @@ final class PsnGameLookupServiceTest extends TestCase
                     profileHandler: function (string $path, array $query) use (&$attempts): object {
                         $attempts[] = $query;
 
-                        if (count($attempts) === 1) {
-                            throw new \Tustin\Haste\Exception\NotFoundHttpException();
-                        }
-
-                        return (object) ['trophies' => [(object) ['trophyGroupId' => 'all', 'trophyId' => 8]]];
-                    }
-                );
-            }
-        );
-
-        $result = $service->lookupByGameId('54139');
-
-        $this->assertSame(['npLanguage' => 'en-US'], $attempts[0]);
-        $this->assertSame(['npLanguage' => 'en-US', 'npServiceName' => 'trophy'], $attempts[1]);
-        $this->assertSame(8, $result['trophyData']['trophyGroups'][0]['trophies'][0]['trophyId']);
-    }
-
-    public function testLookupByGameIdDoesNotRetryKnownHasteExceptionWhenStatusCodeIsNonRetryable(): void
-    {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (54139, 'NPWR51065_00', 'Retry Game')");
-
-        $worker = new Worker(1, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01T00:00:00+00:00'), null);
-
-        $attempts = [];
-
-        $service = new PsnGameLookupService(
-            $this->database,
-            static fn (): array => [$worker],
-            function () use (&$attempts): object {
-                return new GameLookupStubClient(
-                    profileHandler: function (string $path, array $query) use (&$attempts): object {
-                        $attempts[] = $query;
-
-                        throw new \Tustin\Haste\Exception\NotFoundHttpException(
-                            'Known haste exception with non-retryable status',
-                            0,
-                            new GameLookupHttpException(500)
-                        );
+                        throw new GameLookupHttpException(500);
                     }
                 );
             }
@@ -742,22 +701,8 @@ final class GameLookupStubClient
 
 final class GameLookupHttpException extends RuntimeException
 {
-    public function __construct(private readonly int $statusCode)
+    public function __construct(int $statusCode)
     {
         parent::__construct('HTTP error', $statusCode);
-    }
-
-    public function getResponse(): object
-    {
-        return new class ($this->statusCode) {
-            public function __construct(private readonly int $statusCode)
-            {
-            }
-
-            public function getStatusCode(): int
-            {
-                return $this->statusCode;
-            }
-        };
     }
 }

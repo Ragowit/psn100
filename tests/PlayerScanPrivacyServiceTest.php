@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use GuzzleHttp\Exception\TransferException;
 use PSN100\Cron\PlayerScanPrivacyService;
 use PSN100\Cron\PlayerScanTrophySummaryAccessResult;
 use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\PlayerStatus;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/PsnClientStubs.php';
 
 final class PlayerScanPrivacyServiceTest extends TestCase
 {
@@ -368,8 +368,8 @@ final class PlayerScanPrivacyServiceTest extends TestCase
         $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('open-player')");
 
         $failures = [
-            new TransferException('cURL error 28: Operation timed out'),
-            new UnauthorizedHttpException('Access token expired'),
+            new PsnConnectionException('cURL error 28: Operation timed out'),
+            new PsnUnauthorizedException('Access token expired', new PsnHttpResponse(401, [], '')),
         ];
 
         foreach ($failures as $failure) {

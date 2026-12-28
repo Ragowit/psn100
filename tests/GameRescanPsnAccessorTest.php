@@ -6,7 +6,9 @@ use PSN100\Admin\GameRescanPsnAccessor;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnLogin;
 
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/TestCase.php';
 
 final class GameRescanPsnAccessorTest extends TestCase
@@ -129,7 +131,9 @@ final class GameRescanPsnAccessorTest extends TestCase
         $worker = new Worker(5, 'refresh-token', '', '', new DateTimeImmutable('2024-01-01'), null);
         $authenticator = new PlayStationWorkerAuthenticator(
             static fn (): array => [$worker],
-            static fn (): object => new GameRescanPsnAccessorTestLogin(),
+            static fn (): PsnLogin => new PsnLogin(
+                new FakePsnHttpTransport([FakePsnHttpTransport::json(['access_token' => 'access-token'])]),
+            ),
         );
         $accessor = new GameRescanPsnAccessor(new PDO('sqlite::memory:'), $authenticator);
 
@@ -269,22 +273,5 @@ final class GameRescanPsnAccessorTestClient
             $user->isPrivateProfile(),
             $accountId,
         );
-    }
-}
-
-final class GameRescanPsnAccessorTestLogin
-{
-    public function loginWithRefreshToken(string $refreshToken): void
-    {
-    }
-
-    public function getAccessToken(): object
-    {
-        return new class {
-            public function getToken(): string
-            {
-                return 'access-token';
-            }
-        };
     }
 }

@@ -2,23 +2,17 @@
 
 declare(strict_types=1);
 
-use GuzzleHttp\Exception\TransferException;
+use PSN100\PlayStation\PsnApiException;
+use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\PsnHttpExceptionClassifier;
-use Tustin\Haste\Exception\UnauthorizedHttpException;
-
-require_once __DIR__ . '/PsnClientStubs.php';
-
-if (!class_exists('Tustin\\Haste\\Exception\\NotFoundHttpException')) {
-    eval('namespace Tustin\\Haste\\Exception; final class NotFoundHttpException extends \RuntimeException {}');
-}
 
 final class PsnHttpExceptionClassifierTest extends TestCase
 {
-    public function testDetermineStatusCodeReadsStatusFromResponse(): void
+    public function testDetermineStatusCodeReadsStatusFromApiException(): void
     {
-        $exception = new ClassifierStubHttpException(
-            new ClassifierStubResponse(404)
-        );
+        $exception = PsnApiException::fromResponse('https://example.com/', new PsnHttpResponse(404, [], ''));
 
         $this->assertSame(404, PsnHttpExceptionClassifier::determineStatusCode($exception));
     }
@@ -66,34 +60,17 @@ final class PsnHttpExceptionClassifierTest extends TestCase
         );
     }
 
-    public function testShouldRetryWithDifferentServiceNameForKnownHttpExceptionTypes(): void
-    {
-        $this->assertTrue(
-            PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName(
-                new \Tustin\Haste\Exception\NotFoundHttpException('Not found')
-            )
-        );
-    }
-
-    public function testIsRetryableKnownHttpExceptionWalksPreviousExceptions(): void
-    {
-        $inner = new \Tustin\Haste\Exception\NotFoundHttpException('Not found');
-        $outer = new RuntimeException('Wrapped', 0, $inner);
-
-        $this->assertTrue(PsnHttpExceptionClassifier::isRetryableKnownHttpException($outer));
-    }
-
     public function testTransientFailuresSayNothingAboutThePlayer(): void
     {
-        $this->assertTrue(PsnHttpExceptionClassifier::isTransient(new TransferException('Timed out')));
-        $this->assertTrue(PsnHttpExceptionClassifier::isTransient(new UnauthorizedHttpException('Token expired')));
+        $this->assertTrue(PsnHttpExceptionClassifier::isTransient(new PsnConnectionException('Timed out')));
+        $this->assertTrue(PsnHttpExceptionClassifier::isTransient(new PsnUnauthorizedException('Token expired', new PsnHttpResponse(401, [], ''))));
         $this->assertTrue(PsnHttpExceptionClassifier::isTransient(
-            new RuntimeException('Wrapped', 0, new TransferException('Timed out'))
+            new RuntimeException('Wrapped', 0, new PsnConnectionException('Timed out'))
         ));
 
         foreach ([401, 408, 429, 500, 503] as $statusCode) {
             $this->assertTrue(PsnHttpExceptionClassifier::isTransient(
-                new ClassifierStubHttpException(new ClassifierStubResponse($statusCode))
+                PsnApiException::fromResponse('https://example.com/', new PsnHttpResponse($statusCode, [], ''))
             ));
         }
     }
@@ -104,33 +81,8 @@ final class PsnHttpExceptionClassifierTest extends TestCase
 
         foreach ([400, 403, 404] as $statusCode) {
             $this->assertFalse(PsnHttpExceptionClassifier::isTransient(
-                new ClassifierStubHttpException(new ClassifierStubResponse($statusCode))
+                PsnApiException::fromResponse('https://example.com/', new PsnHttpResponse($statusCode, [], ''))
             ));
         }
-    }
-}
-
-final class ClassifierStubResponse
-{
-    public function __construct(private readonly int $statusCode)
-    {
-    }
-
-    public function getStatusCode(): int
-    {
-        return $this->statusCode;
-    }
-}
-
-final class ClassifierStubHttpException extends RuntimeException
-{
-    public function __construct(private readonly ClassifierStubResponse $response)
-    {
-        parent::__construct('HTTP error');
-    }
-
-    public function getResponse(): ClassifierStubResponse
-    {
-        return $this->response;
     }
 }
