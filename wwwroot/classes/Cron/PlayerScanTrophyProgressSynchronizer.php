@@ -8,10 +8,10 @@ use PDO;
 use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PlayStation\TrophyUser;
-use PSN100\PlayStation\UserTrophyGroup;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
+use RuntimeException;
 
 /**
  * Fetches earned trophy progress for one title during player scans and recalculates
@@ -43,42 +43,51 @@ final readonly class PlayerScanTrophyProgressSynchronizer
         bool $newTrophies,
         array $mergeParentsToRecompute,
     ): void {
-        $trophyGroups = $this->retryNotFound(
-            fn (): iterable => $trophyTitle->trophyGroups(),
-            sprintf('Fetching trophy groups for %s (%s)', $trophyTitle->name(), $npCommunicationId)
+        // One request for the whole title. Sony leaves out which group a trophy belongs to, but the
+        // catalog has just been synchronized and a trophy id is unique within its title.
+        $trophies = $this->retryNotFound(
+            fn (): array => $trophyTitle->trophies(),
+            sprintf('Fetching trophies for %s (%s)', $trophyTitle->name(), $npCommunicationId)
         );
+        $groupIds = $this->fetchGroupIdsByTrophyId($npCommunicationId);
+        $playedGroupIds = [];
 
-        /** @var UserTrophyGroup $trophyGroup */
-        foreach ($trophyGroups as $trophyGroup) {
-            $groupTrophies = $this->retryNotFound(
-                fn (): iterable => $trophyGroup->trophies(),
-                sprintf(
-                    'Fetching trophies for %s (%s/%s)',
-                    $trophyTitle->name(),
-                    $npCommunicationId,
-                    $trophyGroup->id()
-                )
-            );
+        foreach ($trophies as $trophy) {
+            $groupId = $groupIds[$trophy->id()] ?? null;
+            $trophyEarned = $trophy->earned();
+            $progress = $trophy->progress();
 
-            foreach ($groupTrophies as $trophy) {
-                $trophyEarned = $trophy->earned();
-                $progress = $trophy->progress();
-                if ($trophyEarned || ($progress !== '' && (int) $progress > 0)) {
-                    $this->earnedTrophyPersister->persistEarnedTrophy(
-                        $npCommunicationId,
-                        $trophyGroup->id(),
-                        (int) $trophy->id(),
-                        (string) $user->accountId(),
-                        $trophyEarned,
-                        $progress,
-                        $trophy->earnedDateTime(),
-                    );
-                }
+            if ($groupId !== null) {
+                $playedGroupIds[$groupId] = $groupId;
             }
 
+            if (!$trophyEarned && ($progress === '' || (int) $progress <= 0)) {
+                continue;
+            }
+
+            if ($groupId === null) {
+                throw new RuntimeException(sprintf(
+                    'Trophy %s/%d does not exist; sync the title before its earned trophies.',
+                    $npCommunicationId,
+                    $trophy->id()
+                ));
+            }
+
+            $this->earnedTrophyPersister->persistEarnedTrophy(
+                $npCommunicationId,
+                $groupId,
+                $trophy->id(),
+                (string) $user->accountId(),
+                $trophyEarned,
+                $progress,
+                $trophy->earnedDateTime(),
+            );
+        }
+
+        foreach ($playedGroupIds as $groupId) {
             $this->trophyCalculator->recalculateTrophyGroup(
                 $npCommunicationId,
-                $trophyGroup->id(),
+                $groupId,
                 (string) $user->accountId()
             );
         }
@@ -115,6 +124,25 @@ final readonly class PlayerScanTrophyProgressSynchronizer
         foreach ($mergeParentsToRecompute as $mergeParent) {
             $this->automaticTrophyTitleMergeService->recomputeMergeProgressByParent($mergeParent);
         }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function fetchGroupIdsByTrophyId(string $npCommunicationId): array
+    {
+        $query = $this->database->prepare(
+            'SELECT order_id, group_id FROM trophy WHERE np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
+
+        $groupIds = [];
+        while (is_array($row = $query->fetch(PDO::FETCH_ASSOC))) {
+            $groupIds[(int) $row['order_id']] = (string) $row['group_id'];
+        }
+
+        return $groupIds;
     }
 
     /**

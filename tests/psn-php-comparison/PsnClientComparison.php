@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophy;
+use PSN100\PlayStation\UserTrophyTitle;
+use Tustin\PlayStation\Model\Trophy\Trophy;
+use Tustin\PlayStation\Model\Trophy\UserTrophyTitle as PsnPhpTrophyTitle;
 use Tustin\PlayStation\Model\User;
 
 /**
@@ -166,7 +170,7 @@ final class PsnClientComparison
     }
 
     /**
-     * Reads what PlayerScanTrophyProgressSynchronizer reads.
+     * Reads what PlayerScanTrophyProgressSynchronizer reads. Trophy ids are unique within a title.
      *
      * @param User|TrophyUser $user
      * @param list<string> $npCommunicationIds
@@ -180,22 +184,38 @@ final class PsnClientComparison
                 continue;
             }
 
-            foreach ($title->trophyGroups() as $group) {
-                foreach ($group->trophies() as $trophy) {
-                    $key = implode('/', [$title->npCommunicationId(), $group->id(), $trophy->id()]);
-                    // The clone is how the scanner read it with psn-php, which loses the player's
-                    // data when it looks up a missing progress value.
-                    $progress = (clone $trophy)->progress();
-                    $trophies[$key] = [$trophy->earned(), $progress];
+            foreach (self::trophiesOf($title) as $trophy) {
+                $key = $title->npCommunicationId() . '/' . $trophy->id();
+                // The clone is how the scanner read it with psn-php, which loses the player's
+                // data when it looks up a missing progress value.
+                $progress = (clone $trophy)->progress();
+                $trophies[$key] = [$trophy->earned(), $progress];
 
-                    if ($trophy->earned()) {
-                        $trophies[$key][] = $trophy->earnedDateTime();
-                    }
+                if ($trophy->earned()) {
+                    $trophies[$key][] = $trophy->earnedDateTime();
                 }
             }
         }
 
         return $trophies;
+    }
+
+    /**
+     * psn-php has to ask for one trophy group at a time.
+     *
+     * @return iterable<Trophy|UserTrophy>
+     */
+    private static function trophiesOf(PsnPhpTrophyTitle|UserTrophyTitle $title): iterable
+    {
+        if ($title instanceof UserTrophyTitle) {
+            return yield from $title->trophies();
+        }
+
+        foreach ($title->trophyGroups() as $group) {
+            foreach ($group->trophies() as $trophy) {
+                yield $trophy;
+            }
+        }
     }
 
     /**

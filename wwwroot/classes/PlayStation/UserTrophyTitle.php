@@ -99,11 +99,11 @@ final readonly class UserTrophyTitle
     }
 
     /**
-     * @return list<UserTrophyGroup>
+     * @return list<UserTrophy> The player's progress on every trophy, in all groups.
      */
-    public function trophyGroups(): array
+    public function trophies(): array
     {
-        return $this->client->userTrophyGroups($this->accountId, $this->npCommunicationId, $this->npServiceName);
+        return $this->client->userTrophies($this->accountId, $this->npCommunicationId, $this->npServiceName);
     }
 
     /**
