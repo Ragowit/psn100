@@ -6,6 +6,7 @@ use PSN100\Admin\GameRescanPsnAccessor;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnLogin;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
@@ -67,6 +68,58 @@ final class GameRescanPsnAccessorTest extends TestCase
         ]);
 
         $this->assertTrue($accessor->findTrophyTitleForUser($user, 'NPWR99999_00') === null);
+    }
+
+    public function testTitleWithAnotherGamesDataIsRequestedAgain(): void
+    {
+        $transport = self::titleListsWithIconsOf('NPWR45400_00', 'NPWR11189_00');
+        $sleptSeconds = [];
+        $accessor = $this->createAccessor(sleeper: static function (int $seconds) use (&$sleptSeconds): void {
+            $sleptSeconds[] = $seconds;
+        });
+
+        $title = $accessor->findTrophyTitleForUser(new PsnClient('token', $transport)->user('42'), 'NPWR11189_00');
+
+        $this->assertStringContainsString('NPWR11189_00', $title->iconUrl());
+        $this->assertCount(2, $transport->urls);
+        $this->assertSame([2], $sleptSeconds);
+    }
+
+    public function testTitleThatKeepsAnotherGamesDataIsNeverReturned(): void
+    {
+        $transport = self::titleListsWithIconsOf('NPWR45400_00', 'NPWR45400_00', 'NPWR45400_00');
+        $accessor = $this->createAccessor(sleeper: static function (int $seconds): void {
+        });
+
+        try {
+            $accessor->findTrophyTitleForUser(new PsnClient('token', $transport)->user('42'), 'NPWR11189_00');
+            $this->fail('Expected RuntimeException when every answer has another game\'s data.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('data from NPWR45400_00', $exception->getMessage());
+        }
+
+        $this->assertCount(3, $transport->urls);
+    }
+
+    /**
+     * One answer per icon owner, each with a single entry for NPWR11189_00.
+     */
+    private static function titleListsWithIconsOf(string ...$iconOwners): FakePsnHttpTransport
+    {
+        return new FakePsnHttpTransport(array_map(
+            static fn (string $iconOwner): PsnHttpResponse => FakePsnHttpTransport::json([
+                'trophyTitles' => [[
+                    'npCommunicationId' => 'NPWR11189_00',
+                    'npServiceName' => 'trophy',
+                    'trophyTitleIconUrl' => sprintf(
+                        'https://image.api.playstation.com/trophy/np/%s_00E63FD8/ABC.PNG',
+                        $iconOwner,
+                    ),
+                ]],
+                'totalItemCount' => 1,
+            ]),
+            array_values($iconOwners),
+        ));
     }
 
     public function testFindAccessibleUserWithGameSkipsPrivatePlayers(): void
@@ -142,13 +195,14 @@ final class GameRescanPsnAccessorTest extends TestCase
         $this->assertTrue($client instanceof PsnClient);
     }
 
-    private function createAccessor(?PDO $database = null): GameRescanPsnAccessor
+    private function createAccessor(?PDO $database = null, \Closure $sleeper = sleep(...)): GameRescanPsnAccessor
     {
         $database ??= new PDO('sqlite::memory:');
 
         return new GameRescanPsnAccessor(
             $database,
             new PlayStationWorkerAuthenticator(static fn (): array => []),
+            $sleeper,
         );
     }
 
@@ -207,6 +261,11 @@ final class GameRescanPsnAccessorTestTrophyTitle
     public function npCommunicationId(): string
     {
         return $this->npCommunicationId;
+    }
+
+    public function iconUrl(): string
+    {
+        return '';
     }
 }
 
