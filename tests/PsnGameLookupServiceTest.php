@@ -280,6 +280,68 @@ final class PsnGameLookupServiceTest extends TestCase
         $this->assertSame(['PS5', 'PC'], VerifiedTrophyTitle::fromTrophyData('NPWR12345_00', $result)?->platforms);
     }
 
+    public function testFetchTrophyDataAsksAgainWhenGroupsBelongToAnotherTitle(): void
+    {
+        // Seen on 2026-12-28: Jak 3 answered with the groups of Grand Theft Auto V.
+        [$result, $groupRequests, $sleeps] = $this->fetchGroupsWithIconOwners(['NPWR06221_00', 'NPWR12786_00']);
+
+        $this->assertSame(2, $groupRequests);
+        $this->assertSame([2], $sleeps);
+        $this->assertStringContainsString('NPWR12786_00', $result['trophyGroups'][0]['trophyGroupIconUrl']);
+    }
+
+    public function testFetchTrophyDataDoesNotRepeatRequestForOwnGroups(): void
+    {
+        [, $groupRequests, $sleeps] = $this->fetchGroupsWithIconOwners(['NPWR12786_00']);
+
+        $this->assertSame(1, $groupRequests);
+        $this->assertSame([], $sleeps);
+    }
+
+    public function testFetchTrophyDataReturnsLastAnswerWhenIconsKeepBelongingToAnotherTitle(): void
+    {
+        [$result, $groupRequests, $sleeps] = $this->fetchGroupsWithIconOwners(
+            ['NPWR06221_00', 'NPWR06221_00', 'NPWR06221_00', 'NPWR12786_00']
+        );
+
+        $this->assertSame(3, $groupRequests);
+        $this->assertSame([2, 2], $sleeps);
+        $this->assertStringContainsString('NPWR06221_00', $result['trophyGroups'][0]['trophyGroupIconUrl']);
+    }
+
+    /**
+     * @param list<string> $iconOwners The owner of the group icon in each successive trophyGroups answer.
+     * @return array{array<string, mixed>, int, list<int>}
+     */
+    private function fetchGroupsWithIconOwners(array $iconOwners): array
+    {
+        $groupRequests = 0;
+        $sleeps = [];
+        $service = new PsnGameLookupService(
+            $this->database,
+            static fn (): array => [],
+            sleeper: static function (int $seconds) use (&$sleeps): void {
+                $sleeps[] = $seconds;
+            },
+        );
+        $client = new GameLookupStubClient(
+            profileHandler: static function (string $path) use ($iconOwners, &$groupRequests): object {
+                if (str_ends_with($path, '/all/trophies')) {
+                    return (object) ['trophies' => []];
+                }
+
+                $owner = $iconOwners[$groupRequests++];
+
+                return (object) ['trophyGroups' => [(object) [
+                    'trophyGroupId' => 'default',
+                    'trophyGroupIconUrl' => "https://image.api.playstation.com/trophy/np/{$owner}_00ABC/ICON.PNG",
+                ]]];
+            }
+        );
+
+        return [$service->fetchTrophyDataForNpCommunicationId('NPWR12786_00', $client), $groupRequests, $sleeps];
+    }
+
     public function testFetchTrophyDataForNpCommunicationIdThrowsForMismatchedPayloadNpCommunicationId(): void
     {
         $worker = new Worker(1, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01T00:00:00+00:00'), null);

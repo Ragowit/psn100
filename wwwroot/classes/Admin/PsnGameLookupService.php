@@ -27,6 +27,10 @@ final readonly class PsnGameLookupService
         'trophyTitlePlatform',
     ];
 
+    private const int MAX_TROPHY_GROUP_ATTEMPTS = 3;
+    private const int TROPHY_GROUP_RETRY_DELAY_SECONDS = 2;
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
+
     private PlayStationWorkerAuthenticator $workerAuthenticator;
     private PsnTrophyApiPayloadInspector $payloadInspector;
     private PsnTrophyGroupAssembler $trophyGroupAssembler;
@@ -44,6 +48,7 @@ final readonly class PsnGameLookupService
         ?PsnTrophyApiPayloadInspector $payloadInspector = null,
         ?PsnTrophyGroupAssembler $trophyGroupAssembler = null,
         private ?\Closure $trophyClientFactory = null,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
         $this->workerAuthenticator = $workerAuthenticator ?? new PlayStationWorkerAuthenticator(
             $workerFetcher,
@@ -136,17 +141,11 @@ final readonly class PsnGameLookupService
             );
 
             try {
-                $trophyGroupRequestResult = $this->executeLookupRequest(
+                $normalizedGroupResponse = $this->fetchTrophyGroups(
                     $client,
-                    $trophyGroupsPath,
-                    null,
-                    $trophyRequestResult['query']
-                );
-                $normalizedGroupResponse = $this->payloadInspector->normalize($trophyGroupRequestResult['payload']);
-                $this->payloadInspector->assertMatchesRequested(
                     $normalizedNpCommunicationId,
-                    $normalizedGroupResponse,
-                    'trophyGroups'
+                    $trophyGroupsPath,
+                    $trophyRequestResult['query']
                 );
             } catch (Throwable $trophyGroupsException) {
                 if (!PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName($trophyGroupsException)) {
@@ -178,17 +177,11 @@ final readonly class PsnGameLookupService
                     'all/trophies'
                 );
 
-                $trophyGroupRequestResult = $this->executeLookupRequest(
+                $normalizedGroupResponse = $this->fetchTrophyGroups(
                     $client,
-                    $trophyGroupsPath,
-                    null,
-                    $fallbackQuery
-                );
-                $normalizedGroupResponse = $this->payloadInspector->normalize($trophyGroupRequestResult['payload']);
-                $this->payloadInspector->assertMatchesRequested(
                     $normalizedNpCommunicationId,
-                    $normalizedGroupResponse,
-                    'trophyGroups'
+                    $trophyGroupsPath,
+                    $fallbackQuery
                 );
             }
         } catch (Throwable $exception) {
@@ -216,6 +209,37 @@ final readonly class PsnGameLookupService
         );
 
         return $normalizedResponse;
+    }
+
+    /**
+     * Sony sometimes answers with the groups of another, often popular, game. The icons give it
+     * away, and a new request usually returns the right groups.
+     *
+     * The last answer is returned even if it still has another title's icons, so a title that
+     * really shares its icons can't block a scan. The scan compares two workers' answers anyway.
+     *
+     * @param array{npLanguage: string, npServiceName?: string} $query
+     * @return array<string, mixed>
+     */
+    private function fetchTrophyGroups(object $client, string $npCommunicationId, string $path, array $query): array
+    {
+        $attempt = 1;
+
+        while (true) {
+            $requestResult = $this->executeLookupRequest($client, $path, null, $query);
+            $response = $this->payloadInspector->normalize($requestResult['payload']);
+            $this->payloadInspector->assertMatchesRequested($npCommunicationId, $response, 'trophyGroups');
+
+            if (
+                $attempt >= self::MAX_TROPHY_GROUP_ATTEMPTS
+                || !$this->payloadInspector->hasOtherTitlesGroupIcons($npCommunicationId, $response)
+            ) {
+                return $response;
+            }
+
+            $attempt++;
+            ($this->sleeper)(self::TROPHY_GROUP_RETRY_DELAY_SECONDS);
+        }
     }
 
     private function resolvePreferredNpServiceName(string $npCommunicationId): ?NpServiceName

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use JsonException;
+use PSN100\PlayStation\TrophyIconUrl;
 
 /**
  * Normalizes PSN trophy API payloads and validates npCommunicationId integrity.
@@ -110,6 +111,26 @@ final readonly class PsnTrophyApiPayloadInspector
                 $normalizedDetected
             ));
         }
+    }
+
+    /**
+     * Tells whether the title icon or a group icon in a trophyGroups payload belongs to another title.
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function hasOtherTitlesGroupIcons(string $requested, array $payload): bool
+    {
+        $iconUrls = [$payload['trophyTitleIconUrl'] ?? null];
+        $trophyGroups = $payload['trophyGroups'] ?? null;
+        if (is_array($trophyGroups)) {
+            array_push($iconUrls, ...array_column($trophyGroups, 'trophyGroupIconUrl'));
+        }
+
+        return array_any(
+            $iconUrls,
+            static fn (mixed $iconUrl): bool => is_string($iconUrl)
+                && TrophyIconUrl::findOtherOwner($iconUrl, trim($requested)) !== null
+        );
     }
 
     /**
