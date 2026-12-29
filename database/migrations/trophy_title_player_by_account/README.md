@@ -25,5 +25,9 @@ Order:
 5. `02_retire_trophy_group_player.sql`.
 6. After about a week: `03_finalize.sql`.
 
-The way back, until step 6: stop the scan workers, upload the previous code, run `99_rollback.sql`,
-and `99_rollback_groups.sql` with `@since` set to the time from step 1. Then start the workers.
+The way back, until step 6, with the site up all the time:
+
+1. Stop the scan workers.
+2. `99_rollback.sql`, and `99_rollback_groups.sql` with `@since` set to the time from step 1 above.
+3. Upload the previous code, and start the scan workers again. It shows no rarity points for a
+   player's games until the player has been scanned.

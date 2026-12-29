@@ -1,9 +1,9 @@
--- Back to the old tables, for the previous code. Stop the scan workers first. See README.md for
--- trophy_group_player.
+-- Back to the old tables, before the previous code is uploaded. Stop the scan workers first, and run
+-- 99_rollback_groups.sql afterwards. See README.md.
 
 SET SESSION lock_wait_timeout = 15;
 
--- The previous code fills the rarity columns again when it scans a player.
+-- The previous code fills in the rarity columns when it scans a player.
 ALTER TABLE `trophy_title_player`
   ADD COLUMN `rarity_points` int UNSIGNED NOT NULL DEFAULT '0' AFTER `last_updated_date`,
   ADD COLUMN `common` smallint UNSIGNED NOT NULL DEFAULT '0' AFTER `rarity_points`,
