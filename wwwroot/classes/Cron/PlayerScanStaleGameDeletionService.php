@@ -110,19 +110,23 @@ final readonly class PlayerScanStaleGameDeletionService
         $this->deletePlayerGameProgress($accountId, (string) $mergedGame);
     }
 
+    /**
+     * The trophies go first. The game row is what makes the next scan delete the game again if this one
+     * is interrupted in between; without it the trophies would be left behind for good.
+     */
     private function deletePlayerGameProgress(string $accountId, string $npCommunicationId): void
     {
         $query = $this->database->prepare(
-            "DELETE FROM trophy_title_player ttp WHERE ttp.account_id = :account_id AND ttp.np_communication_id = "
-            . ":np_communication_id"
+            'DELETE FROM trophy_earned WHERE account_id = :account_id AND trophy_id IN '
+            . '(SELECT id FROM trophy WHERE np_communication_id = :np_communication_id)'
         );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
         $query = $this->database->prepare(
-            'DELETE FROM trophy_earned WHERE account_id = :account_id AND trophy_id IN '
-            . '(SELECT id FROM trophy WHERE np_communication_id = :np_communication_id)'
+            'DELETE FROM trophy_title_player '
+            . 'WHERE account_id = :account_id AND np_communication_id = :np_communication_id'
         );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
