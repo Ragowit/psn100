@@ -16,10 +16,7 @@ final readonly class GameLeaderboardPage
         private GameDetails $game,
         private GameHeaderData $gameHeaderData,
         private GameLeaderboardFilter $filter,
-        private int $totalPlayers,
-        private int $limit,
-        private int $offset,
-        private int $totalPagesCount,
+        private Paginator $paginator,
         private array $rows,
         private ?string $playerAccountId,
     ) {
@@ -57,22 +54,13 @@ final readonly class GameLeaderboardPage
         }
 
         $filter = GameLeaderboardFilter::fromArray($queryParameters);
-        $limit = GameLeaderboardService::PAGE_SIZE;
         $npCommunicationId = $game->getNpCommunicationId();
-        $totalPlayers = $leaderboardService->getLeaderboardPlayerCount(
-            $npCommunicationId,
-            $filter
+        $paginator = new Paginator(
+            $filter->getPage(),
+            $leaderboardService->getLeaderboardPlayerCount($npCommunicationId, $filter),
+            GameLeaderboardService::PAGE_SIZE
         );
-        $totalPagesCount = (int) ceil($totalPlayers / $limit);
-
-        $clampedPage = self::normalizePageNumber($filter->getPage(), $totalPagesCount);
-        $filter = $filter->withPageNumber($clampedPage);
-        $offset = $filter->getOffset($limit);
-        $rows = $leaderboardService->getLeaderboardRows(
-            $npCommunicationId,
-            $filter,
-            $limit
-        );
+        $rows = $leaderboardService->getLeaderboardRows($npCommunicationId, $filter, $paginator);
 
         $gameHeaderData = $headerService->buildHeaderData($game);
 
@@ -80,10 +68,7 @@ final readonly class GameLeaderboardPage
             $game,
             $gameHeaderData,
             $filter,
-            $totalPlayers,
-            $limit,
-            $offset,
-            $totalPagesCount,
+            $paginator,
             $rows,
             $playerAccountId
         );
@@ -104,24 +89,9 @@ final readonly class GameLeaderboardPage
         return $this->filter;
     }
 
-    public function getTotalPlayers(): int
+    public function getPaginator(): Paginator
     {
-        return $this->totalPlayers;
-    }
-
-    public function getLimit(): int
-    {
-        return $this->limit;
-    }
-
-    public function getOffset(): int
-    {
-        return $this->offset;
-    }
-
-    public function getTotalPagesCount(): int
-    {
-        return $this->totalPagesCount;
+        return $this->paginator;
     }
 
     /**
@@ -137,11 +107,6 @@ final readonly class GameLeaderboardPage
         return $this->playerAccountId;
     }
 
-    public function getPage(): int
-    {
-        return $this->filter->getPage();
-    }
-
     public function getPageTitle(): string
     {
         return $this->game->getName() . ' Leaderboard ~ PSN 100%';
@@ -150,12 +115,5 @@ final readonly class GameLeaderboardPage
     public function getGameSlug(Utility $utility): string
     {
         return $this->game->getId() . '-' . $utility->slugify($this->game->getName());
-    }
-
-    private static function normalizePageNumber(int $requestedPage, int $totalPages): int
-    {
-        $maximumPage = $totalPages > 0 ? $totalPages : 1;
-
-        return min(max($requestedPage, 1), $maximumPage);
     }
 }

@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PSN100\HttpMethod;
+use PSN100\Paginator;
+use PSN100\RequestParameter;
 
 final readonly class LogPage
 {
-    private int $entriesPerPage;
-
     public function __construct(
         private LogService $logService,
-        int $entriesPerPage = 50,
+        private int $entriesPerPage = 50,
     ) {
-        $this->entriesPerPage = max(1, $entriesPerPage);
     }
 
     /**
@@ -71,43 +70,17 @@ final readonly class LogPage
             }
         }
 
-        $requestedPage = $this->parsePositiveInt($queryParameters['page'] ?? null) ?? 1;
+        $paginator = new Paginator(
+            RequestParameter::toPage($queryParameters['page'] ?? null),
+            $this->logService->countEntries(),
+            $this->entriesPerPage
+        );
 
-        $totalEntries = $this->logService->countEntries();
-        $totalPages = (int) ceil(max(0, $totalEntries) / $this->entriesPerPage);
-        $totalPages = max(1, $totalPages);
-
-        $currentPage = min($requestedPage, $totalPages);
-        $currentPage = max(1, $currentPage);
-
-        $entries = $this->logService->fetchEntriesForPage($currentPage, $this->entriesPerPage);
-
-        if ($entries === [] && $totalEntries > 0 && $currentPage > 1) {
-            $currentPage = max(1, $currentPage - 1);
-            $entries = $this->logService->fetchEntriesForPage($currentPage, $this->entriesPerPage);
-        }
-
-        return new LogPageResult($entries, $currentPage, $totalPages, $successMessage, $errorMessage);
-    }
-
-    private function parsePositiveInt(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value > 0 ? $value : null;
-        }
-
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-
-        $intValue = (int) $trimmed;
-
-        return $intValue > 0 ? $intValue : null;
+        return new LogPageResult(
+            $this->logService->fetchEntries($paginator),
+            $paginator,
+            $successMessage,
+            $errorMessage
+        );
     }
 }

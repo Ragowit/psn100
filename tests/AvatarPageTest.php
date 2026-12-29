@@ -43,7 +43,7 @@ final class AvatarPageTest extends TestCase
         $this->assertSame(2, $avatars[0]->getCount());
         $this->assertSame('bravo.png', $avatars[1]->getUrl());
         $this->assertSame(1, $avatars[1]->getCount());
-        $this->assertSame(1, $page->getLastPage());
+        $this->assertSame(1, $page->getPaginator()->getLastPage());
     }
 
     public function testEveryPageKnowsTheNumberOfPages(): void
@@ -56,7 +56,8 @@ final class AvatarPageTest extends TestCase
 
         foreach ([1, 2, 3] as $number) {
             $page = AvatarPage::fromQueryParameters($this->avatarService, ['page' => (string) $number], 2);
-            $this->assertSame([$number, 3], [$page->getCurrentPage(), $page->getLastPage()]);
+            $paginator = $page->getPaginator();
+            $this->assertSame([$number, 3], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
 
             foreach ($page->getAvatars() as $avatar) {
                 $listed[] = $avatar->getUrl();
@@ -74,8 +75,8 @@ final class AvatarPageTest extends TestCase
 
         $page = AvatarPage::fromQueryParameters($this->avatarService, ['page' => '5'], 2);
 
-        $this->assertSame(2, $page->getCurrentPage());
-        $this->assertSame(2, $page->getLastPage());
+        $paginator = $page->getPaginator();
+        $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
 
         $avatars = $page->getAvatars();
         $this->assertCount(1, $avatars);
@@ -86,8 +87,8 @@ final class AvatarPageTest extends TestCase
     {
         $page = AvatarPage::fromQueryParameters($this->avatarService, ['page' => '10'], 5);
 
-        $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(1, $page->getLastPage());
+        $paginator = $page->getPaginator();
+        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
         $this->assertCount(0, $page->getAvatars());
     }
 

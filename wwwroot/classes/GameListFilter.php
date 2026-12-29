@@ -38,7 +38,7 @@ final readonly class GameListFilter
 
         $player = self::sanitizeNullableString($queryParameters['player'] ?? null);
         $search = self::sanitizeString($queryParameters['search'] ?? null);
-        $page = self::sanitizePage($queryParameters['page'] ?? null);
+        $page = RequestParameter::toPage($queryParameters['page'] ?? null);
         $sort = self::normalizeSort($queryParameters['sort'] ?? null, $search, $sortSpecified);
         $uncompletedOnly = RequestParameter::toBool($queryParameters['filter'] ?? null);
 
@@ -86,12 +86,6 @@ final readonly class GameListFilter
         return clone($this, ['player' => self::sanitizeNullableString($player)]);
     }
 
-    #[\NoDiscard]
-    public function withPage(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
-    }
-
     public function getSort(): GameListSort
     {
         return $this->sort;
@@ -120,11 +114,6 @@ final readonly class GameListFilter
     public function getPage(): int
     {
         return $this->page;
-    }
-
-    public function getOffset(int $limit): int
-    {
-        return ($this->page - 1) * $limit;
     }
 
     public function shouldFilterUncompleted(): bool
@@ -161,7 +150,7 @@ final readonly class GameListFilter
      * @return array<string, string>
      */
     #[\NoDiscard]
-    public function getQueryParametersForPagination(): array
+    public function getFilterParameters(): array
     {
         $parameters = $this->originalParameters;
 
@@ -256,11 +245,6 @@ final readonly class GameListFilter
         }
 
         return '';
-    }
-
-    private static function sanitizePage(mixed $value): int
-    {
-        return RequestParameter::toPage($value);
     }
 
     private static function normalizeSort(mixed $value, string $search, bool $sortSpecified): GameListSort

@@ -29,7 +29,7 @@ final readonly class ChangelogService
     /**
      * @return array<int, ChangelogEntry>
      */
-    public function getChanges(ChangelogPaginator $paginator): array
+    public function getChanges(Paginator $paginator): array
     {
         $listedTypes = self::listedTypesSql();
 

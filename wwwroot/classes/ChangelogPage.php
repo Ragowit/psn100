@@ -14,7 +14,7 @@ final readonly class ChangelogPage
      * @param ChangelogDateGroup[] $dateGroups
      */
     private function __construct(
-        private ChangelogPaginator $paginator,
+        private Paginator $paginator,
         private array $dateGroups,
     ) {
     }
@@ -36,8 +36,8 @@ final readonly class ChangelogPage
     #[\NoDiscard]
     public static function fromService(ChangelogService $service, Utility $utility, array $queryParameters): self
     {
-        $paginator = new ChangelogPaginator(
-            self::resolvePageNumber($queryParameters['page'] ?? null),
+        $paginator = new Paginator(
+            RequestParameter::toPage($queryParameters['page'] ?? null),
             $service->getTotalChangeCount(),
             ChangelogService::PAGE_SIZE
         );
@@ -66,50 +66,9 @@ final readonly class ChangelogPage
         return $this->dateGroups;
     }
 
-    public function getRangeStart(): int
+    public function getPaginator(): Paginator
     {
-        return $this->paginator->getRangeStart();
-    }
-
-    public function getRangeEnd(): int
-    {
-        return $this->paginator->getRangeEnd();
-    }
-
-    public function getTotalCount(): int
-    {
-        return $this->paginator->getTotalCount();
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->paginator->getCurrentPage();
-    }
-
-    public function getLastPageNumber(): int
-    {
-        return $this->paginator->getLastPageNumber();
-    }
-
-    private static function resolvePageNumber(mixed $page): int
-    {
-        $page = RequestParameter::firstScalar($page);
-
-        if (!is_scalar($page)) {
-            return 1;
-        }
-
-        $validatedPage = filter_var(
-            $page,
-            FILTER_VALIDATE_INT,
-            ['options' => ['min_range' => 1]]
-        );
-
-        if ($validatedPage === false) {
-            return 1;
-        }
-
-        return (int) $validatedPage;
+        return $this->paginator;
     }
 
     /**

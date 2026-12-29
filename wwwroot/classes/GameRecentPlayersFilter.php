@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-final readonly class GameRecentPlayersFilter extends GamePlayerFilter
+final readonly class GameRecentPlayersFilter extends PlayerListFilter
 {
     private function __construct(
         ?string $country,

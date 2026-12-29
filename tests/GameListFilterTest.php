@@ -29,7 +29,6 @@ final class GameListFilterTest extends TestCase
         $this->assertTrue($filter->hasSearch());
         $this->assertTrue($filter->shouldApplySearch());
         $this->assertSame(2, $filter->getPage());
-        $this->assertSame(10, $filter->getOffset(10));
         $this->assertTrue($filter->shouldFilterUncompleted());
         $this->assertTrue($filter->shouldShowUncompletedOption());
         $this->assertTrue($filter->hasPlatformFilters());
@@ -55,7 +54,7 @@ final class GameListFilterTest extends TestCase
         $this->assertFalse($filter->shouldFilterUncompleted());
     }
 
-    public function testGetQueryParametersForPaginationReturnsNormalizedSubset(): void
+    public function testGetFilterParametersReturnsNormalizedSubset(): void
     {
         $filter = GameListFilter::fromArray([
             'player' => '   ',
@@ -77,25 +76,8 @@ final class GameListFilterTest extends TestCase
                 'filter' => 'true',
                 'ps3' => 'true',
             ],
-            $filter->getQueryParametersForPagination()
+            $filter->getFilterParameters()
         );
-    }
-
-    public function testWithPageReturnsCloneWithNormalizedPage(): void
-    {
-        $filter = GameListFilter::fromArray(['page' => '3']);
-        $updated = $filter->withPage(5);
-
-        $this->assertSame(3, $filter->getPage());
-        $this->assertSame(5, $updated->getPage());
-        $this->assertSame(40, $updated->getOffset(10));
-    }
-
-    public function testWithPageFloorsToOne(): void
-    {
-        $filter = GameListFilter::fromArray(['page' => '2']);
-
-        $this->assertSame(1, $filter->withPage(0)->getPage());
     }
 
     public function testFromArrayAcceptsLegacyInGameRaritySortValue(): void

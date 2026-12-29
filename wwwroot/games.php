@@ -27,17 +27,14 @@ $gameListPage = new GameListPage($gameListService, $filter);
 
 $filter = $gameListPage->getFilter();
 $games = $gameListPage->getGames();
-$playerName = $gameListPage->getPlayerName();
-$totalGames = $gameListPage->getTotalGames();
-$startIndex = $gameListPage->getRangeStart();
-$endIndex = $gameListPage->getRangeEnd();
+$playerName = $filter->getPlayer();
 $platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
     $filter->isPlatformSelected(...)
 );
 $platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
 $igdbFilter = $filter->getIgdbFilter();
 $igdbFilterDescriptions = $igdbFilter->isEmpty() ? [] : $gameListService->describeIgdbFilter($igdbFilter);
-$igdbClearParameters = $filter->getQueryParametersForPagination();
+$igdbClearParameters = $filter->getFilterParameters();
 foreach (IgdbGameListFilter::parameterNames() as $igdbParameterName) {
     unset($igdbClearParameters[$igdbParameterName]);
 }
@@ -55,7 +52,7 @@ require_once("header.php");
         <div class="col-8 col-lg-4">
             <form id="game-list-form">
                 <div class="input-group d-flex justify-content-end">
-                    <input type="hidden" name="page" value="<?= $gameListPage->getCurrentPage(); ?>">
+                    <input type="hidden" name="page" value="<?= $gameListPage->getPaginator()->getCurrentPage(); ?>">
                     <input type="hidden" name="search" value="<?= Html::escape($filter->getSearch()); ?>">
                     <?php
                     // The IGDB filter checkboxes further down belong to this form (form="game-list-form").
@@ -377,21 +374,11 @@ require_once("header.php");
         ?>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <p class="text-center">
-                <?= $startIndex; ?>-<?= $endIndex; ?> of <?= number_format($totalGames); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $gameListPage->getCurrentPage(),
-                $gameListPage->getLastPage(),
-                static fn (int $pageNumber): array => $gameListPage->getPageQueryParameters($pageNumber),
-                'Games page navigation'
-            ); ?>
-        </div>
-    </div>
+    <?= $paginationRenderer->renderListFooter(
+        $gameListPage->getPaginator(),
+        $filter->getFilterParameters(),
+        'Games page navigation'
+    ); ?>
 </main>
 
 <?php

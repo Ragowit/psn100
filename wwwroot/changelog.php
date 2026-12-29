@@ -57,22 +57,7 @@ require_once("header.php");
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <p class="text-center">
-                <?= $changelogPage->getRangeStart(); ?>-<?= $changelogPage->getRangeEnd(); ?> of
-                    <?= number_format($changelogPage->getTotalCount()); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $changelogPage->getCurrentPage(),
-                $changelogPage->getLastPageNumber(),
-                static fn (int $pageNumber): array => ['page' => (string) $pageNumber],
-                'Changelog page navigation'
-            ); ?>
-        </div>
-    </div>
+    <?= $paginationRenderer->renderListFooter($changelogPage->getPaginator(), [], 'Changelog page navigation'); ?>
 
     <script src="/js/changelog-date-grouping.js" defer></script>
 </main>

@@ -4,43 +4,22 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-use InvalidArgumentException;
-
 /**
- * Responsible for rendering Bootstrap pagination controls that match the site's
- * existing style. The renderer generates the HTML as a string so that templates
- * can decide where and how to output it.
+ * Renders the links between the pages of a list, in the style of Bootstrap.
  */
 final readonly class PaginationRenderer
 {
     /**
-     * @param \Closure(int):array<string, string> $queryParametersFactory
+     * @param array<string, string> $filterParameters what the list is filtered by, which every link keeps
      */
     #[\NoDiscard]
-    public function render(
-        int $currentPage,
-        int $totalPages,
-        \Closure $queryParametersFactory,
-        ?string $ariaLabel = null
-    ): string {
-        $pagination = Pagination::create($currentPage, $totalPages);
-        $navAttributes = '';
+    public function render(Paginator $paginator, array $filterParameters, string $ariaLabel): string
+    {
+        $pagination = new Pagination($paginator->getCurrentPage(), $paginator->getLastPage());
+        $buildUrl = static fn (int $page): string
+            => '?' . http_build_query([...$filterParameters, 'page' => $page]);
 
-        if ($ariaLabel !== null && $ariaLabel !== '') {
-            $navAttributes = ' aria-label="' . Html::escape($ariaLabel) . '"';
-        }
-
-        $buildUrl = static function (int $page) use ($queryParametersFactory): string {
-            $parameters = $queryParametersFactory($page);
-
-            if (!is_array($parameters)) {
-                throw new InvalidArgumentException('Pagination parameter factory must return an array.');
-            }
-
-            return '?' . http_build_query($parameters);
-        };
-
-        $html = '<nav' . $navAttributes . '>';
+        $html = '<nav aria-label="' . Html::escape($ariaLabel) . '">';
         $html .= '<ul class="pagination justify-content-center">';
 
         foreach ($pagination->buildItems() as $item) {
@@ -51,5 +30,32 @@ final readonly class PaginationRenderer
         $html .= '</nav>';
 
         return $html;
+    }
+
+    /**
+     * The end of a list: which rows the page shows, such as 51-100 of 1,234, and the links between the pages.
+     *
+     * @param array<string, string> $filterParameters what the list is filtered by, which every link keeps
+     */
+    #[\NoDiscard]
+    public function renderListFooter(Paginator $paginator, array $filterParameters, string $ariaLabel): string
+    {
+        $range = sprintf(
+            '%d-%d of %s',
+            $paginator->getRangeStart(),
+            $paginator->getRangeEnd(),
+            number_format($paginator->getTotalCount())
+        );
+
+        return <<<HTML
+            <div class="row">
+                <div class="col-12">
+                    <p class="text-center">{$range}</p>
+                </div>
+                <div class="col-12">
+                    {$this->render($paginator, $filterParameters, $ariaLabel)}
+                </div>
+            </div>
+            HTML;
     }
 }

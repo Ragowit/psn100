@@ -6,8 +6,6 @@ namespace PSN100;
 
 final readonly class PlayerGamesFilter
 {
-    private const int DEFAULT_LIMIT = 50;
-
     /**
      * @param list<string> $platforms
      */
@@ -19,7 +17,6 @@ final readonly class PlayerGamesFilter
         private bool $base,
         private array $platforms,
         private int $page,
-        private int $limit,
         private bool $sortProvided,
     ) {
     }
@@ -62,7 +59,6 @@ final readonly class PlayerGamesFilter
             RequestParameter::toBool($parameters['base'] ?? null),
             $platforms,
             RequestParameter::toPage($parameters['page'] ?? null),
-            self::DEFAULT_LIMIT,
             $sortProvided,
         );
     }
@@ -135,17 +131,6 @@ final readonly class PlayerGamesFilter
         return $this->page;
     }
 
-    public function getLimit(): int
-    {
-        return $this->limit;
-    }
-
-    #[\NoDiscard]
-    public function getOffset(): int
-    {
-        return ($this->page - 1) * $this->limit;
-    }
-
     /**
      * @return array<string, string>
      */
@@ -179,23 +164,5 @@ final readonly class PlayerGamesFilter
         }
 
         return $parameters;
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    #[\NoDiscard]
-    public function withPage(int $page): array
-    {
-        $parameters = $this->getFilterParameters();
-        $parameters['page'] = max($page, 1);
-
-        return $parameters;
-    }
-
-    #[\NoDiscard]
-    public function withPageNumber(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 }

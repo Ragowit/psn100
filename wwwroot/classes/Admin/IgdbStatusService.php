@@ -14,6 +14,7 @@ use PSN100\GameAvailabilityStatus;
 use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbMatchResult;
 use PSN100\Igdb\IgdbStateRepository;
+use PSN100\Paginator;
 
 /**
  * Read-only figures for the IGDB status page: how the cron job is doing, how many trophy
@@ -202,7 +203,7 @@ final readonly class IgdbStatusService
      * @return list<IgdbUnlinkedList>
      */
     #[\NoDiscard]
-    public function unlinkedLists(IgdbUnlinkedSort $sort, int $page): array
+    public function unlinkedLists(IgdbUnlinkedSort $sort, Paginator $paginator): array
     {
         $query = $this->database->prepare(sprintf(
             <<<'SQL'
@@ -228,13 +229,13 @@ final readonly class IgdbStatusService
                 AND ttm.status <> :merged
             ORDER BY
                 %s
-            LIMIT %d OFFSET %d
+            LIMIT :limit OFFSET :offset
             SQL,
-            $sort->orderBy(),
-            self::UNLINKED_PER_PAGE,
-            (max(1, $page) - 1) * self::UNLINKED_PER_PAGE
+            $sort->orderBy()
         ));
         $query->bindValue(':merged', GameAvailabilityStatus::MERGED->value, PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $query->execute();
 
         $lists = [];

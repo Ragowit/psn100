@@ -235,7 +235,6 @@ final class AboutPageServiceTest extends TestCase
         $this->assertSame(PlayerStatus::NORMAL, $firstPlayer->getStatus());
         $this->assertSame(null, $firstPlayer->getStatusLabel());
         $this->assertFalse($firstPlayer->isNew());
-        $this->assertSame(2, $firstPlayer->getRankDelta());
         $this->assertSame('#0bd413', $firstPlayer->getRankDeltaColor());
         $this->assertSame('(+2)', $firstPlayer->getRankDeltaLabel());
         $this->assertSame('Country(US)', $firstPlayer->getCountryName());
@@ -253,7 +252,6 @@ final class AboutPageServiceTest extends TestCase
         $this->assertSame(PlayerStatus::PRIVATE_PROFILE, $secondPlayer->getStatus());
         $this->assertSame('Private', $secondPlayer->getStatusLabel());
         $this->assertTrue($secondPlayer->isNew());
-        $this->assertSame(null, $secondPlayer->getRankDelta());
         $this->assertSame(null, $secondPlayer->getRankDeltaColor());
         $this->assertSame(null, $secondPlayer->getRankDeltaLabel());
         $this->assertSame('Country(Unknown)', $secondPlayer->getCountryName());

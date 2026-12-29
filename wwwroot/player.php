@@ -320,22 +320,11 @@ require_once("header.php");
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <p class="text-center">
-                <?= $playerGamesPage->getRangeStart(); ?>-<?= $playerGamesPage->getRangeEnd(); ?> of
-                    <?= number_format($playerGamesPage->getTotalGames()); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $playerGamesPage->getCurrentPage(),
-                $playerGamesPage->getLastPage(),
-                static fn (int $pageNumber): array => $playerGamesPage->getPageQueryParameters($pageNumber),
-                'Player games navigation'
-            ); ?>
-        </div>
-    </div>
+    <?= $paginationRenderer->renderListFooter(
+        $playerGamesPage->getPaginator(),
+        $playerGamesFilter->getFilterParameters(),
+        'Player games navigation'
+    ); ?>
 </main>
 
 <?php

@@ -3,66 +3,40 @@
 declare(strict_types=1);
 
 use PSN100\PaginationRenderer;
+use PSN100\Paginator;
 
 final class PaginationRendererTest extends TestCase
 {
-    public function testRenderGeneratesBootstrapPaginationHtml(): void
+    public function testRendersLinksThatKeepTheFilter(): void
     {
-        $renderer = new PaginationRenderer();
-
-        $html = $renderer->render(
-            2,
-            4,
-            static fn (int $page): array => [
-                'page' => $page,
-                'sort' => 'name',
-            ],
-            'Player navigation'
-        );
-
-        $this->assertStringContainsString('<nav aria-label="Player navigation">', $html);
-        $this->assertStringContainsString('<ul class="pagination justify-content-center">', $html);
-        $this->assertStringContainsString('href="?page=1&amp;sort=name"', $html);
-        $this->assertStringContainsString('href="?page=2&amp;sort=name"', $html);
-        $this->assertStringContainsString('href="?page=3&amp;sort=name"', $html);
-        $this->assertStringContainsString('href="?page=4&amp;sort=name"', $html);
-    }
-
-    public function testRenderEscapesAriaLabelAndQueryParameters(): void
-    {
-        $renderer = new PaginationRenderer();
-
-        $html = $renderer->render(
-            1,
-            1,
-            static fn (int $page): array => [
-                'page' => $page,
-                'filter' => '<active>',
-            ],
+        $html = new PaginationRenderer()->render(
+            new Paginator(2, 40, 10),
+            ['sort' => 'name', 'search' => '<active>'],
             'Browse > players'
         );
 
-        $this->assertStringContainsString('aria-label="Browse &gt; players"', $html);
-        $this->assertStringContainsString('href="?page=1&amp;filter=%3Cactive%3E"', $html);
+        $this->assertStringContainsString('<nav aria-label="Browse &gt; players">', $html);
+        $this->assertStringContainsString('<ul class="pagination justify-content-center">', $html);
+
+        foreach ([1, 2, 3, 4] as $page) {
+            $this->assertStringContainsString("href=\"?sort=name&amp;search=%3Cactive%3E&amp;page={$page}\"", $html);
+        }
     }
 
-    public function testRenderThrowsWhenQueryParametersFactoryReturnsNonArray(): void
+    public function testListFooterTellsWhichRowsThePageShows(): void
     {
         $renderer = new PaginationRenderer();
+        $footers = [
+            '51-100 of 1,234' => new Paginator(2, 1234, 50),
+            '1201-1234 of 1,234' => new Paginator(99, 1234, 50),
+            '0-0 of 0' => new Paginator(1, 0, 50),
+        ];
 
-        try {
-            (void) $renderer->render(
-                1,
-                1,
-                static fn (int $page): string => 'page=' . $page,
-                null
-            );
-        } catch (InvalidArgumentException $exception) {
-            $this->assertStringContainsString('must return an array', $exception->getMessage());
+        foreach ($footers as $range => $paginator) {
+            $html = $renderer->renderListFooter($paginator, [], 'Players');
 
-            return;
+            $this->assertStringContainsString("<p class=\"text-center\">{$range}</p>", $html);
+            $this->assertStringContainsString($renderer->render($paginator, [], 'Players'), $html);
         }
-
-        $this->fail('Expected InvalidArgumentException to be thrown when the query parameter factory returns a non-array.');
     }
 }

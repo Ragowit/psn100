@@ -72,13 +72,6 @@ final class PlayerAdvisorFilterTest extends TestCase
         $this->assertSame(1, $filter->getPage());
     }
 
-    public function testGetOffsetCalculatesOffsetFromPage(): void
-    {
-        $filter = PlayerAdvisorFilter::fromArray(['page' => 4]);
-
-        $this->assertSame(60, $filter->getOffset(20));
-    }
-
     public function testGetFilterParametersIncludesSortAndPlatforms(): void
     {
         $filter = PlayerAdvisorFilter::fromArray([
@@ -92,24 +85,5 @@ final class PlayerAdvisorFilterTest extends TestCase
             'psvr' => 'true',
             'sort' => PlayerAdvisorSort::Difficulty->value,
         ], $filter->getFilterParameters());
-    }
-
-    public function testWithPageReturnsCloneWithNormalizedPage(): void
-    {
-        $filter = PlayerAdvisorFilter::fromArray(['page' => '2', 'ps5' => '1']);
-
-        $updated = $filter->withPage(4);
-
-        $this->assertSame(2, $filter->getPage());
-        $this->assertSame(4, $updated->getPage());
-        $this->assertTrue($updated->isPlatformSelected('ps5'));
-        $this->assertSame(60, $updated->getOffset(20));
-    }
-
-    public function testWithPageFloorsToOne(): void
-    {
-        $filter = PlayerAdvisorFilter::fromArray(['page' => '3']);
-
-        $this->assertSame(1, $filter->withPage(0)->getPage());
     }
 }

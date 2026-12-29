@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorPage;
@@ -20,10 +21,11 @@ final class PlayerAdvisorPageContextTest extends TestCase
         $filter = PlayerAdvisorFilter::fromArray(['ps5' => 'true']);
         $playerSummary = new PlayerSummary(10, 3, 75.0, 25);
         $trophies = [$this->createAdvisableTrophy()];
-        $page = $this->createPageStub($playerSummary, $filter, $trophies, true);
+        $page = $this->createPageStub($trophies);
 
         $context = PlayerAdvisorPageContext::fromComponents(
             $page,
+            $playerSummary,
             $filter,
             'ExampleUser',
             PlayerStatus::NORMAL,
@@ -62,10 +64,11 @@ final class PlayerAdvisorPageContextTest extends TestCase
     {
         $filter = PlayerAdvisorFilter::fromArray([]);
         $playerSummary = new PlayerSummary(0, 0, null, 0);
-        $page = $this->createPageStub($playerSummary, $filter, [], false);
+        $page = $this->createPageStub([]);
 
         $context = PlayerAdvisorPageContext::fromComponents(
             $page,
+            $playerSummary,
             $filter,
             'FlaggedUser',
             PlayerStatus::FLAGGED,
@@ -81,10 +84,11 @@ final class PlayerAdvisorPageContextTest extends TestCase
     {
         $filter = PlayerAdvisorFilter::fromArray([]);
         $playerSummary = new PlayerSummary(0, 0, null, 0);
-        $page = $this->createPageStub($playerSummary, $filter, [], false);
+        $page = $this->createPageStub([]);
 
         $context = PlayerAdvisorPageContext::fromComponents(
             $page,
+            $playerSummary,
             $filter,
             'PrivateUser',
             PlayerStatus::PRIVATE_PROFILE,
@@ -99,67 +103,14 @@ final class PlayerAdvisorPageContextTest extends TestCase
     /**
      * @param PlayerAdvisableTrophy[] $trophies
      */
-    private function createPageStub(
-        PlayerSummary $summary,
-        PlayerAdvisorFilter $filter,
-        array $trophies,
-        bool $shouldDisplay
-    ): PlayerAdvisorPage {
-        return new class ($summary, $filter, $trophies, $shouldDisplay) extends PlayerAdvisorPage {
-            private PlayerSummary $summary;
-
-            private PlayerAdvisorFilter $filter;
-
-            /** @var PlayerAdvisableTrophy[] */
-            private array $trophies;
-
-            private bool $shouldDisplay;
-
-            public function __construct(
-                PlayerSummary $summary,
-                PlayerAdvisorFilter $filter,
-                array $trophies,
-                bool $shouldDisplay
-            ) {
-                $this->summary = $summary;
-                $this->filter = $filter;
-                $this->trophies = $trophies;
-                $this->shouldDisplay = $shouldDisplay;
-            }
-
-            public function getPlayerSummary(): PlayerSummary
+    private function createPageStub(array $trophies): PlayerAdvisorPage
+    {
+        return new readonly class ($trophies) extends PlayerAdvisorPage {
+            /**
+             * @param PlayerAdvisableTrophy[] $trophies
+             */
+            public function __construct(private array $trophies)
             {
-                return $this->summary;
-            }
-
-            public function getFilter(): PlayerAdvisorFilter
-            {
-                return $this->filter;
-            }
-
-            public function getCurrentPage(): int
-            {
-                return 1;
-            }
-
-            public function getPageSize(): int
-            {
-                return 50;
-            }
-
-            public function getOffset(): int
-            {
-                return 0;
-            }
-
-            public function shouldDisplayAdvisor(): bool
-            {
-                return $this->shouldDisplay;
-            }
-
-            public function getTotalTrophies(): int
-            {
-                return count($this->trophies);
             }
 
             public function getAdvisableTrophies(): array
@@ -167,14 +118,9 @@ final class PlayerAdvisorPageContextTest extends TestCase
                 return $this->trophies;
             }
 
-            public function getTotalPages(): int
+            public function getPaginator(): Paginator
             {
-                return 1;
-            }
-
-            public function getFilterParameters(): array
-            {
-                return $this->filter->getFilterParameters();
+                return new Paginator(1, count($this->trophies), 50);
             }
         };
     }

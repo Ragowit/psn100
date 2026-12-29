@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\ChangelogEntry;
-use PSN100\ChangelogPaginator;
 use PSN100\ChangelogService;
+use PSN100\Paginator;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -59,7 +59,7 @@ final class ChangelogServiceTest extends TestCase
             "('2024-01-01 00:00:00', 'GAME_MERGE', 2, 1, NULL)"
         );
 
-        $paginator = new ChangelogPaginator(1, 1, ChangelogService::PAGE_SIZE);
+        $paginator = new Paginator(1, 1, ChangelogService::PAGE_SIZE);
 
         $entries = $this->service->getChanges($paginator);
 
@@ -104,7 +104,7 @@ final class ChangelogServiceTest extends TestCase
      */
     private function listTypes(int $page, int $limit): array
     {
-        $paginator = new ChangelogPaginator($page, $this->service->getTotalChangeCount(), $limit);
+        $paginator = new Paginator($page, $this->service->getTotalChangeCount(), $limit);
 
         return array_map(
             static fn (ChangelogEntry $entry): string => $entry->getChangeTypeValue(),

@@ -119,10 +119,9 @@ final class GameLeaderboardPageTest extends TestCase
             ['page' => '999']
         );
 
-        $this->assertSame(1, $page->getPage());
-        $this->assertSame(1, $page->getTotalPagesCount());
-        $this->assertSame(0, $page->getOffset());
-        $this->assertSame(3, $page->getTotalPlayers());
+        $paginator = $page->getPaginator();
+        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(3, $paginator->getTotalCount());
         $this->assertCount(3, $page->getRows());
         $this->assertSame('PlayerOne', $page->getRows()[0]->getOnlineId());
     }
@@ -145,10 +144,9 @@ final class GameLeaderboardPageTest extends TestCase
             ['page' => '5']
         );
 
-        $this->assertSame(2, $page->getPage());
-        $this->assertSame(2, $page->getTotalPagesCount());
-        $this->assertSame(50, $page->getOffset());
-        $this->assertSame(55, $page->getTotalPlayers());
+        $paginator = $page->getPaginator();
+        $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(55, $paginator->getTotalCount());
         $this->assertCount(5, $page->getRows());
         $this->assertSame('Player05', $page->getRows()[0]->getOnlineId());
         $this->assertSame('Player01', $page->getRows()[4]->getOnlineId());
@@ -164,10 +162,9 @@ final class GameLeaderboardPageTest extends TestCase
             ['page' => '10']
         );
 
-        $this->assertSame(1, $page->getPage());
-        $this->assertSame(0, $page->getTotalPagesCount());
-        $this->assertSame(0, $page->getOffset());
-        $this->assertSame(0, $page->getTotalPlayers());
+        $paginator = $page->getPaginator();
+        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(0, $paginator->getTotalCount());
         $this->assertCount(0, $page->getRows());
     }
 
@@ -226,7 +223,7 @@ final class GameLeaderboardPageTest extends TestCase
             ['sort' => 'fastest', 'page' => '1']
         );
 
-        $this->assertSame(3, $page->getTotalPlayers());
+        $this->assertSame(3, $page->getPaginator()->getTotalCount());
         $this->assertSame(
             ['TwoHours', 'TwoHoursLater', 'TwoDays'],
             array_map(static fn ($row): string => $row->getOnlineId(), $page->getRows())
@@ -234,7 +231,7 @@ final class GameLeaderboardPageTest extends TestCase
         $this->assertSame('2 hours', $page->getRows()[0]->getCompletionTime());
         $this->assertSame('2 days', $page->getRows()[2]->getCompletionTime());
         $this->assertSame('2024-03-03 10:00:00', $page->getRows()[2]->getLastTrophyDate());
-        $this->assertSame(['sort' => 'fastest', 'page' => 2], $page->getFilter()->withPage(2));
+        $this->assertSame(['sort' => 'fastest'], $page->getFilter()->getFilterParameters());
     }
 
     public function testProgressSortStillListsPlayersWithoutTrophyDates(): void
@@ -250,7 +247,7 @@ final class GameLeaderboardPageTest extends TestCase
             ['sort' => 'unknown']
         );
 
-        $this->assertSame(2, $page->getTotalPlayers());
+        $this->assertSame(2, $page->getPaginator()->getTotalCount());
         $this->assertSame('NoDates', $page->getRows()[0]->getOnlineId());
         $this->assertSame(null, $page->getRows()[0]->getCompletionTime());
     }

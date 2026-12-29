@@ -40,12 +40,7 @@ require_once("header.php");
 
     <div class="row">
         <div class="col-12">
-            <?= $paginationRenderer->render(
-                $avatarPage->getCurrentPage(),
-                $avatarPage->getLastPage(),
-                static fn (int $pageNumber): array => ['page' => (string) $pageNumber],
-                'Avatars page navigation'
-            ); ?>
+            <?= $paginationRenderer->render($avatarPage->getPaginator(), [], 'Avatars page navigation'); ?>
         </div>
     </div>
 </main>

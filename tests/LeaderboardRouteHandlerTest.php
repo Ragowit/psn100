@@ -2,17 +2,15 @@
 
 declare(strict_types=1);
 
+use PSN100\Leaderboard\Leaderboard;
 use PSN100\Routing\LeaderboardRouteHandler;
 
 require_once __DIR__ . '/TestCase.php';
 
 final class LeaderboardRouteHandlerTest extends TestCase
 {
-    private LeaderboardRouteHandler $handler;
-
     protected function setUp(): void
     {
-        $this->handler = new LeaderboardRouteHandler();
         unset($_SERVER['QUERY_STRING']);
     }
 
@@ -21,37 +19,40 @@ final class LeaderboardRouteHandlerTest extends TestCase
         unset($_SERVER['QUERY_STRING']);
     }
 
-    public function testHandleIncludesDifficultyLeaderboard(): void
+    public function testEveryLeaderboardHasAnAddress(): void
     {
-        $result = $this->handler->handle(['difficulty']);
+        foreach (Leaderboard::cases() as $leaderboard) {
+            $segments = array_slice(explode('/', $leaderboard->getPath()), 2);
+            $result = new LeaderboardRouteHandler()->handle($segments);
 
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('leaderboard_difficulty.php', $result->getInclude());
+            $this->assertSame('leaderboard.php', $result->getInclude());
+            $this->assertSame(['leaderboard' => $leaderboard], $result->getVariables());
+        }
     }
 
-    public function testHandleRedirectsLegacyInGameRarityPath(): void
+    public function testFormerAddressesRedirectWithTheirFilters(): void
     {
-        $result = $this->handler->handle(['in-game-rarity']);
+        $handler = new LeaderboardRouteHandler();
 
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/leaderboard/difficulty', $result->getRedirect());
-    }
+        $this->assertSame('/leaderboard/difficulty', $handler->handle(['in-game-rarity'])->getRedirect());
 
-    public function testHandleRedirectsLegacyInGameRarityPathWithQueryString(): void
-    {
         $_SERVER['QUERY_STRING'] = 'country=us&page=2';
-
-        $result = $this->handler->handle(['in-game-rarity']);
-
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/leaderboard/difficulty?country=us&page=2', $result->getRedirect());
+        $this->assertSame(
+            '/leaderboard/difficulty?country=us&page=2',
+            $handler->handle(['in-game-rarity'])->getRedirect()
+        );
+        $this->assertSame('/leaderboard/trophy?country=us&page=2', $handler->handle(['main'])->getRedirect());
     }
 
-    public function testHandleRedirectsUnknownViewToTrophyLeaderboard(): void
+    public function testAnythingElseRedirectsToTheTrophyLeaderboard(): void
     {
-        $result = $this->handler->handle(['unknown']);
+        $_SERVER['QUERY_STRING'] = 'page=2';
 
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/leaderboard/trophy', $result->getRedirect());
+        foreach ([[], [''], ['unknown']] as $segments) {
+            $result = new LeaderboardRouteHandler()->handle($segments);
+
+            $this->assertFalse($result->shouldInclude());
+            $this->assertSame('/leaderboard/trophy', $result->getRedirect());
+        }
     }
 }

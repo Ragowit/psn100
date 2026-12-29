@@ -7,6 +7,8 @@ use PSN100\Admin\IgdbUnlinkedSort;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\Igdb\IgdbMatchResult;
+use PSN100\Paginator;
+use PSN100\RequestParameter;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -16,20 +18,15 @@ $now = $statusService->now();
 $unlinkedCount = $statusService->summary()->unlinkedLists();
 
 $sort = IgdbUnlinkedSort::fromQuery($_GET['sort'] ?? null);
-$pageCount = max(1, (int) ceil($unlinkedCount / IgdbStatusService::UNLINKED_PER_PAGE));
-$page = isset($_GET['page']) && is_string($_GET['page']) && ctype_digit($_GET['page'])
-    ? max(1, min((int) $_GET['page'], $pageCount))
-    : 1;
-$unlinkedLists = $statusService->unlinkedLists($sort, $page);
+$paginator = new Paginator(
+    RequestParameter::toPage($_GET['page'] ?? null),
+    $unlinkedCount,
+    IgdbStatusService::UNLINKED_PER_PAGE
+);
+$unlinkedLists = $statusService->unlinkedLists($sort, $paginator);
 
-$pageUrl = static fn(IgdbUnlinkedSort $sort, int $page): string => '/admin/igdb-unlinked.php?'
-    . http_build_query(['sort' => $sort->value, 'page' => $page]);
-$pageLinks = [
-    ['First', 1],
-    ['Previous', $page - 1],
-    ['Next', $page + 1],
-    ['Last', $pageCount],
-];
+$sortUrl = static fn(IgdbUnlinkedSort $sort): string => '/admin/igdb-unlinked.php?'
+    . http_build_query(['sort' => $sort->value]);
 
 $resultLabels = [
     IgdbMatchResult::Linked->value => ['Linked', 'text-bg-success'],
@@ -73,7 +70,7 @@ $renderDate = static function (?DateTimeImmutable $time): string {
                 </li>
                 <li class="nav-item">
                     <a class="nav-link active" aria-current="page"
-                        href="<?= Html::escape($pageUrl(IgdbUnlinkedSort::Newest, 1)); ?>">Not linked
+                        href="<?= Html::escape($sortUrl(IgdbUnlinkedSort::Newest)); ?>">Not linked
                         (<?= number_format($unlinkedCount); ?>)</a>
                 </li>
             </ul>
@@ -82,12 +79,13 @@ $renderDate = static function (?DateTimeImmutable $time): string {
                 <?php foreach (IgdbUnlinkedSort::cases() as $sortOption) { ?>
                     <?php $buttonClass = $sortOption === $sort ? 'btn-primary' : 'btn-outline-secondary'; ?>
                     <a class="btn btn-sm <?= $buttonClass; ?>"
-                        href="<?= Html::escape($pageUrl($sortOption, 1)); ?>"><?=
+                        href="<?= Html::escape($sortUrl($sortOption)); ?>"><?=
                             Html::escape($sortOption->label());
                         ?></a>
                 <?php } ?>
                 <span class="ms-auto small text-body-secondary">
-                    Page <?= number_format($page); ?> of <?= number_format($pageCount); ?>
+                    Page <?= number_format($paginator->getCurrentPage()); ?> of
+                    <?= number_format($paginator->getLastPage()); ?>
                 </span>
             </div>
 
@@ -143,19 +141,7 @@ $renderDate = static function (?DateTimeImmutable $time): string {
                 </table>
             <?php } ?>
 
-            <nav aria-label="Pages">
-                <ul class="pagination pagination-sm">
-                    <?php foreach ($pageLinks as [$pageLabel, $targetPage]) { ?>
-                        <?php $disabled = $targetPage < 1 || $targetPage > $pageCount || $targetPage === $page; ?>
-                        <li class="page-item<?= $disabled ? ' disabled' : ''; ?>">
-                            <a class="page-link"
-                                href="<?= Html::escape($pageUrl($sort, max(1, min($targetPage, $pageCount)))); ?>"><?=
-                                    $pageLabel;
-                                ?></a>
-                        </li>
-                    <?php } ?>
-                </ul>
-            </nav>
+            <?= $paginationRenderer->render($paginator, ['sort' => $sort->value], 'Pages'); ?>
         </div>
     </body>
 </html>

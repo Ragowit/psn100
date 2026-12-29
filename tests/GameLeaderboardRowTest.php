@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\GameLeaderboardRow;
-use PSN100\GamePlayerFilter;
+use PSN100\PlayerListFilter;
 use PSN100\Utility;
 
 final class GameLeaderboardRowTest extends TestCase
@@ -77,7 +77,7 @@ final class GameLeaderboardRowTest extends TestCase
             'country' => '  ca  ',
         ]);
 
-        $filter = new GamePlayerFilter('DE', 'current-avatar');
+        $filter = new PlayerListFilter('DE', 'current-avatar');
 
         $this->assertSame(
             [
@@ -103,7 +103,7 @@ final class GameLeaderboardRowTest extends TestCase
             'country' => '',
         ]);
 
-        $filter = new GamePlayerFilter('BR', 'avatar-id');
+        $filter = new PlayerListFilter('BR', 'avatar-id');
 
         $this->assertSame(
             ['country' => 'BR'],

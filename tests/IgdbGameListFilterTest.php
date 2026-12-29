@@ -10,6 +10,7 @@ use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbRelation;
+use PSN100\Paginator;
 use PSN100\SearchQueryHelper;
 
 require_once __DIR__ . '/TestCase.php';
@@ -127,7 +128,7 @@ final class IgdbGameListFilterTest extends TestCase
         );
 
         $games = new GameListService($this->database, new SearchQueryHelper())
-            ->getGames(GameListFilter::fromArray(['sort' => 'release']));
+            ->getGames(GameListFilter::fromArray(['sort' => 'release']), new Paginator(1, 10, 10));
         $this->assertSame('2022-01-01', $games[0]->getFirstReleaseDate());
         $this->assertSame(null, $games[3]->getFirstReleaseDate());
     }
@@ -144,7 +145,7 @@ final class IgdbGameListFilterTest extends TestCase
             $this->names(['sort' => 'release-oldest'])
         );
         $games = new GameListService($this->database, new SearchQueryHelper())
-            ->getGames(GameListFilter::fromArray(['sort' => 'release-oldest']));
+            ->getGames(GameListFilter::fromArray(['sort' => 'release-oldest']), new Paginator(1, 10, 10));
         $this->assertSame('2010-06-01', $games[0]->getFirstReleaseDate());
     }
 
@@ -182,7 +183,7 @@ final class IgdbGameListFilterTest extends TestCase
         $this->assertTrue($filter->isSort(GameListSort::ReleaseNewest));
         $this->assertSame(
             ['sort' => 'release', 'genre' => '10,5', 'exact' => 'genre'],
-            $filter->getQueryParametersForPagination()
+            $filter->getFilterParameters()
         );
         $this->assertSame(
             [['label' => 'Genres', 'names' => ['Racing', 'Shooter'], 'exact' => true]],
@@ -199,7 +200,8 @@ final class IgdbGameListFilterTest extends TestCase
      */
     private function names(array $query): array
     {
-        $games = new GameListService($this->database, new SearchQueryHelper())->getGames(GameListFilter::fromArray($query));
+        $games = new GameListService($this->database, new SearchQueryHelper())
+            ->getGames(GameListFilter::fromArray($query), new Paginator(1, 10, 10));
 
         return array_values(array_map(static fn($game): string => $game->getName(), $games));
     }

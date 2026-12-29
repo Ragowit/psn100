@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use PSN100\Leaderboard\Leaderboard;
+use PSN100\Leaderboard\PlayerRank;
+
 final readonly class PlayerHeaderViewModel
 {
     /**
@@ -124,75 +127,19 @@ final readonly class PlayerHeaderViewModel
     }
 
     /**
-     * @return PlayerLeaderboardRank[]
+     * @return PlayerRank|null null when the leaderboard does not list the player
      */
-    public function getTrophyLeaderboardRanks(): array
+    public function getWorldRank(Leaderboard $leaderboard): ?PlayerRank
     {
-        return [
-            PlayerLeaderboardRank::createWorldRank(
-                '/leaderboard/trophy',
-                $this->getOnlineId(),
-                (int) ($this->player['ranking'] ?? 0),
-                (int) ($this->player['rank_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-            PlayerLeaderboardRank::createCountryRank(
-                '/leaderboard/trophy',
-                $this->getOnlineId(),
-                $this->getCountryCode(),
-                (int) ($this->player['ranking_country'] ?? 0),
-                (int) ($this->player['rank_country_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-        ];
+        return $this->getRank($leaderboard, null);
     }
 
     /**
-     * @return PlayerLeaderboardRank[]
+     * @return PlayerRank|null null when the leaderboard does not list the player
      */
-    public function getRarityLeaderboardRanks(): array
+    public function getCountryRank(Leaderboard $leaderboard): ?PlayerRank
     {
-        return [
-            PlayerLeaderboardRank::createWorldRank(
-                '/leaderboard/rarity',
-                $this->getOnlineId(),
-                (int) ($this->player['rarity_ranking'] ?? 0),
-                (int) ($this->player['rarity_rank_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-            PlayerLeaderboardRank::createCountryRank(
-                '/leaderboard/rarity',
-                $this->getOnlineId(),
-                $this->getCountryCode(),
-                (int) ($this->player['rarity_ranking_country'] ?? 0),
-                (int) ($this->player['rarity_rank_country_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-        ];
-    }
-
-    /**
-     * @return PlayerLeaderboardRank[]
-     */
-    public function getDifficultyLeaderboardRanks(): array
-    {
-        return [
-            PlayerLeaderboardRank::createWorldRank(
-                '/leaderboard/difficulty',
-                $this->getOnlineId(),
-                (int) ($this->player['in_game_rarity_ranking'] ?? 0),
-                (int) ($this->player['in_game_rarity_rank_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-            PlayerLeaderboardRank::createCountryRank(
-                '/leaderboard/difficulty',
-                $this->getOnlineId(),
-                $this->getCountryCode(),
-                (int) ($this->player['in_game_rarity_ranking_country'] ?? 0),
-                (int) ($this->player['in_game_rarity_rank_country_last_week'] ?? 0),
-                $this->isLeaderboardRankAvailable()
-            ),
-        ];
+        return $this->getRank($leaderboard, $this->getCountryCode());
     }
 
     public function hasLastUpdatedDate(): bool
@@ -255,8 +202,20 @@ final readonly class PlayerHeaderViewModel
         return $ranking === 0 || $ranking > 10000;
     }
 
-    private function isLeaderboardRankAvailable(): bool
+    private function getRank(Leaderboard $leaderboard, ?string $country): ?PlayerRank
     {
-        return $this->getStatus() === PlayerStatus::NORMAL;
+        $rank = (int) ($this->player[$leaderboard->getRankColumn($country !== null)] ?? 0);
+
+        if ($rank === 0 || $this->getStatus() !== PlayerStatus::NORMAL) {
+            return null;
+        }
+
+        return new PlayerRank(
+            $leaderboard,
+            $this->getOnlineId(),
+            $country,
+            $rank,
+            (int) $this->player[$leaderboard->getLastWeekColumn($country !== null)]
+        );
     }
 }

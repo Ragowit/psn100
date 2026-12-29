@@ -78,7 +78,7 @@ final readonly class GameRecentPlayersService
      */
     public function getRecentPlayers(
         string $npCommunicationId,
-        GamePlayerFilter $filter,
+        PlayerListFilter $filter,
         GameRecentPlayersView $view = GameRecentPlayersView::All,
     ): array {
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, self::RECENT_PLAYERS_LIMIT, $view);

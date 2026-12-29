@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use PSN100\ChangelogEntry;
 use PSN100\ChangelogEntryType;
-use PSN100\ChangelogPaginator;
 use PSN100\ChangelogService;
+use PSN100\Paginator;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -43,7 +43,7 @@ final class ChangelogServiceMysqlTest extends TestCase
         $service = new ChangelogService($database);
         $listedTypes = [];
         for ($page = 1; $page <= 3; $page++) {
-            $changes = $service->getChanges(new ChangelogPaginator($page, $service->getTotalChangeCount(), 5));
+            $changes = $service->getChanges(new Paginator($page, $service->getTotalChangeCount(), 5));
             array_push(
                 $listedTypes,
                 ...array_map(static fn (ChangelogEntry $entry): string => $entry->getChangeTypeValue(), $changes)
