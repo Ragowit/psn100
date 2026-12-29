@@ -9,6 +9,7 @@ use PSN100\PlayerTimelineData;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelinePage;
 use PSN100\PlayerTimelineService;
+use PSN100\PlayerTimelineView;
 
 final class PlayerTimelinePageTest extends TestCase
 {
@@ -26,7 +27,12 @@ final class PlayerTimelinePageTest extends TestCase
         $this->assertTrue($page->shouldShowTimeline());
         $this->assertFalse($page->shouldShowFlaggedMessage());
         $this->assertFalse($page->shouldShowPrivateMessage());
-        $this->assertSame(1, $timelineService->getCallCount());
+        $this->assertSame([PlayerTimelineView::Games], $timelineService->getViews());
+
+        $page = new PlayerTimelinePage($timelineService, $summaryService, 321, PlayerStatus::NORMAL, PlayerTimelineView::Groups);
+
+        $this->assertSame(PlayerTimelineView::Groups, $page->getView());
+        $this->assertSame([PlayerTimelineView::Games, PlayerTimelineView::Groups], $timelineService->getViews());
     }
 
     public function testPageSkipsTimelineForFlaggedAndPrivatePlayers(): void
@@ -46,7 +52,7 @@ final class PlayerTimelinePageTest extends TestCase
         $this->assertFalse($flaggedPage->shouldShowPrivateMessage());
         $this->assertFalse($flaggedPage->shouldShowTimeline());
         $this->assertSame(null, $flaggedPage->getTimelineData());
-        $this->assertSame(0, $flaggedService->getCallCount());
+        $this->assertSame([], $flaggedService->getViews());
 
         $privateService = $this->createTimelineService($timelineData);
         $privatePage = new PlayerTimelinePage(
@@ -60,7 +66,7 @@ final class PlayerTimelinePageTest extends TestCase
         $this->assertTrue($privatePage->shouldShowPrivateMessage());
         $this->assertFalse($privatePage->shouldShowTimeline());
         $this->assertSame(null, $privatePage->getTimelineData());
-        $this->assertSame(0, $privateService->getCallCount());
+        $this->assertSame([], $privateService->getViews());
     }
 
     private function createTimelineData(): PlayerTimelineData
@@ -102,23 +108,27 @@ final class PlayerTimelinePageTest extends TestCase
         return new class ($timelineData) extends PlayerTimelineService {
             private ?PlayerTimelineData $timelineData;
 
-            private int $callCount = 0;
+            /** @var list<PlayerTimelineView> */
+            private array $views = [];
 
             public function __construct(?PlayerTimelineData $timelineData)
             {
                 $this->timelineData = $timelineData;
             }
 
-            public function getTimelineData(int $accountId): ?PlayerTimelineData
-            {
-                $this->callCount++;
+            public function getTimelineData(
+                int $accountId,
+                PlayerTimelineView $view = PlayerTimelineView::Games
+            ): ?PlayerTimelineData {
+                $this->views[] = $view;
 
                 return $this->timelineData;
             }
 
-            public function getCallCount(): int
+            /** @return list<PlayerTimelineView> */
+            public function getViews(): array
             {
-                return $this->callCount;
+                return $this->views;
             }
         };
     }

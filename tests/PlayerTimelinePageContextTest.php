@@ -11,6 +11,8 @@ use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelinePage;
 use PSN100\PlayerTimelinePageContext;
 use PSN100\PlayerTimelineService;
+use PSN100\PlayerTimelineView;
+use PSN100\Utility;
 
 final class PlayerTimelinePageContextTest extends TestCase
 {
@@ -87,6 +89,26 @@ final class PlayerTimelinePageContextTest extends TestCase
         $this->assertSame(null, $privateContext->getTimelineData());
     }
 
+    public function testTheShowParameterChoosesTheView(): void
+    {
+        $database = new PDO('sqlite::memory:');
+        $database->exec(
+            'CREATE TABLE trophy_title (np_communication_id TEXT, bronze INTEGER, silver INTEGER, gold INTEGER, platinum INTEGER);
+            CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER);
+            CREATE TABLE trophy_title_player (np_communication_id TEXT, account_id INTEGER, bronze INTEGER, silver INTEGER, gold INTEGER, platinum INTEGER, progress INTEGER)'
+        );
+        $player = ['online_id' => 'PrivateUser', 'status' => PlayerStatus::PRIVATE_PROFILE->value];
+        $getView = static fn (array $queryParameters): PlayerTimelineView
+            => PlayerTimelinePageContext::fromGlobals($database, new Utility(), $player, 1, $queryParameters)->getView();
+
+        $this->assertSame(PlayerTimelineView::Groups, $getView(['show' => 'groups']));
+        $this->assertSame(PlayerTimelineView::Groups, $getView(PlayerTimelineView::Groups->toQueryParameters()));
+        $this->assertSame(PlayerTimelineView::Games, $getView(PlayerTimelineView::Games->toQueryParameters()));
+        $this->assertSame(PlayerTimelineView::Games, $getView(['show' => 'nope']));
+        $this->assertSame(PlayerTimelineView::Games, $getView(['show' => ['groups']]));
+        $this->assertSame([], PlayerTimelineView::Games->toQueryParameters());
+    }
+
     private function createTimelineData(): PlayerTimelineData
     {
         $entry = PlayerTimelineEntry::fromRow([
@@ -131,8 +153,10 @@ final class PlayerTimelinePageContextTest extends TestCase
                 $this->timelineData = $timelineData;
             }
 
-            public function getTimelineData(int $accountId): ?PlayerTimelineData
-            {
+            public function getTimelineData(
+                int $accountId,
+                PlayerTimelineView $view = PlayerTimelineView::Games
+            ): ?PlayerTimelineData {
                 return $this->timelineData;
             }
         };

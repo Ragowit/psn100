@@ -6,8 +6,6 @@ namespace PSN100;
 
 use PDO;
 
-//require_once __DIR__ . '/PlayerTimeline.php';
-
 final readonly class PlayerTimelinePageContext
 {
     private PlayerNavigation $playerNavigation;
@@ -35,7 +33,8 @@ final readonly class PlayerTimelinePageContext
             $timelineService,
             $summaryService,
             $accountId,
-            $playerStatus
+            $playerStatus,
+            PlayerTimelineView::fromMixed($queryParameters['show'] ?? null)
         );
 
         return self::fromComponents(
@@ -130,18 +129,15 @@ final readonly class PlayerTimelinePageContext
         return $this->playerTimelinePage->shouldShowTimeline();
     }
 
+    public function getView(): PlayerTimelineView
+    {
+        return $this->playerTimelinePage->getView();
+    }
+
     public function getTimelineData(): ?PlayerTimelineData
     {
         return $this->playerTimelinePage->getTimelineData();
     }
-
-    // /**
-    //  * @return PlayerTimeline[]
-    //  */
-    // public function getTimeline(): array
-    // {
-    //     return $this->playerTimelinePage->getTimeline();
-    // }
 
     /**
      * @param array<string, mixed> $playerData
