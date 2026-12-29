@@ -6,6 +6,13 @@ namespace PSN100;
 
 class PlayerRepository
 {
+    /**
+     * Which players (p) the address of a game or a trophy can name. Not those with a private profile, or the page
+     * would show what the profile hides. Private cheaters keep the cheater status, so only private_since tells.
+     */
+    public const string IS_VISIBLE_SQL = 'p.status <> ' . PlayerStatus::PRIVATE_PROFILE->value
+        . ' AND p.private_since IS NULL';
+
     private const string SQL_UPSERT_FROM_PSN_PROFILE_MYSQL = <<<'SQL'
         INSERT INTO player (
             account_id,

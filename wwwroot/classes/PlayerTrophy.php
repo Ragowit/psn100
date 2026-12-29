@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-use PSN100\Game\Game;
-
 /**
  * A trophy, with what the player whose trophies a page shows has earned of it. That is nothing when no player is shown.
  */
@@ -21,13 +19,13 @@ final readonly class PlayerTrophy
 
     /**
      * @param array<string, mixed> $row can also have earned, earned_date and progress from trophy_earned
-     * @param ?Game $game when the row doesn't have it
+     * @param ?Trophy $trophy when the row doesn't have it
      */
     #[\NoDiscard]
-    public static function fromRow(array $row, ?Game $game = null): self
+    public static function fromRow(array $row, ?Trophy $trophy = null): self
     {
         return new self(
-            Trophy::fromRow($row, $game ?? Game::fromRow($row)),
+            $trophy ?? Trophy::fromRow($row),
             (bool) ($row['earned'] ?? false),
             isset($row['earned_date']) ? (string) $row['earned_date'] : null,
             (int) ($row['progress'] ?? 0),

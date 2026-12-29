@@ -7,13 +7,16 @@ namespace PSN100;
 /**
  * The country and the avatar that a list of players is filtered by.
  */
-readonly class PlayerListFilter
+final readonly class PlayerListFilter
 {
     private ?string $country;
 
     private ?string $avatar;
 
-    public function __construct(?string $country, ?string $avatar)
+    /**
+     * @param array<string, string> $otherParameters what the links that change the filter keep as it is
+     */
+    public function __construct(?string $country, ?string $avatar, private array $otherParameters = [])
     {
         $this->country = self::normalizeOptionalString($country);
         $this->avatar = self::normalizeOptionalString($avatar);
@@ -21,13 +24,15 @@ readonly class PlayerListFilter
 
     /**
      * @param array<string, mixed> $queryParameters
+     * @param array<string, string> $otherParameters what the links that change the filter keep as it is
      */
     #[\NoDiscard]
-    public static function fromArray(array $queryParameters): self
+    public static function fromArray(array $queryParameters, array $otherParameters = []): self
     {
         return new self(
             self::readOptionalString($queryParameters, 'country'),
             self::readOptionalString($queryParameters, 'avatar'),
+            $otherParameters,
         );
     }
 
@@ -67,7 +72,7 @@ readonly class PlayerListFilter
             $parameters['avatar'] = $this->avatar;
         }
 
-        return $parameters;
+        return $parameters + $this->otherParameters;
     }
 
     /**

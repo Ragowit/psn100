@@ -6,15 +6,22 @@ namespace PSN100\Routing;
 
 use PSN100\GameRepository;
 use PSN100\PsnOnlineIdValidator;
+use PSN100\RouteName;
 use PSN100\RouteResult;
 
+/**
+ * A page of a game, such as /game/123-game-name or /game/123-game-name/PlayerName.
+ */
 final readonly class GameRouteHandler implements RouteHandlerInterface
 {
+    /**
+     * @param ?string $listTemplate the page to show when the address names no game
+     */
     public function __construct(
         private GameRepository $gameRepository,
-        private string $includeFile,
-        private string $redirectPath,
-        private ?string $missingSegmentInclude = null,
+        private RouteName $route,
+        private string $template,
+        private ?string $listTemplate = null,
     ) {
     }
 
@@ -24,33 +31,34 @@ final readonly class GameRouteHandler implements RouteHandlerInterface
     #[\Override]
     public function handle(array $segments): RouteResult
     {
-        if ((array_first($segments) ?? '') === '') {
-            if ($this->missingSegmentInclude !== null) {
-                return RouteResult::include($this->missingSegmentInclude);
-            }
+        $gameSegment = $segments[0] ?? '';
 
-            return RouteResult::redirect($this->redirectPath);
+        if ($gameSegment === '') {
+            return $this->listTemplate === null
+                ? RouteResult::redirect(RouteName::Game->getPath() . '/')
+                : RouteResult::include($this->listTemplate);
         }
 
-        $gameSegment = array_first($segments);
-        $gameId = $this->gameRepository->findIdFromSegment($gameSegment);
-        $segments = array_slice($segments, 1);
+        $game = $this->gameRepository->findBySegment($gameSegment);
 
-        if ($gameId === null) {
+        if ($game === null) {
             return RouteResult::notFound();
         }
 
-        $playerSegment = array_first($segments);
-        $player = is_string($playerSegment) && PsnOnlineIdValidator::isValidOnlineId($playerSegment)
-            ? $playerSegment
-            : null;
+        $gamePlayer = null;
+        $onlineId = $segments[1] ?? '';
+
+        if (PsnOnlineIdValidator::isValidOnlineId($onlineId)) {
+            $gamePlayer = $this->gameRepository->findPlayer($game, $onlineId);
+
+            if ($gamePlayer === null) {
+                return RouteResult::redirect($this->route->getPath($game->getSlug()));
+            }
+        }
 
         return RouteResult::include(
-            $this->includeFile,
-            [
-                'gameId' => $gameId,
-                'player' => $player,
-            ]
+            $this->template,
+            ['route' => $this->route, 'game' => $game, 'gamePlayer' => $gamePlayer]
         );
     }
 }

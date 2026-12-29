@@ -9,7 +9,6 @@ use PSN100\Html;
 use PSN100\Leaderboard\Leaderboard;
 use PSN100\Leaderboard\LeaderboardPage;
 use PSN100\Leaderboard\LeaderboardService;
-use PSN100\PlayerCountryCode;
 use PSN100\RouteName;
 
 $leaderboard ??= Leaderboard::Trophy;
@@ -76,11 +75,11 @@ require_once("header.php");
                             <?php
                             foreach ($leaderboardPage->getRows() as $row) {
                                 $rankChange = $row->rankChange;
-                                $avatarQuery = http_build_query($filter->withAvatar($row->avatarUrl));
-                                $countryQuery = http_build_query($filter->withCountry($row->country));
-                                $countryName = Html::escape(PlayerCountryCode::getName($row->country));
+                                $listedPlayer = $row->player;
+                                $playerPath = RouteName::Player->getPath($listedPlayer->onlineId);
+                                $playerMark = '';
                                 ?>
-                                <tr id="<?= Html::escape($row->onlineId); ?>"<?=
+                                <tr id="<?= Html::escape($listedPlayer->onlineId); ?>"<?=
                                     $leaderboardPage->isHighlighted($row) ? ' class="table-primary"' : '';
                                 ?>>
                                     <th scope="row" class="text-center align-middle">
@@ -90,41 +89,14 @@ require_once("header.php");
                                                     title="<?= $rankChange->getText(); ?>">&#9650;</span>
                                             <?php } ?>
                                             <?= $rankChange->isNew() ? $rankChange->getText() : $row->rank; ?>
-                                            <?php if ($row->hasHiddenTrophies) { ?>
-                                                <span style="color: #9d9d9d;">(H)</span>
-                                            <?php } ?>
+                                            <?= $listedPlayer->renderHiddenMark(); ?>
                                             <?php if ($rankChange->isDown()) { ?>
                                                 <span style="color: <?= $rankChange->getColor(); ?>; cursor: default;"
                                                     title="<?= $rankChange->getText(); ?>">&#9660;</span>
                                             <?php } ?>
                                         </div>
                                     </th>
-                                    <td class="align-middle">
-                                        <div class="hstack gap-3">
-                                            <div>
-                                                <a href="?<?= $avatarQuery; ?>">
-                                                    <img src="/img/avatar/<?= Html::escape($row->avatarUrl); ?>"
-                                                        alt="" height="50" width="50" />
-                                                </a>
-                                            </div>
-
-                                            <div>
-                                                <a class="link-underline link-underline-opacity-0
-                                                    link-underline-opacity-100-hover"
-                                                    href="<?=
-                                                        Html::escape(RouteName::Player->getPath($row->onlineId));
-                                                    ?>"><?= Html::escape($row->onlineId); ?></a>
-                                            </div>
-
-                                            <div class="ms-auto">
-                                                <a href="?<?= $countryQuery; ?>">
-                                                    <img src="/img/country/<?= Html::escape($row->country); ?>.svg"
-                                                        alt="<?= $countryName; ?>" title="<?= $countryName; ?>"
-                                                        height="50" width="50" style="border-radius: 50%;" />
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </td>
+                                    <td class="align-middle"><?php require 'player_cell.php'; ?></td>
                                     <td class="text-center">
                                         <img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18" />
                                             <?= number_format($row->level); ?>

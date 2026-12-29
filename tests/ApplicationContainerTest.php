@@ -11,9 +11,6 @@ use PSN100\PaginationRenderer;
 use PSN100\PlayerRepository;
 use PSN100\Router;
 use PSN100\RouteResultResponder;
-use PSN100\Routing\GameRouteHandler;
-use PSN100\Routing\PlayerRouteHandler;
-use PSN100\Routing\TrophyRouteHandler;
 use PSN100\TemplateRenderer;
 use PSN100\TrophyRepository;
 
@@ -84,21 +81,20 @@ final class ApplicationContainerTest extends TestCase
         $this->assertRepositoryUsesDatabase(PlayerRepository::class, $playerRepository);
     }
 
-    public function testGetRouterReturnsSameInstanceWithConfiguredHandlers(): void
+    public function testGetRouterReturnsSameInstanceWithTheRepositories(): void
     {
         $router = $this->container->getRouter();
 
         $this->assertSame($router, $this->container->getRouter());
 
-        $routeHandlersProperty = new ReflectionProperty(Router::class, 'routeHandlers');
-
-        /** @var array<string, object> $routeHandlers */
-        $routeHandlers = $routeHandlersProperty->getValue($router);
-
-        $this->assertHandlerUsesRepository($routeHandlers, 'game', GameRouteHandler::class, 'gameRepository', $this->container->getGameRepository());
-        $this->assertHandlerUsesRepository($routeHandlers, 'game-history', GameRouteHandler::class, 'gameRepository', $this->container->getGameRepository());
-        $this->assertHandlerUsesRepository($routeHandlers, 'player', PlayerRouteHandler::class, 'playerRepository', $this->container->getPlayerRepository());
-        $this->assertHandlerUsesRepository($routeHandlers, 'trophy', TrophyRouteHandler::class, 'trophyRepository', $this->container->getTrophyRepository());
+        $repositories = [
+            'gameRepository' => $this->container->getGameRepository(),
+            'trophyRepository' => $this->container->getTrophyRepository(),
+            'playerRepository' => $this->container->getPlayerRepository(),
+        ];
+        foreach ($repositories as $property => $repository) {
+            $this->assertSame($repository, new ReflectionProperty(Router::class, $property)->getValue($router));
+        }
     }
 
     public function testGetTemplateRendererReturnsMemoizedInstanceWithDependencies(): void
@@ -162,25 +158,5 @@ final class ApplicationContainerTest extends TestCase
         $databaseProperty = new ReflectionProperty($expectedClass, 'database');
 
         $this->assertSame($this->database, $databaseProperty->getValue($repository));
-    }
-
-    /**
-     * @param array<string, object> $handlers
-     * @param class-string $expectedHandlerClass
-     */
-    private function assertHandlerUsesRepository(
-        array $handlers,
-        string $key,
-        string $expectedHandlerClass,
-        string $repositoryProperty,
-        object $expectedRepository
-    ): void {
-        $this->assertTrue(isset($handlers[$key]));
-        $handler = $handlers[$key];
-        $this->assertTrue($handler instanceof $expectedHandlerClass);
-
-        $property = new ReflectionProperty($expectedHandlerClass, $repositoryProperty);
-
-        $this->assertSame($expectedRepository, $property->getValue($handler));
     }
 }

@@ -181,7 +181,7 @@ updating if a cron run gives up.
   `player_advisor.php`, `player_random.php`, `player_report.php`) and
   `PlayerHeaderViewModel` use `Html::escape()` for output escaping.
 - Game page templates (`game.php`, `game_header.php`, `game_history.php`, `games.php`,
-  `trophy.php`, `trophies.php`, `home.php`) and `TrophyPage` use `Html::escape()`.
+  `game_players.php`, `trophy.php`, `trophies.php`, `home.php`) use `Html::escape()`.
 - Admin templates import `PSN100\Html`; admin request handlers
   (`GameDetailPage`, `CheaterRequestHandler`, etc.) use `Html::escape()`.
 

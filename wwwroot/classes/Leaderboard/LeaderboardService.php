@@ -6,6 +6,7 @@ namespace PSN100\Leaderboard;
 
 use PDO;
 use PDOStatement;
+use PSN100\ListedPlayer;
 use PSN100\Paginator;
 use PSN100\PlayerListFilter;
 use PSN100\PlayerStatus;
@@ -62,6 +63,7 @@ final readonly class LeaderboardService
         $rankLastWeek = 'p.' . $leaderboard->getLastWeekColumn($filter->hasCountry());
         $points = 'p.' . $leaderboard->getPointsColumn();
         $trophies = 'p.' . implode(', p.', $leaderboard->getTrophyColumns());
+        $listedPlayer = ListedPlayer::COLUMNS;
 
         // Few players share an avatar, so it is always faster to find them first and sort them.
         $findsPlayersFirst = $filter->hasAvatar()
@@ -73,12 +75,9 @@ final readonly class LeaderboardService
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                p.online_id,
-                p.avatar_url,
-                p.country,
+                {$listedPlayer},
                 p.level,
                 p.progress,
-                p.trophy_count_npwr < p.trophy_count_sony AS has_hidden_trophies,
                 {$trophies},
                 {$points} AS leaderboard_points,
                 {$rank} AS current_rank,
@@ -109,12 +108,9 @@ final readonly class LeaderboardService
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $player) {
             $currentRank = (int) $player['current_rank'];
             $rows[] = new LeaderboardRow(
-                onlineId: (string) $player['online_id'],
-                avatarUrl: (string) $player['avatar_url'],
-                country: (string) $player['country'],
+                player: ListedPlayer::fromRow($player),
                 level: (int) $player['level'],
                 progress: (int) $player['progress'],
-                hasHiddenTrophies: (bool) $player['has_hidden_trophies'],
                 trophies: LeaderboardTrophies::fromPlayer($leaderboard, $player),
                 points: (int) $player['leaderboard_points'],
                 rank: $currentRank,

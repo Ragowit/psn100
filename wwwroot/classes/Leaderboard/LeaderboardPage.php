@@ -64,6 +64,6 @@ final readonly class LeaderboardPage
      */
     public function isHighlighted(LeaderboardRow $row): bool
     {
-        return $this->highlightedPlayer !== null && strcasecmp($row->onlineId, $this->highlightedPlayer) === 0;
+        return $this->highlightedPlayer !== null && strcasecmp($row->player->onlineId, $this->highlightedPlayer) === 0;
     }
 }

@@ -2,92 +2,92 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayer;
 use PSN100\GameRepository;
+use PSN100\RouteName;
 use PSN100\Routing\GameRouteHandler;
+
+require_once __DIR__ . '/TestCase.php';
 
 final class GameRouteHandlerTest extends TestCase
 {
-    private GameRepository $gameRepository;
+    private GameDetails $game;
 
-    private GameRouteHandler $handler;
+    private GamePlayer $player;
 
+    private GameRepository $repository;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->gameRepository = new class extends GameRepository {
-            /** @var array<string, int> */
-            public array $idsBySegment = [];
-
-            public function __construct()
+        $this->game = new GameDetails(123, 'Example', 'NPWR00001_00');
+        $this->player = new GamePlayer('7', 'Player42');
+        $this->repository = new class ($this->game, $this->player) extends GameRepository {
+            public function __construct(private readonly GameDetails $game, private readonly GamePlayer $player)
             {
             }
 
-            public function findIdFromSegment(?string $segment): ?int
+            #[\Override]
+            public function findBySegment(string $segment): ?GameDetails
             {
-                if ($segment === null) {
-                    return null;
-                }
+                return (int) $segment === $this->game->id ? $this->game : null;
+            }
 
-                return $this->idsBySegment[$segment] ?? null;
+            #[\Override]
+            public function findPlayer(GameDetails $game, string $onlineId): ?GamePlayer
+            {
+                return strcasecmp($onlineId, $this->player->onlineId) === 0 ? $this->player : null;
             }
         };
-
-        $this->handler = new GameRouteHandler(
-            $this->gameRepository,
-            'game.php',
-            '/game/',
-            'games.php'
-        );
     }
 
-    public function testHandleIncludesValidPlayerSegment(): void
+    public function testThePageGetsTheGameAndThePlayer(): void
     {
-        $this->gameRepository->idsBySegment['123-example'] = 123;
+        $cases = [
+            [['123-example'], null],
+            [['123-another-name', ''], null],
+            [['123-example', 'player42'], $this->player],
+            [['123-example', '<script>alert(1)</script>'], null],
+        ];
 
-        $result = $this->handler->handle(['123-example', 'player42']);
+        foreach ($cases as [$segments, $player]) {
+            $result = $this->createHandler(RouteName::GameHistory)->handle($segments);
 
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('game.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 123,
-                'player' => 'player42',
-            ],
-            $result->getVariables()
-        );
+            $this->assertSame('game_history.php', $result->getInclude());
+            $this->assertSame(
+                ['route' => RouteName::GameHistory, 'game' => $this->game, 'gamePlayer' => $player],
+                $result->getVariables()
+            );
+        }
     }
 
-    public function testHandleIgnoresInvalidPlayerSegment(): void
+    public function testAPlayerWhoIsNotFoundLeadsToTheSamePageWithoutThePlayer(): void
     {
-        $this->gameRepository->idsBySegment['123-example'] = 123;
+        $result = $this->createHandler(RouteName::GameHistory)->handle(['123', 'Nobody']);
 
-        $result = $this->handler->handle(['123-example', '<script>alert(1)</script>']);
-
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame(
-            [
-                'gameId' => 123,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
+        $this->assertTrue($result->shouldRedirect());
+        $this->assertSame('/game-history/123-example', $result->getRedirect());
     }
 
-    public function testHandleReturnsNotFoundWhenGameSegmentIsUnknown(): void
+    public function testAnUnknownGameIsNotFound(): void
     {
-        $result = $this->handler->handle(['missing-game', 'player42']);
+        $result = $this->createHandler(RouteName::Game)->handle(['124-example', 'player42']);
 
         $this->assertTrue($result->isNotFound());
-        $this->assertFalse($result->shouldRedirect());
         $this->assertSame(404, $result->getStatusCode());
     }
 
-    public function testHandleStillRedirectsWhenGameSegmentIsMissing(): void
+    public function testWithoutAGameTheListOfGamesIsShown(): void
     {
-        $handler = new GameRouteHandler($this->gameRepository, 'game_history.php', '/game/');
+        foreach ([[], ['']] as $segments) {
+            $this->assertSame('games.php', $this->createHandler(RouteName::Game, 'games.php')->handle($segments)->getInclude());
+            $this->assertSame('/game/', $this->createHandler(RouteName::GameHistory)->handle($segments)->getRedirect());
+        }
+    }
 
-        $result = $handler->handle([]);
-
-        $this->assertTrue($result->shouldRedirect());
-        $this->assertSame('/game/', $result->getRedirect());
+    private function createHandler(RouteName $route, ?string $listTemplate = null): GameRouteHandler
+    {
+        return new GameRouteHandler($this->repository, $route, 'game_history.php', $listTemplate);
     }
 }

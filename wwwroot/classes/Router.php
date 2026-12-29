@@ -14,67 +14,45 @@ use PSN100\Routing\TrophyRouteHandler;
 
 class Router
 {
-    private readonly RouteHandlerInterface $defaultHandler;
-
-    /**
-     * @var array<string, RouteHandlerInterface>
-     */
-    private readonly array $routeHandlers;
-
     public function __construct(
-        GameRepository $gameRepository,
-        TrophyRepository $trophyRepository,
-        PlayerRepository $playerRepository
+        private readonly GameRepository $gameRepository,
+        private readonly TrophyRepository $trophyRepository,
+        private readonly PlayerRepository $playerRepository,
     ) {
-        $this->defaultHandler = new HomeRouteHandler('home.php');
-        $this->routeHandlers = [
-            RouteName::About->value => new SimpleRouteHandler('about.php', '/about/'),
-            RouteName::Avatar->value => new SimpleRouteHandler('avatars.php', '/avatar/'),
-            RouteName::Changelog->value => new SimpleRouteHandler('changelog.php', '/changelog/'),
-            RouteName::Game->value => new GameRouteHandler($gameRepository, 'game.php', '/game/', 'games.php'),
-            RouteName::GameHistory->value => new GameRouteHandler($gameRepository, 'game_history.php', '/game/'),
-            RouteName::GameIgdb->value => new GameRouteHandler($gameRepository, 'game_igdb.php', '/game/'),
-            RouteName::GameLeaderboard->value => new GameRouteHandler(
-                $gameRepository,
-                'game_leaderboard.php',
-                '/game/'
-            ),
-            RouteName::GameRecentPlayers->value => new GameRouteHandler(
-                $gameRepository,
-                'game_recent_players.php',
-                '/game/'
-            ),
-            RouteName::Leaderboard->value => new LeaderboardRouteHandler(),
-            RouteName::Player->value => new PlayerRouteHandler($playerRepository),
-            RouteName::Privacy->value => new SimpleRouteHandler('privacy.php', '/privacy/'),
-            RouteName::Trophy->value => new TrophyRouteHandler($trophyRepository),
-        ];
     }
 
     #[\NoDiscard]
     public function dispatch(string $requestUri): RouteResult
     {
-        $normalizedPath = $requestUri
-            |> RequestUriPath::fromUri(...)
-            |> (fn (string $path): string => trim($path, '/'));
+        $path = trim(RequestUriPath::fromUri($requestUri), '/');
 
-        if ($normalizedPath === '') {
-            return $this->defaultHandler->handle([]);
+        if ($path === '') {
+            return new HomeRouteHandler('home.php')->handle([]);
         }
 
-        $segments = explode('/', $normalizedPath);
-        $routeName = RouteName::tryFrom(array_first($segments) ?? '');
+        $segments = explode('/', $path);
+        $route = RouteName::tryFrom($segments[0]);
 
-        if ($routeName === null) {
-            return RouteResult::notFound();
-        }
+        return $route === null
+            ? RouteResult::notFound()
+            : $this->getHandler($route)->handle(array_slice($segments, 1));
+    }
 
-        $handler = $this->routeHandlers[$routeName->value] ?? null;
-
-        if (!$handler instanceof RouteHandlerInterface) {
-            return RouteResult::notFound();
-        }
-
-        return $handler->handle(array_slice($segments, 1));
+    private function getHandler(RouteName $route): RouteHandlerInterface
+    {
+        return match ($route) {
+            RouteName::About => new SimpleRouteHandler('about.php', '/about/'),
+            RouteName::Avatar => new SimpleRouteHandler('avatars.php', '/avatar/'),
+            RouteName::Changelog => new SimpleRouteHandler('changelog.php', '/changelog/'),
+            RouteName::Game => new GameRouteHandler($this->gameRepository, $route, 'game.php', 'games.php'),
+            RouteName::GameHistory => new GameRouteHandler($this->gameRepository, $route, 'game_history.php'),
+            RouteName::GameIgdb => new GameRouteHandler($this->gameRepository, $route, 'game_igdb.php'),
+            RouteName::GameLeaderboard, RouteName::GameRecentPlayers
+                => new GameRouteHandler($this->gameRepository, $route, 'game_players.php'),
+            RouteName::Leaderboard => new LeaderboardRouteHandler(),
+            RouteName::Player => new PlayerRouteHandler($this->playerRepository),
+            RouteName::Privacy => new SimpleRouteHandler('privacy.php', '/privacy/'),
+            RouteName::Trophy => new TrophyRouteHandler($this->trophyRepository),
+        };
     }
 }

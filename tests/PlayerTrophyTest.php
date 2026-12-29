@@ -45,7 +45,7 @@ final class PlayerTrophyTest extends TestCase
         $this->assertSame('/game/7-game', $trophy->game->getPath());
 
         $ps5Game = new Game(8, 'Game', platform: 'PS5');
-        $trophy = PlayerTrophy::fromRow(['trophy_icon_url' => '.png'] + self::ROW, $ps5Game)->trophy;
+        $trophy = Trophy::fromRow(['trophy_icon_url' => '.png'] + self::ROW, $ps5Game);
         $this->assertSame('/img/missing-ps5-game-and-trophy.png', $trophy->getIconPath());
         $this->assertTrue($trophy->game === $ps5Game);
     }
@@ -69,7 +69,7 @@ final class PlayerTrophyTest extends TestCase
         $unobtainable = TrophyMetaStatus::Unobtainable;
 
         $this->assertTrue(PlayerTrophy::fromRow(self::ROW)->trophy->isCounted());
-        $this->assertFalse(PlayerTrophy::fromRow(self::ROW, $delistedGame)->trophy->isCounted());
+        $this->assertFalse(Trophy::fromRow(self::ROW, $delistedGame)->isCounted());
         $this->assertFalse(PlayerTrophy::fromRow(['trophy_status' => $unobtainable->value] + self::ROW)->trophy->isCounted());
     }
 

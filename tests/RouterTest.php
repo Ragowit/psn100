@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
+use PSN100\Game\GameDetails;
 use PSN100\GameRepository;
 use PSN100\PlayerRepository;
 use PSN100\Router;
+use PSN100\Trophy;
 use PSN100\TrophyRepository;
+use PSN100\TrophyType;
 
 final class RouterTest extends TestCase
 {
@@ -20,50 +24,33 @@ final class RouterTest extends TestCase
     protected function setUp(): void
     {
         $this->gameRepository = new class extends GameRepository {
-            /** @var list<string|null> */
+            /** @var list<string> */
             public array $receivedSegments = [];
-
-            /** @var array<string, int> */
-            public array $idsBySegment = [];
 
             public function __construct()
             {
                 // The parent constructor requires a PDO instance, which is not needed for the tests.
             }
 
-            public function findIdFromSegment(?string $segment): ?int
+            #[\Override]
+            public function findBySegment(string $segment): ?GameDetails
             {
                 $this->receivedSegments[] = $segment;
 
-                if ($segment === null) {
-                    return null;
-                }
-
-                return $this->idsBySegment[$segment] ?? null;
+                return (int) $segment === 123 ? new GameDetails(123, 'Example', 'NPWR00001_00') : null;
             }
         };
 
         $this->trophyRepository = new class extends TrophyRepository {
-            /** @var list<string|null> */
-            public array $receivedSegments = [];
-
-            /** @var array<string, int> */
-            public array $idsBySegment = [];
-
             public function __construct()
             {
                 // The parent constructor requires a PDO instance, which is not needed for the tests.
             }
 
-            public function findIdFromSegment(?string $segment): ?int
+            #[\Override]
+            public function findBySegment(string $segment): ?Trophy
             {
-                $this->receivedSegments[] = $segment;
-
-                if ($segment === null) {
-                    return null;
-                }
-
-                return $this->idsBySegment[$segment] ?? null;
+                return (int) $segment === 55 ? new Trophy(new Game(1, 'Game'), 55, TrophyType::Gold, 'Trophy') : null;
             }
         };
 
@@ -146,115 +133,48 @@ final class RouterTest extends TestCase
         $this->assertFalse($result->shouldRedirect());
     }
 
-    public function testDispatchProvidesGameVariablesWhenRouteMatches(): void
+    public function testDispatchRoutesToThePagesOfAGameAndATrophy(): void
     {
-        $this->gameRepository->idsBySegment['123-example'] = 123;
+        $templates = [
+            '/game' => 'games.php',
+            '/game/123-example' => 'game.php',
+            '/game-history/123-example' => 'game_history.php',
+            '/game-igdb/123-example' => 'game_igdb.php',
+            '/game-leaderboard/123-example' => 'game_players.php',
+            '/game-recent-players/123-example' => 'game_players.php',
+            '/trophy/' => 'trophies.php',
+            '/trophy/55-trophy' => 'trophy.php',
+        ];
 
-        $result = $this->router->dispatch('/game/123-example/player42');
+        foreach ($templates as $path => $template) {
+            $this->assertSame($template, $this->router->dispatch($path)->getInclude());
+        }
 
-        $this->assertSame(['123-example'], array_filter($this->gameRepository->receivedSegments));
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('game.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 123,
-                'player' => 'player42',
-            ],
-            $result->getVariables()
-        );
+        foreach (['/game-history', '/game-igdb/', '/game-leaderboard/', '/game-recent-players'] as $path) {
+            $this->assertSame('/game/', $this->router->dispatch($path)->getRedirect());
+        }
     }
 
-    public function testDispatchRoutesGameUrlsWithDecodedUnicodeSlug(): void
+    public function testDispatchKeepsTheSlugOfTheAddressEncoded(): void
     {
-        // Apache SCRIPT_URL often contains decoded UTF-8 (×) rather than %C3%97.
-        // RequestUriPath re-encodes before parsing, so the handler sees the encoded segment.
-        $encodedSegment = '1163-collar-%C3%97-malice-unlimited';
-        $this->gameRepository->idsBySegment[$encodedSegment] = 1163;
+        $segment = '123-collar-%C3%97-malice-unlimited';
 
-        $result = $this->router->dispatch('/game/1163-collar-' . "\u{00D7}" . '-malice-unlimited');
+        // Some servers give the address decoded.
+        foreach ([$segment, "123-collar-\u{00D7}-malice-unlimited"] as $requestedSegment) {
+            $this->gameRepository->receivedSegments = [];
+            $result = $this->router->dispatch('/game/' . $requestedSegment);
 
-        $this->assertSame([$encodedSegment], array_filter($this->gameRepository->receivedSegments));
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('game.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 1163,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
+            $this->assertSame('game.php', $result->getInclude());
+            $this->assertSame([$segment], $this->gameRepository->receivedSegments);
+        }
     }
 
-    public function testDispatchRoutesGameUrlsWithPercentEncodedUnicodeSlug(): void
+    public function testDispatchIgnoresAPlayerNameThatCannotExist(): void
     {
-        $segment = '1163-collar-%C3%97-malice-unlimited';
-        $this->gameRepository->idsBySegment[$segment] = 1163;
-
-        $result = $this->router->dispatch('/game/' . $segment);
-
-        $this->assertSame([$segment], array_filter($this->gameRepository->receivedSegments));
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('game.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 1163,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
-    }
-
-    public function testDispatchIgnoresInvalidGamePlayerSegment(): void
-    {
-        $this->gameRepository->idsBySegment['123-example'] = 123;
-
         $result = $this->router->dispatch('/game/123-example/%3Cscript%3Ealert(1)%3C/script%3E');
 
-        $this->assertTrue($result->shouldInclude());
         $this->assertSame('game.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 123,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
-    }
-
-    public function testDispatchProvidesHistoryVariablesWhenRouteMatches(): void
-    {
-        $this->gameRepository->idsBySegment['77-sample'] = 77;
-
-        $result = $this->router->dispatch('/game-history/77-sample');
-
-        $this->assertSame(['77-sample'], array_filter($this->gameRepository->receivedSegments));
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('game_history.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'gameId' => 77,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
-    }
-
-    public function testDispatchProvidesTrophyVariablesWhenRouteMatches(): void
-    {
-        $this->trophyRepository->idsBySegment['55-trophy'] = 55;
-
-        $result = $this->router->dispatch('/trophy/55-trophy/some-player');
-
-        $this->assertSame(['55-trophy'], array_filter($this->trophyRepository->receivedSegments));
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('trophy.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'trophyId' => 55,
-                'player' => 'some-player',
-            ],
-            $result->getVariables()
-        );
+        $this->assertSame(null, $result->getVariables()['gamePlayer']);
     }
 
     public function testDispatchProvidesPlayerVariablesForKnownPlayer(): void

@@ -5,63 +5,16 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
-use PSN100\Game\Game;
 
+/**
+ * Finds who has earned a trophy, among the 10,000 highest ranked players.
+ */
 final readonly class TrophyService
 {
     private const int FIRST_ACHIEVER_LIMIT = 50;
 
     public function __construct(private PDO $database)
     {
-    }
-
-    public function getTrophyById(int $trophyId): ?Trophy
-    {
-        $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                {$columns}
-            FROM
-                trophy t
-                JOIN trophy_meta tm ON tm.trophy_id = t.id
-                JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
-                JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
-            WHERE
-                t.id = :id
-            SQL
-        );
-        $query->bindValue(':id', $trophyId, PDO::PARAM_INT);
-        $query->execute();
-
-        $trophy = $query->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($trophy) ? Trophy::fromRow($trophy, Game::fromRow($trophy)) : null;
-    }
-
-    public function getPlayerAccountId(string $onlineId): ?int
-    {
-        $accountId = (new GamePlayerProgressService($this->database))->getPlayerAccountId($onlineId);
-
-        return $accountId === null ? null : (int) $accountId;
-    }
-
-    public function getPlayerTrophy(int $accountId, Trophy $trophy): PlayerTrophy
-    {
-        $query = $this->database->prepare(
-            'SELECT earned, earned_date, progress
-            FROM trophy_earned
-            WHERE trophy_id = :trophy_id AND account_id = :account_id'
-        );
-        $query->bindValue(':trophy_id', $trophy->id, PDO::PARAM_INT);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $query->execute();
-
-        $row = $query->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($row)
-            ? new PlayerTrophy($trophy, (bool) $row['earned'], $row['earned_date'], (int) $row['progress'])
-            : new PlayerTrophy($trophy);
     }
 
     /**
@@ -83,7 +36,7 @@ final readonly class TrophyService
             ));
         }
 
-        return array_map(TrophyAchiever::fromArray(...), $achievers);
+        return array_map(TrophyAchiever::fromRow(...), $achievers);
     }
 
     /**
@@ -96,11 +49,9 @@ final readonly class TrophyService
         int $limit,
         array $excludedAccountIds = []
     ): array {
-        $mysql = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
-        $indexHint = $mysql ? 'FORCE INDEX (idx_te_trophy_earned_date)' : '';
-        $join = $mysql ? 'STRAIGHT_JOIN' : 'JOIN';
         $dateFilter = $withTimestamp ? 'IS NOT NULL' : 'IS NULL';
         $orderClause = $withTimestamp ? 'ORDER BY te.earned_date ASC' : '';
+        $columns = ListedPlayer::COLUMNS;
 
         $accountBindings = [];
         $accountExpressions = [];
@@ -117,15 +68,11 @@ final readonly class TrophyService
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                te.account_id,
-                p.avatar_url,
-                p.online_id,
-                p.trophy_count_npwr,
-                p.trophy_count_sony,
-                IFNULL(te.earned_date, 'No Timestamp') AS earned_date
-            FROM trophy_earned te $indexHint
-            $join player_ranking r ON r.account_id = te.account_id
-            $join player p ON p.account_id = te.account_id
+                {$columns},
+                te.earned_date
+            FROM trophy_earned te FORCE INDEX (idx_te_trophy_earned_date)
+            STRAIGHT_JOIN player_ranking r ON r.account_id = te.account_id
+            STRAIGHT_JOIN player p ON p.account_id = te.account_id
             WHERE te.trophy_id = :trophy_id
                 AND te.earned = 1
                 AND te.earned_date $dateFilter
@@ -155,13 +102,11 @@ final readonly class TrophyService
     {
         // Drive from the top 10,000 players: one primary key probe each, independent of how
         // many players earned the trophy.
-        $query = $this->database->prepare(<<<'SQL'
+        $columns = ListedPlayer::COLUMNS;
+        $query = $this->database->prepare(<<<SQL
             SELECT
-                p.avatar_url,
-                p.online_id,
-                p.trophy_count_npwr,
-                p.trophy_count_sony,
-                IFNULL(te.earned_date, 'No Timestamp') AS earned_date
+                {$columns},
+                te.earned_date
             FROM
                 player_ranking r
                 JOIN trophy_earned te
@@ -180,6 +125,6 @@ final readonly class TrophyService
         /** @var list<array<string, mixed>> $achievers */
         $achievers = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(TrophyAchiever::fromArray(...), $achievers);
+        return array_map(TrophyAchiever::fromRow(...), $achievers);
     }
 }

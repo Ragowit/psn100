@@ -96,13 +96,13 @@ final class LeaderboardServiceMysqlTest extends TestCase
             $row = $service->getRows($leaderboard, new PlayerListFilter(null, null), new Paginator(1, 6, 2))[0];
             $this->assertSame(
                 [$first, $points, $trophies, 1, $change],
-                [$row->onlineId, $row->points, $row->trophies->getTotal(), $row->rank, $row->rankChange->getText()]
+                [$row->player->onlineId, $row->points, $row->trophies->getTotal(), $row->rank, $row->rankChange->getText()]
             );
 
             $row = $service->getRows($leaderboard, new PlayerListFilter('us', null), new Paginator(1, 2, 2))[1];
             $this->assertSame(
                 [$american, $rank, $changeInCountry],
-                [$row->onlineId, $row->rank, $row->rankChange->getText()]
+                [$row->player->onlineId, $row->rank, $row->rankChange->getText()]
             );
         }
     }
@@ -124,16 +124,16 @@ final class LeaderboardServiceMysqlTest extends TestCase
         $this->assertSame(
             ['Player1', 'cat.png', 'us', 123, 45, true, true],
             [
-                $first->onlineId,
-                $first->avatarUrl,
-                $first->country,
+                $first->player->onlineId,
+                $first->player->avatarUrl,
+                $first->player->country,
                 $first->level,
                 $first->progress,
-                $first->hasHiddenTrophies,
+                $first->player->hasHiddenTrophies,
                 $first->rankChange->isNew(),
             ]
         );
-        $this->assertFalse($second->hasHiddenTrophies);
+        $this->assertFalse($second->player->hasHiddenTrophies);
     }
 
     public function testAPlayerFlaggedSinceTheLastRankingDisappearsWithoutMovingTheOthers(): void
@@ -224,7 +224,7 @@ final class LeaderboardServiceMysqlTest extends TestCase
      */
     private static function getOnlineIds(array $rows): array
     {
-        return array_map(static fn (LeaderboardRow $row): string => $row->onlineId, $rows);
+        return array_map(static fn (LeaderboardRow $row): string => $row->player->onlineId, $rows);
     }
 
     private static function createRankedPlayers(): ?PDO

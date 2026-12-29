@@ -39,4 +39,12 @@ final class PlayerListFilterTest extends TestCase
         $this->assertSame(['country' => 'CA', 'avatar' => 'cat'], $filter->withAvatar('cat'));
         $this->assertSame(['country' => 'CA'], $filter->withAvatar(null));
     }
+    public function testLinksKeepTheOtherParameters(): void
+    {
+        $filter = PlayerListFilter::fromArray(['country' => 'se', 'page' => '4'], ['sort' => 'fastest']);
+
+        $this->assertSame(['country' => 'se', 'sort' => 'fastest'], $filter->getFilterParameters());
+        $this->assertSame(['country' => 'se', 'sort' => 'fastest', 'avatar' => 'cat'], $filter->withAvatar('cat'));
+        $this->assertSame(['sort' => 'fastest'], $filter->withCountry(null));
+    }
 }

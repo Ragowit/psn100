@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use PSN100\GameLeaderboardFilter;
 use PSN100\GameListFilter;
 use PSN100\Paginator;
 use PSN100\PlayerAdvisorFilter;
@@ -22,7 +21,6 @@ final class PageOffsetOverflowTest extends TestCase
         $query = ['page' => self::HUGE_PAGE];
         $pages = [
             GameListFilter::fromArray($query)->getPage(),
-            GameLeaderboardFilter::fromArray($query)->getPage(),
             PlayerAdvisorFilter::fromArray($query)->getPage(),
             PlayerGamesFilter::fromArray($query)->getPage(),
             RequestParameter::toPage(self::HUGE_PAGE),

@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\CsrfTokenManager;
-use PSN100\GameHeaderService;
-use PSN100\GameService;
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayer;
 use PSN100\Html;
-use PSN100\Igdb\IgdbGameInfoService;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbSubmissionRepository;
@@ -15,22 +14,14 @@ use PSN100\Igdb\IgdbSubmissionService;
 use PSN100\IpRateLimitService;
 use PSN100\RouteName;
 
-if (!isset($gameId)) {
-    header('Location: /game/', true, 303);
-    die();
-}
-
-$gameService = new GameService($database);
-$game = $gameService->getGame((int) $gameId);
-if ($game === null) {
-    http_response_code(404);
-    require __DIR__ . '/404.php';
-    exit();
-}
-
-$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
-$gameHeaderData = $gameHeaderService->buildHeaderData($game);
-$gameSlug = $game->getSlug();
+/**
+ * Where visitors tell which game on IGDB a game is.
+ *
+ * @var PDO $database
+ * @var RouteName $route
+ * @var GameDetails $game
+ * @var GamePlayer|null $gamePlayer whose trophies the header shows
+ */
 
 $igdbSubmissionService = new IgdbSubmissionService(
     new IgdbLinkRepository($database),
@@ -47,7 +38,6 @@ $igdbResult = $igdbSubmissionService->handle($igdbTarget, $igdbRequest);
 $igdbLink = $igdbTarget->link;
 $igdbInputValue = ($igdbResult !== null && !$igdbResult->success) ? $igdbRequest->reference : '';
 
-$igdbSubmissionPage = true;
 $title = $game->name . ' IGDB ~ PSN 100%';
 require_once 'header.php';
 ?>
@@ -58,7 +48,7 @@ require_once 'header.php';
         <div class="row">
             <div class="col-12 text-center">
                 <a class="btn btn-outline-primary" href="<?=
-                    Html::escape(RouteName::Game->getPath($gameSlug));
+                    Html::escape($game->getPath($gamePlayer?->onlineId));
                 ?>">Back to the game</a>
             </div>
         </div>
