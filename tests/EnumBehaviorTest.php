@@ -127,8 +127,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertTrue(Platform::usesPlayStation5Assets('PS5'));
         $this->assertTrue(Platform::usesPlayStation5Assets('PS4, PSVR2'));
         $this->assertFalse(Platform::usesPlayStation5Assets('PS4, PS3'));
-        $this->assertTrue(Platform::anyUsesPlayStation5Assets(['PS4', 'PS5']));
-        $this->assertFalse(Platform::anyUsesPlayStation5Assets(['PS4', 'PC']));
         $this->assertSame(
             ['PS3', 'PS4', 'PSVR', 'PSVITA'],
             Platform::legacyTrophyServiceLabels()

@@ -7,7 +7,7 @@ namespace PSN100;
 final readonly class PlayerLogPage
 {
     /**
-     * @var PlayerLogEntry[]
+     * @var list<PlayerTrophy>
      */
     private array $trophies;
 
@@ -40,7 +40,7 @@ final readonly class PlayerLogPage
     }
 
     /**
-     * @return PlayerLogEntry[]
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(): array
     {

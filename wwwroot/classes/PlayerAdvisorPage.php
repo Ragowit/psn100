@@ -9,7 +9,7 @@ readonly class PlayerAdvisorPage
     private Paginator $paginator;
 
     /**
-     * @var PlayerAdvisableTrophy[]
+     * @var list<PlayerTrophy>
      */
     private array $advisableTrophies;
 
@@ -27,7 +27,7 @@ readonly class PlayerAdvisorPage
     }
 
     /**
-     * @return PlayerAdvisableTrophy[]
+     * @return list<PlayerTrophy>
      */
     public function getAdvisableTrophies(): array
     {

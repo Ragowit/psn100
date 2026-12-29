@@ -36,7 +36,8 @@ final class PlayerAdvisorPageTest extends TestCase
 
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
-                status INTEGER NOT NULL
+                status INTEGER NOT NULL,
+                region TEXT
             );
 
             CREATE TABLE trophy (
@@ -99,7 +100,7 @@ final class PlayerAdvisorPageTest extends TestCase
         $this->assertSame(1, $page->getPaginator()->getLastPage());
         $this->assertSame(3, $page->getPaginator()->getTotalCount());
         $this->assertCount(3, $page->getAdvisableTrophies());
-        $this->assertSame('Trophy One', $page->getAdvisableTrophies()[0]->getTrophyName());
+        $this->assertSame('Trophy One', $page->getAdvisableTrophies()[0]->trophy->name);
     }
 
     public function testOutOfRangePageReturnsLastPageResults(): void
@@ -119,8 +120,8 @@ final class PlayerAdvisorPageTest extends TestCase
         $this->assertSame(2, $page->getPaginator()->getLastPage());
         $this->assertSame(55, $page->getPaginator()->getTotalCount());
         $this->assertCount(5, $page->getAdvisableTrophies());
-        $this->assertSame('Trophy 05', $page->getAdvisableTrophies()[0]->getTrophyName());
-        $this->assertSame('Trophy 01', $page->getAdvisableTrophies()[4]->getTrophyName());
+        $this->assertSame('Trophy 05', $page->getAdvisableTrophies()[0]->trophy->name);
+        $this->assertSame('Trophy 01', $page->getAdvisableTrophies()[4]->trophy->name);
     }
 
     public function testCurrentPageDefaultsToOneWhenNoAdvisableTrophiesExist(): void

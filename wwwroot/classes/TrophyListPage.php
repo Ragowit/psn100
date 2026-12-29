@@ -9,7 +9,7 @@ final readonly class TrophyListPage
     private Paginator $paginator;
 
     /**
-     * @var TrophyListItem[]
+     * @var list<PlayerTrophy>
      */
     private array $trophies;
 
@@ -20,7 +20,7 @@ final readonly class TrophyListPage
     }
 
     /**
-     * @return TrophyListItem[]
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(): array
     {

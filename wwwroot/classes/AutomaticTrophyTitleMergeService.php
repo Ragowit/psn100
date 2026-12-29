@@ -456,7 +456,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
      */
     private function hasPs5OrPsvr2(array $platforms): bool
     {
-        return Platform::anyUsesPlayStation5Assets($platforms);
+        return array_any($platforms, Platform::usesPlayStation5Assets(...));
     }
 
     /**

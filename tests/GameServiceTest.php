@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\GameDetails;
 use PSN100\GameLeaderboardService;
 use PSN100\GameService;
 use PSN100\GameTrophySort;
+use PSN100\PlayerTrophy;
 use PSN100\TrophyProgress;
 use PSN100\TrophyService;
 
@@ -69,8 +71,26 @@ final class GameServiceTest extends TestCase
             'Bronze and gold trophies earned and the progress, without the unobtainable trophy.'
         );
 
-        $trophies = $service->getTrophies('NPWR00001_00', 'default', $accountId, GameTrophySort::Default);
-        $this->assertSame([1, null, 1], array_column($trophies, 'earned'));
+        $game = new GameDetails(1, 'Game', 'NPWR00001_00');
+        $trophies = $service->getTrophies($game, $accountId, GameTrophySort::Default);
+        $this->assertSame(
+            ['default' => [1 => true, 2 => false, 3 => true], '001' => [4 => false]],
+            array_map(
+                static fn (array $group): array => array_column(
+                    array_map(
+                        static fn (PlayerTrophy $trophy): array => [$trophy->trophy->id, $trophy->isEarned],
+                        $group
+                    ),
+                    1,
+                    0
+                ),
+                $trophies
+            )
+        );
+        $this->assertSame([5, 10], [$trophies['001'][0]->progress, $trophies['001'][0]->trophy->progressTarget]);
+        $this->assertSame('2026-01-01 00:00:00', $trophies['default'][0]->earnedDate);
+        $this->assertTrue($trophies['default'][0]->trophy->game === $game);
+        $this->assertFalse($service->getTrophies($game, null, GameTrophySort::Date)['default'][0]->isEarned);
     }
 
     public function testPrivatePlayersAreNotFoundByAnyPageThatShowsANamedPlayer(): void

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerLogEntry;
 use PSN100\PlayerLogFilter;
 use PSN100\PlayerLogService;
+use PSN100\PlayerTrophy;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -71,7 +71,7 @@ final class PlayerLogServiceMysqlTest extends TestCase
                     // MySQL only warns about a hint that names a missing table or index, and then ignores it.
                     $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());
                     array_push($trophyIds, ...array_map(
-                        static fn (PlayerLogEntry $trophy): int => $trophy->getTrophyId(),
+                        static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
                         $trophies
                     ));
                 }

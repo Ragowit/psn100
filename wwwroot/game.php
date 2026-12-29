@@ -13,9 +13,9 @@ use PSN100\GameTrophyFilter;
 use PSN100\GameTrophySort;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameInfoService;
+use PSN100\RarityScale;
 use PSN100\RouteName;
 use PSN100\Slug;
-use PSN100\TrophyRarityFormatter;
 
 if (!isset($gameId)) {
     header("Location: /game/", true, 303);
@@ -52,7 +52,6 @@ $gamePlayer = $gamePage->getGamePlayer();
 $gameTrophyFilter = GameTrophyFilter::fromQueryParameters($_GET ?? [], $accountId !== null);
 $metaData = $gamePage->createMetaData();
 $title = $gamePage->getPageTitle();
-$trophyRarityFormatter = new TrophyRarityFormatter();
 require_once("header.php");
 ?>
 
@@ -133,7 +132,7 @@ require_once("header.php");
                     $trophyGroupId = $trophyGroup->id;
                     $trophyGroupPlayer = $gamePage->getTrophyGroupPlayer($trophyGroupId);
 
-                    $previousTimeStamp = null;
+                    $previousDate = null;
 
                     if (!$gameTrophyFilter->shouldDisplayGroup($trophyGroupPlayer)) {
                         continue;
@@ -197,156 +196,74 @@ require_once("header.php");
 
                             <tbody>
                                 <?php
-                                $trophyRows = $gamePage->getTrophyRows($trophyGroupId);
-
-                                foreach ($trophyRows as $trophyRow) {
-                                    if (!$gameTrophyFilter->shouldDisplayTrophy($trophyRow)) {
+                                foreach ($gamePage->getTrophies($trophyGroupId) as $playerTrophy) {
+                                    if (!$gameTrophyFilter->shouldDisplayTrophy($playerTrophy)) {
                                         continue;
                                     }
 
-                                    $rowAttributes = $trophyRow->getRowAttributes($accountId);
-                                    $trophyLink = $trophyRow->getPath(isset($player) ? (string) $player : null);
-                                    $trophyTypeColor = $trophyRow->getTypeColor();
-
-                                    $earnedCellStyles = [];
-                                    $earnedCellClasses = [];
-
-                                    if (preg_match('/^#([0-9a-fA-F]{6})$/', $trophyTypeColor, $matches)) {
-                                        $trophyTypeColor = '#' . $matches[1];
-
-                                        if ($accountId !== null && $trophyRow->isEarned()) {
-                                            $trophyTypeColor .= '60';
-                                        }
-                                    }
-
-                                    $earnedCellClasses[] = 'trophy-earned-cell';
-                                    $earnedCellStyles[] = '--trophy-earned-color: ' . $trophyTypeColor;
-
-                                    $earnedCellStyle = implode('; ', $earnedCellStyles);
-                                    $earnedCellClass = implode(' ', $earnedCellClasses);
+                                    $trophy = $playerTrophy->trophy;
+                                    $warning = $trophy->status->warningMessage();
+                                    $rowAttributes = match (true) {
+                                        $warning !== null => ' class="table-warning" title="'
+                                            . Html::escape($warning) . '"',
+                                        $playerTrophy->isEarned => ' class="table-success"',
+                                        default => '',
+                                    };
+                                    $trophyPath = $trophy->getPath(isset($player) ? (string) $player : null);
+                                    $earnedColor = $trophy->type->color() . ($playerTrophy->isEarned ? '60' : '');
                                     ?>
-                                    <tr scope="row"<?= $rowAttributes; ?>>
+                                    <tr<?= $rowAttributes; ?>>
                                         <td style="width: 5rem;">
-                                            <div>
-                                                <img
-                                                    class="card-img object-fit-scale"
-                                                    style="height: 5rem;"
-                                                    src="/img/trophy/<?= Html::escape($trophyRow->getIconPath()); ?>"
-                                                    alt="<?= Html::escape($trophyRow->getName()); ?>"
-                                                >
-                                            </div>
+                                            <img class="card-img object-fit-scale" style="height: 5rem;"
+                                                src="<?= Html::escape($trophy->getIconPath()); ?>"
+                                                alt="<?= Html::escape($trophy->name); ?>">
                                         </td>
 
                                         <td class="w-auto">
-                                            <div class="vstack">
-                                                <span>
-                                                    <a
-                                                        class="link-underline link-underline-opacity-0
-                                                            link-underline-opacity-100-hover"
-                                                        href="<?= Html::escape($trophyLink); ?>"
-                                                    >
-                                                        <b><?= Html::escape($trophyRow->getName()); ?></b>
-                                                    </a>
-                                                </span>
-                                                <?= $trophyRow->getDetail() |> Html::escape(...) |> nl2br(...); ?>
-                                                <?php
-                                                $progressDisplay = $trophyRow->getProgressDisplay();
-                                                if ($progressDisplay !== null) {
-                                                    echo '<span>' . Html::escape($progressDisplay) . '</span>';
-                                                }
-
-                                                if ($trophyRow->hasReward()) {
-                                                    $rewardName = Html::escape((string) $trophyRow->getRewardName());
-                                                    $rewardImageUrl = Html::escape(
-                                                        (string) $trophyRow->getRewardImageUrl()
-                                                    );
-                                                    echo "<span>Reward: <a class='link-underline"
-                                                        . " link-underline-opacity-0 link-underline-opacity-100-hover'"
-                                                        . " href='/img/reward/{$rewardImageUrl}'>"
-                                                        . $rewardName
-                                                        . '</a></span>';
-                                                }
-                                                ?>
-                                            </div>
+                                            <a class="link-underline link-underline-opacity-0
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($trophyPath); ?>"><b><?=
+                                                    Html::escape($trophy->name);
+                                                ?></b></a>
+                                            <div><?= $playerTrophy->renderDetails(); ?></div>
                                         </td>
 
-                                        <td class="w-auto text-center
-                                            align-middle<?= $earnedCellClass !== '' ? ' ' . $earnedCellClass
-                                                : ''; ?>"<?=
-                                                    $earnedCellStyle !== '' ? ' style="'
-                                                        . Html::escape($earnedCellStyle) . '"' : '';
-?>>
-                                            <?php
-                                            if ($accountId !== null && $trophyRow->isEarned()) {
-                                                $earnedElementId = $trophyRow->getEarnedElementId();
-                                                ?>
-                                                <span
-                                                    class="js-localized-date"
-                                                    style="text-wrap: nowrap;"
-                                                    <?php if ($trophyRow->hasRecordedEarnedDate()) { ?>
-                                                    data-timestamp="<?= Html::escape($trophyRow->getEarnedDate()); ?>"
-                                                    data-line-break="1"
-                                                    <?php } elseif ($trophyRow->shouldDisplayNoTimestampMessage()) { ?>
-                                                    data-fallback="No Timestamp"
+                                        <td class="w-auto text-center align-middle trophy-earned-cell"
+                                            style="--trophy-earned-color: <?= $earnedColor; ?>">
+                                            <?php if ($playerTrophy->isEarned) { ?>
+                                                <span class="js-localized-date" style="text-wrap: nowrap;"
+                                                    <?php if ($playerTrophy->earnedDate !== null) { ?>
+                                                        data-timestamp="<?= Html::escape($playerTrophy->earnedDate); ?>"
+                                                        data-line-break="1"
+                                                    <?php } else { ?>
+                                                        data-fallback="No Timestamp"
                                                     <?php } ?>
                                                 ></span>
                                                 <?php
-                                                if (
-                                                    $sort === GameTrophySort::Date
-                                                    && $previousTimeStamp !== null
-                                                    && $trophyRow->hasRecordedEarnedDate()
-                                                ) {
-                                                    try {
-                                                        $start = new DateTimeImmutable($previousTimeStamp);
-                                                        $end = new DateTimeImmutable($trophyRow->getEarnedDate());
-                                                        $completionTimes = DateDurationSummary::format($start, $end);
+                                            }
 
-                                                        if ($completionTimes !== null) {
-                                                            echo '<br>(+' . Html::escape($completionTimes) . ')';
-                                                        }
-                                                    } catch (DateMalformedStringException) {
-                                                    }
-                                                }
-                                                if ($sort === GameTrophySort::Date) {
-                                                    $previousTimeStamp = $trophyRow->hasRecordedEarnedDate()
-                                                        ? $trophyRow->getEarnedDate()
-                                                        : null;
+                                            if ($sort === GameTrophySort::Date && $playerTrophy->isEarned) {
+                                                $timeSincePrevious = $previousDate === null
+                                                    || $playerTrophy->earnedDate === null
+                                                        ? null
+                                                        : DateDurationSummary::format(
+                                                            new DateTimeImmutable($previousDate),
+                                                            new DateTimeImmutable($playerTrophy->earnedDate)
+                                                        );
+                                                $previousDate = $playerTrophy->earnedDate;
+
+                                                if ($timeSincePrevious !== null) {
+                                                    echo '<br>(+' . Html::escape($timeSincePrevious) . ')';
                                                 }
                                             }
                                             ?>
                                         </td>
 
-                                        <td style="width: 5rem;" class="text-center align-middle">
-                                            <?php
-                                            $metaRarity = $trophyRarityFormatter->formatMeta(
-                                                $trophyRow->getRarityPercent(),
-                                                $trophyRow->getStatus()
-                                            );
-
-                                            $metaContent = $metaRarity->isUnobtainable()
-                                                ? $metaRarity->renderSpan('<br>', true)
-                                                : $metaRarity->renderSpan();
-                                            ?>
-                                            <div class="vstack gap-2">
-                                                <div><?= $metaContent; ?></div>
-                                            </div>
-                                        </td>
-
-                                        <td style="width: 5rem;" class="text-center align-middle">
-                                            <?php
-                                            $inGameRarity = $trophyRarityFormatter->formatInGame(
-                                                $trophyRow->getInGameRarityPercent(),
-                                                $trophyRow->getStatus()
-                                            );
-
-                                            $inGameContent = $inGameRarity->isUnobtainable()
-                                                ? $inGameRarity->renderSpan('<br>', true)
-                                                : $inGameRarity->renderSpan();
-                                            ?>
-                                            <div class="vstack gap-2">
-                                                <div><?= $inGameContent; ?></div>
-                                            </div>
-                                        </td>
+                                        <?php foreach (RarityScale::cases() as $rarityScale) { ?>
+                                            <td style="width: 5rem;" class="text-center align-middle"><?=
+                                                $trophy->renderRarity($rarityScale);
+                                            ?></td>
+                                        <?php } ?>
                                     </tr>
                                     <?php
                                 }

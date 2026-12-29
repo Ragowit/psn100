@@ -7,7 +7,6 @@ namespace PSN100;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Game\GameTrophyGroup;
-use PSN100\Game\GameTrophyRow;
 
 final class GamePage
 {
@@ -32,9 +31,9 @@ final class GamePage
     private ?array $trophyGroupPlayers = null;
 
     /**
-     * @var array<string, array<int, array<string, mixed>>>
+     * @var array<string, list<PlayerTrophy>>|null
      */
-    private array $trophiesByGroup = [];
+    private ?array $trophiesByGroup = null;
 
     private ?string $playerOnlineId;
 
@@ -144,33 +143,13 @@ final class GamePage
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(string $groupId): array
     {
-        if (!array_key_exists($groupId, $this->trophiesByGroup)) {
-            $this->trophiesByGroup[$groupId] = $this->gameService->getTrophies(
-                $this->game->npCommunicationId,
-                $groupId,
-                $this->playerAccountId,
-                $this->sort
-            );
-        }
+        $this->trophiesByGroup ??= $this->gameService->getTrophies($this->game, $this->playerAccountId, $this->sort);
 
-        return $this->trophiesByGroup[$groupId];
-    }
-
-    /**
-     * @return GameTrophyRow[]
-     */
-    public function getTrophyRows(string $groupId): array
-    {
-        $usesPlayStation5Assets = $this->usesPlayStation5Assets();
-
-        return array_map(
-            static fn (array $trophy): GameTrophyRow => GameTrophyRow::fromArray($trophy, $usesPlayStation5Assets),
-            $this->getTrophies($groupId)
-        );
+        return $this->trophiesByGroup[$groupId] ?? [];
     }
 
     #[\NoDiscard]
@@ -191,10 +170,5 @@ final class GamePage
     public function getPageTitle(): string
     {
         return $this->game->name . ' Trophies ~ PSN 100%';
-    }
-
-    private function usesPlayStation5Assets(): bool
-    {
-        return Platform::usesPlayStation5Assets($this->game->platform);
     }
 }

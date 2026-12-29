@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PSN100\Game\Game;
 
 final readonly class PlayerAdvisorService
 {
@@ -55,7 +56,7 @@ final readonly class PlayerAdvisorService
      * because the primary key looks cheaper to the optimizer, but costs one random read per trophy.
      * The progress is not in that index, so it is only read for the trophies that are shown.
      *
-     * @return PlayerAdvisableTrophy[]
+     * @return list<PlayerTrophy>
      */
     public function getAdvisableTrophies(
         int $accountId,
@@ -65,25 +66,13 @@ final readonly class PlayerAdvisorService
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
         $completedProgress = self::COMPLETED_PROGRESS;
+        $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
         $rarityColumn = $this->resolveRarityColumn($filter);
         $platformClause = $this->buildPlatformClause($filter);
 
         $sql = <<<SQL
             SELECT
-                t.id AS trophy_id,
-                t.type AS trophy_type,
-                t.name AS trophy_name,
-                t.detail AS trophy_detail,
-                t.icon_url AS trophy_icon,
-                tm.rarity_percent,
-                tm.in_game_rarity_percent,
-                t.progress_target_value,
-                t.reward_name,
-                t.reward_image_url,
-                tt.id AS game_id,
-                tt.name AS game_name,
-                tt.icon_url AS game_icon,
-                tt.platform,
+                {$columns},
                 started.progress
             FROM (
                 SELECT /*+ JOIN_INDEX(te idx_te_account_trophy) */
@@ -110,6 +99,7 @@ final readonly class PlayerAdvisorService
             JOIN trophy t ON t.id = advisable.trophy_id
             JOIN trophy_meta tm ON tm.trophy_id = t.id
             JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             LEFT JOIN trophy_earned started ON
                 started.trophy_id = t.id
                 AND started.account_id = :account_id
@@ -122,17 +112,7 @@ final readonly class PlayerAdvisorService
         $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
 
-        $trophies = [];
-
-        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $trophyData) {
-            if (!is_array($trophyData)) {
-                continue;
-            }
-
-            $trophies[] = PlayerAdvisableTrophy::fromArray($trophyData);
-        }
-
-        return $trophies;
+        return array_map(PlayerTrophy::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 
     private function buildPlatformClause(PlayerAdvisorFilter $filter): string
