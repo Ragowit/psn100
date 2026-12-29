@@ -14,6 +14,19 @@ require_once __DIR__ . '/PlayerScanTitleHeaderSynchronizerTest.php';
 
 final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 {
+    /** @var list<int> */
+    private array $sleptSeconds = [];
+
+    protected function setUp(): void
+    {
+        $this->sleptSeconds = [];
+    }
+
+    private function recordSleep(int $seconds): void
+    {
+        $this->sleptSeconds[] = $seconds;
+    }
+
     public function testSynchronizeCatalogRestartsBeforeWritingWhenWorkerPayloadsDiffer(): void
     {
         $database = new PDO('sqlite::memory:');
@@ -26,8 +39,9 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
             trophyDataFetcher: static function () use (&$fetches): array {
                 $fetches++;
 
-                return ['trophies' => [['trophyId' => 1, 'trophyName' => $fetches === 1 ? 'Expected' : 'Wrong']]];
+                return ['trophies' => [['trophyId' => 1, 'trophyName' => $fetches % 2 === 1 ? 'Expected' : 'Wrong']]];
             },
+            sleeper: $this->recordSleep(...),
         );
 
         $catalogSaved = $synchronizer->synchronizeCatalog(
@@ -37,7 +51,8 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
         );
 
         $this->assertFalse($catalogSaved);
-        $this->assertSame(2, $fetches);
+        $this->assertSame(6, $fetches);
+        $this->assertSame([5, 5], $this->sleptSeconds);
         $messages = $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString('trophies.id 1.trophyName: "Expected" vs "Wrong"', $messages[0]);
@@ -56,6 +71,25 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
         $this->assertFalse($catalogSaved);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString('did not include complete title metadata', $messages[0]);
+        $this->assertSame([], $this->sleptSeconds);
+    }
+
+    public function testSynchronizeCatalogAsksBothWorkersAgainWhenOneAnswerDeviates(): void
+    {
+        [$catalogSaved, $messages] = $this->synchronizeWithVerification(
+            static function (array $trophyData): array {
+                $trophyData['trophyGroups'][0]['trophyGroupIconUrl'] = 'https://example.test/other-icon.png';
+
+                return $trophyData;
+            },
+            alteredAnswers: 1,
+        );
+
+        // As above: the payloads matched, now in the second attempt, and the mismatch is not logged.
+        $this->assertFalse($catalogSaved);
+        $this->assertCount(1, $messages);
+        $this->assertStringContainsString('did not include complete title metadata', $messages[0]);
+        $this->assertSame([5], $this->sleptSeconds);
     }
 
     public function testSynchronizeCatalogNamesTheGroupMissingFromOnePayload(): void
@@ -68,16 +102,20 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 
         $this->assertFalse($catalogSaved);
         $this->assertCount(1, $messages);
-        $this->assertStringContainsString('Differences: trophyGroups.id default: {', $messages[0]);
+        $this->assertStringContainsString(
+            'Differences in the last of 3 attempts: trophyGroups.id default: {',
+            $messages[0],
+        );
         $this->assertStringContainsString('vs (missing)', $messages[0]);
         $this->assertFalse(str_contains($messages[0], 'id 001'));
     }
 
     /**
      * @param \Closure(array<string, mixed>): array<string, mixed> $alterVerification
+     * @param int $alteredAnswers How many of the verification worker's answers are altered, from the first one.
      * @return array{bool, list<string>}
      */
-    private function synchronizeWithVerification(\Closure $alterVerification): array
+    private function synchronizeWithVerification(\Closure $alterVerification, int $alteredAnswers = PHP_INT_MAX): array
     {
         $database = new PDO('sqlite::memory:');
         $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -86,19 +124,30 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
             ['trophyGroupId' => 'default', 'trophies' => [['trophyId' => 0], ['trophyId' => 1]]],
             ['trophyGroupId' => '001', 'trophies' => [['trophyId' => 51]]],
         ]];
-        $payloads = [$trophyData, $alterVerification($trophyData)];
+        $verificationWorker = new stdClass();
         $synchronizer = new PlayerScanTitleCatalogSynchronizer(
             $database,
             new Psn100Logger($database),
-            trophyDataFetcher: static function () use (&$payloads): array {
-                return array_shift($payloads) ?? [];
+            trophyDataFetcher: static function (
+                string $npCommunicationId,
+                object $worker,
+            ) use (
+                $trophyData,
+                $alterVerification,
+                $verificationWorker,
+                &$alteredAnswers,
+            ): array {
+                return $worker === $verificationWorker && $alteredAnswers-- > 0
+                    ? $alterVerification($trophyData)
+                    : $trophyData;
             },
+            sleeper: $this->recordSleep(...),
         );
 
         $catalogSaved = $synchronizer->synchronizeCatalog(
             new PlayerScanTitleCatalogTestTrophyTitle('NPWR12345_00'),
             new stdClass(),
-            new stdClass(),
+            $verificationWorker,
         );
 
         return [$catalogSaved, $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN)];

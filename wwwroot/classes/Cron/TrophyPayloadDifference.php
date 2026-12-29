@@ -10,7 +10,12 @@ namespace PSN100\Cron;
 final readonly class TrophyPayloadDifference
 {
     private const int MAX_DIFFERENCES = 5;
-    private const int MAX_VALUE_LENGTH = 80;
+
+    /** Room for Sony's icon addresses, so that both icons can be opened from the log. */
+    private const int MAX_VALUE_LENGTH = 160;
+
+    /** How much of the shared beginning is kept when a longer value is shortened. */
+    private const int SHARED_LENGTH = 20;
 
     /**
      * @param array<array-key, mixed> $expected
@@ -50,16 +55,33 @@ final readonly class TrophyPayloadDifference
                 $expectedValue !== $actualValue
                 || array_key_exists($key, $expected) !== array_key_exists($key, $actual)
             ) {
-                $differences[] = sprintf(
-                    '%s: %s vs %s',
-                    $keyPath,
-                    self::formatValue($expected, $key),
-                    self::formatValue($actual, $key),
-                );
+                $differences[] = $keyPath . ': '
+                    . self::compareValues(self::formatValue($expected, $key), self::formatValue($actual, $key));
             }
         }
 
         return $differences;
+    }
+
+    /**
+     * Long values lose the beginning that they share, or the part that differs could be cut off.
+     */
+    private static function compareValues(string $expected, string $actual): string
+    {
+        $sharedBytes = strspn($expected ^ $actual, "\0");
+        $sharedLength = mb_strlen(mb_strcut($expected, 0, $sharedBytes, 'UTF-8'), 'UTF-8');
+        $start = max(0, $sharedLength - self::SHARED_LENGTH);
+
+        return self::shorten($expected, $start) . ' vs ' . self::shorten($actual, $start);
+    }
+
+    private static function shorten(string $value, int $start): string
+    {
+        if ($start > 0 && mb_strwidth($value, 'UTF-8') > self::MAX_VALUE_LENGTH) {
+            $value = '…' . mb_substr($value, $start, null, 'UTF-8');
+        }
+
+        return mb_strimwidth($value, 0, self::MAX_VALUE_LENGTH, '…', 'UTF-8');
     }
 
     /**
@@ -71,11 +93,9 @@ final readonly class TrophyPayloadDifference
             return '(missing)';
         }
 
-        $value = json_encode(
+        return json_encode(
             $payload[$key],
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR,
         );
-
-        return mb_strimwidth($value, 0, self::MAX_VALUE_LENGTH, '…', 'UTF-8');
     }
 }
