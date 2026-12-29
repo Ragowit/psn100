@@ -8,9 +8,14 @@ use DateTimeImmutable;
 
 final readonly class PlayerTimelineEntry
 {
+    /**
+     * @param string|null $groupId the add-on the entry stands for, or null for the game itself
+     */
     private function __construct(
         private int $gameId,
         private string $name,
+        private ?string $groupId,
+        private string $groupName,
         private int $progress,
         private DateTimeImmutable $firstTrophyDate,
         private DateTimeImmutable $lastTrophyDate,
@@ -26,6 +31,8 @@ final readonly class PlayerTimelineEntry
         return new self(
             gameId: (int) ($row['game_id'] ?? 0),
             name: (string) ($row['name'] ?? ''),
+            groupId: isset($row['group_id']) ? (string) $row['group_id'] : null,
+            groupName: (string) ($row['group_name'] ?? ''),
             progress: (int) ($row['progress'] ?? 0),
             firstTrophyDate: new DateTimeImmutable((string) $row['first_trophy']),
             lastTrophyDate: new DateTimeImmutable((string) $row['last_trophy']),
@@ -40,6 +47,24 @@ final readonly class PlayerTimelineEntry
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function getGroupId(): ?string
+    {
+        return $this->groupId;
+    }
+
+    /**
+     * The game, or only the add-on: most bars are too narrow for both.
+     */
+    public function getLabel(): string
+    {
+        return $this->groupId === null ? $this->name : $this->groupName;
+    }
+
+    public function getFullName(): string
+    {
+        return $this->groupId === null ? $this->name : "{$this->name}: {$this->groupName}";
     }
 
     public function getProgress(): int

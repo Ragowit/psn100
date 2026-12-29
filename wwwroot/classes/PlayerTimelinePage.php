@@ -15,16 +15,22 @@ final readonly class PlayerTimelinePage
         PlayerSummaryService $summaryService,
         int $accountId,
         private PlayerStatus $playerStatus,
+        private PlayerTimelineView $view = PlayerTimelineView::Games,
     ) {
         $this->playerSummary = $summaryService->getSummary($accountId);
         $this->timelineData = $this->shouldLoadTimeline()
-            ? $timelineService->getTimelineData($accountId)
+            ? $timelineService->getTimelineData($accountId, $view)
             : null;
     }
 
     public function getPlayerSummary(): PlayerSummary
     {
         return $this->playerSummary;
+    }
+
+    public function getView(): PlayerTimelineView
+    {
+        return $this->view;
     }
 
     public function getTimelineData(): ?PlayerTimelineData

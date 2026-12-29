@@ -7,6 +7,7 @@ use PSN100\PlayerPageAccessGuard;
 use PSN100\PlayerStatusNotice;
 use PSN100\PlayerTimelineLayout;
 use PSN100\PlayerTimelinePageContext;
+use PSN100\PlayerTimelineView;
 use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
@@ -54,7 +55,31 @@ require_once("header.php");
                 <?php require __DIR__ . '/player_navigation.php'; ?>
             </div>
 
-            <div class="col-12 col-lg-3 mb-3">
+            <div class="col-12 col-lg-3 mb-3 text-center text-lg-end">
+                <?php
+                if ($context->shouldShowTimeline()) {
+                    ?>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Timeline view">
+                        <?php
+                        $viewOptions = [
+                            'Games' => PlayerTimelineView::Games,
+                            'Trophy groups' => PlayerTimelineView::Groups,
+                        ];
+                        foreach ($viewOptions as $viewLabel => $viewOption) {
+                            $viewQuery = http_build_query($viewOption->toQueryParameters());
+                            $viewClass = $context->getView() === $viewOption
+                                ? 'btn-primary active'
+                                : 'btn-outline-primary';
+                            ?>
+                            <a class="btn <?= $viewClass; ?>"
+                                href="?<?= Html::escape($viewQuery); ?>"><?= Html::escape($viewLabel); ?></a>
+                            <?php
+                        }
+                        ?>
+                    </div>
+                    <?php
+                }
+                ?>
             </div>
         </div>
     </div>
@@ -169,10 +194,14 @@ require_once("header.php");
                                         $gameSlug,
                                         $playerOnlineId !== '' ? $playerOnlineId : null
                                     );
+                                    $groupId = $entry->getGroupId();
+                                    if ($groupId !== null) {
+                                        $gamePath .= '#' . rawurlencode($groupId);
+                                    }
 
                                     $firstTrophy = $entry->getFirstTrophyDate()->format('Y-m-d');
                                     $lastTrophy = $entry->getLastTrophyDate()->format('Y-m-d');
-                                    $title = sprintf('%s (%s - %s)', $entry->getName(), $firstTrophy, $lastTrophy);
+                                    $title = sprintf('%s (%s - %s)', $entry->getFullName(), $firstTrophy, $lastTrophy);
                                     $class = $entry->getStatus($today)->cssClass();
                                     $marginLeft = $item->getOffsetDays() * 5;
                                     $width = $item->getDurationDays() * 5;
@@ -180,7 +209,7 @@ require_once("header.php");
                                     echo "<li style='margin-left: " . $marginLeft . "px; width: " . $width . "px;'>";
                                     echo "<a class='" . Html::escape($class) . "' href='" . Html::escape($gamePath)
                                         . "' title=\"" . Html::escape($title) . "\">" . Html::escape(
-                                            $entry->getName()
+                                            $entry->getLabel()
                                         ) . "</a>";
                                     echo "</li>";
                                 }
