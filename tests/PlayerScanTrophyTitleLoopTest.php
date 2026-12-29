@@ -74,7 +74,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
                 $trophyCalculator,
                 $logger,
                 $earnedTrophyPersister,
-                $automaticTrophyTitleMergeService,
             ),
             new PlayerScanStaleGameDeletionService($this->database),
             new PlayerScanCompletionService($this->database),
@@ -390,7 +389,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $this->database->exec(
             'CREATE TABLE trophy_title_meta (np_communication_id TEXT, parent_np_communication_id TEXT, status INTEGER)'
         );
-        $this->database->exec('CREATE TABLE trophy_group_player (account_id TEXT, np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy (id INTEGER, np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_earned (account_id TEXT, trophy_id INTEGER)');
         $this->database->exec(
@@ -446,7 +444,7 @@ final class PlayerScanTrophyTitleLoopTestDatabase extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         return parent::prepare(
-            (string) preg_replace('/^DELETE FROM (\w+) (tgp|ttp) /', 'DELETE FROM $1 AS $2 ', $query),
+            (string) preg_replace('/^DELETE FROM (\w+) (ttp) /', 'DELETE FROM $1 AS $2 ', $query),
             $options
         );
     }

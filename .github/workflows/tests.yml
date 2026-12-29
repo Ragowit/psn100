@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        # Same release series as production. The *MysqlTest and *IntegrationTest classes use it.
+        # Same release series as production, for the tests that need MySQL.
         image: mysql:9.7
         env:
           MYSQL_ROOT_PASSWORD: root

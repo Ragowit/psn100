@@ -509,22 +509,6 @@ CREATE TABLE `trophy_group_history` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `trophy_group_player`
---
-CREATE TABLE `trophy_group_player` (
-  `np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `account_id` bigint UNSIGNED NOT NULL,
-  `bronze` smallint UNSIGNED NOT NULL,
-  `silver` smallint UNSIGNED NOT NULL,
-  `gold` smallint UNSIGNED NOT NULL,
-  `platinum` smallint UNSIGNED NOT NULL,
-  `progress` tinyint UNSIGNED NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `trophy_history`
 --
 CREATE TABLE `trophy_history` (
@@ -639,18 +623,6 @@ CREATE TABLE `trophy_title_player` (
   `platinum` smallint UNSIGNED NOT NULL,
   `progress` tinyint UNSIGNED NOT NULL,
   `last_updated_date` datetime NOT NULL,
-  `rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
-  `common` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `uncommon` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `rare` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `epic` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `legendary` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rarity_points` int UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_common` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_uncommon` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_rare` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_epic` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `in_game_legendary` smallint UNSIGNED NOT NULL DEFAULT '0',
   `first_trophy_date` datetime DEFAULT NULL,
   `last_trophy_date` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -880,13 +852,6 @@ ALTER TABLE `trophy_group_history`
   ADD KEY `idx_trophy_group_history_group` (`group_id`);
 
 --
--- Indexes for table `trophy_group_player`
---
-ALTER TABLE `trophy_group_player`
-  ADD PRIMARY KEY (`np_communication_id`,`group_id`,`account_id`) USING BTREE,
-  ADD KEY `idx_tgp_account_np` (`account_id`,`np_communication_id`);
-
---
 -- Indexes for table `trophy_history`
 --
 ALTER TABLE `trophy_history`
@@ -943,10 +908,9 @@ ALTER TABLE `trophy_title_meta`
 -- Indexes for table `trophy_title_player`
 --
 ALTER TABLE `trophy_title_player`
-  ADD PRIMARY KEY (`np_communication_id`,`account_id`) USING BTREE,
+  ADD PRIMARY KEY (`account_id`,`np_communication_id`) USING BTREE,
   ADD KEY `idx_npcid_lupdate` (`np_communication_id`,`last_updated_date`),
-  ADD KEY `idx_ttp_account_id_progress_updated` (`account_id`,`progress`,`last_updated_date`),
-  ADD KEY `idx_ttp_leaderboard` (`np_communication_id`,`progress` DESC,`platinum` DESC,`gold` DESC,`silver` DESC,`bronze` DESC,`last_updated_date`);
+  ADD KEY `idx_ttp_leaderboard` (`np_communication_id`,`progress` DESC,`platinum` DESC,`gold` DESC,`silver` DESC,`bronze` DESC,`last_updated_date`,`first_trophy_date`,`last_trophy_date`);
 
 --
 -- AUTO_INCREMENT for dumped tables

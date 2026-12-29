@@ -136,13 +136,14 @@ updating if a cron run gives up.
   `phpstan.neon.dist`. Run `phpstan analyse --memory-limit=2G` from the repo root. CI
   runs it in the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
   exception; fix new findings instead of adding entries.
-- The `*MysqlTest` and `*IntegrationTest` classes test statements that SQLite cannot run,
-  such as `ON DUPLICATE KEY UPDATE` with a row alias. They are skipped unless
+- Statements that SQLite cannot run, such as `ON DUPLICATE KEY UPDATE` with a row alias, are
+  tested against MySQL. Those tests get their database from `MysqlTestDatabase::connect()`,
+  which creates a throwaway `psn100_it_*` database from `database/psn100.sql` and drops it
+  when the run ends, so the user must be allowed to create databases. `MysqlTrophyFixture`
+  adds titles, players and earned trophies to it. The tests are skipped unless
   `PSN100_INTEGRATION_TEST_DB=1` and `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point
-  at a MySQL 9.7 server; with the variable set, an unreachable server is an error. New ones
-  get their database from `MysqlTestDatabase::connect()`, which creates a throwaway
-  `psn100_it_*` database from `database/psn100.sql` and drops it when the run ends, so the
-  user must be allowed to create databases. To run them locally:
+  at a MySQL 9.7 server; with the variable set, an unreachable server is an error. To run
+  them locally:
 
   ```bash
   docker run --rm -d --name psn100-test-mysql -p 127.0.0.1:3306:3306 \

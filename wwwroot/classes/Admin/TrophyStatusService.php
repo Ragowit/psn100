@@ -6,19 +6,20 @@ namespace PSN100\Admin;
 
 use InvalidArgumentException;
 use PDO;
+use PSN100\TrophyCalculator;
 use PSN100\TrophyMetaStatus;
 use RuntimeException;
 use Throwable;
 
 final readonly class TrophyStatusService
 {
-    private TrophyStatusProgressRecalculator $progressRecalculator;
+    private TrophyCalculator $trophyCalculator;
 
     public function __construct(
         private PDO $database,
-        ?TrophyStatusProgressRecalculator $progressRecalculator = null,
+        ?TrophyCalculator $trophyCalculator = null,
     ) {
-        $this->progressRecalculator = $progressRecalculator ?? new TrophyStatusProgressRecalculator($database);
+        $this->trophyCalculator = $trophyCalculator ?? new TrophyCalculator($database);
     }
 
     /**
@@ -39,37 +40,17 @@ final readonly class TrophyStatusService
         $this->database->beginTransaction();
         try {
             $trophyNames = [];
-            $trophyGroups = [];
-            $trophyTitles = [];
+            $trophyIdsByTitle = [];
 
             foreach ($trophyIds as $trophyId) {
-                $trophy = $this->updateTrophyStatus((int) $trophyId, $metaStatus);
-                $trophyNames[] = $trophy['label'];
-                if (!isset($trophyGroups[$trophy['groupKey']])) {
-                    $trophyGroups[$trophy['groupKey']] = [
-                        'np_communication_id' => $trophy['np_communication_id'],
-                        'group_id' => $trophy['group_id'],
-                        'trophy_ids' => [],
-                    ];
-                }
-                $trophyGroups[$trophy['groupKey']]['trophy_ids'][] = $trophy['id'];
-                $trophyTitles[$trophy['np_communication_id']][] = $trophy['id'];
+                $trophy = $this->updateTrophyStatus($trophyId, $metaStatus);
+                $trophyNames[] = $trophyId . ' (' . $trophy['name'] . ')';
+                $trophyIdsByTitle[$trophy['np_communication_id']][] = $trophyId;
             }
 
-            foreach ($trophyGroups as $group) {
-                $this->progressRecalculator->recalculateGroup(
-                    $group['np_communication_id'],
-                    $group['group_id'],
-                    $group['trophy_ids'],
-                );
-            }
-
-            foreach ($trophyTitles as $npCommunicationId => $titleTrophyIds) {
-                $this->progressRecalculator->recalculateTitle(
-                    (string) $npCommunicationId,
-                    $metaStatus,
-                    $titleTrophyIds
-                );
+            foreach ($trophyIdsByTitle as $npCommunicationId => $titleTrophyIds) {
+                $this->trophyCalculator->recalculateChangedTrophies($npCommunicationId, $titleTrophyIds);
+                $this->recordChange($npCommunicationId, $metaStatus);
             }
 
             $this->database->commit();
@@ -85,14 +66,7 @@ final readonly class TrophyStatusService
     }
 
     /**
-     * @return array{
-     *     id: int,
-     *     name: string,
-     *     np_communication_id: string,
-     *     group_id: string,
-     *     label: string,
-     *     groupKey: string,
-     * }
+     * @return array{np_communication_id: string, name: string}
      */
     private function updateTrophyStatus(int $trophyId, TrophyMetaStatus $status): array
     {
@@ -101,28 +75,30 @@ final readonly class TrophyStatusService
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
 
-        $query = $this->database->prepare(
-            'SELECT np_communication_id, group_id, name FROM trophy WHERE id = :trophy_id'
-        );
+        $query = $this->database->prepare('SELECT np_communication_id, name FROM trophy WHERE id = :trophy_id');
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
         $query->execute();
+
+        /** @var array{np_communication_id: string, name: string}|false $trophy */
         $trophy = $query->fetch(PDO::FETCH_ASSOC);
 
         if ($trophy === false) {
             throw new RuntimeException('Trophy not found: ' . $trophyId);
         }
 
-        $npCommunicationId = (string) $trophy['np_communication_id'];
-        $groupId = (string) $trophy['group_id'];
-        $name = (string) $trophy['name'];
+        return $trophy;
+    }
 
-        return [
-            'id' => $trophyId,
-            'name' => $name,
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'label' => $trophyId . ' (' . $name . ')',
-            'groupKey' => $npCommunicationId . ',' . $groupId,
-        ];
+    private function recordChange(string $npCommunicationId, TrophyMetaStatus $status): void
+    {
+        $query = $this->database->prepare(
+            'INSERT INTO psn100_change (change_type, param_1)
+            SELECT :change_type, id
+            FROM trophy_title
+            WHERE np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':change_type', $status->changeType()->value, PDO::PARAM_STR);
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
     }
 }

@@ -183,10 +183,6 @@ final class DeletePlayerRequestHandlerTest extends TestCase
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id TEXT NOT NULL
         )');
-        $this->database->exec('CREATE TABLE trophy_group_player (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL
-        )');
         $this->database->exec('CREATE TABLE trophy_title_player (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id TEXT NOT NULL,
@@ -236,10 +232,6 @@ final class DeletePlayerRequestHandlerTest extends TestCase
             "INSERT INTO player (account_id, online_id) VALUES ('%s', '%s')",
             $accountId,
             $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_group_player (account_id) VALUES ('%s')",
-            $accountId
         ));
         $this->database->exec(sprintf(
             "INSERT INTO trophy_title_player (account_id) VALUES ('%s')",

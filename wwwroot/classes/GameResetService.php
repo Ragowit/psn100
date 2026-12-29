@@ -49,10 +49,6 @@ final readonly class GameResetService
             $this->detachChildrenFromParent($npCommunicationId);
             $this->deleteTrophyEarnedForTitle($npCommunicationId);
             $this->executeStatement(
-                'DELETE FROM trophy_group_player WHERE np_communication_id = :np_communication_id',
-                [':np_communication_id' => $npCommunicationId]
-            );
-            $this->executeStatement(
                 'DELETE FROM trophy_title_player WHERE np_communication_id = :np_communication_id',
                 [':np_communication_id' => $npCommunicationId]
             );
@@ -79,10 +75,6 @@ final readonly class GameResetService
             $this->deleteTrophyEarnedForTitle($npCommunicationId);
             $this->executeStatement(
                 'DELETE FROM trophy WHERE np_communication_id = :np_communication_id',
-                [':np_communication_id' => $npCommunicationId]
-            );
-            $this->executeStatement(
-                'DELETE FROM trophy_group_player WHERE np_communication_id = :np_communication_id',
                 [':np_communication_id' => $npCommunicationId]
             );
             $this->executeStatement(

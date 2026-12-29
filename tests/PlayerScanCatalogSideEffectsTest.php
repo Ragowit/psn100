@@ -36,7 +36,7 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
         )');
 
         $this->historyRecorder = new RecordingPlayerScanCatalogHistoryRecorder();
-        $this->mergeService = new RecordingPlayerScanCatalogMergeService(['NPWR_PARENT_00']);
+        $this->mergeService = new RecordingPlayerScanCatalogMergeService();
 
         $this->sideEffects = new PlayerScanCatalogSideEffects(
             $this->database,
@@ -47,7 +47,7 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
 
     public function testDoesNothingWhenNoCatalogChangesOrTriggers(): void
     {
-        $result = $this->sideEffects->applyAfterCatalogSync(
+        $this->sideEffects->applyAfterCatalogSync(
             npCommunicationId: 'NPWR12345_00',
             titleDataChanged: false,
             groupDataChanged: false,
@@ -56,8 +56,6 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
             newTrophies: false,
         );
 
-        $this->assertSame(null, $result->titleId);
-        $this->assertSame([], $result->mergeParentsToRecompute);
         $this->assertSame([], $this->historyRecorder->recordedTitleIds);
         $this->assertSame([], $this->mergeService->handledNpIds);
         $this->assertSame(0, $this->countChangelogRows());
@@ -67,7 +65,7 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
     {
         $this->insertTitle('NPWR12345_00', 42);
 
-        $result = $this->sideEffects->applyAfterCatalogSync(
+        $this->sideEffects->applyAfterCatalogSync(
             npCommunicationId: 'NPWR12345_00',
             titleDataChanged: true,
             groupDataChanged: false,
@@ -76,14 +74,13 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
             newTrophies: false,
         );
 
-        $this->assertSame(42, $result->titleId);
         $this->assertSame([42], $this->historyRecorder->recordedTitleIds);
         $this->assertSame(0, $this->countChangelogRows());
     }
 
     public function testTriggersAutomaticMergeForNewTitles(): void
     {
-        $result = $this->sideEffects->applyAfterCatalogSync(
+        $this->sideEffects->applyAfterCatalogSync(
             npCommunicationId: 'NPWR12345_00',
             titleDataChanged: false,
             groupDataChanged: false,
@@ -93,14 +90,13 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
         );
 
         $this->assertSame(['NPWR12345_00'], $this->mergeService->handledNpIds);
-        $this->assertSame(['NPWR_PARENT_00'], $result->mergeParentsToRecompute);
     }
 
     public function testInsertsGameVersionChangelogWhenNewTrophiesAppear(): void
     {
         $this->insertTitle('NPWR12345_00', 7);
 
-        $result = $this->sideEffects->applyAfterCatalogSync(
+        $this->sideEffects->applyAfterCatalogSync(
             npCommunicationId: 'NPWR12345_00',
             titleDataChanged: false,
             groupDataChanged: false,
@@ -109,7 +105,6 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
             newTrophies: true,
         );
 
-        $this->assertSame(7, $result->titleId);
         $this->assertSame(1, $this->countChangelogRows());
 
         $query = $this->database->query('SELECT change_type, param_1 FROM psn100_change');
@@ -117,23 +112,6 @@ final class PlayerScanCatalogSideEffectsTest extends TestCase
 
         $this->assertSame('GAME_VERSION', $row['change_type']);
         $this->assertSame(7, (int) $row['param_1']);
-    }
-
-    public function testReusesProvidedTitleIdWithoutLookup(): void
-    {
-        $result = $this->sideEffects->applyAfterCatalogSync(
-            npCommunicationId: 'NPWR12345_00',
-            titleDataChanged: true,
-            groupDataChanged: false,
-            trophyDataChanged: false,
-            isNewTitle: false,
-            newTrophies: true,
-            titleId: 99,
-        );
-
-        $this->assertSame(99, $result->titleId);
-        $this->assertSame([99], $this->historyRecorder->recordedTitleIds);
-        $this->assertSame(1, $this->countChangelogRows());
     }
 
     private function insertTitle(string $npCommunicationId, int $id): void
@@ -172,17 +150,8 @@ final class RecordingPlayerScanCatalogMergeService implements PlayerScanNewTitle
     /** @var list<string> */
     public array $handledNpIds = [];
 
-    /**
-     * @param list<string> $parentsToReturn
-     */
-    public function __construct(private readonly array $parentsToReturn)
-    {
-    }
-
-    public function handleNewTitle(string $npCommunicationId): array
+    public function handleNewTitle(string $npCommunicationId): void
     {
         $this->handledNpIds[] = $npCommunicationId;
-
-        return $this->parentsToReturn;
     }
 }

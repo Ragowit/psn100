@@ -3,212 +3,190 @@
 declare(strict_types=1);
 
 use PSN100\Platform;
+use PSN100\PlayerGame;
 use PSN100\PlayerGamesFilter;
 use PSN100\PlayerGamesService;
+use PSN100\PlayerGamesSort;
 use PSN100\SearchQueryHelper;
 
 final class PlayerGamesServiceTest extends TestCase
 {
+    private const int PLAYER = 42;
+    private const int OTHER_PLAYER = 43;
+
     private PDO $pdo;
 
     private PlayerGamesService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->pdo = new PDO('sqlite::memory:');
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
         $this->pdo->exec(
-            <<<SQL
+            <<<'SQL'
             CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY,
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 np_communication_id TEXT NOT NULL,
                 name TEXT NOT NULL,
-                icon_url TEXT,
-                platform TEXT,
+                icon_url TEXT NOT NULL DEFAULT 'icon.png',
+                platform TEXT NOT NULL DEFAULT 'PS5',
                 bronze INTEGER NOT NULL DEFAULT 0,
                 silver INTEGER NOT NULL DEFAULT 0,
                 gold INTEGER NOT NULL DEFAULT 0,
                 platinum INTEGER NOT NULL DEFAULT 0
-            )
-            SQL
-        );
-
-        $this->pdo->exec(
-            <<<SQL
+            );
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
-                status INTEGER,
-                rarity_points INTEGER,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-                obsolete_ids TEXT,
-                psnprofiles_id TEXT NULL
-            )
-            SQL
-        );
-
-        $this->pdo->exec(
-            <<<SQL
-            CREATE TABLE trophy_title_player (
-                account_id INTEGER NOT NULL,
-                np_communication_id TEXT NOT NULL,
-                bronze INTEGER,
-                silver INTEGER,
-                gold INTEGER,
-                platinum INTEGER,
-                progress INTEGER,
-                last_updated_date TEXT,
-                rarity_points INTEGER,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_common INTEGER NOT NULL DEFAULT 0,
-                in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-                in_game_rare INTEGER NOT NULL DEFAULT 0,
-                in_game_epic INTEGER NOT NULL DEFAULT 0,
-                in_game_legendary INTEGER NOT NULL DEFAULT 0,
-                first_trophy_date TEXT NULL,
-                last_trophy_date TEXT NULL
-            )
-            SQL
-        );
-
-        $this->pdo->exec(
-            <<<SQL
-            CREATE TABLE trophy_group_player (
-                account_id INTEGER NOT NULL,
+                status INTEGER NOT NULL DEFAULT 0,
+                rarity_points INTEGER NOT NULL DEFAULT 0,
+                in_game_rarity_points INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE trophy_group (
                 np_communication_id TEXT NOT NULL,
                 group_id TEXT NOT NULL,
-                progress INTEGER
-            )
-            SQL
-        );
-
-        $this->pdo->exec(
-            <<<SQL
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (np_communication_id, group_id)
+            );
             CREATE TABLE trophy (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                np_communication_id TEXT NOT NULL
-            )
-            SQL
-        );
-
-        $this->pdo->exec(
-            <<<SQL
+                np_communication_id TEXT NOT NULL,
+                group_id TEXT NOT NULL,
+                type TEXT NOT NULL
+            );
+            CREATE TABLE trophy_meta (
+                trophy_id INTEGER PRIMARY KEY,
+                status INTEGER NOT NULL DEFAULT 0,
+                rarity_point INTEGER NOT NULL DEFAULT 0,
+                in_game_rarity_point INTEGER NOT NULL DEFAULT 0
+            );
             CREATE TABLE trophy_earned (
                 trophy_id INTEGER NOT NULL,
                 account_id INTEGER NOT NULL,
-                earned_date TEXT,
-                earned INTEGER
-            )
+                earned INTEGER NOT NULL,
+                PRIMARY KEY (trophy_id, account_id)
+            );
+            CREATE TABLE trophy_title_player (
+                np_communication_id TEXT NOT NULL,
+                account_id INTEGER NOT NULL,
+                bronze INTEGER NOT NULL DEFAULT 0,
+                silver INTEGER NOT NULL DEFAULT 0,
+                gold INTEGER NOT NULL DEFAULT 0,
+                platinum INTEGER NOT NULL DEFAULT 0,
+                progress INTEGER NOT NULL DEFAULT 0,
+                last_updated_date TEXT NOT NULL DEFAULT '2024-01-01 00:00:00',
+                first_trophy_date TEXT NULL,
+                last_trophy_date TEXT NULL,
+                PRIMARY KEY (np_communication_id, account_id)
+            );
             SQL
         );
 
         $this->service = new PlayerGamesService($this->pdo, new SearchQueryHelper());
     }
 
-    public function testCountPlayerGamesAppliesFilters(): void
+    public function testFiltersOnStatusProgressAndPlatform(): void
     {
-        $this->insertGame(
-            id: 1,
-            npCommunicationId: 'NPWR001',
-            name: 'Alpha Game',
-            platform: 'PS4, PS5',
-            status: 0,
-            accountId: 42,
-            progress: 100,
-            baseProgress: 100
-        );
+        $this->addGame('NPWR001', platform: 'PS4, PS5');
+        $this->addGame('NPWR002', platform: 'PS4', status: 2);
+        $this->addGame('NPWR003', platform: 'PS5');
+        $this->addGame('NPWR004', platform: 'PS4');
+        $this->play('NPWR001', ['progress' => 100]);
+        $this->play('NPWR002', ['progress' => 100]);
+        $this->play('NPWR003', ['progress' => 100]);
+        $this->play('NPWR004', ['progress' => 99]);
 
-        $this->insertGame(
-            id: 2,
-            npCommunicationId: 'NPWR002',
-            name: 'Beta Game',
-            platform: 'PS4',
-            status: 2,
-            accountId: 42,
-            progress: 100,
-            baseProgress: 100
-        );
-
-        $this->insertGame(
-            id: 3,
-            npCommunicationId: 'NPWR003',
-            name: 'Gamma Game',
-            platform: 'PS5',
-            status: 0,
-            accountId: 42,
-            progress: 100,
-            baseProgress: 50
-        );
-
-        $filter = PlayerGamesFilter::fromArray([
-            'completed' => '1',
-            'base' => '1',
-            Platform::Ps4->value => '1',
-        ]);
-
-        $count = $this->service->countPlayerGames(42, $filter);
-
-        $this->assertSame(1, $count);
+        $this->assertSame(['NPWR001', 'NPWR003', 'NPWR004'], $this->findGames([]), 'All but the merged game.');
+        $this->assertSame(['NPWR001', 'NPWR003'], $this->findGames(['completed' => '1']));
+        $this->assertSame(['NPWR004'], $this->findGames(['uncompleted' => '1']));
+        $this->assertSame(['NPWR001'], $this->findGames(['completed' => '1', Platform::Ps4->value => '1']));
     }
 
-    public function testCountPlayerGamesSkipsBaseGroupJoinWhenBaseFilterIsOff(): void
+    public function testBaseFilterFindsGamesWithEveryObtainableTrophyOfTheBaseGame(): void
     {
-        $this->insertGame(
-            id: 4,
-            npCommunicationId: 'NPWR004',
-            name: 'Orphan Title Progress',
-            platform: 'PS5',
-            status: 0,
-            accountId: 42,
-            progress: 40,
-            baseProgress: 0
+        $base = ['default' => ['bronze', 'gold', 'platinum'], '001' => ['bronze', 'gold']];
+        $this->addGame('BASE_ONLY', $base);
+        $this->play('BASE_ONLY', ['bronze' => 1, 'gold' => 1, 'platinum' => 1, 'progress' => 50], [0, 1, 2]);
+        $this->addGame('ALL', $base);
+        $this->play('ALL', ['bronze' => 2, 'gold' => 2, 'platinum' => 1, 'progress' => 100], [0, 1, 2, 3, 4]);
+        // As many trophies of each type as the base game has, but one of them is from the add-on.
+        $counts = ['bronze' => 1, 'gold' => 1, 'platinum' => 1, 'progress' => 50];
+        $this->addGame('BASE_AND_DLC', $base);
+        $this->play('BASE_AND_DLC', $counts, [0, 2, 4], notEarned: [1]);
+        $this->play('BASE_AND_DLC', ['progress' => 50], [0, 1, 2], accountId: self::OTHER_PLAYER);
+        $this->addGame('NO_PLATINUM', $base);
+        $this->play('NO_PLATINUM', ['bronze' => 2, 'gold' => 2, 'progress' => 99], [0, 1, 3, 4]);
+        $this->addGame('UNOBTAINABLE', $base, unobtainable: [1]);
+        $this->play('UNOBTAINABLE', ['bronze' => 1, 'platinum' => 1, 'progress' => 12], [0, 2]);
+
+        $this->assertSame(['ALL', 'BASE_ONLY', 'UNOBTAINABLE'], $this->findGames(['base' => '1']));
+        $this->assertSame(['BASE_ONLY', 'UNOBTAINABLE'], $this->findGames(['base' => '1', 'uncompleted' => '1']));
+    }
+
+    public function testRarityPointsAreCountedFromTheEarnedTrophies(): void
+    {
+        $this->addGame('NPWR001', ['default' => ['bronze', 'bronze', 'silver']], points: [[1, 100], [20, 200], [300, 5]]);
+        $this->addGame('NPWR002', ['default' => ['bronze', 'gold']], points: [[50, 7], [500, 70]]);
+        $this->addGame('NPWR003', ['default' => ['bronze']], points: [[1000, 1000]]);
+        $this->addGame('NPWR004', ['default' => ['bronze', 'silver']], points: [[10, 1], [20, 399]]);
+        $this->play('NPWR001', ['bronze' => 2, 'progress' => 50], [0, 1], notEarned: [2]);
+        $this->play('NPWR002', ['bronze' => 1, 'progress' => 14], [0]);
+        $this->play('NPWR003', []);
+        $this->play('NPWR003', ['bronze' => 1, 'progress' => 100], [0], accountId: self::OTHER_PLAYER);
+        $this->play('NPWR004', ['bronze' => 1, 'silver' => 1, 'progress' => 100], [0, 1]);
+
+        foreach (PlayerGamesSort::cases() as $sort) {
+            if ($sort === PlayerGamesSort::Search) {
+                continue;
+            }
+
+            $points = [];
+            foreach ($this->getGames(['sort' => $sort->value]) as $game) {
+                $points[$game->getName()] = [$game->getRarityPoints(), $game->getInGameRarityPoints()];
+            }
+            ksort($points);
+
+            $this->assertSame(
+                ['NPWR001' => [21, 300], 'NPWR002' => [50, 7], 'NPWR003' => [0, 0], 'NPWR004' => [30, 400]],
+                $points,
+                "Sorted by {$sort->value}."
+            );
+        }
+
+        $this->assertSame(
+            ['NPWR002', 'NPWR004', 'NPWR001', 'NPWR003'],
+            $this->names($this->getGames(['sort' => PlayerGamesSort::Rarity->value]))
         );
-        $this->pdo->exec("DELETE FROM trophy_group_player WHERE np_communication_id = 'NPWR004'");
-
-        $filter = PlayerGamesFilter::fromArray([]);
-
-        $this->assertSame(1, $this->service->countPlayerGames(42, $filter));
-
-        $baseOnly = PlayerGamesFilter::fromArray(['base' => '1']);
-        $this->assertSame(0, $this->service->countPlayerGames(42, $baseOnly));
+        $this->assertSame(
+            ['NPWR004', 'NPWR001', 'NPWR002', 'NPWR003'],
+            $this->names($this->getGames(['sort' => PlayerGamesSort::Difficulty->value]))
+        );
     }
 
     public function testGetPlayerGamesHydratesResultsAndCompletionLabel(): void
     {
-        $this->insertGame(
-            id: 10,
-            npCommunicationId: 'NPWR777',
-            name: 'Delta Game',
-            platform: 'PS4',
-            status: 0,
-            accountId: 7,
-            progress: 100,
-            baseProgress: 100,
-            bronze: 1,
-            silver: 2,
-            gold: 3,
-            platinum: 1,
-            lastUpdatedDate: '2024-03-10 12:34:56',
-            rarityPoints: 321,
-            maxRarityPoints: 654,
-            inGameRarityPoints: 111,
-            maxInGameRarityPoints: 222,
-            maxBronze: 2,
-            maxSilver: 3,
-            maxGold: 4,
-            maxPlatinum: 1
-        );
+        $this->addGame('NPWR777', platform: 'PS4');
+        $this->pdo->exec('UPDATE trophy_title SET bronze = 2, silver = 3, gold = 4, platinum = 1');
+        $this->pdo->exec('UPDATE trophy_title_meta SET rarity_points = 654, in_game_rarity_points = 222');
+        $this->play('NPWR777', [
+            'bronze' => 1,
+            'silver' => 2,
+            'gold' => 3,
+            'platinum' => 1,
+            'progress' => 100,
+            'last_updated_date' => '2024-03-10 12:34:56',
+            'first_trophy_date' => '2024-03-01 10:00:00',
+            'last_trophy_date' => '2024-03-05 11:12:13',
+        ]);
 
-        $this->setTrophyDates(7, 'NPWR777', '2024-03-01 10:00:00', '2024-03-05 11:12:13');
-
-        $filter = PlayerGamesFilter::fromArray([]);
-
-        $games = $this->service->getPlayerGames(7, $filter);
+        $games = $this->getGames([]);
 
         $this->assertCount(1, $games);
-
         $game = $games[0];
-        $this->assertSame('Delta Game', $game->getName());
+        $this->assertSame('NPWR777', $game->getName());
         $this->assertSame('NPWR777', $game->getNpCommunicationId());
         $this->assertSame(1, $game->getBronze());
         $this->assertSame(2, $game->getSilver());
@@ -216,8 +194,6 @@ final class PlayerGamesServiceTest extends TestCase
         $this->assertSame(1, $game->getPlatinum());
         $this->assertSame(100, $game->getProgress());
         $this->assertSame('2024-03-10 12:34:56', $game->getLastUpdatedDate());
-        $this->assertSame(321, $game->getRarityPoints());
-        $this->assertSame(111, $game->getInGameRarityPoints());
         $this->assertSame(654, $game->getMaxRarityPoints());
         $this->assertSame(222, $game->getMaxInGameRarityPoints());
         // 1*15 + 2*30 + 3*90 + 1*300 = 645
@@ -238,110 +214,148 @@ final class PlayerGamesServiceTest extends TestCase
 
     public function testGetPlayerGamesIgnoresInvalidCompletionDates(): void
     {
-        $this->insertGame(
-            id: 11,
-            npCommunicationId: 'NPWR778',
-            name: 'Epsilon Game',
-            platform: 'PS5',
-            status: 0,
-            accountId: 8,
-            progress: 100,
-            baseProgress: 100
-        );
+        $this->addGame('NPWR778');
+        $this->play('NPWR778', [
+            'progress' => 100,
+            'first_trophy_date' => 'not-a-date',
+            'last_trophy_date' => 'still-not-a-date',
+        ]);
 
-        $this->setTrophyDates(8, 'NPWR778', 'not-a-date', 'still-not-a-date');
-
-        $filter = PlayerGamesFilter::fromArray([]);
-
-        $games = $this->service->getPlayerGames(8, $filter);
+        $games = $this->getGames([]);
 
         $this->assertCount(1, $games);
         $this->assertSame(null, $games[0]->getCompletionDurationLabel());
     }
 
-    private function insertGame(
-        int $id,
+    /**
+     * @param array<string, list<string>> $groups trophy types by group id; trophies are numbered from 0
+     * @param list<int> $unobtainable trophy numbers
+     * @param list<array{0: int, 1: int}> $points rarity and difficulty points by trophy number
+     */
+    private function addGame(
         string $npCommunicationId,
-        string $name,
-        string $platform,
-        int $status,
-        int $accountId,
-        int $progress,
-        int $baseProgress,
-        int $bronze = 0,
-        int $silver = 0,
-        int $gold = 0,
-        int $platinum = 0,
-        string $lastUpdatedDate = '2024-01-01 00:00:00',
-        int $rarityPoints = 0,
-        int $maxRarityPoints = 0,
-        int $inGameRarityPoints = 0,
-        int $maxInGameRarityPoints = 0,
-        int $maxBronze = 0,
-        int $maxSilver = 0,
-        int $maxGold = 0,
-        int $maxPlatinum = 0
+        array $groups = [],
+        string $platform = 'PS5',
+        int $status = 0,
+        array $unobtainable = [],
+        array $points = [],
     ): void {
-        $statement = $this->pdo->prepare(
-            'INSERT INTO trophy_title (id, np_communication_id, name, icon_url, platform, bronze, silver, gold, platinum) '
-            . 'VALUES (:id, :np, :name, :icon, :platform, :bronze, :silver, :gold, :platinum)'
-        );
-        $statement->execute([
-            ':id' => $id,
-            ':np' => $npCommunicationId,
-            ':name' => $name,
-            ':icon' => 'icon.png',
-            ':platform' => $platform,
-            ':bronze' => $maxBronze > 0 ? $maxBronze : $bronze,
-            ':silver' => $maxSilver > 0 ? $maxSilver : $silver,
-            ':gold' => $maxGold > 0 ? $maxGold : $gold,
-            ':platinum' => $maxPlatinum > 0 ? $maxPlatinum : $platinum,
+        $this->insert('trophy_title', [
+            'np_communication_id' => $npCommunicationId,
+            'name' => $npCommunicationId,
+            'platform' => $platform,
         ]);
+        $this->insert('trophy_title_meta', [
+            'np_communication_id' => $npCommunicationId,
+            'status' => $status,
+            'rarity_points' => array_sum(array_column($points, 0)),
+            'in_game_rarity_points' => array_sum(array_column($points, 1)),
+        ]);
+        $number = 0;
 
-        $statement = $this->pdo->prepare(
-            'INSERT INTO trophy_title_meta (np_communication_id, status, rarity_points, in_game_rarity_points) '
-            . 'VALUES (:np, :status, :rarity, :in_game_rarity_points)'
-        );
-        $statement->execute([
-            ':np' => $npCommunicationId,
-            ':status' => $status,
-            ':rarity' => $maxRarityPoints,
-            ':in_game_rarity_points' => $maxInGameRarityPoints,
-        ]);
+        foreach ($groups as $groupId => $types) {
+            $counts = [];
 
-        $statement = $this->pdo->prepare(
-            'INSERT INTO trophy_title_player (account_id, np_communication_id, bronze, silver, gold, platinum, progress, last_updated_date, rarity_points, in_game_rarity_points) '
-            . 'VALUES (:account_id, :np, :bronze, :silver, :gold, :platinum, :progress, :last_updated_date, :rarity_points, :in_game_rarity_points)'
-        );
-        $statement->execute([
-            ':account_id' => $accountId,
-            ':np' => $npCommunicationId,
-            ':bronze' => $bronze,
-            ':silver' => $silver,
-            ':gold' => $gold,
-            ':platinum' => $platinum,
-            ':progress' => $progress,
-            ':last_updated_date' => $lastUpdatedDate,
-            ':rarity_points' => $rarityPoints,
-            ':in_game_rarity_points' => $inGameRarityPoints,
-        ]);
+            foreach ($types as $type) {
+                $obtainable = !in_array($number, $unobtainable, true);
+                $counts[$type] = ($counts[$type] ?? 0) + (int) $obtainable;
+                $this->insert('trophy', [
+                    'np_communication_id' => $npCommunicationId,
+                    'group_id' => (string) $groupId,
+                    'type' => $type,
+                ]);
+                $this->insert('trophy_meta', [
+                    'trophy_id' => (int) $this->pdo->lastInsertId(),
+                    'status' => (int) !$obtainable,
+                    'rarity_point' => $points[$number][0] ?? 0,
+                    'in_game_rarity_point' => $points[$number][1] ?? 0,
+                ]);
+                $number++;
+            }
 
-        $statement = $this->pdo->prepare(
-            'INSERT INTO trophy_group_player (account_id, np_communication_id, group_id, progress) '
-            . 'VALUES (:account_id, :np, :group_id, :progress)'
-        );
-        $statement->execute([
-            ':account_id' => $accountId,
-            ':np' => $npCommunicationId,
-            ':group_id' => 'default',
-            ':progress' => $baseProgress,
-        ]);
+            $this->insert('trophy_group', [
+                'np_communication_id' => $npCommunicationId,
+                'group_id' => (string) $groupId,
+            ] + $counts);
+        }
     }
 
-    private function setTrophyDates(int $accountId, string $npCommunicationId, string $first, string $last): void
+    /**
+     * @param array<string, int|string> $titlePlayer
+     * @param list<int> $earned trophy numbers
+     * @param list<int> $notEarned trophy numbers with saved progress
+     */
+    private function play(
+        string $npCommunicationId,
+        array $titlePlayer,
+        array $earned = [],
+        array $notEarned = [],
+        int $accountId = self::PLAYER,
+    ): void {
+        $this->insert('trophy_title_player', [
+            'np_communication_id' => $npCommunicationId,
+            'account_id' => $accountId,
+        ] + $titlePlayer);
+        $query = $this->pdo->prepare('SELECT id FROM trophy WHERE np_communication_id = ? ORDER BY id');
+        $query->execute([$npCommunicationId]);
+        $trophyIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        foreach ([...$earned, ...$notEarned] as $number) {
+            $this->insert('trophy_earned', [
+                'trophy_id' => $trophyIds[$number],
+                'account_id' => $accountId,
+                'earned' => (int) in_array($number, $earned, true),
+            ]);
+        }
+    }
+
+    /**
+     * @param array<string, int|string> $row
+     */
+    private function insert(string $table, array $row): void
     {
         $this->pdo
-            ->prepare('UPDATE trophy_title_player SET first_trophy_date = ?, last_trophy_date = ? WHERE account_id = ? AND np_communication_id = ?')
-            ->execute([$first, $last, $accountId, $npCommunicationId]);
+            ->prepare(sprintf(
+                'INSERT INTO %s (%s) VALUES (%s)',
+                $table,
+                implode(', ', array_keys($row)),
+                implode(', ', array_fill(0, count($row), '?'))
+            ))
+            ->execute(array_values($row));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     * @return PlayerGame[]
+     */
+    private function getGames(array $parameters): array
+    {
+        return $this->service->getPlayerGames(self::PLAYER, PlayerGamesFilter::fromArray($parameters));
+    }
+
+    /**
+     * The names of the games that both the list and the count find.
+     *
+     * @param array<string, string> $parameters
+     * @return list<string>
+     */
+    private function findGames(array $parameters): array
+    {
+        $names = $this->names($this->getGames($parameters + ['sort' => PlayerGamesSort::Name->value]));
+        $this->assertSame(
+            count($names),
+            $this->service->countPlayerGames(self::PLAYER, PlayerGamesFilter::fromArray($parameters))
+        );
+
+        return $names;
+    }
+
+    /**
+     * @param PlayerGame[] $games
+     * @return list<string>
+     */
+    private function names(array $games): array
+    {
+        return array_map(static fn (PlayerGame $game): string => $game->getName(), array_values($games));
     }
 }

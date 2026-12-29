@@ -129,7 +129,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $trophyCalculator,
             $logger,
             $this->earnedTrophyPersister,
-            $this->automaticTrophyTitleMergeService,
         );
         $this->privacyService = $privacyService ?? new PlayerScanPrivacyService(
             $database,

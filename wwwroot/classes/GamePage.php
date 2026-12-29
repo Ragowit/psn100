@@ -29,9 +29,9 @@ final class GamePage
     private array $trophyGroups = [];
 
     /**
-     * @var array<string, GameTrophyGroupPlayer|null>
+     * @var array<string, GameTrophyGroupPlayer>|null
      */
-    private array $trophyGroupPlayers = [];
+    private ?array $trophyGroupPlayers = null;
 
     /**
      * @var array<string, array<int, array<string, mixed>>>
@@ -132,21 +132,22 @@ final class GamePage
         return $this->trophyGroups;
     }
 
+    /**
+     * What the player has earned of a trophy group, or null when no player is shown or the player has
+     * not played the game.
+     */
     public function getTrophyGroupPlayer(string $groupId): ?GameTrophyGroupPlayer
     {
-        if ($this->playerAccountId === null) {
+        if ($this->playerAccountId === null || $this->gamePlayer === null) {
             return null;
         }
 
-        if (!array_key_exists($groupId, $this->trophyGroupPlayers)) {
-            $this->trophyGroupPlayers[$groupId] = $this->gameService->getTrophyGroupPlayer(
-                $this->game->getNpCommunicationId(),
-                $groupId,
-                $this->playerAccountId
-            );
-        }
+        $this->trophyGroupPlayers ??= $this->gameService->getTrophyGroupPlayers(
+            $this->game->getNpCommunicationId(),
+            $this->playerAccountId
+        );
 
-        return $this->trophyGroupPlayers[$groupId];
+        return $this->trophyGroupPlayers[$groupId] ?? null;
     }
 
     /**

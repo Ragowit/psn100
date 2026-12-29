@@ -21,14 +21,13 @@ class TrophyMergeService
 
     private ?TrophyMergeParentOwnershipGuard $parentOwnershipGuard = null;
 
-    private ?TrophyMergePlayerProgressUpdater $playerProgressUpdater = null;
-
     private ?TrophyTitleCloneService $cloneService = null;
 
     public function __construct(
         private readonly PDO $database,
         ?NestedDatabaseTransactionRunner $transactionRunner = null,
         private ?TrophyMergeEarnedCopier $earnedCopier = null,
+        private ?TrophyCalculator $trophyCalculator = null,
     ) {
         $this->transactionRunner = $transactionRunner ?? new NestedDatabaseTransactionRunner($database);
     }
@@ -90,9 +89,6 @@ class TrophyMergeService
 
                 $this->insertTrophyMergeMappingFromIds($childTrophyId, $parentTrophyId);
                 $this->metadataRepository()->markGameAsMergedByNpId($childTrophy['np_communication_id']);
-
-                $childGameId = $this->getGameIdByTrophyId($childTrophyId);
-
                 $this->earnedCopier()->copyTrophyMapping(
                     $childTrophy['np_communication_id'],
                     $childTrophy['group_id'],
@@ -101,13 +97,16 @@ class TrophyMergeService
                     $parentTrophy['group_id'],
                     (int) $parentTrophy['order_id']
                 );
-
-                $this->updateTrophyGroupPlayer($childGameId);
-                $this->updateTrophyTitlePlayer($childGameId);
                 $this->metadataRepository()->updateParentRelationship(
                     $childTrophy['np_communication_id'],
                     $parentNpCommunicationId
                 );
+            }
+
+            $childNpCommunicationIds = array_column(array_column($childTrophies, 'trophy'), 'np_communication_id');
+
+            foreach (array_unique($childNpCommunicationIds) as $childNpCommunicationId) {
+                $this->trophyCalculator()->recalculateMergedTitle($parentNpCommunicationId, $childNpCommunicationId);
             }
         });
 
@@ -172,6 +171,10 @@ class TrophyMergeService
                 ),
             };
 
+            if (!$this->mappingService()->hasMappings($childNpCommunicationId, $parentNpCommunicationId)) {
+                throw new RuntimeException('None of the trophies match, so the games were not merged.');
+            }
+
             $this->notifyProgress($progressListener, 55, 'Trophy mappings saved.');
             $this->notifyProgress($progressListener, 60, 'Preparing to mark child game as merged…');
             $this->notifyProgress($progressListener, 62, 'Marking child game as merged…');
@@ -181,18 +184,13 @@ class TrophyMergeService
             $this->notifyProgress($progressListener, 72, 'Copying merged trophies…');
             $this->earnedCopier()->copyMergedTrophies($childNpCommunicationId, $progressListener);
             $this->notifyProgress($progressListener, 75, 'Merged trophies copied.');
-            $this->notifyProgress($progressListener, 80, 'Updating player trophy groups…');
-            $this->playerProgressUpdater()->updateTrophyGroupPlayer(
-                $childGameId,
-                $this->batchProgressReporter($progressListener, 80, 85, 'Updating player trophy groups…')
+            $this->notifyProgress($progressListener, 80, 'Updating player progress…');
+            $this->trophyCalculator()->recalculateMergedTitle(
+                $parentNpCommunicationId,
+                $childNpCommunicationId,
+                $this->playerProgressReporter($progressListener)
             );
-            $this->notifyProgress($progressListener, 85, 'Player trophy groups updated.');
-            $this->notifyProgress($progressListener, 88, 'Updating player trophy titles…');
-            $this->playerProgressUpdater()->updateTrophyTitlePlayer(
-                $childGameId,
-                $this->batchProgressReporter($progressListener, 88, 92, 'Updating player trophy titles…')
-            );
-            $this->notifyProgress($progressListener, 92, 'Player trophy titles updated.');
+            $this->notifyProgress($progressListener, 92, 'Player progress updated.');
             $this->notifyProgress($progressListener, 94, 'Updating parent relationship…');
             $this->metadataRepository()->updateParentRelationship($childNpCommunicationId, $parentNpCommunicationId);
             $this->notifyProgress($progressListener, 96, 'Parent relationship updated.');
@@ -232,11 +230,6 @@ class TrophyMergeService
         $gameCopyService->copyChildToParent($sourceGameId, $targetGameId);
     }
 
-    public function recomputeMergeProgressByParent(string $parentNpCommunicationId): void
-    {
-        $this->playerProgressUpdater()->recomputeByParent($parentNpCommunicationId);
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -263,41 +256,9 @@ SQL
         return $trophy;
     }
 
-    private function getGameIdByTrophyId(int $trophyId): int
-    {
-        $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT tt.id
-            FROM trophy_title tt
-            INNER JOIN trophy t ON t.np_communication_id = tt.np_communication_id
-            WHERE t.id = :child_trophy_id
-SQL
-        );
-        $query->bindValue(':child_trophy_id', $trophyId, PDO::PARAM_INT);
-        $query->execute();
-
-        $childGameId = $query->fetchColumn();
-
-        if ($childGameId === false) {
-            throw new RuntimeException('Unable to locate child game identifier.');
-        }
-
-        return (int) $childGameId;
-    }
-
     private function earnedCopier(): TrophyMergeEarnedCopier
     {
         return $this->earnedCopier ??= new TrophyMergeEarnedCopier($this->database);
-    }
-
-    private function updateTrophyGroupPlayer(int $childGameId): void
-    {
-        $this->playerProgressUpdater()->updateTrophyGroupPlayer($childGameId);
-    }
-
-    private function updateTrophyTitlePlayer(int $childGameId): void
-    {
-        $this->playerProgressUpdater()->updateTrophyTitlePlayer($childGameId);
     }
 
     private function mappingService(): TrophyMergeMappingService
@@ -321,9 +282,9 @@ SQL
         );
     }
 
-    private function playerProgressUpdater(): TrophyMergePlayerProgressUpdater
+    private function trophyCalculator(): TrophyCalculator
     {
-        return $this->playerProgressUpdater ??= new TrophyMergePlayerProgressUpdater($this->database);
+        return $this->trophyCalculator ??= new TrophyCalculator($this->database);
     }
 
     private function cloneService(): TrophyTitleCloneService
@@ -407,24 +368,22 @@ SQL
     }
 
     /**
-     * Reports progress after each player batch so the streamed response never goes quiet for long
+     * Reports progress after each batch of players, so the streamed response never goes quiet for long
      * enough to hit the web server's read timeout.
      *
      * @return (Closure(int, int): void)|null
      */
-    private function batchProgressReporter(
-        ?TrophyMergeProgressListener $listener,
-        int $fromPercent,
-        int $toPercent,
-        string $message
-    ): ?Closure {
+    private function playerProgressReporter(?TrophyMergeProgressListener $listener): ?Closure
+    {
         if ($listener === null) {
             return null;
         }
 
-        return function (int $completed, int $total) use ($listener, $fromPercent, $toPercent, $message): void {
-            $percent = $fromPercent + intdiv(($toPercent - $fromPercent) * $completed, max($total, 1));
-            $listener->onProgress(min($percent, $toPercent), sprintf('%s (%d/%d)', $message, $completed, $total));
+        return static function (int $completed, int $total) use ($listener): void {
+            $listener->onProgress(
+                80 + intdiv(12 * $completed, max($total, 1)),
+                sprintf('Updating player progress… (%d/%d)', $completed, $total)
+            );
         };
     }
 

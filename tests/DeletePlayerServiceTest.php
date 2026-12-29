@@ -68,7 +68,6 @@ final class DeletePlayerServiceTest extends TestCase
         $this->assertSame(
             [
                 'trophy_earned' => 2,
-                'trophy_group_player' => 1,
                 'trophy_title_player' => 1,
                 'player_ranking' => 1,
                 'player_report' => 1,
@@ -82,7 +81,6 @@ final class DeletePlayerServiceTest extends TestCase
         );
 
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_group_player WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_ranking WHERE account_id = '2002'")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_report WHERE account_id = '2002'")->fetchColumn());
@@ -113,7 +111,7 @@ final class DeletePlayerServiceTest extends TestCase
     {
         $this->insertPlayerData('4004', 'FailureUser');
 
-        $this->database->exec('CREATE TRIGGER trigger_fail_delete BEFORE DELETE ON trophy_group_player
+        $this->database->exec('CREATE TRIGGER trigger_fail_delete BEFORE DELETE ON trophy_title_player
             BEGIN
                 SELECT RAISE(ABORT, "delete failure");
             END;');
@@ -126,7 +124,6 @@ final class DeletePlayerServiceTest extends TestCase
         }
 
         $this->assertSame(2, (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM trophy_group_player WHERE account_id = '4004'")->fetchColumn());
         $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player WHERE account_id = '4004'")->fetchColumn());
         $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_ranking WHERE account_id = '4004'")->fetchColumn());
         $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_report WHERE account_id = '4004'")->fetchColumn());
@@ -138,10 +135,6 @@ final class DeletePlayerServiceTest extends TestCase
     private function createTables(): void
     {
         $this->database->exec('CREATE TABLE trophy_earned (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE trophy_group_player (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id TEXT NOT NULL
         )');
@@ -194,10 +187,6 @@ final class DeletePlayerServiceTest extends TestCase
             "INSERT INTO player (account_id, online_id) VALUES ('%s', '%s')",
             $accountId,
             $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_group_player (account_id) VALUES ('%s')",
-            $accountId
         ));
         $this->database->exec(sprintf(
             "INSERT INTO trophy_title_player (account_id) VALUES ('%s')",

@@ -39,9 +39,21 @@ final class MysqlTestDatabase
         return self::$connection;
     }
 
-    private static function createDatabase(): PDO
+    /**
+     * Another connection to the database that connect() returned, to test transactions side by side.
+     */
+    #[\NoDiscard]
+    public static function openSecondConnection(): PDO
     {
-        $connection = new PDO(
+        $connection = self::openConnection();
+        $connection->exec('USE ' . self::$connection?->query('SELECT DATABASE()')->fetchColumn());
+
+        return $connection;
+    }
+
+    private static function openConnection(): PDO
+    {
+        return new PDO(
             sprintf('mysql:host=%s;charset=utf8mb4', self::environment('DB_HOST', '127.0.0.1')),
             self::environment('DB_USER', 'psn100'),
             self::environment('DB_PASSWORD', 'psn100'),
@@ -50,6 +62,11 @@ final class MysqlTestDatabase
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             ]
         );
+    }
+
+    private static function createDatabase(): PDO
+    {
+        $connection = self::openConnection();
 
         $name = 'psn100_it_' . bin2hex(random_bytes(4));
         $connection->exec("CREATE DATABASE {$name} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");

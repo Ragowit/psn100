@@ -8,6 +8,7 @@ use PDO;
 use PSN100\ChangelogEntryType;
 use PSN100\MergeNpCommunicationId;
 use PSN100\NestedDatabaseTransactionRunner;
+use PSN100\TrophyCalculator;
 use PSN100\TrophyGroupId;
 use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeMetadataRepository;
@@ -118,17 +119,21 @@ class GameCopyService
 
     private readonly MergeTrophyCopier $trophyCopier;
 
+    private readonly TrophyCalculator $trophyCalculator;
+
     public function __construct(
         private readonly PDO $database,
         ?TrophyHistoryRecorder $historyRecorder = null,
         ?TrophyGroupConflictResolver $groupConflictResolver = null,
         ?MergeTrophyGroupCopier $groupCopier = null,
         ?MergeTrophyCopier $trophyCopier = null,
+        ?TrophyCalculator $trophyCalculator = null,
     ) {
         $this->historyRecorder = $historyRecorder ?? new TrophyHistoryRecorder($database);
         $this->groupConflictResolver = $groupConflictResolver ?? new TrophyGroupConflictResolver();
         $this->groupCopier = $groupCopier ?? new MergeTrophyGroupCopier($database, $this->groupConflictResolver);
         $this->trophyCopier = $trophyCopier ?? new MergeTrophyCopier($database);
+        $this->trophyCalculator = $trophyCalculator ?? new TrophyCalculator($database);
     }
 
     public function copyChildToParent(
@@ -188,7 +193,7 @@ class GameCopyService
                 );
             }
 
-            $this->updateTrophyTitleCounts($parentNpCommunicationId);
+            $this->trophyCalculator->recalculateTitle($parentNpCommunicationId);
 
             $this->recordCopyAction($childId, $parentId);
 
@@ -320,43 +325,6 @@ class GameCopyService
             parent.np_communication_id = :parent_np_communication_id
             AND existing.trophy_id IS NULL
         SQL;
-    }
-
-    private function updateTrophyTitleCounts(string $npCommunicationId): void
-    {
-        $select = $this->database->prepare(
-            'SELECT COALESCE(SUM(bronze), 0) AS bronze,
-                    COALESCE(SUM(silver), 0) AS silver,
-                    COALESCE(SUM(gold), 0) AS gold,
-                    COALESCE(SUM(platinum), 0) AS platinum
-             FROM   trophy_group
-             WHERE  np_communication_id = :np_communication_id'
-        );
-        $select->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $select->execute();
-
-        $counts = $select->fetch(PDO::FETCH_ASSOC) ?: [];
-        $select->closeCursor();
-
-        $bronze = (int) ($counts['bronze'] ?? 0);
-        $silver = (int) ($counts['silver'] ?? 0);
-        $gold = (int) ($counts['gold'] ?? 0);
-        $platinum = (int) ($counts['platinum'] ?? 0);
-
-        $update = $this->database->prepare(
-            'UPDATE trophy_title
-             SET    bronze = :bronze,
-                    silver = :silver,
-                    gold = :gold,
-                    platinum = :platinum
-             WHERE  np_communication_id = :np_communication_id'
-        );
-        $update->bindValue(':bronze', $bronze, PDO::PARAM_INT);
-        $update->bindValue(':silver', $silver, PDO::PARAM_INT);
-        $update->bindValue(':gold', $gold, PDO::PARAM_INT);
-        $update->bindValue(':platinum', $platinum, PDO::PARAM_INT);
-        $update->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $update->execute();
     }
 
     private function isBaseList(string $npCommunicationId): bool

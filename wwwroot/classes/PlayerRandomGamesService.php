@@ -81,8 +81,8 @@ readonly class PlayerRandomGamesService
 
     /**
      * Games the player has not completed. The player's completed games are read
-     * through idx_ttp_account_id_progress_updated as an anti-join, so the cost
-     * no longer grows with one trophy_title_player lookup per game in the catalog.
+     * once as an anti-join, so the cost does not grow with one trophy_title_player
+     * lookup per game in the catalog.
      */
     private function buildEligibilityConditions(PlayerRandomGamesFilter $filter): string
     {

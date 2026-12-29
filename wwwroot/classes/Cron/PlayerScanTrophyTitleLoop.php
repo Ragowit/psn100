@@ -272,12 +272,12 @@ final readonly class PlayerScanTrophyTitleLoop
                 break;
             }
 
-            $catalogSyncResult = $this->titleCatalogSynchronizer->synchronizeCatalog(
+            $catalogSaved = $this->titleCatalogSynchronizer->synchronizeCatalog(
                 $trophyTitle,
                 $client,
                 $verificationClient,
             );
-            if ($catalogSyncResult->restartScan) {
+            if (!$catalogSaved) {
                 $this->workerScanCoordinator->setWaitingScanProgress(
                     (int) $worker['id'],
                     'Trophy catalog verification failed. Waiting 1 minute before retrying.'
@@ -288,13 +288,7 @@ final readonly class PlayerScanTrophyTitleLoop
                 break;
             }
 
-            $this->trophyProgressSynchronizer->synchronizeTrophyProgress(
-                $user,
-                $trophyTitle,
-                $npid,
-                $catalogSyncResult->newTrophies,
-                $catalogSyncResult->mergeParentsToRecompute,
-            );
+            $this->trophyProgressSynchronizer->synchronizeTrophyProgress($user, $trophyTitle, $npid);
         }
 
         if ($restartScan) {

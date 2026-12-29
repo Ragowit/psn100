@@ -8,8 +8,7 @@ Order:
 1. `01_add_columns.sql` (INSTANT, metadata only).
 2. `02_backfill.sql`, then `CALL trophy_title_player_dates_backfill(<seconds>, NULL)` until
    `finished_at` is set. Note `started_at`.
-3. Deploy the code. Scans now keep the columns up to date (`TrophyCalculator::recalculateTrophyTitle`,
-   and `TrophyMergePlayerProgressRecalculator::recalculateTitlePlayer` for merge parents).
+3. Deploy the code. Scans now keep the columns up to date (`TrophyCalculator`), for merge parents too.
 4. `CALL trophy_title_player_dates_backfill(<seconds>, '<started_at from step 2>')` until
    `finished_at` is set, to refresh players scanned by the old code while step 2 ran. A call that
    runs out of time returns with `finished_at` still NULL; repeat it with the same `since` to resume.

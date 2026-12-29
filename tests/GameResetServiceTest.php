@@ -29,7 +29,6 @@ final class GameResetServiceTest extends TestCase
         $this->insertTrophyMerge('NPWR-OTHER', 'MERGE-123');
         $this->database->exec("INSERT INTO trophy_title_player (np_communication_id, account_id) VALUES ('MERGE-123', 1001)");
         $this->insertTrophyEarned('MERGE-123', 1001);
-        $this->database->exec("INSERT INTO trophy_group_player (np_communication_id) VALUES ('MERGE-123')");
 
         $message = $this->service->process(1, GameResetAction::RESET);
 
@@ -37,7 +36,6 @@ final class GameResetServiceTest extends TestCase
 
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_merge")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_group_player")->fetchColumn());
         $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player")->fetchColumn());
 
         $owners = $this->database->query("SELECT owners FROM trophy_title_meta WHERE np_communication_id = 'MERGE-123'")->fetchColumn();
@@ -79,14 +77,12 @@ final class GameResetServiceTest extends TestCase
         $this->database->exec("INSERT INTO trophy (np_communication_id) VALUES ('MERGE-456')");
         $this->database->exec("INSERT INTO trophy_title_player (np_communication_id, account_id) VALUES ('MERGE-456', 1002)");
         $this->insertTrophyEarned('MERGE-456', 1002);
-        $this->database->exec("INSERT INTO trophy_group_player (np_communication_id) VALUES ('MERGE-456')");
         $this->database->exec("INSERT INTO trophy_group (np_communication_id) VALUES ('MERGE-456')");
 
         $tables = [
             'trophy_merge',
             'trophy',
             'trophy_earned',
-            'trophy_group_player',
             'trophy_title_player',
             'trophy_group',
         ];
@@ -269,7 +265,6 @@ final class GameResetServiceTest extends TestCase
             account_id INTEGER NOT NULL,
             PRIMARY KEY (trophy_id, account_id)
         )');
-        $this->database->exec('CREATE TABLE trophy_group_player (np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_title_player (
             np_communication_id TEXT,
             account_id INTEGER,

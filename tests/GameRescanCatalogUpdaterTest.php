@@ -104,7 +104,7 @@ final class GameRescanCatalogUpdaterTest extends TestCase
             setVersion: '01.09',
         );
 
-        $groups = $this->catalogUpdater->updateFromPsn(
+        $this->catalogUpdater->updateFromPsn(
             new PsnClient('token'),
             $trophyTitle,
             'NPWR00001_00',
@@ -112,7 +112,6 @@ final class GameRescanCatalogUpdaterTest extends TestCase
             $differenceTracker,
         );
 
-        $this->assertSame([], $groups);
         $this->assertSame(2, count($differenceTracker->differences));
 
         $title = $this->database->query(
