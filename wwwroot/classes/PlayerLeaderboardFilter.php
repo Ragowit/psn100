@@ -59,16 +59,6 @@ final readonly class PlayerLeaderboardFilter extends GamePlayerFilter
     /**
      * @return array<string, int|string>
      */
-    #[\Override]
-    #[\NoDiscard]
-    public function toQueryParameters(): array
-    {
-        return $this->withPage($this->page);
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
     #[\NoDiscard]
     public function withPage(int $page): array
     {

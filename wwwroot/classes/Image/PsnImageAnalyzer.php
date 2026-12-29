@@ -66,46 +66,6 @@ final readonly class PsnImageAnalyzer
         );
     }
 
-    /**
-     * Number of differing bits between two 16-character difference hashes.
-     */
-    public static function hammingDistance(string $first, string $second): int
-    {
-        if (strlen($first) !== 16 || strlen($second) !== 16) {
-            return 64;
-        }
-
-        $distance = 0;
-        for ($i = 0; $i < 16; $i += 4) {
-            $distance += substr_count(
-                decbin(hexdec(substr($first, $i, 4)) ^ hexdec(substr($second, $i, 4))),
-                '1'
-            );
-        }
-
-        return $distance;
-    }
-
-    /**
-     * Mean absolute difference (0-255) between two thumbnails from analyze().
-     */
-    public static function thumbnailDistance(string $first, string $second): float
-    {
-        $a = hex2bin($first);
-        $b = hex2bin($second);
-        if ($a === false || $b === false || strlen($a) !== strlen($b) || $a === '') {
-            return 255.0;
-        }
-
-        $sum = 0;
-        $length = strlen($a);
-        for ($i = 0; $i < $length; $i++) {
-            $sum += abs(ord($a[$i]) - ord($b[$i]));
-        }
-
-        return $sum / $length;
-    }
-
     public function isSameImage(string $first, string $second): bool
     {
         if ($first === $second) {

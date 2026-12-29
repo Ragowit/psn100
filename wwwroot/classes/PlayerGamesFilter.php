@@ -185,15 +185,6 @@ final readonly class PlayerGamesFilter
      * @return array<string, int|string>
      */
     #[\NoDiscard]
-    public function toQueryParameters(): array
-    {
-        return $this->withPage($this->page);
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    #[\NoDiscard]
     public function withPage(int $page): array
     {
         $parameters = $this->getFilterParameters();

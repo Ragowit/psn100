@@ -33,21 +33,6 @@ final class MaintenancePageTest extends TestCase
         $this->assertSame(null, $stylesheet->getCrossorigin());
     }
 
-    public function testWithMessageReturnsClonedInstanceWithUpdatedMessage(): void
-    {
-        $page = MaintenancePage::createDefault();
-        $updated = $page->withMessage("Custom\nMessage");
-
-        $this->assertTrue($page !== $updated, 'Expected a cloned instance.');
-        $this->assertSame("Custom\nMessage", $updated->getMessage());
-        $this->assertSame('The site is undergoing some maintenance. Should be back soon!', $page->getMessage());
-        $this->assertSame($page->getTitle(), $updated->getTitle());
-        $this->assertSame($page->getHeading(), $updated->getHeading());
-        $this->assertSame($page->getDescription(), $updated->getDescription());
-        $this->assertSame($page->getAuthor(), $updated->getAuthor());
-        $this->assertSame($page->getStylesheets(), $updated->getStylesheets());
-    }
-
     public function testStylesheetFactoryCreatesConfiguredInstances(): void
     {
         $custom = MaintenancePageStylesheet::create('style.css', 'alternate', 'hash', 'use-credentials');

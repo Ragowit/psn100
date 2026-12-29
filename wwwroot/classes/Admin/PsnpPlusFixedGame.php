@@ -32,14 +32,6 @@ final readonly class PsnpPlusFixedGame
         return $this->gameName;
     }
 
-    /**
-     * @return int[]
-     */
-    public function getTrophyIds(): array
-    {
-        return $this->trophyIds;
-    }
-
     public function hasTrophies(): bool
     {
         return $this->trophyIds !== [];

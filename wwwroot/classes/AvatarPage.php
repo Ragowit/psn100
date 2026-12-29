@@ -57,102 +57,12 @@ final readonly class AvatarPage
         return $this->totalPages;
     }
 
-    public function getTotalAvatarCount(): int
-    {
-        return $this->totalAvatarCount;
-    }
-
     /**
      * @return Avatar[]
      */
     public function getAvatars(): array
     {
         return $this->avatars;
-    }
-
-    public function hasPreviousPage(): bool
-    {
-        return $this->currentPage > 1;
-    }
-
-    public function getPreviousPage(): int
-    {
-        return max(1, $this->currentPage - 1);
-    }
-
-    public function hasNextPage(): bool
-    {
-        return $this->totalPages > 0 && $this->currentPage < $this->totalPages;
-    }
-
-    public function getNextPage(): int
-    {
-        return min($this->currentPage + 1, $this->totalPages);
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getPreviousPages(): array
-    {
-        $pages = [];
-
-        for ($i = 2; $i >= 1; $i--) {
-            $candidate = $this->currentPage - $i;
-
-            if ($candidate > 0) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getNextPages(): array
-    {
-        $pages = [];
-
-        if ($this->totalPages === 0) {
-            return $pages;
-        }
-
-        for ($i = 1; $i <= 2; $i++) {
-            $candidate = $this->currentPage + $i;
-
-            if ($candidate <= $this->totalPages) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
-    }
-
-    public function shouldShowFirstPage(): bool
-    {
-        return $this->totalPages > 0 && $this->currentPage > 3;
-    }
-
-    public function shouldShowLeadingEllipsis(): bool
-    {
-        return $this->shouldShowFirstPage();
-    }
-
-    public function shouldShowLastPage(): bool
-    {
-        return $this->totalPages > 0 && $this->currentPage < $this->totalPages - 2;
-    }
-
-    public function shouldShowTrailingEllipsis(): bool
-    {
-        return $this->shouldShowLastPage();
-    }
-
-    public function getFirstPage(): int
-    {
-        return 1;
     }
 
     public function getLastPage(): int

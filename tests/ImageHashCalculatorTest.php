@@ -248,18 +248,4 @@ final class FakeImageProcessor implements ImageProcessorInterface
     {
         return $y * max(1, $this->width) + $x;
     }
-
-    #[\Override]
-    public function getColorComponents(\GdImage $image, int $color): array
-    {
-        if ($this->pixels === []) {
-            return ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 0];
-        }
-
-        $width = max(1, $this->width);
-        $y = intdiv($color, $width);
-        $x = $color % $width;
-
-        return $this->pixels[$y][$x];
-    }
 }

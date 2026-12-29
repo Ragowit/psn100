@@ -22,10 +22,4 @@ enum TrophyGroupId: string
     {
         return "'" . $this->value . "'";
     }
-
-    #[\NoDiscard]
-    public function isDefault(): bool
-    {
-        return $this === self::Default;
-    }
 }

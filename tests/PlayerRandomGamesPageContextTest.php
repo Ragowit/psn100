@@ -43,14 +43,10 @@ final class PlayerRandomGamesPageContextTest extends TestCase
             $page,
             $page->getPlayerSummary(),
             $page->getFilter(),
-            'ExampleUser',
-            99,
-            PlayerStatus::NORMAL
+            'ExampleUser'
         );
 
         $this->assertSame("ExampleUser's Random Games ~ PSN 100%", $context->getTitle());
-        $this->assertSame('ExampleUser', $context->getPlayerOnlineId());
-        $this->assertSame(99, $context->getPlayerAccountId());
         $this->assertSame($page, $context->getPlayerRandomGamesPage());
         $this->assertSame($page->getPlayerSummary(), $context->getPlayerSummary());
         $this->assertSame($page->getFilter(), $context->getFilter());
@@ -88,9 +84,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
             $flaggedPage,
             $flaggedPage->getPlayerSummary(),
             $flaggedPage->getFilter(),
-            'FlaggedUser',
-            50,
-            PlayerStatus::FLAGGED
+            'FlaggedUser'
         );
 
         $this->assertTrue($flaggedContext->shouldShowFlaggedMessage());
@@ -101,9 +95,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
             $privatePage,
             $privatePage->getPlayerSummary(),
             $privatePage->getFilter(),
-            'PrivateUser',
-            75,
-            PlayerStatus::PRIVATE_PROFILE
+            'PrivateUser'
         );
 
         $this->assertTrue($privateContext->shouldShowPrivateMessage());

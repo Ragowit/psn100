@@ -72,13 +72,11 @@ final class ChangelogService
                 tt1.platform AS param_1_platform,
                 ttm1.region AS param_1_region,
                 tt2.name AS param_2_name,
-                tt2.platform AS param_2_platform,
-                ttm2.region AS param_2_region
+                tt2.platform AS param_2_platform
             FROM psn100_change c
             LEFT JOIN trophy_title tt1 ON tt1.id = c.param_1
             LEFT JOIN trophy_title_meta ttm1 ON ttm1.np_communication_id = tt1.np_communication_id
             LEFT JOIN trophy_title tt2 ON tt2.id = c.param_2
-            LEFT JOIN trophy_title_meta ttm2 ON ttm2.np_communication_id = tt2.np_communication_id
             WHERE c.change_type NOT IN %s
             ORDER BY c.time DESC
             LIMIT :limit OFFSET :offset

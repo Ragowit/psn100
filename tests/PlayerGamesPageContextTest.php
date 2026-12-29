@@ -26,7 +26,6 @@ final class PlayerGamesPageContextTest extends TestCase
 
         $this->assertSame('SampleUser', $context->getPlayerOnlineId());
         $this->assertSame(123, $context->getPlayerAccountId());
-        $this->assertTrue($context->shouldDisplayGames());
         $this->assertFalse($context->isPlayerFlagged());
         $this->assertFalse($context->isPlayerPrivate());
 
@@ -47,16 +46,13 @@ final class PlayerGamesPageContextTest extends TestCase
     {
         $flagged = $this->createContext([], PlayerStatus::FLAGGED);
         $this->assertTrue($flagged->isPlayerFlagged());
-        $this->assertFalse($flagged->shouldDisplayGames());
 
         $private = $this->createContext([], PlayerStatus::PRIVATE_PROFILE);
         $this->assertTrue($private->isPlayerPrivate());
-        $this->assertFalse($private->shouldDisplayGames());
 
         $public = $this->createContext([], PlayerStatus::NORMAL);
         $this->assertFalse($public->isPlayerFlagged());
         $this->assertFalse($public->isPlayerPrivate());
-        $this->assertTrue($public->shouldDisplayGames());
     }
 
     /**

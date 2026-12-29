@@ -74,31 +74,6 @@ final readonly class GameTrophyRow
         $this->isEarned = (int) ($data['earned'] ?? 0) === 1;
     }
 
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
-    public function getOrderId(): int
-    {
-        return $this->orderId;
-    }
-
-    public function getType(): TrophyType
-    {
-        return $this->type;
-    }
-
-    public function getTrophyType(): TrophyType
-    {
-        return $this->type;
-    }
-
-    public function getTypeIconPath(): string
-    {
-        return $this->type->iconPath();
-    }
-
     public function getName(): string
     {
         return $this->name;

@@ -49,19 +49,6 @@ class Database extends PDO
         return new self(DatabaseConfig::fromEnvironment($environment));
     }
 
-    public function getConfig(): DatabaseConfig
-    {
-        return $this->config;
-    }
-
-    /**
-     * @return array<int, mixed>
-     */
-    public function getOptions(): array
-    {
-        return $this->options;
-    }
-
     /**
      * @param array<int, mixed> $options
      * @return array<int, mixed>

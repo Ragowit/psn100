@@ -41,11 +41,6 @@ final readonly class PlayerReportDeletionRequest
         return $this->errorMessage;
     }
 
-    public function hasDeletionRequest(): bool
-    {
-        return $this->deleteId !== null || $this->errorMessage !== null;
-    }
-
     #[\NoDiscard('Check whether the deletion request is valid before deleting a report.')]
     public function isValidDeletion(): bool
     {

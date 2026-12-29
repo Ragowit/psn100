@@ -44,9 +44,7 @@ final readonly class PlayerRandomGamesPageContext
             $playerRandomGamesPage,
             $playerRandomGamesPage->getPlayerSummary(),
             $playerRandomGamesPage->getFilter(),
-            self::extractOnlineId($playerData),
-            $accountId,
-            $playerStatus
+            self::extractOnlineId($playerData)
         );
     }
 
@@ -55,17 +53,13 @@ final readonly class PlayerRandomGamesPageContext
         PlayerRandomGamesPage $playerRandomGamesPage,
         PlayerSummary $playerSummary,
         PlayerRandomGamesFilter $filter,
-        string $playerOnlineId,
-        int $playerAccountId,
-        PlayerStatus $playerStatus
+        string $playerOnlineId
     ): self {
         return new self(
             $playerRandomGamesPage,
             $playerSummary,
             $filter,
-            $playerOnlineId,
-            $playerAccountId,
-            $playerStatus
+            $playerOnlineId
         );
     }
 
@@ -73,9 +67,7 @@ final readonly class PlayerRandomGamesPageContext
         private PlayerRandomGamesPage $playerRandomGamesPage,
         private PlayerSummary $playerSummary,
         private PlayerRandomGamesFilter $filter,
-        private string $playerOnlineId,
-        private int $playerAccountId,
-        private PlayerStatus $playerStatus,
+        string $playerOnlineId,
     ) {
         $this->playerNavigation = PlayerNavigation::forSection($playerOnlineId, PlayerNavigationSection::RANDOM);
         $this->platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
@@ -112,26 +104,6 @@ final readonly class PlayerRandomGamesPageContext
     public function getTitle(): string
     {
         return $this->title;
-    }
-
-    public function getPlayerOnlineId(): string
-    {
-        return $this->playerOnlineId;
-    }
-
-    public function getPlayerAccountId(): int
-    {
-        return $this->playerAccountId;
-    }
-
-    public function isPlayerFlagged(): bool
-    {
-        return $this->playerStatus->isFlagged();
-    }
-
-    public function isPlayerPrivate(): bool
-    {
-        return $this->playerStatus->isPrivateProfile();
     }
 
     public function shouldShowFlaggedMessage(): bool

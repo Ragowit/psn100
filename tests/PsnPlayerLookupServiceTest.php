@@ -101,7 +101,7 @@ final class PsnPlayerLookupServiceTest extends TestCase
             $this->fail('Expected PsnPlayerLookupException to be thrown.');
         } catch (PsnPlayerLookupException $exception) {
             $this->assertSame('Player "missing-player" was not found.', $exception->getMessage());
-            $this->assertSame(404, $exception->getStatusCode());
+            $this->assertSame(404, $exception->getPrevious()?->getCode());
         }
     }
 

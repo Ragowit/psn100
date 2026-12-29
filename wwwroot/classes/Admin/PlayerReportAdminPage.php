@@ -14,10 +14,9 @@ final readonly class PlayerReportAdminPage
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
      * @param array<string, mixed> $postData
      */
-    public function handle(array $queryParameters, array $postData, string $method): PlayerReportAdminPageResult
+    public function handle(array $postData, string $method): PlayerReportAdminPageResult
     {
         $successMessage = null;
         $errorMessage = null;

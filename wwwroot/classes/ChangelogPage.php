@@ -66,11 +66,6 @@ final readonly class ChangelogPage
         return self::DEFAULT_TITLE;
     }
 
-    public function getPaginator(): ChangelogPaginator
-    {
-        return $this->paginator;
-    }
-
     /**
      * @return ChangelogDateGroup[]
      */
@@ -99,34 +94,9 @@ final readonly class ChangelogPage
         return $this->paginator->getCurrentPage();
     }
 
-    public function getTotalPages(): int
-    {
-        return $this->paginator->getTotalPages();
-    }
-
     public function getLastPageNumber(): int
     {
         return $this->paginator->getLastPageNumber();
-    }
-
-    public function hasPreviousPage(): bool
-    {
-        return $this->paginator->hasPreviousPage();
-    }
-
-    public function getPreviousPage(): int
-    {
-        return $this->paginator->getPreviousPage();
-    }
-
-    public function hasNextPage(): bool
-    {
-        return $this->paginator->hasNextPage();
-    }
-
-    public function getNextPage(): int
-    {
-        return $this->paginator->getNextPage();
     }
 
     private static function resolvePageNumber(mixed $page): int

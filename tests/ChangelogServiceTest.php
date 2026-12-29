@@ -49,7 +49,7 @@ final class ChangelogServiceTest extends TestCase
         $this->service = new ChangelogService($this->database);
     }
 
-    public function testGetChangesLoadsRegionsFromMeta(): void
+    public function testGetChangesLoadsTheRegionOfTheChangedGame(): void
     {
         $this->insertTitle(1, 'NPWR-1', 'Parent Game', 'PS5', 'US');
         $this->insertTitle(2, 'NPWR-2', 'Child Game', 'PS4', 'EU');
@@ -65,9 +65,7 @@ final class ChangelogServiceTest extends TestCase
 
         $this->assertCount(1, $entries);
 
-        $entry = $entries[0];
-        $this->assertSame('EU', $entry->getParam1Region());
-        $this->assertSame('US', $entry->getParam2Region());
+        $this->assertSame('EU', $entries[0]->getParam1Region());
     }
 
     public function testGetChangesAndCountExcludeGameRescanAndGameVersion(): void

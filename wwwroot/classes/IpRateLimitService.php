@@ -19,32 +19,6 @@ final readonly class IpRateLimitService
     {
     }
 
-    #[\NoDiscard('Check whether the IP is still within its rate limit.')]
-    public function isAllowed(string $ipAddress, IpRateLimitBucket $bucket): bool
-    {
-        [$maxRequests, $windowSeconds] = $bucket->limits();
-        $bucketKey = $this->buildBucketKey($ipAddress, $bucket);
-        $row = $this->fetchBucketRow($bucketKey);
-
-        if ($row === null) {
-            return true;
-        }
-
-        $windowStart = $this->parseTimestamp($row['window_start'] ?? null);
-        $requestCount = (int) ($row['request_count'] ?? 0);
-
-        if ($windowStart === null || $this->hasWindowExpired($windowStart, $windowSeconds)) {
-            return true;
-        }
-
-        return $requestCount < $maxRequests;
-    }
-
-    public function recordRequest(string $ipAddress, IpRateLimitBucket $bucket): void
-    {
-        (void) $this->checkAndRecord($ipAddress, $bucket);
-    }
-
     #[\NoDiscard('Check the allow/deny result; use recordRequest() when it is intentionally irrelevant.')]
     public function checkAndRecord(string $ipAddress, IpRateLimitBucket $bucket): bool
     {

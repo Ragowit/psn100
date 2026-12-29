@@ -78,11 +78,6 @@ final readonly class PlayerLogEntry
         return $this->trophyDetail;
     }
 
-    public function getTrophyIcon(): string
-    {
-        return $this->trophyIcon;
-    }
-
     public function getTrophyIconRelativePath(): string
     {
         if ($this->trophyIcon === '.png') {
@@ -107,11 +102,6 @@ final readonly class PlayerLogEntry
     public function getTrophyStatus(): int
     {
         return $this->trophyStatus;
-    }
-
-    public function getProgressTargetValue(): ?int
-    {
-        return $this->progressTargetValue;
     }
 
     public function getProgress(): ?int
@@ -144,24 +134,9 @@ final readonly class PlayerLogEntry
         return $this->rewardImageUrl;
     }
 
-    public function getGameId(): int
-    {
-        return $this->gameId;
-    }
-
     public function getGameName(): string
     {
         return $this->gameName;
-    }
-
-    public function getGameStatus(): int
-    {
-        return $this->gameStatus;
-    }
-
-    public function getGameIcon(): string
-    {
-        return $this->gameIcon;
     }
 
     public function getGameIconRelativePath(): string
@@ -173,11 +148,6 @@ final readonly class PlayerLogEntry
         }
 
         return $this->gameIcon;
-    }
-
-    public function getPlatformString(): string
-    {
-        return $this->platforms;
     }
 
     /**

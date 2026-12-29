@@ -102,11 +102,6 @@ final readonly class GameListFilter
         return $this->sort === $sort;
     }
 
-    public function hasExplicitSort(): bool
-    {
-        return $this->sortSpecified;
-    }
-
     public function getSearch(): string
     {
         return $this->search;

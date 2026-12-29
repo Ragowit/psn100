@@ -19,11 +19,6 @@ readonly class HomepageTitle extends HomepageItem
         parent::__construct($iconUrl, $platform, $iconType);
     }
 
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
     public function getName(): string
     {
         return $this->name;

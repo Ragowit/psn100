@@ -44,14 +44,6 @@ final readonly class WorkerPageResult
         return $this->errorMessage;
     }
 
-    /**
-     * @return array<string, WorkerPageSortLink>
-     */
-    public function getSortLinks(): array
-    {
-        return $this->sortLinks;
-    }
-
     public function getSortLink(WorkerSortField|string $field): ?WorkerPageSortLink
     {
         $key = $field instanceof WorkerSortField ? $field->value : $field;

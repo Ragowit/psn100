@@ -25,7 +25,6 @@ final class GameListFilterTest extends TestCase
         $this->assertSame(GameListSort::Owners, $filter->getSort());
         $this->assertTrue($filter->isSort(GameListSort::Owners));
         $this->assertFalse($filter->isSort(GameListSort::Added));
-        $this->assertTrue($filter->hasExplicitSort());
         $this->assertSame('God of War', $filter->getSearch());
         $this->assertTrue($filter->hasSearch());
         $this->assertTrue($filter->shouldApplySearch());
@@ -49,7 +48,6 @@ final class GameListFilterTest extends TestCase
         ]);
 
         $this->assertSame(GameListSort::Search, $filter->getSort());
-        $this->assertFalse($filter->hasExplicitSort());
         $this->assertSame('Kratos', $filter->getSearch());
         $this->assertTrue($filter->hasSearch());
         $this->assertTrue($filter->shouldApplySearch());

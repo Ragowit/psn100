@@ -237,16 +237,6 @@ class PlayerQueueService
         return PsnOnlineIdValidator::isValidOnlineId($playerName);
     }
 
-    public function escapeHtml(string $value): string
-    {
-        return Html::escape($value);
-    }
-
-    public function isPlayerBeingScanned(string $playerName): bool
-    {
-        return $this->getActiveScanStatus($playerName) !== null;
-    }
-
     /**
      * Returns information about the current scan for the provided player, if any.
      */
@@ -268,13 +258,6 @@ class PlayerQueueService
         return PlayerScanStatus::withProgress(
             $this->decodeScanProgress($row['scan_progress'] ?? null)
         );
-    }
-
-    public function getActiveScanProgress(string $playerName): ?PlayerScanProgress
-    {
-        $status = $this->getActiveScanStatus($playerName);
-
-        return $status?->getProgress();
     }
 
     public function getQueuePosition(string $playerName): ?int

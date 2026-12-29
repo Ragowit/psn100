@@ -30,20 +30,6 @@ final readonly class DatabaseConfig
     }
 
     /**
-     * @param array<string, string> $config
-     */
-    #[\NoDiscard]
-    public static function fromArray(array $config): self
-    {
-        return new self(
-            (string) ($config['host'] ?? ''),
-            (string) ($config['database'] ?? ''),
-            (string) ($config['user'] ?? ''),
-            (string) ($config['password'] ?? '')
-        );
-    }
-
-    /**
      * Reads DB_HOST, DB_NAME, DB_USER and DB_PASSWORD from $environment, then
      * getenv(), then the env file (one KEY=value per line, value taken as is).
      *

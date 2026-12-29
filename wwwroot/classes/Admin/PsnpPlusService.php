@@ -67,8 +67,6 @@ final readonly class PsnpPlusService
                 $differences[] = new PsnpPlusGameDifference(
                     $game->getId(),
                     $game->getName(),
-                    $game->getNpCommunicationId(),
-                    $psnprofilesId,
                     $unobtainable,
                     $this->findTrophyIdsForOrders($game->getNpCommunicationId(), $unobtainable),
                     $obtainable,

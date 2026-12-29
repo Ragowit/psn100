@@ -16,11 +16,6 @@ final readonly class PlayerScanStatus
         return new self($progress);
     }
 
-    public function hasProgress(): bool
-    {
-        return $this->progress !== null;
-    }
-
     public function getProgress(): ?PlayerScanProgress
     {
         return $this->progress;

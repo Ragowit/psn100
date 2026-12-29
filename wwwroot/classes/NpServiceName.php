@@ -9,16 +9,6 @@ enum NpServiceName: string
     case Trophy = 'trophy';
     case Trophy2 = 'trophy2';
 
-    #[\NoDiscard]
-    public static function tryFromMixed(mixed $value): ?self
-    {
-        if (!is_string($value)) {
-            return null;
-        }
-
-        return self::tryFrom($value |> trim(...) |> strtolower(...));
-    }
-
     /**
      * Prefer the legacy trophy service when any platform still uses it.
      *

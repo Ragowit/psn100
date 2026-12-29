@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\NavigationSection;
 use PSN100\NavigationState;
 
 require_once __DIR__ . '/TestCase.php';
@@ -15,11 +16,8 @@ final class NavigationStateTest extends TestCase
 
         $navigationState = NavigationState::fromGlobals($server, $queryParameters);
 
-        $this->assertSame(' active', $navigationState->getLeaderboardClass());
-        $this->assertSame('', $navigationState->getHomeClass());
-        $this->assertTrue($navigationState->isSectionActive('leaderboard'));
-        $this->assertFalse($navigationState->isSectionActive('home'));
-        $this->assertFalse($navigationState->isSectionActive('unknown'));
+        $this->assertTrue($navigationState->isSectionActive(NavigationSection::Leaderboard));
+        $this->assertFalse($navigationState->isSectionActive(NavigationSection::Home));
     }
 
     public function testUnknownUriDefaultsToHomeActive(): void
@@ -28,10 +26,8 @@ final class NavigationStateTest extends TestCase
 
         $navigationState = NavigationState::fromGlobals($server, []);
 
-        $this->assertSame(' active', $navigationState->getHomeClass());
-        $this->assertSame('', $navigationState->getLeaderboardClass());
-        $this->assertTrue($navigationState->isSectionActive('home'));
-        $this->assertFalse($navigationState->isSectionActive('leaderboard'));
+        $this->assertTrue($navigationState->isSectionActive(NavigationSection::Home));
+        $this->assertFalse($navigationState->isSectionActive(NavigationSection::Leaderboard));
     }
 
     public function testQueryParametersAreSanitized(): void
@@ -58,9 +54,8 @@ final class NavigationStateTest extends TestCase
 
         $navigationState = NavigationState::fromGlobals($server, []);
 
-        $this->assertSame(' active', $navigationState->getTrophyClass());
-        $this->assertSame('', $navigationState->getHomeClass());
-        $this->assertTrue($navigationState->isSectionActive('trophy'));
+        $this->assertTrue($navigationState->isSectionActive(NavigationSection::Trophy));
+        $this->assertFalse($navigationState->isSectionActive(NavigationSection::Home));
     }
 
     public function testGameSectionActiveWhenUriContainsDecodedUnicode(): void
@@ -69,8 +64,7 @@ final class NavigationStateTest extends TestCase
 
         $navigationState = NavigationState::fromGlobals($server, []);
 
-        $this->assertSame(' active', $navigationState->getGameClass());
-        $this->assertSame('', $navigationState->getHomeClass());
-        $this->assertTrue($navigationState->isSectionActive('game'));
+        $this->assertTrue($navigationState->isSectionActive(NavigationSection::Game));
+        $this->assertFalse($navigationState->isSectionActive(NavigationSection::Home));
     }
 }

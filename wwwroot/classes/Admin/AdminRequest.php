@@ -30,11 +30,6 @@ final readonly class AdminRequest
         return new self(HttpMethod::fromServer($serverData), $postData);
     }
 
-    public function getMethod(): HttpMethod
-    {
-        return $this->method;
-    }
-
     public function isPost(): bool
     {
         return $this->method->isPost();
@@ -69,17 +64,6 @@ final readonly class AdminRequest
         return $filtered === false ? null : (int) $filtered;
     }
 
-    public function getPostNonNegativeInt(string $key): ?int
-    {
-        $number = $this->getPostInt($key);
-
-        if ($number === null || $number < 0) {
-            return null;
-        }
-
-        return $number;
-    }
-
     public function getPostPositiveInt(string $key): ?int
     {
         $number = $this->getPostInt($key);
@@ -89,19 +73,5 @@ final readonly class AdminRequest
         }
 
         return $number;
-    }
-
-    /**
-     * @param array<int, int> $allowedValues
-     */
-    public function getPostIntInSet(string $key, array $allowedValues): ?int
-    {
-        $number = $this->getPostInt($key);
-
-        if ($number === null) {
-            return null;
-        }
-
-        return in_array($number, $allowedValues, true) ? $number : null;
     }
 }

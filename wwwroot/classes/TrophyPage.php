@@ -15,7 +15,6 @@ final readonly class TrophyPage
         private ?PlayerTrophyProgress $playerTrophy,
         private array $firstAchievers,
         private array $latestAchievers,
-        private ?int $playerAccountId,
         private ?string $playerOnlineId,
         private PageMetaData $metaData,
         private string $pageTitle,
@@ -48,7 +47,6 @@ final readonly class TrophyPage
         $metaRarity = $rarityFormatter->formatMeta($trophy->getRarityPercent(), $trophy->getStatus());
         $inGameRarity = $rarityFormatter->formatInGame($trophy->getInGameRarityPercent(), $trophy->getStatus());
 
-        $playerAccountId = null;
         $playerOnlineId = null;
         $playerTrophy = null;
 
@@ -76,7 +74,6 @@ final readonly class TrophyPage
             $playerTrophy,
             $firstAchievers,
             $latestAchievers,
-            $playerAccountId,
             $playerOnlineId,
             $metaData,
             $pageTitle,
@@ -109,11 +106,6 @@ final readonly class TrophyPage
     public function getLatestAchievers(): array
     {
         return $this->latestAchievers;
-    }
-
-    public function getPlayerAccountId(): ?int
-    {
-        return $this->playerAccountId;
     }
 
     public function getPlayerOnlineId(): ?string

@@ -54,25 +54,6 @@ final readonly class HomepagePopularGamesFilter
     /**
      * @return array<string, string>
      */
-    #[\NoDiscard]
-    public function getQueryParameters(): array
-    {
-        $parameters = [];
-
-        if ($this->hasPlatformFilter()) {
-            $parameters['platform'] = $this->platform;
-        }
-
-        if ($this->exclusiveOnly) {
-            $parameters['exclusive'] = 'true';
-        }
-
-        return $parameters;
-    }
-
-    /**
-     * @return array<string, string>
-     */
     public static function getPlatformOptions(): array
     {
         return [self::PLATFORM_ALL => 'All'] + Platform::labelsByValue();

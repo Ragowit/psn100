@@ -22,7 +22,6 @@ final readonly class TrophyMergeEarnedCopier
 
     public function copyTrophyMapping(
         string $childNpCommunicationId,
-        string $childGroupId,
         int $childOrderId,
         string $parentNpCommunicationId,
         string $parentGroupId,

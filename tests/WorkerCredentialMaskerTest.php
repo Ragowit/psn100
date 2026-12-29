@@ -22,10 +22,4 @@ final class WorkerCredentialMaskerTest extends TestCase
     {
         $this->assertSame('••••••••mnop', WorkerCredentialMasker::mask('abcdefghijklmnop'));
     }
-
-    public function testIsConfiguredDetectsEmptySecrets(): void
-    {
-        $this->assertFalse(WorkerCredentialMasker::isConfigured(''));
-        $this->assertTrue(WorkerCredentialMasker::isConfigured('token'));
-    }
 }

@@ -58,11 +58,6 @@ final readonly class LogDeletionRequest
         return $this->errorMessage;
     }
 
-    public function hasDeletionRequest(): bool
-    {
-        return $this->action !== null;
-    }
-
     public function isSingleDeletion(): bool
     {
         return $this->action === LogDeletionAction::Single && !$this->hasError();

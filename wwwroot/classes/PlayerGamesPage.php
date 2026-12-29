@@ -69,96 +69,9 @@ class PlayerGamesPage
         return $this->paginator->getCurrentPage();
     }
 
-    public function getTotalPages(): int
-    {
-        return $this->paginator->getTotalPages();
-    }
-
-    public function hasPreviousPage(): bool
-    {
-        return $this->paginator->hasPreviousPage();
-    }
-
-    public function getPreviousPage(): int
-    {
-        return $this->paginator->getPreviousPage();
-    }
-
-    public function hasNextPage(): bool
-    {
-        return $this->paginator->hasNextPage();
-    }
-
-    public function getNextPage(): int
-    {
-        return $this->paginator->getNextPage();
-    }
-
-    public function shouldShowFirstPage(): bool
-    {
-        return $this->getTotalPages() > 0 && $this->getCurrentPage() > 3;
-    }
-
-    public function shouldShowLeadingEllipsis(): bool
-    {
-        return $this->shouldShowFirstPage();
-    }
-
-    public function shouldShowLastPage(): bool
-    {
-        return $this->getTotalPages() > 0 && $this->getCurrentPage() < $this->getLastPage() - 2;
-    }
-
-    public function shouldShowTrailingEllipsis(): bool
-    {
-        return $this->shouldShowLastPage();
-    }
-
-    public function getFirstPage(): int
-    {
-        return 1;
-    }
-
     public function getLastPage(): int
     {
         return $this->paginator->getLastPageNumber();
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getPreviousPages(): array
-    {
-        $pages = [];
-
-        for ($i = 2; $i >= 1; $i--) {
-            $candidate = $this->getCurrentPage() - $i;
-
-            if ($candidate > 0) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getNextPages(): array
-    {
-        $pages = [];
-        $lastPage = $this->getLastPage();
-
-        for ($i = 1; $i <= 2; $i++) {
-            $candidate = $this->getCurrentPage() + $i;
-
-            if ($candidate <= $lastPage) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
     }
 
     /**

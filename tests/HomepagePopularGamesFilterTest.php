@@ -14,7 +14,6 @@ final class HomepagePopularGamesFilterTest extends TestCase
         $this->assertSame(HomepagePopularGamesFilter::PLATFORM_ALL, $filter->getPlatform());
         $this->assertFalse($filter->hasPlatformFilter());
         $this->assertFalse($filter->isExclusiveOnly());
-        $this->assertSame([], $filter->getQueryParameters());
     }
 
     public function testFromArrayParsesPlatformAndExclusiveParameters(): void
@@ -26,13 +25,6 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
         $this->assertTrue($filter->isPlatformSelected(Platform::Ps5->value));
         $this->assertTrue($filter->isExclusiveOnly());
-        $this->assertSame(
-            [
-                'platform' => 'ps5',
-                'exclusive' => 'true',
-            ],
-            $filter->getQueryParameters()
-        );
         $this->assertSame('PS5', $filter->getPlatformDatabaseValue());
     }
 
@@ -45,7 +37,6 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
         $this->assertFalse($filter->hasPlatformFilter());
         $this->assertTrue($filter->isExclusiveOnly());
-        $this->assertSame(['exclusive' => 'true'], $filter->getQueryParameters());
     }
 
     public function testFromArrayTreatsExclusiveFalseAsDisabled(): void
@@ -57,7 +48,6 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
         $this->assertTrue($filter->isPlatformSelected(Platform::Ps4->value));
         $this->assertFalse($filter->isExclusiveOnly());
-        $this->assertSame(['platform' => 'ps4'], $filter->getQueryParameters());
     }
 
     public function testGetPlatformOptionsListsAllFirstThenAlphabeticalPlatforms(): void

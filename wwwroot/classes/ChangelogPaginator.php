@@ -72,26 +72,6 @@ final readonly class ChangelogPaginator
         return $offset + min($this->limit, $this->totalCount - $offset);
     }
 
-    public function hasPreviousPage(): bool
-    {
-        return $this->currentPage > 1;
-    }
-
-    public function hasNextPage(): bool
-    {
-        return $this->currentPage < $this->getLastPageNumber();
-    }
-
-    public function getPreviousPage(): int
-    {
-        return max($this->currentPage - 1, 1);
-    }
-
-    public function getNextPage(): int
-    {
-        return $this->hasNextPage() ? $this->currentPage + 1 : $this->currentPage;
-    }
-
     public function getLastPageNumber(): int
     {
         return max($this->totalPages, 1);

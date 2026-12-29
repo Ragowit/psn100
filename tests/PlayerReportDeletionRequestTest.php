@@ -30,7 +30,6 @@ final class PlayerReportDeletionRequestTest extends TestCase
     {
         $request = PlayerReportDeletionRequest::fromPostData([]);
 
-        $this->assertFalse($request->hasDeletionRequest());
         $this->assertFalse($request->isValidDeletion());
     }
 }

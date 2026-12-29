@@ -71,15 +71,6 @@ readonly class GamePlayerFilter
      * @return array<string, string>
      */
     #[\NoDiscard]
-    public function toQueryParameters(): array
-    {
-        return $this->getFilterParameters();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    #[\NoDiscard]
     public function withCountry(?string $country): array
     {
         $parameters = $this->getFilterParameters();

@@ -68,10 +68,4 @@ final readonly class GdImageProcessor implements ImageProcessorInterface
 
         return $color;
     }
-
-    #[\Override]
-    public function getColorComponents(\GdImage $image, int $color): array
-    {
-        return imagecolorsforindex($image, $color);
-    }
 }

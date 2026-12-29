@@ -70,21 +70,11 @@ final readonly class PsnPlayerLookupService
             $profile = $this->executeUserProfileRequest($client, $normalizedOnlineId);
             $normalizedProfile = $this->normalizeProfileResponse($profile);
         } catch (Throwable $exception) {
-            $statusCode = PsnHttpExceptionClassifier::determineStatusCode($exception);
+            $message = PsnHttpExceptionClassifier::determineStatusCode($exception) === 404
+                ? sprintf('Player "%s" was not found.', $normalizedOnlineId)
+                : 'Failed to retrieve the player profile from PlayStation Network. Please try again later.';
 
-            if ($statusCode === 404) {
-                throw new PsnPlayerLookupException(
-                    sprintf('Player "%s" was not found.', $normalizedOnlineId),
-                    $statusCode,
-                    $exception
-                );
-            }
-
-            throw new PsnPlayerLookupException(
-                'Failed to retrieve the player profile from PlayStation Network. Please try again later.',
-                $statusCode,
-                $exception
-            );
+            throw new PsnPlayerLookupException($message, previous: $exception);
         }
 
         $trophySummary = null;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100\Image\Migration;
 
-use PDO;
 use PSN100\Image\PsnImageAnalyzer;
 use PSN100\Image\PsnImageType;
 use RuntimeException;

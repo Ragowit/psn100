@@ -50,7 +50,6 @@ final readonly class PlayerAdvisorPageContext
             $playerAdvisorPage,
             $filter,
             $playerOnlineId,
-            $accountId,
             $playerStatus,
             $playerAccountIdValue
         );
@@ -61,7 +60,6 @@ final readonly class PlayerAdvisorPageContext
         PlayerAdvisorPage $playerAdvisorPage,
         PlayerAdvisorFilter $filter,
         string $playerOnlineId,
-        int $playerAccountId,
         PlayerStatus $playerStatus,
         ?string $playerAccountIdValue = null
     ): self {
@@ -70,7 +68,6 @@ final readonly class PlayerAdvisorPageContext
             $playerAdvisorPage->getPlayerSummary(),
             $filter,
             $playerOnlineId,
-            $playerAccountId,
             $playerStatus,
             $playerAccountIdValue
         );
@@ -81,7 +78,6 @@ final readonly class PlayerAdvisorPageContext
         private PlayerSummary $playerSummary,
         private PlayerAdvisorFilter $filter,
         private string $playerOnlineId,
-        private int $playerAccountId,
         private PlayerStatus $playerStatus,
         private ?string $playerAccountIdValue,
     ) {
@@ -137,19 +133,9 @@ final readonly class PlayerAdvisorPageContext
         return $this->playerOnlineId;
     }
 
-    public function getPlayerAccountId(): int
-    {
-        return $this->playerAccountId;
-    }
-
     public function getTitle(): string
     {
         return $this->title;
-    }
-
-    public function shouldDisplayAdvisor(): bool
-    {
-        return $this->playerAdvisorPage->shouldDisplayAdvisor();
     }
 
     private function createPlayerStatusNotice(): ?PlayerStatusNotice

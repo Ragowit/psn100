@@ -189,12 +189,9 @@ final readonly class PsnGameLookupService
                 throw $exception;
             }
 
-            $statusCode = PsnHttpExceptionClassifier::determineStatusCode($exception);
-
             throw new PsnGameLookupException(
                 'Failed to retrieve trophy data from PlayStation Network. Please try again later.',
-                $statusCode,
-                $exception
+                previous: $exception
             );
         }
 

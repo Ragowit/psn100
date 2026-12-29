@@ -23,10 +23,4 @@ final readonly class WorkerCredentialMasker
         return str_repeat(self::MASK_CHAR, self::MASK_LENGTH)
             . substr($secret, -self::VISIBLE_SUFFIX_LENGTH);
     }
-
-    #[\NoDiscard('Check whether a worker credential is configured before treating it as usable.')]
-    public static function isConfigured(#[\SensitiveParameter] string $secret): bool
-    {
-        return $secret !== '';
-    }
 }

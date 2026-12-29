@@ -18,10 +18,6 @@ final class ChangelogPaginatorTest extends TestCase
         $this->assertSame(10, $paginator->getOffset());
         $this->assertSame(11, $paginator->getRangeStart());
         $this->assertSame(20, $paginator->getRangeEnd());
-        $this->assertTrue($paginator->hasPreviousPage());
-        $this->assertTrue($paginator->hasNextPage());
-        $this->assertSame(1, $paginator->getPreviousPage());
-        $this->assertSame(3, $paginator->getNextPage());
         $this->assertSame(6, $paginator->getLastPageNumber());
     }
 
@@ -33,9 +29,7 @@ final class ChangelogPaginatorTest extends TestCase
         $this->assertSame(3, $paginator->getCurrentPage());
         $this->assertSame(11, $paginator->getRangeStart());
         $this->assertSame(12, $paginator->getRangeEnd());
-        $this->assertFalse($paginator->hasNextPage());
         $this->assertSame(3, $paginator->getLastPageNumber());
-        $this->assertSame(2, $paginator->getPreviousPage());
     }
 
     public function testHandlesRequestedPageBelowOne(): void
@@ -47,9 +41,6 @@ final class ChangelogPaginatorTest extends TestCase
         $this->assertSame(3, $paginator->getTotalPages());
         $this->assertSame(1, $paginator->getRangeStart());
         $this->assertSame(7, $paginator->getRangeEnd());
-        $this->assertFalse($paginator->hasPreviousPage());
-        $this->assertTrue($paginator->hasNextPage());
-        $this->assertSame(2, $paginator->getNextPage());
     }
 
     public function testHandlesEmptyOrInvalidTotalCount(): void
@@ -64,8 +55,6 @@ final class ChangelogPaginatorTest extends TestCase
         $this->assertSame(0, $paginator->getRangeStart());
         $this->assertSame(0, $paginator->getRangeEnd());
         $this->assertSame(0, $paginator->getOffset());
-        $this->assertFalse($paginator->hasPreviousPage());
-        $this->assertFalse($paginator->hasNextPage());
         $this->assertSame(1, $paginator->getLastPageNumber());
     }
 
@@ -84,14 +73,5 @@ final class ChangelogPaginatorTest extends TestCase
         $this->assertSame(PHP_INT_MAX - 1, $paginator->getOffset());
         $this->assertSame(PHP_INT_MAX, $paginator->getRangeStart());
         $this->assertSame(PHP_INT_MAX, $paginator->getRangeEnd());
-    }
-
-    public function testNextPageAvoidsIntegerOverflowOnMaximumPage(): void
-    {
-        $paginator = new ChangelogPaginator(PHP_INT_MAX, PHP_INT_MAX, 1);
-
-        $this->assertSame(PHP_INT_MAX, $paginator->getCurrentPage());
-        $this->assertFalse($paginator->hasNextPage());
-        $this->assertSame(PHP_INT_MAX, $paginator->getNextPage());
     }
 }

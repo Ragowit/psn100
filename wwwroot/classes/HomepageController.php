@@ -23,38 +23,6 @@ final readonly class HomepageController
     }
 
     #[\NoDiscard]
-    public function withTitle(string $title): self
-    {
-        return clone($this, [
-            'homepagePage' => $this->homepagePage->withTitle($title),
-        ]);
-    }
-
-    #[\NoDiscard]
-    public function withNewGamesLimit(int $limit): self
-    {
-        return clone($this, [
-            'homepagePage' => $this->homepagePage->withNewGamesLimit($limit),
-        ]);
-    }
-
-    #[\NoDiscard]
-    public function withNewDlcsLimit(int $limit): self
-    {
-        return clone($this, [
-            'homepagePage' => $this->homepagePage->withNewDlcsLimit($limit),
-        ]);
-    }
-
-    #[\NoDiscard]
-    public function withPopularGamesLimit(int $limit): self
-    {
-        return clone($this, [
-            'homepagePage' => $this->homepagePage->withPopularGamesLimit($limit),
-        ]);
-    }
-
-    #[\NoDiscard]
     public function withPopularGamesFilter(HomepagePopularGamesFilter $filter): self
     {
         return clone($this, [

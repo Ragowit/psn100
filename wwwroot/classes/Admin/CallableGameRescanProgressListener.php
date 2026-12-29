@@ -15,15 +15,6 @@ final readonly class CallableGameRescanProgressListener implements GameRescanPro
     {
     }
 
-    /**
-     * @param callable(int, string):void $callback
-     */
-    #[\NoDiscard]
-    public static function fromCallable(callable $callback): self
-    {
-        return new self($callback(...));
-    }
-
     #[\Override]
     public function onProgress(int $percent, string $message): void
     {

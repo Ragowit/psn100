@@ -31,12 +31,6 @@ final readonly class TrophyListFilter
         return $this->page;
     }
 
-    #[\NoDiscard]
-    public function getOffset(int $limit): int
-    {
-        return ($this->page - 1) * $limit;
-    }
-
     /**
      * @return array<string, int>
      */
@@ -50,26 +44,11 @@ final readonly class TrophyListFilter
      * @return array<string, int>
      */
     #[\NoDiscard]
-    public function toQueryParameters(): array
-    {
-        return $this->withPage($this->page);
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    #[\NoDiscard]
     public function withPage(int $page): array
     {
         $parameters = $this->getFilterParameters();
         $parameters['page'] = max($page, 1);
 
         return $parameters;
-    }
-
-    #[\NoDiscard]
-    public function withPageNumber(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
     }
 }

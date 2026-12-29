@@ -54,16 +54,11 @@ final class PlayerLeaderboardFilterTest extends TestCase
         $this->assertSame(['avatar' => 'ghost'], $filter->getFilterParameters());
     }
 
-    public function testOffsetAndQueryParameterHelpers(): void
+    public function testOffsetAndPageLinks(): void
     {
         $filter = PlayerLeaderboardFilter::create('JP', null, 5);
 
         $this->assertSame(40, $filter->getOffset(10));
-        $this->assertSame(
-            ['country' => 'JP', 'page' => 5],
-            $filter->toQueryParameters()
-        );
-
         $this->assertSame(
             ['country' => 'JP', 'page' => 1],
             $filter->withPage(0)

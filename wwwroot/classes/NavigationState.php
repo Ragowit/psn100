@@ -6,15 +6,12 @@ namespace PSN100;
 
 final readonly class NavigationState
 {
-    /**
-     * @param array<string, NavigationSectionState> $sectionStates
-     */
     private function __construct(
         private string $sort,
         private string $player,
         private string $filter,
         private string $search,
-        private array $sectionStates,
+        private NavigationSection $activeSection,
     ) {
     }
 
@@ -37,7 +34,7 @@ final readonly class NavigationState
             $player,
             $filter,
             $search,
-            self::determineSectionStates($requestPath)
+            self::resolveActiveSection($requestPath)
         );
     }
 
@@ -61,76 +58,9 @@ final readonly class NavigationState
         return $this->search;
     }
 
-    public function getHomeClass(): string
+    public function isSectionActive(NavigationSection $section): bool
     {
-        return $this->getActiveClass(NavigationSection::Home);
-    }
-
-    public function getLeaderboardClass(): string
-    {
-        return $this->getActiveClass(NavigationSection::Leaderboard);
-    }
-
-    public function getGameClass(): string
-    {
-        return $this->getActiveClass(NavigationSection::Game);
-    }
-
-    public function getTrophyClass(): string
-    {
-        return $this->getActiveClass(NavigationSection::Trophy);
-    }
-
-    public function getAvatarClass(): string
-    {
-        return $this->getActiveClass(NavigationSection::Avatar);
-    }
-
-    public function getAboutClass(): string
-    {
-        return $this->getActiveClass(NavigationSection::About);
-    }
-
-    public function isSectionActive(NavigationSection|string $section): bool
-    {
-        $resolvedSection = self::toNavigationSection($section);
-
-        if ($resolvedSection === null) {
-            return false;
-        }
-
-        return $this->getSectionState($resolvedSection)?->isActive() ?? false;
-    }
-
-    private function getActiveClass(NavigationSection|string $section): string
-    {
-        $resolvedSection = self::toNavigationSection($section);
-
-        if ($resolvedSection === null) {
-            return '';
-        }
-
-        $state = $this->getSectionState($resolvedSection);
-
-        return $state?->getCssClass() ?? '';
-    }
-
-    /**
-     * @param string $requestPath
-     * @return array<string, NavigationSectionState>
-     */
-    private static function determineSectionStates(string $requestPath): array
-    {
-        $states = [];
-
-        foreach (NavigationSection::cases() as $section) {
-            $states[$section->value] = new NavigationSectionState($section, false);
-        }
-
-        $activeSection = self::resolveActiveSection($requestPath);
-        $states[$activeSection->value] = new NavigationSectionState($activeSection, true);
-
-        return $states;
+        return $this->activeSection === $section;
     }
 
     private static function sanitizeQueryValue(mixed $value): string
@@ -151,19 +81,5 @@ final readonly class NavigationState
             str_starts_with($requestPath, '/about') => NavigationSection::About,
             default => NavigationSection::Home,
         };
-    }
-
-    private function getSectionState(NavigationSection $section): ?NavigationSectionState
-    {
-        return $this->sectionStates[$section->value] ?? null;
-    }
-
-    private static function toNavigationSection(NavigationSection|string $section): ?NavigationSection
-    {
-        if ($section instanceof NavigationSection) {
-            return $section;
-        }
-
-        return NavigationSection::fromName($section);
     }
 }

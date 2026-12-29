@@ -6,8 +6,6 @@ namespace PSN100;
 
 final readonly class PlayerLogPage
 {
-    private PlayerLogFilter $requestedFilter;
-
     /**
      * @var PlayerLogEntry[]
      */
@@ -21,24 +19,22 @@ final readonly class PlayerLogPage
         int $accountId,
         PlayerStatus $playerStatus,
     ) {
-        $requestedFilter = $filter->withPageNumber(1);
         $trophies = [];
         $totalTrophies = 0;
 
         if ($this->shouldLoadPlayerLog($playerStatus)) {
-            $totalTrophies = $service->countTrophies($accountId, $requestedFilter);
+            $totalTrophies = $service->countTrophies($accountId, $filter);
 
             if ($totalTrophies > 0) {
                 $trophies = $service->getTrophies(
                     $accountId,
-                    $requestedFilter,
+                    $filter,
                     0,
                     PlayerLogService::PAGE_SIZE
                 );
             }
         }
 
-        $this->requestedFilter = $requestedFilter;
         $this->trophies = $trophies;
         $this->totalTrophies = $totalTrophies;
     }
@@ -54,108 +50,6 @@ final readonly class PlayerLogPage
     public function getTotalTrophies(): int
     {
         return $this->totalTrophies;
-    }
-
-    public function getRangeStart(): int
-    {
-        return $this->trophies === [] ? 0 : 1;
-    }
-
-    public function getRangeEnd(): int
-    {
-        return count($this->trophies);
-    }
-
-    public function getCurrentPage(): int
-    {
-        return 1;
-    }
-
-    public function getTotalPages(): int
-    {
-        return $this->trophies === [] ? 0 : 1;
-    }
-
-    public function hasPreviousPage(): bool
-    {
-        return false;
-    }
-
-    public function getPreviousPage(): int
-    {
-        return 1;
-    }
-
-    public function hasNextPage(): bool
-    {
-        return false;
-    }
-
-    public function getNextPage(): int
-    {
-        return 1;
-    }
-
-    public function shouldShowFirstPage(): bool
-    {
-        return false;
-    }
-
-    public function shouldShowLeadingEllipsis(): bool
-    {
-        return false;
-    }
-
-    public function shouldShowLastPage(): bool
-    {
-        return false;
-    }
-
-    public function shouldShowTrailingEllipsis(): bool
-    {
-        return false;
-    }
-
-    public function getFirstPage(): int
-    {
-        return 1;
-    }
-
-    public function getLastPage(): int
-    {
-        return 1;
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getPreviousPages(): array
-    {
-        return [];
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getNextPages(): array
-    {
-        return [];
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    public function getPageQueryParameters(int $page): array
-    {
-        return $this->requestedFilter->withPage(1);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function getFilterParameters(): array
-    {
-        return $this->requestedFilter->getFilterParameters();
     }
 
     private function shouldLoadPlayerLog(PlayerStatus $playerStatus): bool

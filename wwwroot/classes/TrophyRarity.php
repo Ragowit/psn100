@@ -19,11 +19,6 @@ final readonly class TrophyRarity
         return $this->percentage;
     }
 
-    public function hasPercentage(): bool
-    {
-        return $this->percentage !== null && $this->percentage !== '';
-    }
-
     public function getLabel(): string
     {
         return $this->label;

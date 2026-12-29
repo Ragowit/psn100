@@ -14,7 +14,6 @@ final readonly class PlayerGamesPageContext
 
     private string $playerSearch;
 
-    private PlayerGamesSort $sort;
 
     private PlayerNavigation $playerNavigation;
 
@@ -36,7 +35,6 @@ final readonly class PlayerGamesPageContext
         $this->metaData = $this->buildMetaData($playerData, $playerSummary);
         $this->title = $this->buildTitle($playerData);
         $this->playerSearch = $filter->getSearch();
-        $this->sort = $filter->getSort();
         $this->playerOnlineId = $this->extractString($playerData['online_id'] ?? '');
         $this->playerNavigation = PlayerNavigation::forSection(
             $this->playerOnlineId,
@@ -111,11 +109,6 @@ final readonly class PlayerGamesPageContext
         return $this->playerSummary;
     }
 
-    public function getNumberOfGames(): int
-    {
-        return $this->playerSummary->getNumberOfGames();
-    }
-
     public function getFilter(): PlayerGamesFilter
     {
         return $this->filter;
@@ -149,11 +142,6 @@ final readonly class PlayerGamesPageContext
         return $this->playerSearch;
     }
 
-    public function getSort(): PlayerGamesSort
-    {
-        return $this->sort;
-    }
-
     public function getPlayerNavigation(): PlayerNavigation
     {
         return $this->playerNavigation;
@@ -182,11 +170,6 @@ final readonly class PlayerGamesPageContext
     public function isPlayerPrivate(): bool
     {
         return $this->playerStatus->isPrivateProfile();
-    }
-
-    public function shouldDisplayGames(): bool
-    {
-        return !$this->playerStatus->isRestricted();
     }
 
     /**
