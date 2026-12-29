@@ -60,7 +60,7 @@ final readonly class GameRecentPlayersQueryBuilder
     private int $limit;
 
     public function __construct(
-        private GamePlayerFilter $filter,
+        private PlayerListFilter $filter,
         int $limit,
         private GameRecentPlayersView $view = GameRecentPlayersView::All,
     ) {

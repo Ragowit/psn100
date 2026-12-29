@@ -131,7 +131,7 @@ final readonly class GameRecentPlayer
     /**
      * @return array<string, string>
      */
-    public function getAvatarQueryParameters(GamePlayerFilter $filter): array
+    public function getAvatarQueryParameters(PlayerListFilter $filter): array
     {
         return $filter->withAvatar($this->avatarUrl);
     }
@@ -139,7 +139,7 @@ final readonly class GameRecentPlayer
     /**
      * @return array<string, string>
      */
-    public function getCountryQueryParameters(GamePlayerFilter $filter): array
+    public function getCountryQueryParameters(PlayerListFilter $filter): array
     {
         return $filter->withCountry($this->countryCode);
     }

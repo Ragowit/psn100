@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
-namespace PSN100;
+namespace PSN100\Leaderboard;
 
-abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeaderboardDataProvider
+use PDO;
+use PDOStatement;
+use PSN100\Paginator;
+use PSN100\PlayerListFilter;
+use PSN100\PlayerStatus;
+
+final readonly class LeaderboardService
 {
     public const int PAGE_SIZE = 50;
 
@@ -21,7 +27,7 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
      */
     private const string PLAYERS_FIRST = '/*+ JOIN_ORDER(p, r) NO_INDEX_MERGE(p) */';
 
-    public function __construct(final protected \PDO $database, private int $deepOffset = self::DEEP_OFFSET)
+    public function __construct(private PDO $database, private int $deepOffset = self::DEEP_OFFSET)
     {
     }
 
@@ -29,8 +35,7 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
      * PlayerRankingUpdater stores the number of ranked players per country each time it updates the rankings,
      * so only the players with a certain avatar have to be counted.
      */
-    #[\Override]
-    final public function countPlayers(PlayerLeaderboardFilter $filter): int
+    public function countPlayers(PlayerListFilter $filter): int
     {
         $query = $this->database->prepare(match (true) {
             $filter->hasAvatar() => 'SELECT ' . self::PLAYERS_FIRST . ' COUNT(*) FROM player_ranking r'
@@ -44,11 +49,19 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
         return (int) $query->fetchColumn();
     }
 
-    #[\Override]
-    final public function getPlayers(PlayerLeaderboardFilter $filter, Paginator $paginator): array
+    /**
+     * The rank of each player is the one in the country that the list is filtered by, if any.
+     *
+     * @return list<LeaderboardRow>
+     */
+    public function getRows(Leaderboard $leaderboard, PlayerListFilter $filter, Paginator $paginator): array
     {
         $normalStatus = PlayerStatus::NORMAL->value;
-        $ranking = $this->getOrderByExpression();
+        $order = 'r.' . $leaderboard->getRankColumn(false);
+        $rank = 'r.' . $leaderboard->getRankColumn($filter->hasCountry());
+        $rankLastWeek = 'p.' . $leaderboard->getLastWeekColumn($filter->hasCountry());
+        $points = 'p.' . $leaderboard->getPointsColumn();
+        $trophies = 'p.' . implode(', p.', $leaderboard->getTrophyColumns());
 
         // Few players share an avatar, so it is always faster to find them first and sort them.
         $findsPlayersFirst = $filter->hasAvatar()
@@ -60,15 +73,23 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                {$this->getPlayerProjection()},
-                {$this->getRankingProjection()}
+                p.online_id,
+                p.avatar_url,
+                p.country,
+                p.level,
+                p.progress,
+                p.trophy_count_npwr < p.trophy_count_sony AS has_hidden_trophies,
+                {$trophies},
+                {$points} AS leaderboard_points,
+                {$rank} AS current_rank,
+                {$rankLastWeek} AS last_week_rank
             FROM (
                 SELECT {$hint}
                     r.account_id
                 FROM
                     player_ranking r{$this->buildFilterJoin($filter)}
                 ORDER BY
-                    {$ranking}, r.account_id
+                    {$order}, r.account_id
                 LIMIT :limit OFFSET :offset
             ) page
             JOIN player_ranking r ON r.account_id = page.account_id
@@ -76,34 +97,35 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
             WHERE
                 p.status = {$normalStatus}
             ORDER BY
-                {$ranking}, r.account_id
+                {$order}, r.account_id
             SQL
         );
-        $query->bindValue(':limit', $paginator->getLimit(), \PDO::PARAM_INT);
-        $query->bindValue(':offset', $paginator->getOffset(), \PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $this->bindFilterParameters($query, $filter);
         $query->execute();
 
-        return $query->fetchAll(\PDO::FETCH_ASSOC);
+        $rows = [];
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $player) {
+            $currentRank = (int) $player['current_rank'];
+            $rows[] = new LeaderboardRow(
+                onlineId: (string) $player['online_id'],
+                avatarUrl: (string) $player['avatar_url'],
+                country: (string) $player['country'],
+                level: (int) $player['level'],
+                progress: (int) $player['progress'],
+                hasHiddenTrophies: (bool) $player['has_hidden_trophies'],
+                trophies: LeaderboardTrophies::fromPlayer($leaderboard, $player),
+                points: (int) $player['leaderboard_points'],
+                rank: $currentRank,
+                rankChange: RankChange::fromRanks($currentRank, (int) $player['last_week_rank']),
+            );
+        }
+
+        return $rows;
     }
 
-    #[\Override]
-    final public function getPageSize(): int
-    {
-        return self::PAGE_SIZE;
-    }
-
-    abstract protected function getRankingProjection(): string;
-
-    abstract protected function getOrderByExpression(): string;
-
-    /**
-     * Explicit player columns used by the leaderboard row mappers.
-     * Avoid SELECT p.* so about_me and unused rarity buckets are not fetched.
-     */
-    abstract protected function getPlayerProjection(): string;
-
-    private function buildFilterJoin(PlayerLeaderboardFilter $filter): string
+    private function buildFilterJoin(PlayerListFilter $filter): string
     {
         $conditions = [];
 
@@ -123,14 +145,14 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
             . ' AND ' . implode(' AND ', $conditions);
     }
 
-    private function bindFilterParameters(\PDOStatement $query, PlayerLeaderboardFilter $filter): void
+    private function bindFilterParameters(PDOStatement $query, PlayerListFilter $filter): void
     {
         if ($filter->hasCountry()) {
-            $query->bindValue(':country', (string) $filter->getCountry(), \PDO::PARAM_STR);
+            $query->bindValue(':country', (string) $filter->getCountry(), PDO::PARAM_STR);
         }
 
         if ($filter->hasAvatar()) {
-            $query->bindValue(':avatar', (string) $filter->getAvatar(), \PDO::PARAM_STR);
+            $query->bindValue(':avatar', (string) $filter->getAvatar(), PDO::PARAM_STR);
         }
     }
 }

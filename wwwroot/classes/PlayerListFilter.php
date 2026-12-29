@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-readonly class GamePlayerFilter
+/**
+ * The country and the avatar that a list of players is filtered by.
+ */
+readonly class PlayerListFilter
 {
     private ?string $country;
 

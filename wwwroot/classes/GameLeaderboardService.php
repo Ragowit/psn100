@@ -186,7 +186,7 @@ final readonly class GameLeaderboardService
         };
     }
 
-    private function buildFilterSql(GamePlayerFilter $filter): string
+    private function buildFilterSql(PlayerListFilter $filter): string
     {
         $clauses = '';
 
@@ -201,7 +201,7 @@ final readonly class GameLeaderboardService
         return $clauses;
     }
 
-    private function bindFilterParameters(PDOStatement $query, GamePlayerFilter $filter): void
+    private function bindFilterParameters(PDOStatement $query, PlayerListFilter $filter): void
     {
         if ($filter->hasCountry()) {
             $query->bindValue(':country', (string) $filter->getCountry(), PDO::PARAM_STR);

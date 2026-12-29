@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\GamePlayerFilter;
+use PSN100\PlayerListFilter;
 use PSN100\GameRecentPlayersQueryBuilder;
 use PSN100\GameRecentPlayersView;
 
@@ -21,7 +21,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
 
     public function testPrepareLimitsAndOrdersResults(): void
     {
-        $filter = new GamePlayerFilter(null, null);
+        $filter = new PlayerListFilter(null, null);
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, 2);
         $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
         $statement->execute();
@@ -35,7 +35,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
 
     public function testPrepareNormalizesLimitToAtLeastOne(): void
     {
-        $filter = new GamePlayerFilter(null, null);
+        $filter = new PlayerListFilter(null, null);
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, 0);
         $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
         $statement->execute();
@@ -48,7 +48,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
 
     public function testPrepareAppliesCountryFilter(): void
     {
-        $filter = new GamePlayerFilter('US', null);
+        $filter = new PlayerListFilter('US', null);
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, 10);
         $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
         $statement->execute();
@@ -60,7 +60,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
 
     public function testPrepareAppliesAvatarFilter(): void
     {
-        $filter = new GamePlayerFilter(null, 'avatar-2.png');
+        $filter = new PlayerListFilter(null, 'avatar-2.png');
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, 10);
         $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
         $statement->execute();
@@ -72,7 +72,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
 
     public function testPrepareAppliesCountryAndAvatarFilter(): void
     {
-        $filter = new GamePlayerFilter('US', 'avatar-2.png');
+        $filter = new PlayerListFilter('US', 'avatar-2.png');
         $queryBuilder = new GameRecentPlayersQueryBuilder($filter, 10);
         $statement = $queryBuilder->prepare($this->database, 'NPWR12345_001');
         $statement->execute();
@@ -101,7 +101,7 @@ final class GameRecentPlayersQueryBuilderTest extends TestCase
         );
 
         $queryBuilder = new GameRecentPlayersQueryBuilder(
-            new GamePlayerFilter(null, null),
+            new PlayerListFilter(null, null),
             10,
             GameRecentPlayersView::Completed
         );

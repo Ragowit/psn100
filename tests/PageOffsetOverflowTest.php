@@ -7,7 +7,7 @@ use PSN100\GameListFilter;
 use PSN100\Paginator;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerGamesFilter;
-use PSN100\PlayerLeaderboardFilter;
+use PSN100\RequestParameter;
 
 /**
  * A huge ?page= value used to overflow `(page - 1) * limit` into a float, which is a TypeError (HTTP 500) where an
@@ -24,8 +24,8 @@ final class PageOffsetOverflowTest extends TestCase
             GameListFilter::fromArray($query)->getPage(),
             GameLeaderboardFilter::fromArray($query)->getPage(),
             PlayerAdvisorFilter::fromArray($query)->getPage(),
-            PlayerLeaderboardFilter::fromArray($query)->getPage(),
             PlayerGamesFilter::fromArray($query)->getPage(),
+            RequestParameter::toPage(self::HUGE_PAGE),
         ];
 
         foreach ($pages as $page) {

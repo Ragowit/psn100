@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\GamePlayerFilter;
+use PSN100\PlayerListFilter;
 use PSN100\GameRecentPlayersService;
 
 require_once __DIR__ . '/TestCase.php';
@@ -143,7 +143,7 @@ final class GameRecentPlayersServiceTest extends TestCase
 
         $players = $this->service->getRecentPlayers(
             self::NP_COMMUNICATION_ID,
-            new GamePlayerFilter(null, null)
+            new PlayerListFilter(null, null)
         );
 
         $this->assertCount(10, $players);
@@ -241,7 +241,7 @@ final class GameRecentPlayersServiceTest extends TestCase
 
         $players = $this->service->getRecentPlayers(
             self::NP_COMMUNICATION_ID,
-            new GamePlayerFilter('US', null)
+            new PlayerListFilter('US', null)
         );
 
         $this->assertCount(1, $players);

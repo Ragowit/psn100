@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use PSN100\Leaderboard\RankChange;
+
 final readonly class AboutPagePlayer
 {
     public function __construct(
@@ -106,53 +108,28 @@ final readonly class AboutPagePlayer
 
     public function isNew(): bool
     {
-        return $this->rankLastWeek === 0 || $this->rankLastWeek === 16777215;
-    }
-
-    public function getRankDelta(): ?int
-    {
-        if (!$this->isRanked() || $this->isNew()) {
-            return null;
-        }
-
-        return $this->rankLastWeek - (int) $this->ranking;
+        return $this->rankLastWeek === 0;
     }
 
     public function getRankDeltaColor(): ?string
     {
-        $delta = $this->getRankDelta();
-
-        if ($delta === null) {
-            return null;
-        }
-
-        if ($delta < 0) {
-            return '#d40b0b';
-        }
-
-        if ($delta > 0) {
-            return '#0bd413';
-        }
-
-        return '#0070d1';
+        return $this->getRankChange()?->getColor();
     }
 
     public function getRankDeltaLabel(): ?string
     {
-        $delta = $this->getRankDelta();
+        $change = $this->getRankChange();
 
-        if ($delta === null) {
-            return null;
-        }
+        return $change === null ? null : '(' . $change->getText() . ')';
+    }
 
-        if ($delta < 0) {
-            return '(' . $delta . ')';
-        }
-
-        if ($delta > 0) {
-            return '(+' . $delta . ')';
-        }
-
-        return '(=)';
+    /**
+     * @return RankChange|null null unless the player had a rank last week and has one now
+     */
+    private function getRankChange(): ?RankChange
+    {
+        return $this->isRanked() && !$this->isNew()
+            ? RankChange::fromRanks((int) $this->ranking, $this->rankLastWeek)
+            : null;
     }
 }

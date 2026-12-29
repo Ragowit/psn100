@@ -12,7 +12,6 @@ use PSN100\HistoryDiffTokenState;
 use PSN100\HistoryIconType;
 use PSN100\HttpMethod;
 use PSN100\JsonResponseStatus;
-use PSN100\LeaderboardView;
 use PSN100\NpServiceName;
 use PSN100\Platform;
 use PSN100\PlayerCountryCode;
@@ -164,17 +163,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertTrue(HistoryDiffTokenState::Equal->isEqual());
         $this->assertFalse(HistoryDiffTokenState::Removed->isEqual());
         $this->assertSame('added', HistoryDiffTokenState::Added->value);
-    }
-
-    public function testLeaderboardViewIncludeFiles(): void
-    {
-        $this->assertSame('leaderboard_main.php', LeaderboardView::Main->includeFile());
-        $this->assertSame('leaderboard_main.php', LeaderboardView::Trophy->includeFile());
-        $this->assertSame('leaderboard_rarity.php', LeaderboardView::Rarity->includeFile());
-        $this->assertSame('leaderboard_difficulty.php', LeaderboardView::Difficulty->includeFile());
-        $this->assertSame(null, LeaderboardView::tryFrom('unknown'));
-        $this->assertTrue(LeaderboardView::isLegacyPath('in-game-rarity'));
-        $this->assertFalse(LeaderboardView::isLegacyPath('difficulty'));
     }
 
     public function testPlayerRouteViewIncludeFiles(): void
