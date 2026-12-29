@@ -102,6 +102,15 @@ final readonly class TrophyCalculator
     }
 
     /**
+     * After a player has deleted one of the titles in a merged title: recalculates what they have earned
+     * of the merged title, with exactly the given date.
+     */
+    public function recalculatePlayer(string $npCommunicationId, string $accountId, string $lastUpdatedDate): void
+    {
+        $this->savePlayers($npCommunicationId, [$accountId => $lastUpdatedDate], self::GIVEN_DATE);
+    }
+
+    /**
      * After trophies in a title have become obtainable or unobtainable: recalculates the title, and
      * what the players who have earned any of them have earned of it.
      *

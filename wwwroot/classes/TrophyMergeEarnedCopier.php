@@ -6,11 +6,13 @@ namespace PSN100;
 
 use PDO;
 use PSN100\Admin\TrophyMergeProgressListener;
+use Throwable;
 
 /**
  * Copies player trophy-earned progress from child titles into merge parents.
  *
- * Previously embedded in TrophyMergeService.
+ * A trophy of a merge parent is earned if any child has it earned, with the earliest date and the
+ * highest progress among the children.
  */
 final readonly class TrophyMergeEarnedCopier
 {
@@ -188,6 +190,69 @@ SQL
             75,
             sprintf('Copying merged trophies… (%d/%d)', $total, $total)
         );
+    }
+
+    /**
+     * Replaces what one player has in the parent with what the children they have now give together.
+     * Unlike the copying above, this also removes what only a deleted child gave.
+     */
+    public function replacePlayerTrophies(string $parentNpCommunicationId, string $accountId): void
+    {
+        $this->database->beginTransaction();
+
+        try {
+            $delete = $this->database->prepare(
+                <<<'SQL'
+                DELETE FROM trophy_earned
+                WHERE account_id = :account_id
+                    AND trophy_id IN (
+                        SELECT id FROM trophy WHERE np_communication_id = :parent_np_communication_id
+                    )
+                SQL
+            );
+            $delete->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+            $delete->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+            $delete->execute();
+
+            $insert = $this->database->prepare(
+                <<<'SQL'
+                INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+                SELECT
+                    parent_trophy.id,
+                    child.account_id,
+                    MIN(child.earned_date),
+                    MAX(child.progress),
+                    MAX(child.earned)
+                FROM trophy_merge AS tm
+                JOIN trophy_title_player AS child_title
+                    ON child_title.np_communication_id = tm.child_np_communication_id
+                    AND child_title.account_id = :account_id
+                JOIN trophy AS child_trophy
+                    ON child_trophy.np_communication_id = tm.child_np_communication_id
+                    AND child_trophy.group_id = tm.child_group_id
+                    AND child_trophy.order_id = tm.child_order_id
+                JOIN trophy_earned AS child
+                    ON child.trophy_id = child_trophy.id
+                    AND child.account_id = child_title.account_id
+                JOIN trophy AS parent_trophy
+                    ON parent_trophy.np_communication_id = tm.parent_np_communication_id
+                    AND parent_trophy.order_id = tm.parent_order_id
+                WHERE tm.parent_np_communication_id = :parent_np_communication_id
+                GROUP BY parent_trophy.id, child.account_id
+                SQL
+            );
+            $insert->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+            $insert->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+            $insert->execute();
+
+            $this->database->commit();
+        } catch (Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+
+            throw $exception;
+        }
     }
 
     private function notifyProgress(?TrophyMergeProgressListener $listener, int $percent, string $message): void

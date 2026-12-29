@@ -110,6 +110,21 @@ final readonly class MysqlTrophyFixture
     }
 
     /**
+     * @return array<int, list<int|string|null>> date, progress and earned of a player's trophies by order id
+     */
+    public function fetchTrophies(string $npCommunicationId, string $accountId): array
+    {
+        return $this->execute(
+            'SELECT t.order_id, te.earned_date, te.progress, te.earned
+            FROM trophy t
+            JOIN trophy_earned te ON te.trophy_id = t.id AND te.account_id = ?
+            WHERE t.np_communication_id = ?
+            ORDER BY t.order_id',
+            [$accountId, $npCommunicationId]
+        )->fetchAll(PDO::FETCH_NUM | PDO::FETCH_UNIQUE);
+    }
+
+    /**
      * @return list<int|string|null>|null bronze, silver, gold, platinum, progress, last updated date, and the
      *     dates of the first and the last trophy
      */

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\TrophyCalculator;
+use PSN100\TrophyMergeEarnedCopier;
 
 /**
  * Removes local trophy progress for games no longer returned by the PlayStation API.
@@ -13,8 +15,17 @@ use PDO;
  */
 final readonly class PlayerScanStaleGameDeletionService
 {
-    public function __construct(private PDO $database)
-    {
+    private TrophyMergeEarnedCopier $earnedCopier;
+
+    private TrophyCalculator $trophyCalculator;
+
+    public function __construct(
+        private PDO $database,
+        ?TrophyMergeEarnedCopier $earnedCopier = null,
+        ?TrophyCalculator $trophyCalculator = null,
+    ) {
+        $this->earnedCopier = $earnedCopier ?? new TrophyMergeEarnedCopier($database);
+        $this->trophyCalculator = $trophyCalculator ?? new TrophyCalculator($database);
     }
 
     public function countLocalGames(string $accountId): int
@@ -61,60 +72,88 @@ final readonly class PlayerScanStaleGameDeletionService
     }
 
     /**
+     * The game's row goes last. It is what makes the next scan delete the game again if this one is
+     * interrupted; without it, whatever is left would stay for good.
+     *
      * @param list<string> $games
      */
     public function deleteGames(string $accountId, array $games): void
     {
         foreach ($games as $game) {
-            $this->deleteMergedParentIfNoStackRemains($accountId, $game);
-            $this->deletePlayerGameProgress($accountId, $game);
-        }
-    }
+            $this->deleteTrophies($accountId, $game);
 
-    private function deleteMergedParentIfNoStackRemains(string $accountId, string $game): void
-    {
-        $query = $this->database->prepare("SELECT ttm.parent_np_communication_id
-            FROM   trophy_title_meta ttm
-            WHERE  ttm.np_communication_id = :np_communication_id");
-        $query->bindValue(':np_communication_id', $game, PDO::PARAM_STR);
-        $query->execute();
-        $mergedGame = $query->fetchColumn();
-        if (!$mergedGame) {
-            return;
-        }
-
-        $query = $this->database->prepare("SELECT ttm.np_communication_id
-            FROM   trophy_title_meta ttm
-            WHERE  ttm.parent_np_communication_id = :parent_np_communication_id
-                   AND ttm.np_communication_id != :np_communication_id");
-        $query->bindValue(':parent_np_communication_id', $mergedGame, PDO::PARAM_STR);
-        $query->bindValue(':np_communication_id', $game, PDO::PARAM_STR);
-        $query->execute();
-        $stackedGames = $query->fetchAll();
-
-        foreach ($stackedGames as $stackedGame) {
-            $stackedGameId = $stackedGame['np_communication_id'];
-
-            $query = $this->database->prepare("SELECT ttp.np_communication_id
-                FROM   trophy_title_player ttp
-                WHERE  ttp.account_id = :account_id AND ttp.np_communication_id = :np_communication_id");
-            $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-            $query->bindValue(':np_communication_id', $stackedGameId, PDO::PARAM_STR);
-            $query->execute();
-
-            if ($query->fetchColumn()) {
-                return;
+            foreach ($this->findMergedGames($game) as $mergedGame) {
+                $this->updateMergedGame($accountId, $mergedGame, $game);
             }
-        }
 
-        $this->deletePlayerGameProgress($accountId, (string) $mergedGame);
+            $this->deleteGameRow($accountId, $game);
+        }
     }
 
     /**
-     * The trophies go first. The game row is what makes the next scan delete the game again if this one
-     * is interrupted in between; without it the trophies would be left behind for good.
+     * @return list<string>
      */
-    private function deletePlayerGameProgress(string $accountId, string $npCommunicationId): void
+    private function findMergedGames(string $game): array
+    {
+        $query = $this->database->prepare(
+            'SELECT DISTINCT parent_np_communication_id
+            FROM trophy_merge
+            WHERE child_np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':np_communication_id', $game, PDO::PARAM_STR);
+        $query->execute();
+
+        /** @var list<string> $mergedGames */
+        $mergedGames = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return $mergedGames;
+    }
+
+    /**
+     * A merged game only has what the player's remaining games in it give, and goes with the last of them.
+     */
+    private function updateMergedGame(string $accountId, string $mergedGame, string $deletedGame): void
+    {
+        $lastUpdatedDate = $this->findLastUpdatedDateOfRemainingGames($accountId, $mergedGame, $deletedGame);
+
+        if ($lastUpdatedDate === null) {
+            $this->deleteTrophies($accountId, $mergedGame);
+            $this->deleteGameRow($accountId, $mergedGame);
+
+            return;
+        }
+
+        $this->earnedCopier->replacePlayerTrophies($mergedGame, $accountId);
+        $this->trophyCalculator->recalculatePlayer($mergedGame, $accountId, $lastUpdatedDate);
+    }
+
+    private function findLastUpdatedDateOfRemainingGames(
+        string $accountId,
+        string $mergedGame,
+        string $deletedGame,
+    ): ?string {
+        $query = $this->database->prepare(
+            'SELECT MAX(ttp.last_updated_date)
+            FROM trophy_title_player ttp
+            WHERE ttp.account_id = :account_id
+                AND ttp.np_communication_id <> :deleted_game
+                AND ttp.np_communication_id IN (
+                    SELECT child_np_communication_id
+                    FROM trophy_merge
+                    WHERE parent_np_communication_id = :merged_game
+                )'
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->bindValue(':deleted_game', $deletedGame, PDO::PARAM_STR);
+        $query->bindValue(':merged_game', $mergedGame, PDO::PARAM_STR);
+        $query->execute();
+
+        $date = $query->fetchColumn();
+
+        return is_string($date) ? $date : null;
+    }
+
+    private function deleteTrophies(string $accountId, string $npCommunicationId): void
     {
         $query = $this->database->prepare(
             'DELETE FROM trophy_earned WHERE account_id = :account_id AND trophy_id IN '
@@ -123,7 +162,10 @@ final readonly class PlayerScanStaleGameDeletionService
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
+    }
 
+    private function deleteGameRow(string $accountId, string $npCommunicationId): void
+    {
         $query = $this->database->prepare(
             'DELETE FROM trophy_title_player '
             . 'WHERE account_id = :account_id AND np_communication_id = :np_communication_id'
