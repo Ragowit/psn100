@@ -6,33 +6,31 @@ namespace PSN100;
 
 final readonly class AvatarPage
 {
-    private int $currentPage;
+    private const int PAGE_SIZE = 48;
 
-    private int $limit;
-
-    private int $totalAvatarCount;
-
-    private int $totalPages;
+    private ChangelogPaginator $paginator;
 
     /**
-     * @var Avatar[]
+     * @var list<Avatar>
      */
     private array $avatars;
 
     public function __construct(
-        private AvatarService $avatarService,
-        int $currentPage = 1,
-        int $limit = 48,
+        AvatarService $avatarService,
+        int $requestedPage = 1,
+        int $limit = self::PAGE_SIZE,
     ) {
-        $this->limit = max($limit, 1);
+        $page = max($requestedPage, 1);
+        $list = $avatarService->getAvatars($page, $limit);
 
-        $requestedPage = max($currentPage, 1);
+        if ($list->avatars === [] && $page > 1) {
+            // There is no such page, so show the last one.
+            $page = new ChangelogPaginator($page, $avatarService->countAvatars(), $limit)->getCurrentPage();
+            $list = $avatarService->getAvatars($page, $limit);
+        }
 
-        $this->totalAvatarCount = $this->avatarService->getTotalUniqueAvatarCount();
-        $this->totalPages = $this->calculateTotalPages();
-
-        $this->currentPage = $this->normalizePageNumber($requestedPage);
-        $this->avatars = $this->avatarService->getAvatars($this->currentPage, $this->limit);
+        $this->paginator = new ChangelogPaginator($page, $list->total, $limit);
+        $this->avatars = $list->avatars;
     }
 
     /**
@@ -42,47 +40,26 @@ final readonly class AvatarPage
     public static function fromQueryParameters(
         AvatarService $avatarService,
         array $queryParameters,
-        int $limit = 48
+        int $limit = self::PAGE_SIZE,
     ): self {
         return new self($avatarService, RequestParameter::toPage($queryParameters['page'] ?? null), $limit);
     }
 
     public function getCurrentPage(): int
     {
-        return $this->currentPage;
-    }
-
-    public function getTotalPages(): int
-    {
-        return $this->totalPages;
-    }
-
-    /**
-     * @return Avatar[]
-     */
-    public function getAvatars(): array
-    {
-        return $this->avatars;
+        return $this->paginator->getCurrentPage();
     }
 
     public function getLastPage(): int
     {
-        return $this->totalPages > 0 ? $this->totalPages : 1;
+        return $this->paginator->getLastPageNumber();
     }
 
-    private function calculateTotalPages(): int
+    /**
+     * @return list<Avatar>
+     */
+    public function getAvatars(): array
     {
-        if ($this->totalAvatarCount === 0) {
-            return 0;
-        }
-
-        return (int) ceil($this->totalAvatarCount / $this->limit);
-    }
-
-    private function normalizePageNumber(int $requestedPage): int
-    {
-        $maximumPage = $this->totalPages > 0 ? $this->totalPages : 1;
-
-        return min($requestedPage, $maximumPage);
+        return $this->avatars;
     }
 }

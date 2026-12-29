@@ -22,4 +22,30 @@ enum ChangelogEntryType: string
     case GAME_UPDATE = 'GAME_UPDATE';
     case GAME_VERSION = 'GAME_VERSION';
     case UNKNOWN = 'UNKNOWN';
+
+    /**
+     * Whether the changelog shows the changes of this type. Rescans and new versions are too many and say too
+     * little; the page of the game tells when it was last updated.
+     */
+    public function isListed(): bool
+    {
+        return match ($this) {
+            self::GAME_RESCAN,
+            self::GAME_VERSION,
+            self::UNKNOWN => false,
+            self::GAME_CLONE,
+            self::GAME_COPY,
+            self::GAME_DELETE,
+            self::GAME_DELISTED,
+            self::GAME_DELISTED_AND_OBSOLETE,
+            self::GAME_HISTORY_SNAPSHOT,
+            self::GAME_MERGE,
+            self::GAME_NORMAL,
+            self::GAME_OBSOLETE,
+            self::GAME_OBTAINABLE,
+            self::GAME_RESET,
+            self::GAME_UNOBTAINABLE,
+            self::GAME_UPDATE => true,
+        };
+    }
 }

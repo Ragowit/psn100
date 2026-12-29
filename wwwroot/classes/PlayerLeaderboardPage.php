@@ -17,29 +17,15 @@ final readonly class PlayerLeaderboardPage
         PlayerLeaderboardDataProvider $service,
         private PlayerLeaderboardFilter $requestedFilter,
     ) {
-        if ($this->requestedFilter->getPage() === 1 && $service instanceof AbstractPlayerLeaderboardService) {
-            $result = $service->getPlayersWithTotal($this->requestedFilter, $service->getPageSize());
-            $totalPlayers = $result->totalPlayers ?? $service->countPlayers($this->requestedFilter);
-            $this->paginator = new ChangelogPaginator(
-                1,
-                $totalPlayers,
-                $service->getPageSize()
-            );
-            $this->players = $result->players;
-        } else {
-            $totalPlayers = $service->countPlayers($this->requestedFilter);
-            $this->paginator = new ChangelogPaginator(
-                $this->requestedFilter->getPage(),
-                $totalPlayers,
-                $service->getPageSize()
-            );
-
-            $resolvedFilter = $this->createFilterForPage($this->paginator->getCurrentPage());
-            $this->players = $service->getPlayers(
-                $resolvedFilter,
-                $this->paginator->getLimit()
-            );
-        }
+        $this->paginator = new ChangelogPaginator(
+            $this->requestedFilter->getPage(),
+            $service->countPlayers($this->requestedFilter),
+            $service->getPageSize()
+        );
+        $this->players = $service->getPlayers(
+            $this->requestedFilter->withPageNumber($this->paginator->getCurrentPage()),
+            $this->paginator->getLimit()
+        );
     }
 
     /**
@@ -89,14 +75,5 @@ final readonly class PlayerLeaderboardPage
     public function getFilterParameters(): array
     {
         return $this->requestedFilter->getFilterParameters();
-    }
-
-    private function createFilterForPage(int $page): PlayerLeaderboardFilter
-    {
-        if ($this->requestedFilter->getPage() === $page) {
-            return $this->requestedFilter;
-        }
-
-        return $this->requestedFilter->withPageNumber($page);
     }
 }

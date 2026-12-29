@@ -43,6 +43,27 @@ final class AvatarPageTest extends TestCase
         $this->assertSame(2, $avatars[0]->getCount());
         $this->assertSame('bravo.png', $avatars[1]->getUrl());
         $this->assertSame(1, $avatars[1]->getCount());
+        $this->assertSame(1, $page->getLastPage());
+    }
+
+    public function testEveryPageKnowsTheNumberOfPages(): void
+    {
+        foreach (['alpha.png', 'bravo.png', 'bravo.png', 'charlie.png', 'delta.png', 'echo.png'] as $avatarUrl) {
+            $this->insertPlayer($avatarUrl);
+        }
+
+        $listed = [];
+
+        foreach ([1, 2, 3] as $number) {
+            $page = AvatarPage::fromQueryParameters($this->avatarService, ['page' => (string) $number], 2);
+            $this->assertSame([$number, 3], [$page->getCurrentPage(), $page->getLastPage()]);
+
+            foreach ($page->getAvatars() as $avatar) {
+                $listed[] = $avatar->getUrl();
+            }
+        }
+
+        $this->assertSame(['bravo.png', 'alpha.png', 'charlie.png', 'delta.png', 'echo.png'], $listed);
     }
 
     public function testCurrentPageIsClampedWhenRequestedPageExceedsTotalPages(): void
@@ -66,7 +87,6 @@ final class AvatarPageTest extends TestCase
         $page = AvatarPage::fromQueryParameters($this->avatarService, ['page' => '10'], 5);
 
         $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(0, $page->getTotalPages());
         $this->assertSame(1, $page->getLastPage());
         $this->assertCount(0, $page->getAvatars());
     }
