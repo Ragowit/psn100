@@ -7,8 +7,10 @@ use PSN100\CountryFilterRenderer;
 use PSN100\CountryFilterRepository;
 use PSN100\GameLeaderboardPageContext;
 use PSN100\GameLeaderboardSort;
+use PSN100\GameNavigationRenderer;
 use PSN100\GamePlayerProgressService;
 use PSN100\Html;
+use PSN100\RouteName;
 
 $pageContext = GameLeaderboardPageContext::fromGlobals(
     $database,
@@ -43,7 +45,6 @@ $gamePlayer = $accountId !== null
     ? (new GamePlayerProgressService($database))->getGamePlayer($game->getNpCommunicationId(), $accountId)
     : null;
 $gameSlug = $pageContext->getGameSlug();
-$encodedGamePlayer = isset($player) ? '/' . rawurlencode((string) $player) : '';
 
 $title = $pageContext->getTitle();
 require_once("header.php");
@@ -54,28 +55,12 @@ require_once("header.php");
     require_once("game_header.php");
     ?>
 
-    <div class="p-3 mb-3">
-        <div class="row">
-            <div class="col-3">
-            </div>
-
-            <div class="col-6 text-center">
-                <div class="btn-group">
-                    <a class="btn btn-outline-primary"
-                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-primary active"
-                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
-                        Players</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
-                </div>
-            </div>
-
-            <div class="col-3">
-            </div>
-        </div>
+    <div class="p-3 mb-3 text-center">
+        <?= (new GameNavigationRenderer())->render(
+            RouteName::GameLeaderboard,
+            $gameSlug,
+            isset($player) ? (string) $player : null
+        ); ?>
     </div>
 
     <div class="bg-body-tertiary p-3 rounded">

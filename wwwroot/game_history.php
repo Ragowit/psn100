@@ -6,12 +6,14 @@ use PSN100\GameHeaderService;
 use PSN100\GameHistoryPage;
 use PSN100\GameHistoryRenderer;
 use PSN100\GameHistoryService;
+use PSN100\GameNavigationRenderer;
 use PSN100\GameNotFoundException;
 use PSN100\GamePlayerProgressService;
 use PSN100\GameService;
 use PSN100\HistoryIconType;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameInfoService;
+use PSN100\RouteName;
 
 if (!isset($gameId)) {
     header('Location: /game/', true, 303);
@@ -38,7 +40,6 @@ try {
 
 $game = $gameHistoryPage->getGame();
 $gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
-$encodedGamePlayer = isset($player) ? '/' . rawurlencode((string) $player) : '';
 $gameHeaderData = $gameHistoryPage->getGameHeaderData();
 $gamePlayer = null;
 if (isset($player)) {
@@ -104,28 +105,12 @@ require_once 'header.php';
     </style>
     <?php require_once 'game_header.php'; ?>
 
-    <div class="p-3">
-        <div class="row">
-            <div class="col-12 col-lg-3">
-            </div>
-
-            <div class="col-12 col-lg-6 mb-3 text-center">
-                <div class="btn-group">
-                    <a class="btn btn-outline-primary"
-                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
-                        Players</a>
-                    <a class="btn btn-primary active"
-                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
-                </div>
-            </div>
-
-            <div class="col-12 col-lg-3">
-            </div>
-        </div>
+    <div class="p-3 mb-3 text-center">
+        <?= (new GameNavigationRenderer())->render(
+            RouteName::GameHistory,
+            $gameSlug,
+            isset($player) ? (string) $player : null
+        ); ?>
     </div>
 
     <div class="bg-body-tertiary p-3 rounded mb-3">

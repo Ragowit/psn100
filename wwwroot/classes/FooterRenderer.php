@@ -22,22 +22,22 @@ final readonly class FooterRenderer
         return <<<HTML
         <footer class="container">
             <hr>
-            <div class="row">
-                <div class="col-3">
+            <div class="row gy-3 text-center">
+                <div class="col-12 col-md-3 text-md-start">
                     &copy; {$yearRangeLabel}<br>
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                         href="{$releaseUrl}">{$versionLabel}</a> -
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                         href="{$changelogUrl}">Changelog</a>
                 </div>
-                <div class="col-6 text-center">
+                <div class="col-12 col-md-6">
                     PSN100 is not affiliated with Sony or PlayStation in any way.<br>
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                         href="{$issuesUrl}">Issues</a> -
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                         href="{$privacyUrl}">Privacy</a>
                 </div>
-                <div class="col-3 text-end">
+                <div class="col-12 col-md-3 text-md-end">
                     Created and maintained by
                     <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
                         href="{$creatorProfileUrl}">{$creatorName}</a>.<br>

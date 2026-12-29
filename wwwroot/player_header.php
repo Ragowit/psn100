@@ -26,13 +26,13 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
     <div class="col-12 mb-3">
         <div class="hstack gap-3 bg-body-tertiary p-3 rounded">
             <!-- Avatar -->
-            <div>
+            <div class="flex-shrink-0">
                 <img src="/img/avatar/<?= Html::escape((string) $player['avatar_url']); ?>" alt="" height="100"
                     width="100" />
             </div>
 
             <!-- Online ID and About Me -->
-            <div>
+            <div class="text-break">
                 <figure>
                     <blockquote class="blockquote">
                         <h1><?= Html::escape((string) $player['online_id']); ?></h1>
@@ -51,7 +51,7 @@ $difficultyLeaderboardRanks = $playerHeaderViewModel->getDifficultyLeaderboardRa
             </div>
 
             <!-- Country -->
-            <div class="ms-auto">
+            <div class="ms-auto flex-shrink-0">
                 <?php $countryName = Html::escape($playerHeaderViewModel->getCountryName()); ?>
                 <img src="/img/country/<?= Html::escape($playerHeaderViewModel->getCountryCode()); ?>.svg"
                     alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50"

@@ -73,8 +73,8 @@ require_once("header.php");
                         title="<?= Html::escape($trophy->getGameName()); ?>" />
                     <div class="card-img-overlay d-flex align-items-end">
                         <div class="bg-body-tertiary p-3 rounded w-100">
-                            <div class="row">
-                                <div class="col-7">
+                            <div class="row gy-3">
+                                <div class="col-12 col-md-7 text-break">
                                     <div class="hstack gap-3">
                                         <div>
                                             <img fetchpriority="high"
@@ -85,7 +85,8 @@ require_once("header.php");
 
                                         <div>
                                             <div class="vstack gap-1">
-                                                <div class="hstack gap-3">
+                                                <div class="d-flex flex-wrap flex-md-nowrap align-items-center
+                                                    column-gap-3">
                                                     <div>
                                                         <b><?= Html::escape($trophy->getName()); ?></b>
                                                     </div>
@@ -162,7 +163,7 @@ require_once("header.php");
                                     </div>
                                 </div>
 
-                                <div class="col-2 text-center align-self-center">
+                                <div class="col-4 col-md-2 text-center align-self-center">
                                     <div class="small text-uppercase text-secondary">Rarity</div>
                                     <div>
                                         <?php if ($metaRarity->isUnobtainable()) { ?>
@@ -173,7 +174,7 @@ require_once("header.php");
                                     </div>
                                 </div>
 
-                                <div class="col-2 text-center align-self-center">
+                                <div class="col-4 col-md-2 text-center align-self-center">
                                     <div class="small text-uppercase text-secondary">Difficulty</div>
                                     <div>
                                         <?php if ($inGameRarity->isUnobtainable()) { ?>
@@ -184,7 +185,7 @@ require_once("header.php");
                                     </div>
                                 </div>
 
-                                <div class="col-1 text-center align-self-center">
+                                <div class="col-4 col-md-1 text-center align-self-center">
                                     <img src="<?= Html::escape($trophy->getType()->iconPath()); ?>"
                                         alt="<?= Html::escape($trophy->getType()->label()); ?>"
                                         title="<?= Html::escape($trophy->getType()->label()); ?>" height="50" />

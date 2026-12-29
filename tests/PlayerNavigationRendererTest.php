@@ -16,7 +16,10 @@ final class PlayerNavigationRendererTest extends TestCase
         $html = $renderer->render($navigation);
         $trimmedHtml = trim($html);
 
-        $this->assertTrue(str_starts_with($trimmedHtml, '<div class="btn-group d-flex align-items-stretch">'));
+        $this->assertTrue(str_starts_with(
+            $trimmedHtml,
+            '<div class="btn-group d-flex flex-wrap flex-lg-nowrap align-items-stretch">'
+        ));
         $this->assertSame(6, substr_count($html, '<a class="'));
         $this->assertStringContainsString('href="/player/Example%20User/log"', $html);
         $this->assertStringContainsString(
