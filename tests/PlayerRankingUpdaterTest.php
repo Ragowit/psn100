@@ -41,22 +41,6 @@ final class PlayerRankingUpdaterTest extends TestCase
         $this->assertSame(0, (int) $database->query('SELECT COUNT(*) FROM written')->fetchColumn());
     }
 
-    public function testRecalculateDropsTablesLeftByTheFormerTableSwap(): void
-    {
-        $database = new PlayerRankingUpdaterSqliteTestDatabase();
-        $database->exec('CREATE TABLE player_ranking_old (account_id INTEGER)');
-        $database->exec("INSERT INTO information_schema.tables VALUES ('main', 'player_ranking_old')");
-
-        (new PlayerRankingUpdater($database))->recalculate();
-
-        $this->assertSame(
-            0,
-            (int) $database->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'player_ranking_old'")
-                ->fetchColumn()
-        );
-        $this->assertSame(3, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
-    }
-
     public function testRecalculateRunsNoDdlOnPermanentTables(): void
     {
         $database = new PlayerRankingUpdaterSqliteTestDatabase('mysql');
@@ -331,8 +315,7 @@ final class PlayerRankingUpdaterSqliteTestDatabase extends PDO
                 account_id INTEGER PRIMARY KEY, ranking INTEGER, ranking_country INTEGER, rarity_ranking INTEGER,
                 rarity_ranking_country INTEGER, in_game_rarity_ranking INTEGER, in_game_rarity_ranking_country INTEGER
             );
-            ATTACH ':memory:' AS information_schema;
-            CREATE TABLE information_schema.tables (table_schema TEXT, table_name TEXT);
+            CREATE TABLE player_ranking_total (country TEXT PRIMARY KEY, players INTEGER)
             SQL
         );
     }
@@ -375,6 +358,6 @@ final class PlayerRankingUpdaterSqliteTestDatabase extends PDO
             return new PlayerRankingUpdaterLockTestStatement(1);
         }
 
-        return parent::prepare(str_replace('DATABASE()', "'main'", $query), $options);
+        return parent::prepare($query, $options);
     }
 }

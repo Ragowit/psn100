@@ -13,9 +13,6 @@ use Throwable;
 
 final readonly class PlayerRankingUpdater
 {
-    /** Left behind by the former build-and-rename approach if it was interrupted. */
-    private const array LEGACY_TABLES = ['player_ranking_new', 'player_ranking_old'];
-    private const string TOTALS_TABLE = 'player_ranking_total';
     private const string LOCK_NAME = 'psn100:player_ranking_recalc';
     private const int DEFAULT_RETRY_DELAY_SECONDS = 3;
     private const int DEFAULT_MAX_RETRY_DELAY_SECONDS = 60;
@@ -133,7 +130,6 @@ SQL . PlayerStatus::NORMAL->value;
             $this->executeWithRetry($this->buildRankings(...), 'build');
             $this->executeWithRetry($this->applyRankings(...), 'apply');
             $this->executeWithRetry($this->refreshTotals(...), 'totals');
-            $this->executeWithRetry($this->dropLegacyTables(...), 'cleanup');
         } finally {
             $this->releaseLock();
         }
@@ -202,19 +198,6 @@ SQL . PlayerStatus::NORMAL->value;
         });
     }
 
-    /**
-     * Only drops tables that exist: DROP TABLE waits for a running backup even when there is
-     * nothing to drop.
-     */
-    private function dropLegacyTables(): void
-    {
-        foreach (self::LEGACY_TABLES as $table) {
-            if ($this->tableExists($table)) {
-                $this->database->exec('DROP TABLE IF EXISTS ' . $table);
-            }
-        }
-    }
-
     private function inTransaction(\Closure $operation): void
     {
         $this->database->beginTransaction();
@@ -231,46 +214,19 @@ SQL . PlayerStatus::NORMAL->value;
         }
     }
 
-    private function tableExists(string $tableName): bool
-    {
-        $statement = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                COUNT(*)
-            FROM
-                information_schema.tables
-            WHERE
-                table_schema = DATABASE()
-                AND table_name = :table_name
-            SQL
-        );
-        $statement->bindValue(':table_name', $tableName, PDO::PARAM_STR);
-        $statement->execute();
-
-        return (int) ($statement->fetchColumn() ?? 0) > 0;
-    }
-
     /**
-     * Store the number of ranked players per country so the leaderboards can read
-     * their total instead of counting every ranked player on each page view. The
-     * count uses the same join and status filter as the leaderboard queries.
-     * Skipped until database/player_ranking_total.sql has been applied; the
-     * leaderboards count live until then.
+     * Store the number of ranked players per country, so that the leaderboards and the country filter do not
+     * have to count every ranked player on each page view.
      */
     private function refreshTotals(): void
     {
-        if (!$this->tableExists(self::TOTALS_TABLE)) {
-            return;
-        }
-
         $normalStatus = PlayerStatus::NORMAL->value;
-        $totalsTable = self::TOTALS_TABLE;
 
-        $this->inTransaction(function () use ($normalStatus, $totalsTable): void {
-            $this->database->exec("DELETE FROM {$totalsTable}");
+        $this->inTransaction(function () use ($normalStatus): void {
+            $this->database->exec('DELETE FROM player_ranking_total');
             $this->database->exec(
                 <<<SQL
-                INSERT INTO {$totalsTable} (country, players)
+                INSERT INTO player_ranking_total (country, players)
                 SELECT
                     p.country,
                     COUNT(*)

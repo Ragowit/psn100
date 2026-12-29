@@ -79,7 +79,7 @@ final class CountryFilterTest extends TestCase
 
     public function testRepositoryReadsStoredTotals(): void
     {
-        $pdo = $this->createDatabase();
+        $pdo = new PDO('sqlite::memory:');
         $pdo->exec('CREATE TABLE player_ranking_total (country TEXT PRIMARY KEY, players INTEGER NOT NULL)');
         $pdo->exec("INSERT INTO player_ranking_total (country, players) VALUES ('se', 5), ('us', 0), ('gb', 2)");
 
@@ -87,36 +87,5 @@ final class CountryFilterTest extends TestCase
         sort($codes);
 
         $this->assertSame(['gb', 'se'], $codes);
-    }
-
-    public function testRepositoryFallsBackToRankedPlayersWithoutTotals(): void
-    {
-        $pdo = $this->createDatabase();
-
-        $codes = (new CountryFilterRepository($pdo))->findCountryCodes();
-        sort($codes);
-
-        $this->assertSame(['de', 'se'], $codes);
-    }
-
-    public function testRepositoryFallsBackWhenTotalsAreEmpty(): void
-    {
-        $pdo = $this->createDatabase();
-        $pdo->exec('CREATE TABLE player_ranking_total (country TEXT PRIMARY KEY, players INTEGER NOT NULL)');
-
-        $codes = (new CountryFilterRepository($pdo))->findCountryCodes();
-        sort($codes);
-
-        $this->assertSame(['de', 'se'], $codes);
-    }
-
-    private function createDatabase(): PDO
-    {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('CREATE TABLE player (account_id INTEGER PRIMARY KEY, country TEXT NOT NULL, status INTEGER NOT NULL)');
-        $pdo->exec("INSERT INTO player (account_id, country, status) VALUES (1, 'se', 0), (2, 'se', 0), (3, 'de', 0), (4, 'fr', 1)");
-
-        return $pdo;
     }
 }

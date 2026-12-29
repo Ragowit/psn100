@@ -40,8 +40,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
             );
         } elseif ($this->database instanceof PDO) {
             $this->database->exec('DROP TABLE IF EXISTS player_ranking_total');
-            $this->database->exec('DROP TABLE IF EXISTS player_ranking_old');
-            $this->database->exec('DROP TABLE IF EXISTS player_ranking_new');
             $this->database->exec('DROP TABLE IF EXISTS player_ranking');
             $this->database->exec('DROP TABLE IF EXISTS player');
         }
@@ -92,9 +90,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
             "INSERT INTO player (account_id, online_id, country, plus, about_me, points, status)
             VALUES (400, 'SwedishPlayer', 'se', 0, '', 10, 0)"
         );
-        $migration = file_get_contents(__DIR__ . '/../database/player_ranking_total.sql');
-        $this->assertTrue(is_string($migration));
-        $database->exec($migration);
         $database->exec("INSERT INTO player_ranking_total (country, players) VALUES ('gb', 99)");
 
         $updater = new PlayerRankingUpdater(
@@ -109,28 +104,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
 
         // The inactive US player is not ranked, and the stale gb row is replaced.
         $this->assertSame(['se' => 1, 'US' => 2], array_map(intval(...), $totals));
-    }
-
-    public function testRecalculateSkipsTotalsWhenTableIsMissing(): void
-    {
-        $database = $this->createMysqlDatabase();
-        if ($database === null) {
-            return;
-        }
-
-        $this->seedPlayers($database);
-
-        $updater = new PlayerRankingUpdater(
-            $database,
-            retryDelaySeconds: 1,
-            maxRetryDelaySeconds: 1,
-            sleeper: static function (int $seconds): void {
-                throw new RuntimeException('The ranking run must not retry when the totals table is missing.');
-            },
-        );
-        $updater->recalculate();
-
-        $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
     }
 
     public function testRecalculateFinishesWhileABackupLockIsHeld(): void
@@ -161,31 +134,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
             $backup->exec('UNLOCK INSTANCE');
         }
 
-        $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
-    }
-
-    public function testRecalculateRecoversFromOrphanedPreviousTable(): void
-    {
-        $database = $this->createMysqlDatabase();
-        if ($database === null) {
-            return;
-        }
-
-        $this->seedPlayers($database);
-        $database->exec('CREATE TABLE player_ranking_old LIKE player_ranking');
-
-        $updater = new PlayerRankingUpdater(
-            $database,
-            retryDelaySeconds: 1,
-            maxRetryDelaySeconds: 1,
-        );
-        $updater->recalculate();
-
-        $oldTableExists = (int) $database->query(
-            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'player_ranking_old'"
-        )->fetchColumn();
-
-        $this->assertSame(0, $oldTableExists);
         $this->assertSame(2, (int) $database->query('SELECT COUNT(*) FROM player_ranking')->fetchColumn());
     }
 
@@ -406,8 +354,6 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
     private function createSchema(PDO $database): void
     {
         $database->exec('DROP TABLE IF EXISTS player_ranking_total');
-        $database->exec('DROP TABLE IF EXISTS player_ranking_old');
-        $database->exec('DROP TABLE IF EXISTS player_ranking_new');
         $database->exec('DROP TABLE IF EXISTS player_ranking');
         $database->exec('DROP TABLE IF EXISTS player');
 
@@ -465,6 +411,10 @@ final class PlayerRankingUpdaterIntegrationTest extends TestCase
                 in_game_rarity_ranking_country MEDIUMINT UNSIGNED NOT NULL
             )
             SQL
+        );
+
+        $database->exec(
+            'CREATE TABLE player_ranking_total (country VARCHAR(2) NOT NULL PRIMARY KEY, players INT UNSIGNED NOT NULL)'
         );
     }
 
