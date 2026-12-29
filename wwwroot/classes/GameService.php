@@ -107,43 +107,57 @@ readonly class GameService
         return $groups;
     }
 
-    public function getTrophyGroupPlayer(
-        string $npCommunicationId,
-        string $groupId,
-        int|string $accountId
-    ): ?GameTrophyGroupPlayer {
+    /**
+     * What a player has earned of each trophy group in a game, counted from the player's trophies.
+     *
+     * @return array<string, GameTrophyGroupPlayer> by group id
+     */
+    public function getTrophyGroupPlayers(string $npCommunicationId, int|string $accountId): array
+    {
         $accountIdParameter = $this->getAccountIdParameter();
+        $countsPerType = TrophyTotalsSql::countsPerType('te.earned = 1');
+        $progress = TrophyTotalsSql::PROGRESS;
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                np_communication_id,
-                group_id,
-                account_id,
-                bronze,
-                silver,
-                gold,
-                platinum,
-                progress
+                tt.group_id,
+                ttp.bronze,
+                ttp.silver,
+                ttp.gold,
+                ttp.platinum,
+                {$progress} AS progress
             FROM
-                trophy_group_player
+                trophy_group tt
+                LEFT JOIN (
+                    SELECT
+                        t.group_id,
+                        {$countsPerType}
+                    FROM
+                        trophy t
+                        JOIN trophy_meta tm ON tm.trophy_id = t.id
+                        LEFT JOIN trophy_earned te ON te.trophy_id = t.id
+                            AND te.account_id = {$accountIdParameter}
+                    WHERE
+                        t.np_communication_id = :np_communication_id
+                    GROUP BY
+                        t.group_id
+                ) ttp ON ttp.group_id = tt.group_id
             WHERE
-                np_communication_id = :np_communication_id
-                AND group_id = :group_id
-                AND account_id = {$accountIdParameter}
+                tt.np_communication_id = :np_communication_id
             SQL
         );
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
         $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
         $query->execute();
 
-        $trophyGroupPlayer = $query->fetch(PDO::FETCH_ASSOC);
+        $groupPlayers = [];
 
-        if (!is_array($trophyGroupPlayer)) {
-            return null;
+        /** @var array<string, int|string|null> $row */
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $groupPlayers[(string) $row['group_id']] = GameTrophyGroupPlayer::fromArray($row);
         }
 
-        return GameTrophyGroupPlayer::fromArray($trophyGroupPlayer);
+        return $groupPlayers;
     }
 
     /**

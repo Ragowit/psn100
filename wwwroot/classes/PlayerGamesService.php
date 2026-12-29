@@ -22,9 +22,7 @@ final readonly class PlayerGamesService
             FROM trophy_title_player ttp
                 JOIN trophy_title tt USING (np_communication_id)
                 JOIN trophy_title_meta ttm USING (np_communication_id)
-                %s
             WHERE %s',
-            $this->buildBaseGameJoin($filter),
             $this->buildWhereClause($filter)
         );
 
@@ -61,8 +59,6 @@ final readonly class PlayerGamesService
             'ttp.platinum',
             'ttp.progress',
             'ttp.last_updated_date',
-            'ttp.rarity_points',
-            'ttp.in_game_rarity_points',
             'ttp.first_trophy_date',
             'ttp.last_trophy_date',
         ];
@@ -84,7 +80,7 @@ final readonly class PlayerGamesService
             %s
             LIMIT :offset, :limit',
             implode(', ', $columns),
-            $this->buildBaseGameJoin($filter),
+            $this->buildRarityPointsJoin($filter),
             $this->buildWhereClause($filter),
             $this->buildOrderByClause($filter)
         );
@@ -95,25 +91,119 @@ final readonly class PlayerGamesService
         $statement->bindValue(':limit', $filter->getLimit(), PDO::PARAM_INT);
         $statement->execute();
 
+        /** @var list<array<string, mixed>> $rows */
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $rarityPoints = $this->fetchRarityPoints($accountId, array_column($rows, 'np_communication_id'));
 
         $games = [];
         foreach ($rows as $row) {
+            $row += $rarityPoints[$row['np_communication_id']] ?? [];
             $games[] = PlayerGame::fromArray($row, $this->buildCompletionLabel($row));
         }
 
         return $games;
     }
 
-    private function buildBaseGameJoin(PlayerGamesFilter $filter): string
+    /**
+     * What the player's trophies in the given games are worth with today's rarity. The fixed order
+     * keeps MySQL from starting with everything the player has ever earned.
+     *
+     * @param list<string> $npCommunicationIds
+     * @return array<string, array<string, int|string>> rarity_points and in_game_rarity_points by game
+     */
+    private function fetchRarityPoints(int $accountId, array $npCommunicationIds): array
     {
-        if (!$filter->isBaseSelected()) {
+        if ($npCommunicationIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($npCommunicationIds), '?'));
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT /*+ JOIN_ORDER(t, te, tm) JOIN_INDEX(te idx_te_account_trophy) */
+                t.np_communication_id,
+                SUM(tm.rarity_point) AS rarity_points,
+                SUM(tm.in_game_rarity_point) AS in_game_rarity_points
+            FROM trophy t
+                JOIN trophy_earned te ON te.trophy_id = t.id AND te.account_id = ? AND te.earned = 1
+                JOIN trophy_meta tm ON tm.trophy_id = t.id
+            WHERE t.np_communication_id IN ({$placeholders})
+            GROUP BY t.np_communication_id
+            SQL
+        );
+        $query->bindValue(1, $accountId, PDO::PARAM_INT);
+
+        foreach ($npCommunicationIds as $index => $npCommunicationId) {
+            $query->bindValue($index + 2, $npCommunicationId, PDO::PARAM_STR);
+        }
+
+        $query->execute();
+
+        /** @var array<string, array<string, int|string>> $rarityPoints */
+        $rarityPoints = $query->fetchAll(PDO::FETCH_ASSOC | PDO::FETCH_UNIQUE);
+
+        return $rarityPoints;
+    }
+
+    /**
+     * Only to sort by the points of all the player's games. The shown points come from
+     * fetchRarityPoints(), which reads just the trophies of one page of games.
+     */
+    private function buildRarityPointsJoin(PlayerGamesFilter $filter): string
+    {
+        if (!in_array($filter->getSort(), [PlayerGamesSort::Rarity, PlayerGamesSort::Difficulty], true)) {
             return '';
         }
 
-        return 'JOIN trophy_group_player tgp ON tgp.account_id = ttp.account_id
-                AND tgp.np_communication_id = ttp.np_communication_id
-                AND tgp.group_id = ' . TrophyGroupId::Default->toSqlLiteral();
+        return 'LEFT JOIN (
+                    SELECT
+                        t.np_communication_id,
+                        SUM(tm.rarity_point) AS rarity_points,
+                        SUM(tm.in_game_rarity_point) AS in_game_rarity_points
+                    FROM trophy_earned te
+                        JOIN trophy t ON t.id = te.trophy_id
+                        JOIN trophy_meta tm ON tm.trophy_id = te.trophy_id
+                    WHERE te.account_id = :account_id AND te.earned = 1
+                    GROUP BY t.np_communication_id
+                ) points ON points.np_communication_id = ttp.np_communication_id';
+    }
+
+    /**
+     * Whether the player has earned every obtainable trophy of the base game. The trophies only have
+     * to be read for games that are not completed, but where the player has earned at least as many
+     * trophies of each type as the base game has. They are looked up by tg.group_id because MySQL
+     * would otherwise read them before it compares the numbers.
+     */
+    private function buildBaseCompletedCondition(): string
+    {
+        $defaultGroupId = TrophyGroupId::Default->toSqlLiteral();
+        $obtainable = TrophyMetaStatus::Obtainable->value;
+
+        return "(
+                ttp.progress = 100
+                OR EXISTS (
+                    SELECT 1
+                    FROM trophy_group tg
+                    WHERE tg.np_communication_id = ttp.np_communication_id
+                        AND tg.group_id = {$defaultGroupId}
+                        AND ttp.platinum >= tg.platinum
+                        AND ttp.gold >= tg.gold
+                        AND ttp.silver >= tg.silver
+                        AND ttp.bronze >= tg.bronze
+                        AND NOT EXISTS (
+                            SELECT /*+ JOIN_INDEX(te idx_te_account_trophy) */ 1
+                            FROM trophy t
+                                JOIN trophy_meta tm ON tm.trophy_id = t.id
+                                LEFT JOIN trophy_earned te ON te.trophy_id = t.id
+                                    AND te.account_id = ttp.account_id
+                                    AND te.earned = 1
+                            WHERE t.np_communication_id = tg.np_communication_id
+                                AND t.group_id = tg.group_id
+                                AND tm.status = {$obtainable}
+                                AND te.trophy_id IS NULL
+                        )
+                )
+            )";
     }
 
     private function buildWhereClause(PlayerGamesFilter $filter): string
@@ -140,7 +230,7 @@ final readonly class PlayerGamesService
         }
 
         if ($filter->isBaseSelected()) {
-            $conditions[] = 'tgp.progress = 100';
+            $conditions[] = $this->buildBaseCompletedCondition();
         }
 
         if ($filter->hasPlatformFilters()) {
@@ -157,10 +247,10 @@ final readonly class PlayerGamesService
     {
         return match ($filter->getSort()) {
             PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, `name`',
-            PlayerGamesSort::Difficulty => 'ORDER BY in_game_rarity_points DESC, `name`',
+            PlayerGamesSort::Difficulty => 'ORDER BY COALESCE(points.in_game_rarity_points, 0) DESC, `name`',
             PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, `name`',
             PlayerGamesSort::Name => 'ORDER BY `name`',
-            PlayerGamesSort::Rarity => 'ORDER BY rarity_points DESC, `name`',
+            PlayerGamesSort::Rarity => 'ORDER BY COALESCE(points.rarity_points, 0) DESC, `name`',
             PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
             default => 'ORDER BY last_updated_date DESC',
         };

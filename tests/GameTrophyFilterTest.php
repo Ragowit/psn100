@@ -128,9 +128,6 @@ final class GameTrophyFilterTest extends TestCase
     private function createGroupPlayer(array $overrides = []): GameTrophyGroupPlayer
     {
         $defaults = [
-            'np_communication_id' => 'NPWRTEST',
-            'group_id' => 'default',
-            'account_id' => 1,
             'bronze' => 0,
             'silver' => 0,
             'gold' => 0,
