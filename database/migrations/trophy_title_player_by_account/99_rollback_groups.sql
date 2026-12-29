@@ -22,7 +22,8 @@ WITH scanned AS (
         )
 ),
 earned AS (
-    SELECT
+    -- idx_te_account_trophy holds a player's trophies next to each other, so this reads few pages.
+    SELECT /*+ JOIN_INDEX(te idx_te_account_trophy) */
         s.np_communication_id,
         t.group_id,
         s.account_id,
