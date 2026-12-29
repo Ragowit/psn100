@@ -3,183 +3,244 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanCompletionService;
+use PSN100\GameAvailabilityStatus;
+use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanCompletionServiceTest extends TestCase
 {
-    private PDO $database;
+    private const string PLAYER = '18446744073709551615';
+    private const string OTHER_PLAYER = '9223372036854775807';
 
-    private PlayerScanCompletionService $service;
+    private ?MysqlTrophyFixture $fixture = null;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            'CREATE TABLE player (
-                account_id INTEGER PRIMARY KEY,
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0,
-                level INTEGER NOT NULL DEFAULT 0,
-                progress INTEGER NOT NULL DEFAULT 0,
-                points INTEGER NOT NULL DEFAULT 0,
-                status INTEGER NOT NULL DEFAULT 0,
-                trophy_count_npwr INTEGER NOT NULL DEFAULT 0,
-                trophy_count_sony INTEGER NOT NULL DEFAULT 0,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                common INTEGER NOT NULL DEFAULT 0,
-                uncommon INTEGER NOT NULL DEFAULT 0,
-                rare INTEGER NOT NULL DEFAULT 0,
-                epic INTEGER NOT NULL DEFAULT 0,
-                legendary INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_common INTEGER NOT NULL DEFAULT 0,
-                in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-                in_game_rare INTEGER NOT NULL DEFAULT 0,
-                in_game_epic INTEGER NOT NULL DEFAULT 0,
-                in_game_legendary INTEGER NOT NULL DEFAULT 0
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE player_queue (
-                online_id TEXT PRIMARY KEY
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY,
-                np_communication_id TEXT NOT NULL UNIQUE
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title_meta (
-                np_communication_id TEXT PRIMARY KEY,
-                status INTEGER NOT NULL DEFAULT 0
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title_player (
-                account_id INTEGER NOT NULL,
-                np_communication_id TEXT NOT NULL,
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0,
-                last_updated_date TEXT,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-                common INTEGER NOT NULL DEFAULT 0,
-                uncommon INTEGER NOT NULL DEFAULT 0,
-                rare INTEGER NOT NULL DEFAULT 0,
-                epic INTEGER NOT NULL DEFAULT 0,
-                legendary INTEGER NOT NULL DEFAULT 0,
-                in_game_common INTEGER NOT NULL DEFAULT 0,
-                in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-                in_game_rare INTEGER NOT NULL DEFAULT 0,
-                in_game_epic INTEGER NOT NULL DEFAULT 0,
-                in_game_legendary INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (account_id, np_communication_id)
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                np_communication_id TEXT NOT NULL,
-                order_id INTEGER NOT NULL
-            )'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_earned (
-                trophy_id INTEGER NOT NULL,
-                account_id INTEGER NOT NULL,
-                earned INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (trophy_id, account_id)
-            )'
-        );
-
-        $this->service = new PlayerScanCompletionService($this->database);
+        $database = MysqlTestDatabase::connect();
+        $this->fixture = $database === null ? null : new MysqlTrophyFixture($database);
+        $this->fixture?->addPlayer(self::PLAYER);
+        $this->fixture?->addPlayer(self::OTHER_PLAYER);
     }
 
-    public function testRecalculatePlayerTrophyStatsAndStatusRequestsRescanWhenNpwrCountExceedsSonyTotal(): void
+    public function testCompletedScanSavesLevelAndStatus(): void
     {
-        $this->seedActiveTitle('NPWR00003_00');
-        $this->database->exec("INSERT INTO player (account_id, status, trophy_count_npwr) VALUES (9, 0, 10)");
-        $this->database->exec(
-            "INSERT INTO trophy_title_player (
-                account_id, np_communication_id, bronze, last_updated_date
-            ) VALUES (9, 'NPWR00003_00', 1, datetime('now'))"
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->addTitlePlayer('NPWR00001_00', [10, 5, 2, 1]);
+        $this->addTitlePlayer('NPWR00002_00', [3, 0, 0, 0]);
+        $this->addTitlePlayer('NPWR00003_00', [100, 100, 100, 100], status: GameAvailabilityStatus::MERGED);
+        $this->addTitlePlayer('NPWR00004_00', [7, 7, 7, 7], accountId: self::OTHER_PLAYER);
+        $this->setPlayer(['trophy_count_npwr' => 21, 'status' => PlayerStatus::NEW_PLAYER->value]);
+
+        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 21, 'recheck');
+
+        $this->assertFalse($result->shouldContinueScan());
+        // 13 * 15 + 5 * 30 + 2 * 90 + 300 = 825 points, and 60 points per level at the start.
+        $this->assertSame(
+            ['bronze' => 13, 'silver' => 5, 'gold' => 2, 'platinum' => 1, 'points' => 825, 'level' => 14, 'progress' => 75],
+            $this->fetchPlayer(['bronze', 'silver', 'gold', 'platinum', 'points', 'level', 'progress'])
         );
-        $this->database->exec("INSERT INTO trophy (id, np_communication_id, order_id) VALUES (31, 'NPWR00003_00', 1)");
-        $this->database->exec('INSERT INTO trophy_earned (trophy_id, account_id, earned) VALUES (31, 9, 1)');
-
-        $result = $this->service->recalculatePlayerTrophyStatsAndStatus('9', 5, 'recheck');
-
-        $this->assertTrue($result->shouldContinueScan());
-        $npwrCount = $this->database->query('SELECT trophy_count_npwr FROM player WHERE account_id = 9')->fetchColumn();
-        $this->assertSame(1, (int) $npwrCount);
+        $this->assertSame(
+            ['status' => PlayerStatus::NORMAL->value, 'trophy_count_sony' => 21],
+            $this->fetchPlayer(['status', 'trophy_count_sony'])
+        );
     }
 
-    public function testRecalculatePlayerTrophyStatsAndStatusRequestsRescanForHiddenTrophies(): void
+    public function testPlayersWithoutUpdatedGamesWithinAYearBecomeInactive(): void
     {
-        $this->seedActiveTitle('NPWR00003_00');
-        $this->database->exec("INSERT INTO player (account_id, status, trophy_count_npwr) VALUES (9, 0, 1)");
-        $this->database->exec(
-            "INSERT INTO trophy_title_player (
-                account_id, np_communication_id, bronze, last_updated_date
-            ) VALUES (9, 'NPWR00003_00', 1, datetime('now'))"
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 0, '');
+        $this->assertSame(['status' => PlayerStatus::INACTIVE->value], $this->fetchPlayer(['status']), 'No games.');
+
+        $this->addTitlePlayer('NPWR00001_00', [1, 0, 0, 0], updatedDaysAgo: 370);
+        $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 1, '');
+        $this->assertSame(['status' => PlayerStatus::INACTIVE->value], $this->fetchPlayer(['status']));
+
+        // Any game counts, also one that gives no trophies.
+        $this->addTitlePlayer('NPWR00002_00', [0, 0, 0, 0], updatedDaysAgo: 360, status: GameAvailabilityStatus::MERGED);
+        $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 1, '');
+        $this->assertSame(['status' => PlayerStatus::NORMAL->value], $this->fetchPlayer(['status']));
+    }
+
+    public function testFlaggedPlayersStayFlagged(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->addTitlePlayer('NPWR00001_00', [4, 0, 0, 0]);
+        $this->setPlayer(['status' => PlayerStatus::FLAGGED->value]);
+
+        $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 4, '');
+
+        $this->assertSame(
+            ['bronze' => 4, 'status' => PlayerStatus::FLAGGED->value],
+            $this->fetchPlayer(['bronze', 'status'])
+        );
+    }
+
+    public function testDifferentTrophyCountsAreScannedAgainOnce(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'silver']]);
+        $this->fixture->addTitle('MERGE_000001', ['default' => ['bronze', 'silver']]);
+        $this->fixture->earn('NPWR00001_00', self::PLAYER, [0 => null, 1 => null]);
+        $this->fixture->earn('MERGE_000001', self::PLAYER, [0 => null, 1 => null]);
+
+        $this->setPlayer(['trophy_count_npwr' => 10]);
+        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, 'recheck');
+        $this->assertTrue($result->shouldContinueScan(), 'More trophies than Sony has.');
+        $this->assertSame(['trophy_count_npwr' => 2], $this->fetchPlayer(['trophy_count_npwr']), 'Counted again.');
+
+        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, 'recheck');
+        $this->assertTrue($result->shouldContinueScan(), 'Fewer trophies than Sony has.');
+
+        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, '');
+        $this->assertFalse($result->shouldContinueScan(), 'Only scanned again when the caller asks for it.');
+        $this->assertSame(['trophy_count_sony' => 3], $this->fetchPlayer(['trophy_count_sony']));
+    }
+
+    public function testRarityTotalsAreCountedFromTheEarnedTrophies(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'bronze', 'silver', 'gold']]);
+        $this->fixture->addTitle('NPWR00002_00', ['default' => ['bronze', 'gold', 'platinum']]);
+        $this->setRarity('NPWR00001_00', [[1, 'COMMON', 2, 'UNCOMMON'], [20, 'RARE', 5, 'RARE'], [0, 'NONE', 0, 'NONE'], [9, 'COMMON', 9, 'EPIC']]);
+        $this->setRarity('NPWR00002_00', [[300, 'EPIC', 70, 'EPIC'], [10000, 'LEGENDARY', 800, 'LEGENDARY'], [40, 'UNCOMMON', 3, 'COMMON']]);
+        $this->fixture->earn('NPWR00001_00', self::PLAYER, [0 => null, 1 => null, 2 => null]);
+        $this->fixture->earn('NPWR00002_00', self::PLAYER, [0 => null, 1 => null]);
+        $this->fixture->earn('NPWR00002_00', self::OTHER_PLAYER, [2 => null]);
+        $this->fixture->execute(
+            'INSERT INTO trophy_earned (trophy_id, account_id, progress, earned) VALUES (?, ?, 5, 0)',
+            [$this->fixture->trophyId('NPWR00001_00', 3), self::PLAYER]
         );
 
-        $result = $this->service->recalculatePlayerTrophyStatsAndStatus('9', 5, 'recheck');
+        $this->service()->updateRarityPointsForActivePlayer(self::PLAYER);
 
-        $this->assertTrue($result->shouldContinueScan());
+        $expected = [
+            'rarity_points' => 10321, 'common' => 1, 'uncommon' => 0, 'rare' => 1, 'epic' => 1, 'legendary' => 1,
+            'in_game_rarity_points' => 877, 'in_game_common' => 0, 'in_game_uncommon' => 1, 'in_game_rare' => 1,
+            'in_game_epic' => 1, 'in_game_legendary' => 1,
+        ];
+        $this->assertSame($expected, $this->fetchPlayer(array_keys($expected)));
+
+        $this->setPlayer(['status' => PlayerStatus::FLAGGED->value, 'rarity_points' => 7]);
+        $this->service()->updateRarityPointsForActivePlayer(self::PLAYER);
+        $this->assertSame(['rarity_points' => 7], $this->fetchPlayer(['rarity_points']), 'Only for active players.');
     }
 
-    public function testServiceSourceRetainsMysqlSpecificInactiveStatusQuery(): void
+    public function testRarityTotalsAreZeroWithoutTrophies(): void
     {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/PlayerScanCompletionService.php');
+        if ($this->fixture === null) {
+            return;
+        }
 
-        $this->assertStringContainsString('INTERVAL 1 YEAR', $source);
-        $this->assertStringContainsString('PlayerStatus::FLAGGED->value', $source);
-        $this->assertStringContainsString('AND p.status != {$flaggedStatus}', $source);
+        $this->setPlayer(['rarity_points' => 7, 'common' => 7]);
+
+        $this->service()->updateRarityPointsForActivePlayer(self::PLAYER);
+
+        $this->assertSame(['rarity_points' => 0, 'common' => 0], $this->fetchPlayer(['rarity_points', 'common']));
     }
 
-    public function testRemovePlayerFromScanQueueDeletesOnlyMatchingOnlineId(): void
+    public function testFinalizeSuccessfulScanRemovesOnlyTheScannedPlayerFromTheQueue(): void
     {
-        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('CurrentPsnName')");
-        $this->database->exec("INSERT INTO player_queue (online_id) VALUES ('SomeoneElse')");
+        if ($this->fixture === null) {
+            return;
+        }
 
-        $this->service->removePlayerFromScanQueue('CurrentPsnName');
+        $this->fixture->execute("INSERT INTO player_queue (online_id) VALUES ('CurrentPsnName'), ('SomeoneElse')");
+        $this->setPlayer(['last_updated_date' => null]);
 
-        $remainingQueueEntries = $this->database->query('SELECT online_id FROM player_queue ORDER BY online_id')->fetchAll(
-            PDO::FETCH_COLUMN
+        $this->service()->finalizeSuccessfulScan(self::PLAYER, 'CurrentPsnName');
+
+        $this->assertSame(
+            ['SomeoneElse'],
+            $this->fixture->execute('SELECT online_id FROM player_queue')->fetchAll(PDO::FETCH_COLUMN)
         );
-        $this->assertSame(['SomeoneElse'], $remainingQueueEntries);
+        $this->assertSame(1, $this->fixture->fetchValue(
+            'SELECT last_updated_date BETWEEN NOW() - INTERVAL 1 MINUTE AND NOW() FROM player WHERE account_id = ?',
+            [self::PLAYER]
+        ));
     }
 
-    public function testFinalizeSuccessfulScanSourceUsesMysqlTimestampUpdate(): void
+    private function service(): PlayerScanCompletionService
     {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/PlayerScanCompletionService.php');
-
-        $this->assertStringContainsString('last_updated_date = Now()', $source);
-        $this->assertStringContainsString('DELETE FROM player_queue', $source);
+        return new PlayerScanCompletionService($this->fixture->database);
     }
 
-    public function testUpdateRarityPointsForActivePlayerSkipsNonActiveStatuses(): void
-    {
-        $this->database->exec("INSERT INTO player (account_id, status, rarity_points) VALUES (15, 1, 0)");
-
-        $this->service->updateRarityPointsForActivePlayer('15');
-
-        $rarityPoints = $this->database->query('SELECT rarity_points FROM player WHERE account_id = 15')->fetchColumn();
-        $this->assertSame(0, (int) $rarityPoints);
+    /**
+     * @param array{0: int, 1: int, 2: int, 3: int} $trophies bronze, silver, gold and platinum
+     */
+    private function addTitlePlayer(
+        string $npCommunicationId,
+        array $trophies,
+        int $updatedDaysAgo = 1,
+        GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
+        string $accountId = self::PLAYER,
+    ): void {
+        $this->fixture->addTitle($npCommunicationId, []);
+        $this->fixture->execute(
+            'UPDATE trophy_title_meta SET status = ? WHERE np_communication_id = ?',
+            [$status->value, $npCommunicationId]
+        );
+        $this->fixture->execute(
+            'INSERT INTO trophy_title_player (
+                np_communication_id, account_id, bronze, silver, gold, platinum, progress, last_updated_date
+            ) VALUES (?, ?, ?, ?, ?, ?, 0, NOW() - INTERVAL ? DAY)',
+            [$npCommunicationId, $accountId, ...$trophies, $updatedDaysAgo]
+        );
     }
 
-    private function seedActiveTitle(string $npCommunicationId): void
+    /**
+     * @param list<array{0: int, 1: string, 2: int, 3: string}> $rarities points and name, and the same in the game
+     */
+    private function setRarity(string $npCommunicationId, array $rarities): void
     {
-        $this->database->prepare('INSERT INTO trophy_title (id, np_communication_id) VALUES (1, ?)')->execute([$npCommunicationId]);
-        $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id, status) VALUES (?, 0)')->execute([$npCommunicationId]);
+        foreach ($rarities as $orderId => $rarity) {
+            $this->fixture->execute(
+                'UPDATE trophy_meta
+                SET rarity_point = ?, rarity_name = ?, in_game_rarity_point = ?, in_game_rarity_name = ?
+                WHERE trophy_id = ?',
+                [...$rarity, $this->fixture->trophyId($npCommunicationId, $orderId)]
+            );
+        }
+    }
+
+    /**
+     * @param array<string, int|string|null> $values by column
+     */
+    private function setPlayer(array $values): void
+    {
+        $this->fixture->execute(
+            'UPDATE player SET ' . implode(' = ?, ', array_keys($values)) . ' = ? WHERE account_id = ?',
+            [...array_values($values), self::PLAYER]
+        );
+    }
+
+    /**
+     * @param list<string> $columns
+     * @return array<string, int|string|null>
+     */
+    private function fetchPlayer(array $columns): array
+    {
+        return $this->fixture->execute(
+            'SELECT ' . implode(', ', $columns) . ' FROM player WHERE account_id = ?',
+            [self::PLAYER]
+        )->fetch(PDO::FETCH_ASSOC);
     }
 }

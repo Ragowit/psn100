@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use DateTimeImmutable;
 use PDO;
 use PDOException;
 use PSN100\GameAvailabilityStatus;
 use PSN100\PlayerStatus;
 use PSN100\PlayStationTrophyLevelCalculator;
+use PSN100\TrophyCounts;
 use PSN100\TrophyRarityName;
 
 /**
  * Recalculates player trophy totals, PSN level/progress, status, and rarity rollups
  * after a scan completes.
- *
- * Encapsulates post-scan aggregation that was previously embedded in ThirtyMinuteCronJob.
  */
 final readonly class PlayerScanCompletionService
 {
@@ -28,111 +28,27 @@ final readonly class PlayerScanCompletionService
         int $totalTrophiesSony,
         string $recheck,
     ): PlayerScanCompletionResult {
-        $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
+        $titles = $this->fetchTitleSummary($accountId);
+        $this->saveTrophiesAndLevel($accountId, TrophyCounts::fromRow($titles));
 
-        $query = $this->database->prepare("SELECT Ifnull(Sum(ttp.bronze), 0)   AS bronze,
-                Ifnull(Sum(ttp.silver), 0)   AS silver,
-                Ifnull(Sum(ttp.gold), 0)     AS gold,
-                Ifnull(Sum(ttp.platinum), 0) AS platinum
-            FROM   trophy_title_player ttp
-                JOIN trophy_title tt USING (np_communication_id)
-                JOIN trophy_title_meta ttm USING (np_communication_id)
-            WHERE  ttm.status = {$normalGameStatus}
-                AND ttp.account_id = :account_id ");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-        $trophies = $query->fetch();
-        $points = PlayStationTrophyLevelCalculator::calculateTrophyPoints(
-            (int) $trophies['bronze'],
-            (int) $trophies['silver'],
-            (int) $trophies['gold'],
-            (int) $trophies['platinum']
-        );
-        $levelAndProgress = PlayStationTrophyLevelCalculator::calculate($points);
-
-        $query = $this->database->prepare("UPDATE player
-            SET    bronze = :bronze,
-                silver = :silver,
-                gold = :gold,
-                platinum = :platinum,
-                level = :level,
-                progress = :progress,
-                points = :points
-            WHERE  account_id = :account_id ");
-        $query->bindValue(':bronze', $trophies['bronze'], PDO::PARAM_INT);
-        $query->bindValue(':silver', $trophies['silver'], PDO::PARAM_INT);
-        $query->bindValue(':gold', $trophies['gold'], PDO::PARAM_INT);
-        $query->bindValue(':platinum', $trophies['platinum'], PDO::PARAM_INT);
-        $query->bindValue(':level', $levelAndProgress['level'], PDO::PARAM_INT);
-        $query->bindValue(':progress', $levelAndProgress['progress'], PDO::PARAM_INT);
-        $query->bindValue(':points', $points, PDO::PARAM_INT);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-
-        $playerStatus = PlayerStatus::NORMAL->value;
-
-        $query = $this->database->prepare('SELECT trophy_count_npwr FROM player WHERE account_id = :account_id');
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-        $ourTotalTrophies = $query->fetchColumn();
+        $ourTotalTrophies = $this->fetchNpwrTrophyCount($accountId);
 
         if ($ourTotalTrophies > $totalTrophiesSony) {
-            // Same rule as the trophy_earned triggers: NPWR titles only, so MERGE titles are excluded.
-            $query = $this->database->prepare(
-                "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` te "
-                . "JOIN `trophy` t ON t.id = te.trophy_id WHERE te.account_id = :account_id AND te.earned = 1 "
-                . "AND t.np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
-            );
-            $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-            $query->execute();
-
-            $query = $this->database->prepare('SELECT trophy_count_npwr FROM player WHERE account_id = :account_id');
-            $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-            $query->execute();
-            $ourTotalTrophies = $query->fetchColumn();
-
-            if ($recheck !== '') {
-                return PlayerScanCompletionResult::continueScan();
-            }
+            $this->recountNpwrTrophies($accountId);
         }
 
-        if ($ourTotalTrophies < $totalTrophiesSony && $recheck !== '') {
+        if ($ourTotalTrophies !== $totalTrophiesSony && $recheck !== '') {
             return PlayerScanCompletionResult::continueScan();
         }
 
-        $query = $this->database->prepare("SELECT
-                IF(
-                MAX(last_updated_date) >= (NOW() - INTERVAL 1 YEAR),
-                TRUE,
-                FALSE
-                ) AS within_a_year
-            FROM
-                `trophy_title_player`
-            WHERE
-                account_id = :account_id
-            ");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-        $withinAYear = $query->fetchColumn();
-        if ((int) $withinAYear === 0) {
-            $playerStatus = PlayerStatus::INACTIVE->value;
-        }
-
-        $flaggedStatus = PlayerStatus::FLAGGED->value;
-
-        $query = $this->database->prepare("UPDATE
-                player p
-            SET
-                p.status = :status,
-                p.trophy_count_sony = :trophy_count_sony
-            WHERE
-                p.account_id = :account_id
-                AND p.status != {$flaggedStatus}
-            ");
-        $query->bindValue(':status', $playerStatus, PDO::PARAM_INT);
-        $query->bindValue(':trophy_count_sony', $totalTrophiesSony, PDO::PARAM_INT);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
+        $lastUpdatedDate = $titles['last_updated_date'];
+        $updatedWithinAYear = $lastUpdatedDate !== null
+            && new DateTimeImmutable((string) $lastUpdatedDate) >= new DateTimeImmutable('-1 year');
+        $this->saveStatus(
+            $accountId,
+            $updatedWithinAYear ? PlayerStatus::NORMAL : PlayerStatus::INACTIVE,
+            $totalTrophiesSony
+        );
 
         return PlayerScanCompletionResult::completed();
     }
@@ -177,109 +93,168 @@ final readonly class PlayerScanCompletionService
             return;
         }
 
-        $common = TrophyRarityName::Common->toSqlLiteral();
-        $uncommon = TrophyRarityName::Uncommon->toSqlLiteral();
-        $rare = TrophyRarityName::Rare->toSqlLiteral();
-        $epic = TrophyRarityName::Epic->toSqlLiteral();
-        $legendary = TrophyRarityName::Legendary->toSqlLiteral();
+        $totals = $this->fetchRarityTotals($accountId);
+        $this->executeWithDeadlockRetry(fn () => $this->saveRarityTotals($accountId, $totals));
+    }
+
+    /**
+     * The trophies that count towards the PSN level, which are those in games with a normal status, and
+     * when any of the player's games was last updated.
+     *
+     * @return array<string, int|string|null>
+     */
+    private function fetchTitleSummary(string $accountId): array
+    {
+        $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
+
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT
+                SUM(CASE WHEN ttm.status = {$normalGameStatus} THEN ttp.bronze END) AS bronze,
+                SUM(CASE WHEN ttm.status = {$normalGameStatus} THEN ttp.silver END) AS silver,
+                SUM(CASE WHEN ttm.status = {$normalGameStatus} THEN ttp.gold END) AS gold,
+                SUM(CASE WHEN ttm.status = {$normalGameStatus} THEN ttp.platinum END) AS platinum,
+                MAX(ttp.last_updated_date) AS last_updated_date
+            FROM trophy_title_player ttp
+            LEFT JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
+            WHERE ttp.account_id = :account_id
+            SQL
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+
+        /** @var array<string, int|string|null> $summary */
+        $summary = $query->fetch(PDO::FETCH_ASSOC);
+
+        return $summary;
+    }
+
+    private function saveTrophiesAndLevel(string $accountId, TrophyCounts $trophies): void
+    {
+        $points = PlayStationTrophyLevelCalculator::calculateTrophyPoints(
+            $trophies->bronze,
+            $trophies->silver,
+            $trophies->gold,
+            $trophies->platinum
+        );
+        $levelAndProgress = PlayStationTrophyLevelCalculator::calculate($points);
+
+        $query = $this->database->prepare("UPDATE player
+            SET    bronze = :bronze,
+                silver = :silver,
+                gold = :gold,
+                platinum = :platinum,
+                level = :level,
+                progress = :progress,
+                points = :points
+            WHERE  account_id = :account_id ");
+        $query->bindValue(':bronze', $trophies->bronze, PDO::PARAM_INT);
+        $query->bindValue(':silver', $trophies->silver, PDO::PARAM_INT);
+        $query->bindValue(':gold', $trophies->gold, PDO::PARAM_INT);
+        $query->bindValue(':platinum', $trophies->platinum, PDO::PARAM_INT);
+        $query->bindValue(':level', $levelAndProgress['level'], PDO::PARAM_INT);
+        $query->bindValue(':progress', $levelAndProgress['progress'], PDO::PARAM_INT);
+        $query->bindValue(':points', $points, PDO::PARAM_INT);
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+    }
+
+    private function fetchNpwrTrophyCount(string $accountId): int
+    {
+        $query = $this->database->prepare('SELECT trophy_count_npwr FROM player WHERE account_id = :account_id');
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+
+        return (int) $query->fetchColumn();
+    }
+
+    /**
+     * Same rule as the trophy_earned triggers: NPWR titles only, so MERGE titles are excluded.
+     */
+    private function recountNpwrTrophies(string $accountId): void
+    {
+        $query = $this->database->prepare(
+            "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` te "
+            . "JOIN `trophy` t ON t.id = te.trophy_id WHERE te.account_id = :account_id AND te.earned = 1 "
+            . "AND t.np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+    }
+
+    private function saveStatus(string $accountId, PlayerStatus $status, int $totalTrophiesSony): void
+    {
+        $flaggedStatus = PlayerStatus::FLAGGED->value;
+
+        $query = $this->database->prepare("UPDATE
+                player p
+            SET
+                p.status = :status,
+                p.trophy_count_sony = :trophy_count_sony
+            WHERE
+                p.account_id = :account_id
+                AND p.status != {$flaggedStatus}
+            ");
+        $query->bindValue(':status', $status->value, PDO::PARAM_INT);
+        $query->bindValue(':trophy_count_sony', $totalTrophiesSony, PDO::PARAM_INT);
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+    }
+
+    /**
+     * Trophies in games without a normal status, and unobtainable ones, have no points and no rarity.
+     *
+     * @return array<string, int> by column of the player table
+     */
+    private function fetchRarityTotals(string $accountId): array
+    {
+        $columns = [];
+
+        foreach (['', 'in_game_'] as $prefix) {
+            $columns[] = "SUM(tm.{$prefix}rarity_point) AS {$prefix}rarity_points";
+
+            foreach (TrophyRarityName::cases() as $rarity) {
+                if ($rarity !== TrophyRarityName::None) {
+                    $columns[] = "COUNT(CASE WHEN tm.{$prefix}rarity_name = {$rarity->toSqlLiteral()} THEN 1 END)"
+                        . " AS {$prefix}" . strtolower($rarity->value);
+                }
+            }
+        }
+
+        $query = $this->database->prepare(
+            'SELECT ' . implode(', ', $columns) . '
+            FROM trophy_earned te
+            JOIN trophy_meta tm ON tm.trophy_id = te.trophy_id
+            WHERE te.account_id = :account_id AND te.earned = 1'
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+
+        /** @var array<string, int|string|null> $totals */
+        $totals = $query->fetch(PDO::FETCH_ASSOC);
+
+        return array_map(intval(...), $totals);
+    }
+
+    /**
+     * @param array<string, int> $totals by column of the player table
+     */
+    private function saveRarityTotals(string $accountId, array $totals): void
+    {
         $normalPlayerStatus = PlayerStatus::NORMAL->value;
+        $assignments = array_map(static fn (string $column): string => "{$column} = :{$column}", array_keys($totals));
 
-        $this->executeWithDeadlockRetry(function () use (
-            $accountId,
-            $common,
-            $uncommon,
-            $rare,
-            $epic,
-            $legendary,
-            $normalPlayerStatus,
-        ): void {
-            $query = $this->database->prepare("WITH
-                    rarity AS(
-                    SELECT
-                        t.np_communication_id,
-                        SUM(tm.rarity_point) AS points,
-                        SUM(tm.in_game_rarity_point) AS in_game_points,
-                        SUM(tm.rarity_name = {$common}) common,
-                        SUM(tm.rarity_name = {$uncommon}) uncommon,
-                        SUM(tm.rarity_name = {$rare}) rare,
-                        SUM(tm.rarity_name = {$epic}) epic,
-                        SUM(tm.rarity_name = {$legendary}) legendary,
-                        SUM(tm.in_game_rarity_name = {$common}) in_game_common,
-                        SUM(tm.in_game_rarity_name = {$uncommon}) in_game_uncommon,
-                        SUM(tm.in_game_rarity_name = {$rare}) in_game_rare,
-                        SUM(tm.in_game_rarity_name = {$epic}) in_game_epic,
-                        SUM(tm.in_game_rarity_name = {$legendary}) in_game_legendary
-                    FROM
-                        trophy_earned te
-                    JOIN trophy t ON t.id = te.trophy_id
-                    JOIN trophy_meta tm ON tm.trophy_id = t.id
-                    WHERE
-                        te.account_id = :account_id AND te.earned = 1
-                    GROUP BY
-                        t.np_communication_id
-                )
-                UPDATE
-                    trophy_title_player ttp
-                    INNER JOIN rarity ON ttp.np_communication_id = rarity.np_communication_id
-                SET
-                    ttp.rarity_points = rarity.points,
-                    ttp.in_game_rarity_points = rarity.in_game_points,
-                    ttp.common = rarity.common,
-                    ttp.uncommon = rarity.uncommon,
-                    ttp.rare = rarity.rare,
-                    ttp.epic = rarity.epic,
-                    ttp.legendary = rarity.legendary,
-                    ttp.in_game_common = rarity.in_game_common,
-                    ttp.in_game_uncommon = rarity.in_game_uncommon,
-                    ttp.in_game_rare = rarity.in_game_rare,
-                    ttp.in_game_epic = rarity.in_game_epic,
-                    ttp.in_game_legendary = rarity.in_game_legendary
-                WHERE
-                    ttp.account_id = :account_id AND ttp.np_communication_id = rarity.np_communication_id");
-            $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-            $query->execute();
+        $query = $this->database->prepare(
+            'UPDATE player SET ' . implode(', ', $assignments) . "
+            WHERE account_id = :account_id AND status = {$normalPlayerStatus}"
+        );
 
-            $query = $this->database->prepare("WITH
-                    rarity AS(
-                    SELECT
-                        IFNULL(SUM(rarity_points), 0) AS rarity_points,
-                        IFNULL(SUM(common), 0) AS common,
-                        IFNULL(SUM(uncommon), 0) AS uncommon,
-                        IFNULL(SUM(rare), 0) AS rare,
-                        IFNULL(SUM(epic), 0) AS epic,
-                        IFNULL(SUM(legendary), 0) AS legendary,
-                        IFNULL(SUM(in_game_rarity_points), 0) AS in_game_rarity_points,
-                        IFNULL(SUM(in_game_common), 0) AS in_game_common,
-                        IFNULL(SUM(in_game_uncommon), 0) AS in_game_uncommon,
-                        IFNULL(SUM(in_game_rare), 0) AS in_game_rare,
-                        IFNULL(SUM(in_game_epic), 0) AS in_game_epic,
-                        IFNULL(SUM(in_game_legendary), 0) AS in_game_legendary
-                    FROM
-                        trophy_title_player
-                    WHERE
-                        account_id = :account_id
-                )
-                UPDATE
-                    player p
-                    INNER JOIN rarity ON 1 = 1
-                SET
-                    p.rarity_points = rarity.rarity_points,
-                    p.common = rarity.common,
-                    p.uncommon = rarity.uncommon,
-                    p.rare = rarity.rare,
-                    p.epic = rarity.epic,
-                    p.legendary = rarity.legendary,
-                    p.in_game_rarity_points = rarity.in_game_rarity_points,
-                    p.in_game_common = rarity.in_game_common,
-                    p.in_game_uncommon = rarity.in_game_uncommon,
-                    p.in_game_rare = rarity.in_game_rare,
-                    p.in_game_epic = rarity.in_game_epic,
-                    p.in_game_legendary = rarity.in_game_legendary
-                WHERE
-                    p.account_id = :account_id AND p.status = {$normalPlayerStatus}");
-            $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-            $query->execute();
-        });
+        foreach ($totals as $column => $total) {
+            $query->bindValue(":{$column}", $total, PDO::PARAM_INT);
+        }
+
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
     }
 
     /**
