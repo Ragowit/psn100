@@ -70,7 +70,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
                 ),
             ),
             new PlayerScanTrophyProgressSynchronizer(
-                $this->database,
                 $trophyCalculator,
                 $logger,
                 $earnedTrophyPersister,

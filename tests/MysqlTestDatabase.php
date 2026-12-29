@@ -41,19 +41,28 @@ final class MysqlTestDatabase
 
     /**
      * Another connection to the database that connect() returned, to test transactions side by side.
+     *
+     * @template T of PDO
+     * @param class-string<T> $class
+     * @return T
      */
     #[\NoDiscard]
-    public static function openSecondConnection(): PDO
+    public static function openSecondConnection(string $class = PDO::class): PDO
     {
-        $connection = self::openConnection();
+        $connection = self::openConnection($class);
         $connection->exec('USE ' . self::$connection?->query('SELECT DATABASE()')->fetchColumn());
 
         return $connection;
     }
 
-    private static function openConnection(): PDO
+    /**
+     * @template T of PDO
+     * @param class-string<T> $class
+     * @return T
+     */
+    private static function openConnection(string $class = PDO::class): PDO
     {
-        return new PDO(
+        return new $class(
             sprintf('mysql:host=%s;charset=utf8mb4', self::environment('DB_HOST', '127.0.0.1')),
             self::environment('DB_USER', 'psn100'),
             self::environment('DB_PASSWORD', 'psn100'),

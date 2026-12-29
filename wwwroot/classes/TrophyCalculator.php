@@ -60,8 +60,9 @@ final readonly class TrophyCalculator
         }
 
         $players = [$accountId => $date->format('Y-m-d H:i:s')];
+        $parentNpCommunicationIds = $this->fetchMergeParents($npCommunicationId);
 
-        foreach ($this->fetchMergeParents($npCommunicationId) as $parentNpCommunicationId) {
+        foreach ($parentNpCommunicationIds as $parentNpCommunicationId) {
             $this->recalculateTitle($parentNpCommunicationId);
             $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
         }
@@ -71,6 +72,13 @@ final readonly class TrophyCalculator
         // Saved last and with exactly the date Sony gave, because that date tells the next scan that
         // the title is done. After an interruption the next scan starts over with this title.
         $this->savePlayers($npCommunicationId, $players, self::GIVEN_DATE);
+
+        // A merge that came in between has not seen the row that was just saved.
+        $newParents = array_diff($this->fetchMergeParents($npCommunicationId), $parentNpCommunicationIds);
+
+        foreach ($newParents as $parentNpCommunicationId) {
+            $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
+        }
     }
 
     /**
