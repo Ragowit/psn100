@@ -36,20 +36,16 @@ final class PlayerScanCompletionServiceTest extends TestCase
         $this->addTitlePlayer('NPWR00002_00', [3, 0, 0, 0]);
         $this->addTitlePlayer('NPWR00003_00', [100, 100, 100, 100], status: GameAvailabilityStatus::MERGED);
         $this->addTitlePlayer('NPWR00004_00', [7, 7, 7, 7], accountId: self::OTHER_PLAYER);
-        $this->setPlayer(['trophy_count_npwr' => 21, 'status' => PlayerStatus::NEW_PLAYER->value]);
+        $this->setPlayer(['status' => PlayerStatus::NEW_PLAYER->value]);
 
-        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 21, 'recheck');
+        $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 21, '');
 
-        $this->assertFalse($result->shouldContinueScan());
         // 13 * 15 + 5 * 30 + 2 * 90 + 300 = 825 points, and 60 points per level at the start.
         $this->assertSame(
             ['bronze' => 13, 'silver' => 5, 'gold' => 2, 'platinum' => 1, 'points' => 825, 'level' => 14, 'progress' => 75],
             $this->fetchPlayer(['bronze', 'silver', 'gold', 'platinum', 'points', 'level', 'progress'])
         );
-        $this->assertSame(
-            ['status' => PlayerStatus::NORMAL->value, 'trophy_count_sony' => 21],
-            $this->fetchPlayer(['status', 'trophy_count_sony'])
-        );
+        $this->assertSame(['status' => PlayerStatus::NORMAL->value], $this->fetchPlayer(['status']));
     }
 
     public function testPlayersWithoutUpdatedGamesWithinAYearBecomeInactive(): void
@@ -94,22 +90,30 @@ final class PlayerScanCompletionServiceTest extends TestCase
             return;
         }
 
-        $this->fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'silver']]);
-        $this->fixture->addTitle('MERGE_000001', ['default' => ['bronze', 'silver']]);
+        $this->fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'silver', 'gold']]);
+        $this->fixture->addTitle('MERGE_000001', ['default' => ['bronze', 'silver', 'gold']]);
         $this->fixture->earn('NPWR00001_00', self::PLAYER, [0 => null, 1 => null]);
+        $this->fixture->earn('NPWR00001_00', self::OTHER_PLAYER, [0 => null, 1 => null, 2 => null]);
         $this->fixture->earn('MERGE_000001', self::PLAYER, [0 => null, 1 => null]);
+        $this->fixture->execute(
+            'INSERT INTO trophy_earned (trophy_id, account_id, progress, earned) VALUES (?, ?, 5, 0)',
+            [$this->fixture->trophyId('NPWR00001_00', 2), self::PLAYER]
+        );
+        $this->setPlayer(['trophy_count_npwr' => 10, 'trophy_count_sony' => 11]);
 
-        $this->setPlayer(['trophy_count_npwr' => 10]);
-        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, 'recheck');
-        $this->assertTrue($result->shouldContinueScan(), 'More trophies than Sony has.');
-        $this->assertSame(['trophy_count_npwr' => 2], $this->fetchPlayer(['trophy_count_npwr']), 'Counted again.');
-
-        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, 'recheck');
-        $this->assertTrue($result->shouldContinueScan(), 'Fewer trophies than Sony has.');
+        foreach ([1, 3] as $sonyTotal) {
+            $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, $sonyTotal, 'recheck');
+            $this->assertTrue($result->shouldContinueScan(), "Sony has {$sonyTotal} trophies.");
+            $this->assertSame([10, 11], $this->fetchTrophyCounts(), 'Saved when the scan is done.');
+        }
 
         $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 3, '');
         $this->assertFalse($result->shouldContinueScan(), 'Only scanned again when the caller asks for it.');
-        $this->assertSame(['trophy_count_sony' => 3], $this->fetchPlayer(['trophy_count_sony']));
+        $this->assertSame([2, 3], $this->fetchTrophyCounts());
+
+        $result = $this->service()->recalculatePlayerTrophyStatsAndStatus(self::PLAYER, 2, 'recheck');
+        $this->assertFalse($result->shouldContinueScan(), 'The same number as Sony has.');
+        $this->assertSame([2, 2], $this->fetchTrophyCounts());
     }
 
     public function testRarityTotalsAreCountedFromTheEarnedTrophies(): void
@@ -176,6 +180,14 @@ final class PlayerScanCompletionServiceTest extends TestCase
             'SELECT last_updated_date BETWEEN NOW() - INTERVAL 1 MINUTE AND NOW() FROM player WHERE account_id = ?',
             [self::PLAYER]
         ));
+    }
+
+    /**
+     * @return list<int|string|null> our number of trophies, and Sony's
+     */
+    private function fetchTrophyCounts(): array
+    {
+        return array_values($this->fetchPlayer(['trophy_count_npwr', 'trophy_count_sony']));
     }
 
     private function service(): PlayerScanCompletionService

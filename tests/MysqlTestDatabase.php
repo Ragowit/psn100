@@ -93,19 +93,11 @@ final class MysqlTestDatabase
             throw new RuntimeException('Unable to read ' . self::SCHEMA_FILE);
         }
 
-        // DELIMITER belongs to the mysql client. Between the two lines is one trigger.
-        foreach (preg_split('/^DELIMITER .*$/m', $schema) ?: [] as $part) {
-            $sql = rtrim(trim($part), '$');
-            if ($sql === '') {
-                continue;
-            }
+        $statement = $connection->query($schema);
 
-            $statement = $connection->query($sql);
-
-            // An error in a later statement is only raised when its result is fetched.
-            while ($statement->nextRowset()) {
-                continue;
-            }
+        // An error in a later statement is only raised when its result is fetched.
+        while ($statement->nextRowset()) {
+            continue;
         }
     }
 

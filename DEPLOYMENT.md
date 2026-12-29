@@ -23,10 +23,10 @@ separate install package; this file only covers what the app needs from it.
 
 ## Database
 
-Import `database/psn100.sql` (structure only; includes indexes, CHECK constraints and the
-`trophy_earned` triggers), then `database/histograms.sql`. Re-run the histogram script
-after large bulk imports. `player_ranking` and `trophy_earned` are intentionally left
-without histograms; see the comments in the script.
+Import `database/psn100.sql` (structure only; includes indexes and CHECK constraints), then
+`database/histograms.sql`. Re-run the histogram script after large bulk imports.
+`player_ranking` and `trophy_earned` are intentionally left without histograms; see the
+comments in the script.
 
 ## nginx
 
