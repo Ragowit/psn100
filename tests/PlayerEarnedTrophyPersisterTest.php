@@ -57,11 +57,8 @@ final class PlayerEarnedTrophyPersisterTest extends TestCase
         $this->assertSame($expected, $this->fetchTrophies(self::MERGED_TITLE));
         $this->assertSame([], $this->fetchTrophies(self::OTHER_TITLE));
         $this->assertSame(
-            [self::ACCOUNT_ID, 1],
-            $this->fixture->execute(
-                'SELECT DISTINCT te.account_id, p.trophy_count_npwr
-                FROM trophy_earned te JOIN player p ON p.account_id = te.account_id'
-            )->fetch(PDO::FETCH_NUM)
+            [self::ACCOUNT_ID],
+            $this->fixture->execute('SELECT DISTINCT account_id FROM trophy_earned')->fetchAll(PDO::FETCH_COLUMN)
         );
     }
 
@@ -82,7 +79,6 @@ final class PlayerEarnedTrophyPersisterTest extends TestCase
             [0 => ['2020-01-01 10:00:00', 100, 1], 1 => [null, 8, 0]],
             $this->fetchTrophies(self::TITLE)
         );
-        $this->assertSame(1, $this->fixture->fetchValue('SELECT trophy_count_npwr FROM player'));
     }
 
     public function testEarnedTrophyKeepsItsDateAndStaysEarned(): void
@@ -106,7 +102,6 @@ final class PlayerEarnedTrophyPersisterTest extends TestCase
             [0 => ['2020-01-01 10:00:00', null, 1], 1 => ['2020-02-02 10:00:00', 100, 1]],
             $this->fetchTrophies(self::TITLE)
         );
-        $this->assertSame(2, $this->fixture->fetchValue('SELECT trophy_count_npwr FROM player'));
     }
 
     public function testSavesNothingWhenATrophyIsNotInTheCatalog(): void

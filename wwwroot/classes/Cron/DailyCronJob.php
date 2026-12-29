@@ -108,6 +108,9 @@ final readonly class DailyCronJob implements CronJobInterface
      * trophy / trophy_meta are small enough for a single UPDATE. Titles never
      * earned by a top-10k player get zero owners via LEFT JOIN + IFNULL, matching
      * the previous zero-owner fast path (10000 / LEGENDARY when obtainable).
+     *
+     * The in-game points come from the owners, not from the percentage: MySQL
+     * rounds a quotient to four decimals, so 1 of 6,600 would count as 0.02%.
      */
     private function buildApplyTrophyRarityQuery(): string
     {
@@ -158,8 +161,8 @@ final readonly class DailyCronJob implements CronJobInterface
             END,
             tm.in_game_rarity_percent = r.in_game_rarity_percent,
             tm.in_game_rarity_point = IF(
-                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus} AND r.title_owners > 0,
-                IF(r.in_game_rarity_percent = 0, 0, FLOOR(1 / (r.in_game_rarity_percent / 100) - 1)),
+                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus} AND r.trophy_owners > 0,
+                GREATEST(r.title_owners DIV r.trophy_owners, 1) - 1,
                 0
             ),
             tm.in_game_rarity_name = CASE

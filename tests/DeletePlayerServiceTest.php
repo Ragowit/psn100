@@ -67,6 +67,7 @@ final class DeletePlayerServiceTest extends TestCase
 
         $this->assertSame(
             [
+                'player' => 1,
                 'trophy_earned' => 2,
                 'trophy_title_player' => 1,
                 'player_ranking' => 1,
@@ -74,7 +75,6 @@ final class DeletePlayerServiceTest extends TestCase
                 'player_cheat_finding' => 1,
                 'player_cheat_manual_flag' => 1,
                 'player_queue' => 1,
-                'player' => 1,
                 'log' => 1,
             ],
             $counts

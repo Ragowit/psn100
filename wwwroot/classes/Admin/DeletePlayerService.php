@@ -77,18 +77,15 @@ final readonly class DeletePlayerService
             throw new RuntimeException('Failed to start database transaction.');
         }
 
-        $skipTrophyCountEnabled = false;
-
         try {
             $player = $this->findPlayerByAccountId($accountId);
             $onlineId = $player['online_id'] ?? null;
 
-            // Avoid one player.trophy_count_npwr UPDATE per deleted NPWR row; the player
-            // row is deleted in this same transaction. Session var is honored by the
-            // trophy_earned triggers (see database/psn100.sql).
-            $skipTrophyCountEnabled = $this->setSkipTrophyCountTriggers(true);
-
             $counts = [];
+            $counts['player'] = $this->deleteByAccountId(
+                'DELETE FROM player WHERE account_id = :account_id',
+                $accountId
+            );
             $counts['trophy_earned'] = $this->deleteByAccountId(
                 'DELETE FROM trophy_earned WHERE account_id = :account_id',
                 $accountId
@@ -122,10 +119,6 @@ final readonly class DeletePlayerService
             $counts['player_queue'] = $onlineId !== null && $onlineId !== ''
                 ? $this->deleteByOnlineId('DELETE FROM player_queue WHERE online_id = :online_id', $onlineId)
                 : 0;
-            $counts['player'] = $this->deleteByAccountId(
-                'DELETE FROM player WHERE account_id = :account_id',
-                $accountId
-            );
             $counts['log'] = $this->deleteLogMessagesForAccountId($accountId);
 
             if ($optOut) {
@@ -141,10 +134,6 @@ final readonly class DeletePlayerService
             }
 
             throw new RuntimeException('Failed to delete player data.', 0, $exception);
-        } finally {
-            if ($skipTrophyCountEnabled) {
-                $this->setSkipTrophyCountTriggers(false);
-            }
         }
     }
 
@@ -160,17 +149,6 @@ final readonly class DeletePlayerService
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $statement->bindValue(':existing_account_id', $accountId, PDO::PARAM_STR);
         $statement->execute();
-    }
-
-    private function setSkipTrophyCountTriggers(bool $enabled): bool
-    {
-        if ($this->database->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
-            return false;
-        }
-
-        $this->database->exec('SET @psn100_skip_trophy_count = ' . ($enabled ? '1' : '0'));
-
-        return true;
     }
 
     private function deleteLogMessagesForAccountId(string $accountId): int

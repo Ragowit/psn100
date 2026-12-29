@@ -381,13 +381,13 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             $this->database->exec("ALTER TABLE trophy_title_player ADD COLUMN {$column} INTEGER DEFAULT 0");
             $this->database->exec("ALTER TABLE player ADD COLUMN {$column} INTEGER DEFAULT 0");
         }
-        foreach (['level', 'progress', 'points', 'trophy_count_npwr'] as $column) {
+        foreach (['level', 'progress', 'points'] as $column) {
             $this->database->exec("ALTER TABLE player ADD COLUMN {$column} INTEGER DEFAULT 0");
         }
         $this->database->exec('CREATE TABLE trophy_title (np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER)');
         $this->database->exec('CREATE TABLE trophy (id INTEGER, np_communication_id TEXT)');
-        $this->database->exec('CREATE TABLE trophy_earned (account_id TEXT, trophy_id INTEGER)');
+        $this->database->exec('CREATE TABLE trophy_earned (account_id TEXT, trophy_id INTEGER, earned INTEGER)');
         $this->database->exec(
             'CREATE TABLE trophy_merge (child_np_communication_id TEXT, parent_np_communication_id TEXT)'
         );

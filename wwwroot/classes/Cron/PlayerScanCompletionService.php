@@ -31,11 +31,7 @@ final readonly class PlayerScanCompletionService
         $titles = $this->fetchTitleSummary($accountId);
         $this->saveTrophiesAndLevel($accountId, TrophyCounts::fromRow($titles));
 
-        $ourTotalTrophies = $this->fetchNpwrTrophyCount($accountId);
-
-        if ($ourTotalTrophies > $totalTrophiesSony) {
-            $this->recountNpwrTrophies($accountId);
-        }
+        $ourTotalTrophies = $this->countEarnedTrophies($accountId);
 
         if ($ourTotalTrophies !== $totalTrophiesSony && $recheck !== '') {
             return PlayerScanCompletionResult::continueScan();
@@ -47,6 +43,7 @@ final readonly class PlayerScanCompletionService
         $this->saveStatus(
             $accountId,
             $updatedWithinAYear ? PlayerStatus::NORMAL : PlayerStatus::INACTIVE,
+            $ourTotalTrophies,
             $totalTrophiesSony
         );
 
@@ -159,43 +156,43 @@ final readonly class PlayerScanCompletionService
         $query->execute();
     }
 
-    private function fetchNpwrTrophyCount(string $accountId): int
+    /**
+     * The trophies that Sony counts. Merged games only repeat the trophies of the games in them.
+     */
+    private function countEarnedTrophies(string $accountId): int
     {
-        $query = $this->database->prepare('SELECT trophy_count_npwr FROM player WHERE account_id = :account_id');
+        $query = $this->database->prepare(
+            "SELECT COUNT(*)
+            FROM trophy_earned te
+            JOIN trophy t ON t.id = te.trophy_id
+            WHERE te.account_id = :account_id AND te.earned = 1 AND t.np_communication_id LIKE 'NPWR%'"
+        );
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
 
         return (int) $query->fetchColumn();
     }
 
-    /**
-     * Same rule as the trophy_earned triggers: NPWR titles only, so MERGE titles are excluded.
-     */
-    private function recountNpwrTrophies(string $accountId): void
-    {
-        $query = $this->database->prepare(
-            "UPDATE `player` SET trophy_count_npwr = (SELECT COUNT(*) FROM `trophy_earned` te "
-            . "JOIN `trophy` t ON t.id = te.trophy_id WHERE te.account_id = :account_id AND te.earned = 1 "
-            . "AND t.np_communication_id LIKE 'NPWR%') WHERE account_id = :account_id"
-        );
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-    }
-
-    private function saveStatus(string $accountId, PlayerStatus $status, int $totalTrophiesSony): void
-    {
+    private function saveStatus(
+        string $accountId,
+        PlayerStatus $status,
+        int $ourTotalTrophies,
+        int $totalTrophiesSony,
+    ): void {
         $flaggedStatus = PlayerStatus::FLAGGED->value;
 
         $query = $this->database->prepare("UPDATE
                 player p
             SET
                 p.status = :status,
+                p.trophy_count_npwr = :trophy_count_npwr,
                 p.trophy_count_sony = :trophy_count_sony
             WHERE
                 p.account_id = :account_id
                 AND p.status != {$flaggedStatus}
             ");
         $query->bindValue(':status', $status->value, PDO::PARAM_INT);
+        $query->bindValue(':trophy_count_npwr', $ourTotalTrophies, PDO::PARAM_INT);
         $query->bindValue(':trophy_count_sony', $totalTrophiesSony, PDO::PARAM_INT);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
