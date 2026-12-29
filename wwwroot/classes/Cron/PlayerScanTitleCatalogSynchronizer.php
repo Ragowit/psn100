@@ -28,8 +28,13 @@ use Throwable;
  */
 final readonly class PlayerScanTitleCatalogSynchronizer
 {
+    private const int MAX_VERIFICATION_ATTEMPTS = 3;
+    private const int VERIFICATION_RETRY_DELAY_SECONDS = 5;
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
+
     /**
      * @param null|\Closure(string, PsnClient): array<string, mixed> $trophyDataFetcher
+     * @param \Closure(int): mixed $sleeper
      */
     public function __construct(
         private PDO $database,
@@ -44,6 +49,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         private ?PlayerScanCatalogSideEffects $catalogSideEffects = null,
         private ?\Closure $trophyDataFetcher = null,
         private ?PlayerScanTitleHeaderSynchronizer $titleHeaderSynchronizer = null,
+        private \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 
@@ -64,35 +70,8 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         $titleId = null;
         $directories = $this->directories();
 
-        try {
-            $trophyData = $this->fetchTrophyData($npid, $client);
-            $verificationTrophyData = $this->fetchTrophyData($npid, $verificationClient);
-        } catch (Throwable $exception) {
-            // TODO: Log this error in a way that doesn't spam the logs, but still allows us to see it if it
-            // happens frequently.
-            // $this->logger->log(sprintf(
-            //     'Unable to fetch trophy data for %s (%s): %s',
-            //     $trophyTitle->name(),
-            //     $npid,
-            //     $exception->getMessage()
-            // ));
-
-            return PlayerScanTitleCatalogSyncResult::restartScan();
-        }
-
-        $canonicalTrophyData = $this->canonicalizeApiData($trophyData);
-        $canonicalVerificationData = $this->canonicalizeApiData($verificationTrophyData);
-        if ($canonicalTrophyData !== $canonicalVerificationData) {
-            $this->logger->log(sprintf(
-                'Trophy data fetched by two workers did not match for %s (%s). Restarting scan without inserting it. '
-                . 'Differences: %s. Responses to the first worker: %s. Responses to the second worker: %s',
-                $trophyTitle->name(),
-                $npid,
-                implode('; ', TrophyPayloadDifference::describe($canonicalTrophyData, $canonicalVerificationData)),
-                $this->describeRecentResponses($client),
-                $this->describeRecentResponses($verificationClient),
-            ));
-
+        $trophyData = $this->fetchVerifiedTrophyData($trophyTitle, $client, $verificationClient);
+        if ($trophyData === null) {
             return PlayerScanTitleCatalogSyncResult::restartScan();
         }
 
@@ -424,6 +403,67 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             $sideEffectResult->titleId,
             $sideEffectResult->mergeParentsToRecompute,
         );
+    }
+
+    /**
+     * Fetches the title's trophy data with both workers until they agree, at most three times.
+     *
+     * Sony sometimes gives one of them a deviating answer, and usually the right one seconds later.
+     * Both are therefore asked again before the player's whole scan has to start over, and only a
+     * lasting difference is logged.
+     *
+     * @param UserTrophyTitle $trophyTitle
+     * @param PsnClient $client
+     * @param PsnClient $verificationClient
+     * @return array<string, mixed>|null Null when the workers did not agree, or could not fetch the data.
+     */
+    private function fetchVerifiedTrophyData(object $trophyTitle, object $client, object $verificationClient): ?array
+    {
+        $npid = (string) $trophyTitle->npCommunicationId();
+        $attempt = 1;
+
+        while (true) {
+            try {
+                $trophyData = $this->fetchTrophyData($npid, $client);
+                $verificationTrophyData = $this->fetchTrophyData($npid, $verificationClient);
+            } catch (Throwable $exception) {
+                // TODO: Log this error in a way that doesn't spam the logs, but still allows us to see it if it
+                // happens frequently.
+                // $this->logger->log(sprintf(
+                //     'Unable to fetch trophy data for %s (%s): %s',
+                //     $trophyTitle->name(),
+                //     $npid,
+                //     $exception->getMessage()
+                // ));
+
+                return null;
+            }
+
+            $canonicalTrophyData = $this->canonicalizeApiData($trophyData);
+            $canonicalVerificationData = $this->canonicalizeApiData($verificationTrophyData);
+            if ($canonicalTrophyData === $canonicalVerificationData) {
+                return $trophyData;
+            }
+
+            if ($attempt >= self::MAX_VERIFICATION_ATTEMPTS) {
+                $this->logger->log(sprintf(
+                    'Trophy data fetched by two workers did not match for %s (%s). Restarting scan without inserting '
+                    . 'it. Differences in the last of %d attempts: %s. Responses to the first worker: %s. Responses '
+                    . 'to the second worker: %s',
+                    $trophyTitle->name(),
+                    $npid,
+                    $attempt,
+                    implode('; ', TrophyPayloadDifference::describe($canonicalTrophyData, $canonicalVerificationData)),
+                    $this->describeRecentResponses($client),
+                    $this->describeRecentResponses($verificationClient),
+                ));
+
+                return null;
+            }
+
+            $attempt++;
+            ($this->sleeper)(self::VERIFICATION_RETRY_DELAY_SECONDS);
+        }
     }
 
     /**
