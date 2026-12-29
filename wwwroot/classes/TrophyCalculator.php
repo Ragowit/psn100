@@ -111,14 +111,18 @@ final readonly class TrophyCalculator
     }
 
     /**
-     * After trophies in a title have become obtainable or unobtainable: recalculates the title, and
-     * what the players who have earned any of them have earned of it.
+     * After trophies in a title have changed type, or become obtainable or unobtainable: recalculates the
+     * title, and what the players who have earned any of them have earned of it.
      *
-     * @param non-empty-list<int> $trophyIds
+     * @param list<int> $trophyIds
      */
     public function recalculateChangedTrophies(string $npCommunicationId, array $trophyIds): void
     {
         $this->recalculateTitle($npCommunicationId);
+
+        if ($trophyIds === []) {
+            return;
+        }
 
         $trophyIdPlaceholders = implode(', ', array_fill(0, count($trophyIds), '?'));
         $query = $this->database->prepare(

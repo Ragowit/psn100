@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Admin\GameCopyService;
+use PSN100\TrophyCalculator;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -64,6 +65,44 @@ final class GameCopyServiceTest extends TestCase
         );
         $this->assertSame(
             [1, 0, 0, 0, 11, '2024-02-02 00:00:00', null, null],
+            $this->fixture->fetchTitlePlayer(self::PARENT, '8')
+        );
+    }
+
+    public function testCopyingAnotherTypeAndStatusRecalculatesThePlayersWithThoseTrophies(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addMerge(self::CHILD, self::PARENT);
+        $this->fixture->earn(self::PARENT, '7', [0 => '2024-01-01 00:00:00', 1 => '2024-01-02 00:00:00']);
+        $this->fixture->earn(self::PARENT, '8', [2 => '2024-02-02 00:00:00']);
+        $calculator = new TrophyCalculator($this->fixture->database);
+        $calculator->recalculateScannedTitle(self::PARENT, '7', '2024-01-02T00:00:00Z');
+        $calculator->recalculateScannedTitle(self::PARENT, '8', '2024-02-02T00:00:00Z');
+        $this->fixture->execute(
+            "UPDATE trophy SET type = 'silver' WHERE id = ?",
+            [$this->fixture->trophyId(self::CHILD, 0)]
+        );
+        $this->fixture->setUnobtainable(self::CHILD, 1);
+
+        (new GameCopyService($this->fixture->database))->copyChildToParent(
+            $this->gameId(self::CHILD),
+            $this->gameId(self::PARENT)
+        );
+
+        $this->assertSame('0,1,0,1', $this->fixture->fetchValue(
+            "SELECT CONCAT_WS(',', bronze, silver, gold, platinum) FROM trophy_title WHERE np_communication_id = ?",
+            [self::PARENT]
+        ));
+        // 99 because the platinum is still missing.
+        $this->assertSame(
+            [0, 1, 0, 0, 99, '2024-01-02 00:00:00', '2024-01-01 00:00:00', '2024-01-02 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::PARENT, '7')
+        );
+        $this->assertSame(
+            [0, 0, 0, 1, 0, '2024-02-02 00:00:00', '2024-02-02 00:00:00', '2024-02-02 00:00:00'],
             $this->fixture->fetchTitlePlayer(self::PARENT, '8')
         );
     }

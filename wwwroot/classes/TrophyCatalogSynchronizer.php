@@ -6,15 +6,20 @@ namespace PSN100;
 
 use PDO;
 use PDOStatement;
+use Throwable;
 
 /**
  * Persists trophy catalog rows shared between player scans and admin rescans.
  */
 final readonly class TrophyCatalogSynchronizer
 {
+    private TrophyCalculator $trophyCalculator;
+
     public function __construct(
         private PDO $database,
+        ?TrophyCalculator $trophyCalculator = null,
     ) {
+        $this->trophyCalculator = $trophyCalculator ?? new TrophyCalculator($database);
     }
 
     /**
@@ -341,9 +346,64 @@ final readonly class TrophyCatalogSynchronizer
         $this->bindNullable($query, ':reward_name', $rewardName);
         $this->bindNullable($query, ':reward_image_url', $rewardImageFilename);
 
+        $trophyIdOfAnotherType = $this->findTrophyIdOfAnotherType($npCommunicationId, $groupId, $orderId, $type);
+
+        if ($trophyIdOfAnotherType !== null) {
+            return $this->saveWithNewType($query, $npCommunicationId, $trophyIdOfAnotherType);
+        }
+
         $query->execute();
 
-        return (int) $query->rowCount();
+        return $query->rowCount();
+    }
+
+    private function findTrophyIdOfAnotherType(
+        string $npCommunicationId,
+        string $groupId,
+        int $orderId,
+        string $type,
+    ): ?int {
+        $query = $this->database->prepare(
+            'SELECT id
+            FROM trophy
+            WHERE np_communication_id = :np_communication_id
+            AND group_id = :group_id
+            AND order_id = :order_id
+            AND type <> :type'
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
+        $query->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+        $query->bindValue(':type', $type, PDO::PARAM_STR);
+        $query->execute();
+
+        $trophyId = $query->fetchColumn();
+
+        return $trophyId === false ? null : (int) $trophyId;
+    }
+
+    /**
+     * The players who have earned the trophy get their totals recalculated in the same transaction. Nothing
+     * would find them again after an interruption, because by then the type is no longer different.
+     */
+    private function saveWithNewType(PDOStatement $upsert, string $npCommunicationId, int $trophyId): int
+    {
+        $this->database->beginTransaction();
+
+        try {
+            $upsert->execute();
+            $affectedRows = $upsert->rowCount();
+            $this->trophyCalculator->recalculateChangedTrophies($npCommunicationId, [$trophyId]);
+            $this->database->commit();
+        } catch (Throwable $exception) {
+            if ($this->database->inTransaction()) {
+                $this->database->rollBack();
+            }
+
+            throw $exception;
+        }
+
+        return $affectedRows;
     }
 
     private function bindNullable(PDOStatement $query, string $parameter, ?string $value): void

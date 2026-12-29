@@ -28,6 +28,7 @@ class GameCopyService
                 t.group_id,
                 t.order_id,
                 t.hidden,
+                t.type,
                 t.name,
                 t.detail,
                 t.icon_url,
@@ -47,6 +48,7 @@ class GameCopyService
             JOIN trophy_meta tgm ON tgm.trophy_id = tg.id
         SET
             tg.hidden = tg_org.hidden,
+            tg.type = tg_org.type,
             tg.name = tg_org.name,
             tg.detail = tg_org.detail,
             tg.icon_url = tg_org.icon_url,
@@ -163,6 +165,8 @@ class GameCopyService
                 $copySetVersion
             );
 
+            $changedTrophyIds = [];
+
             if ($this->isBaseList($childNpCommunicationId)) {
                 $this->groupCopier->copyNewTrophyGroups($childNpCommunicationId, $parentNpCommunicationId);
                 $groupIdMapping = $this->groupCopier->copyConflictingTrophyGroups(
@@ -177,6 +181,10 @@ class GameCopyService
                     $childNpCommunicationId,
                     $parentNpCommunicationId,
                     $groupIdMapping
+                );
+                $changedTrophyIds = $this->findTrophiesOfAnotherTypeOrStatus(
+                    $childNpCommunicationId,
+                    $parentNpCommunicationId
                 );
                 $this->copyTrophies($childNpCommunicationId, $parentNpCommunicationId);
             } else {
@@ -193,7 +201,7 @@ class GameCopyService
                 );
             }
 
-            $this->trophyCalculator->recalculateTitle($parentNpCommunicationId);
+            $this->trophyCalculator->recalculateChangedTrophies($parentNpCommunicationId, $changedTrophyIds);
 
             $this->recordCopyAction($childId, $parentId);
 
@@ -275,6 +283,34 @@ class GameCopyService
         $query->bindValue(':child_np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
         $query->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
         $query->execute();
+    }
+
+    /**
+     * @return list<int> the ids of the parent's trophies
+     */
+    private function findTrophiesOfAnotherTypeOrStatus(
+        string $childNpCommunicationId,
+        string $parentNpCommunicationId
+    ): array {
+        $query = $this->database->prepare(
+            'SELECT parent.id
+            FROM trophy parent
+            JOIN trophy child ON child.np_communication_id = :child_np_communication_id
+                AND child.group_id = parent.group_id
+                AND child.order_id = parent.order_id
+            JOIN trophy_meta parent_meta ON parent_meta.trophy_id = parent.id
+            JOIN trophy_meta child_meta ON child_meta.trophy_id = child.id
+            WHERE parent.np_communication_id = :parent_np_communication_id
+                AND (child.type <> parent.type OR child_meta.status <> parent_meta.status)'
+        );
+        $query->bindValue(':child_np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+        $query->execute();
+
+        /** @var list<int|string> $trophyIds */
+        $trophyIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_map(intval(...), $trophyIds);
     }
 
     private function copyTrophies(string $childNpCommunicationId, string $parentNpCommunicationId): void
