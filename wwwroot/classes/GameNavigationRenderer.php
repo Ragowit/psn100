@@ -9,25 +9,24 @@ namespace PSN100;
  */
 final readonly class GameNavigationRenderer
 {
-    private const array LABELS = [
-        RouteName::Game->value => 'Trophies',
-        RouteName::GameLeaderboard->value => 'Leaderboard',
-        RouteName::GameRecentPlayers->value => 'Recent Players',
-        RouteName::GameHistory->value => 'History',
+    private const array PAGES = [
+        'Trophies' => RouteName::Game,
+        'Leaderboard' => RouteName::GameLeaderboard,
+        'Recent Players' => RouteName::GameRecentPlayers,
+        'History' => RouteName::GameHistory,
     ];
 
     #[\NoDiscard]
     public function render(RouteName $currentPage, string $gameSlug, ?string $playerOnlineId): string
     {
-        $game = $gameSlug . ($playerOnlineId === null ? '' : '/' . rawurlencode($playerOnlineId));
         $links = '';
 
-        foreach (self::LABELS as $page => $label) {
+        foreach (self::PAGES as $label => $page) {
             $links .= sprintf(
                 '<a class="btn %s" href="%s">%s</a>',
-                $page === $currentPage->value ? 'btn-primary active' : 'btn-outline-primary',
-                Html::escape("/{$page}/{$game}"),
-                Html::escape($label)
+                $page === $currentPage ? 'btn-primary active' : 'btn-outline-primary',
+                Html::escape($page->getPath($gameSlug, $playerOnlineId)),
+                $label
             );
         }
 

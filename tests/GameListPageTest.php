@@ -36,6 +36,7 @@ final class GameListPageTest extends TestCase
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
                 status INTEGER NOT NULL DEFAULT 0,
+                region TEXT,
                 owners INTEGER NOT NULL DEFAULT 0,
                 difficulty INTEGER NOT NULL DEFAULT 0,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
@@ -74,7 +75,7 @@ final class GameListPageTest extends TestCase
         $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
         $this->assertSame(3, $paginator->getTotalCount());
         $this->assertCount(3, $page->getGames());
-        $this->assertSame('Charlie Game', $page->getGames()[0]->getName());
+        $this->assertSame('Charlie Game', $page->getGames()[0]->game->name);
     }
 
     public function testOutOfRangePageReturnsLastPageResults(): void
@@ -92,8 +93,8 @@ final class GameListPageTest extends TestCase
         $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
         $this->assertSame(45, $paginator->getTotalCount());
         $this->assertCount(5, $page->getGames());
-        $this->assertSame('Game 05', $page->getGames()[0]->getName());
-        $this->assertSame('Game 01', $page->getGames()[4]->getName());
+        $this->assertSame('Game 05', $page->getGames()[0]->game->name);
+        $this->assertSame('Game 01', $page->getGames()[4]->game->name);
     }
 
     public function testTotalMatchesTheListForEachFilter(): void

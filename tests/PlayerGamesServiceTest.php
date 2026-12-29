@@ -40,6 +40,7 @@ final class PlayerGamesServiceTest extends TestCase
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
                 status INTEGER NOT NULL DEFAULT 0,
+                region TEXT NULL,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
                 in_game_rarity_points INTEGER NOT NULL DEFAULT 0
             );
@@ -146,7 +147,7 @@ final class PlayerGamesServiceTest extends TestCase
 
             $points = [];
             foreach ($this->getGames(['sort' => $sort->value]) as $game) {
-                $points[$game->getName()] = [$game->getRarityPoints(), $game->getInGameRarityPoints()];
+                $points[$game->game->name] = [$game->rarityPoints, $game->inGameRarityPoints];
             }
             ksort($points);
 
@@ -187,21 +188,21 @@ final class PlayerGamesServiceTest extends TestCase
 
         $this->assertCount(1, $games);
         $game = $games[0];
-        $this->assertSame('NPWR777', $game->getName());
-        $this->assertSame('NPWR777', $game->getNpCommunicationId());
-        $this->assertSame(1, $game->getBronze());
-        $this->assertSame(2, $game->getSilver());
-        $this->assertSame(3, $game->getGold());
-        $this->assertSame(1, $game->getPlatinum());
-        $this->assertSame(100, $game->getProgress());
-        $this->assertSame('2024-03-10 12:34:56', $game->getLastUpdatedDate());
-        $this->assertSame(654, $game->getMaxRarityPoints());
-        $this->assertSame(222, $game->getMaxInGameRarityPoints());
-        // 1*15 + 2*30 + 3*90 + 1*300 = 645
-        $this->assertSame(645, $game->getTrophyPoints());
-        // 2*15 + 3*30 + 4*90 + 1*300 = 780
-        $this->assertSame(780, $game->getMaxTrophyPoints());
-        $this->assertSame('Completed in 4 days and 1 hours', $game->getCompletionDurationLabel());
+        $this->assertSame('NPWR777', $game->game->name);
+        $this->assertSame([1, 2, 3, 1], array_values((array) $game->progress->trophies));
+        $this->assertSame([2, 3, 4, 1], array_values((array) $game->maxTrophies));
+        $this->assertTrue($game->progress->isCompleted());
+        $this->assertSame('2024-03-10 12:34:56', $game->lastUpdatedDate);
+        $this->assertSame(
+            [
+                // 1*15 + 2*30 + 3*90 + 1*300 of 2*15 + 3*30 + 4*90 + 1*300
+                'Trophy' => [645, 780],
+                'Rarity' => [0, 654],
+                'Difficulty' => [0, 222],
+            ],
+            $game->getPoints()
+        );
+        $this->assertSame('Completed in 4 days and 1 hours', $game->completionLabel);
     }
 
     public function testFormatCompletionLabelIncludesCalendarUnits(): void
@@ -225,7 +226,7 @@ final class PlayerGamesServiceTest extends TestCase
         $games = $this->getGames([]);
 
         $this->assertCount(1, $games);
-        $this->assertSame(null, $games[0]->getCompletionDurationLabel());
+        $this->assertSame(null, $games[0]->completionLabel);
     }
 
     /**
@@ -361,6 +362,6 @@ final class PlayerGamesServiceTest extends TestCase
      */
     private function names(array $games): array
     {
-        return array_map(static fn (PlayerGame $game): string => $game->getName(), array_values($games));
+        return array_map(static fn (PlayerGame $game): string => $game->game->name, array_values($games));
     }
 }

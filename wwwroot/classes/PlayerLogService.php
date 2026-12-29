@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PSN100\Game\Game;
 
 readonly class PlayerLogService
 {
@@ -45,7 +46,7 @@ readonly class PlayerLogService
      * idx_te_account_trophy holds, where a player's rows lie next to each other. Any other column, such
      * as progress, costs one random read per earned trophy: many seconds for large accounts.
      *
-     * @return PlayerLogEntry[]
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(
         int $accountId,
@@ -55,43 +56,25 @@ readonly class PlayerLogService
     ): array {
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
         $unobtainableStatus = TrophyMetaStatus::Unobtainable->value;
+        $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
         $joinOrder = $this->resolveJoinOrder($filter);
         $platformClause = $this->buildPlatformClause($filter);
         $orderBy = match ($filter->getSort()) {
             PlayerLogSort::Date => 'earned_date DESC, trophy_id',
-            PlayerLogSort::Rarity => 'rarity_percent, earned_date, trophy_id',
-            PlayerLogSort::Difficulty => 'in_game_rarity_percent, earned_date, trophy_id',
+            PlayerLogSort::Rarity => 'tm.rarity_percent, earned_date, trophy_id',
+            PlayerLogSort::Difficulty => 'tm.in_game_rarity_percent, earned_date, trophy_id',
         };
 
         $sql = <<<SQL
             SELECT
+                {$columns},
                 page.earned,
-                page.earned_date,
-                page.trophy_id,
-                t.type AS trophy_type,
-                t.name AS trophy_name,
-                t.detail AS trophy_detail,
-                t.icon_url AS trophy_icon,
-                page.rarity_percent,
-                page.in_game_rarity_percent,
-                page.trophy_status,
-                t.progress_target_value,
-                t.reward_name,
-                t.reward_image_url,
-                tt.id AS game_id,
-                tt.name AS game_name,
-                page.game_status,
-                tt.icon_url AS game_icon,
-                tt.platform
+                page.earned_date
             FROM (
                 SELECT /*+ JOIN_ORDER({$joinOrder}) JOIN_INDEX(te idx_te_account_trophy) */
                     te.trophy_id AS trophy_id,
                     te.earned,
-                    te.earned_date,
-                    tm.rarity_percent,
-                    tm.in_game_rarity_percent,
-                    tm.status AS trophy_status,
-                    ttm.status AS game_status
+                    te.earned_date
                 FROM trophy_title_player ttp
                 JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
                 JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
@@ -106,7 +89,9 @@ readonly class PlayerLogService
                 LIMIT :offset, :limit
             ) page
             JOIN trophy t ON t.id = page.trophy_id
+            JOIN trophy_meta tm ON tm.trophy_id = page.trophy_id
             JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             ORDER BY {$orderBy}
         SQL;
 
@@ -116,7 +101,7 @@ readonly class PlayerLogService
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         $query->execute();
 
-        return array_map(PlayerLogEntry::fromArray(...), $query->fetchAll(PDO::FETCH_ASSOC));
+        return array_map(PlayerTrophy::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 
     /**

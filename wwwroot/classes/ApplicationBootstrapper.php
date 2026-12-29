@@ -26,11 +26,6 @@ final readonly class ApplicationBootstrapper
         return $this->applicationContainer->getDatabase();
     }
 
-    public function getUtility(): Utility
-    {
-        return $this->applicationContainer->getUtility();
-    }
-
     public function getPaginationRenderer(): PaginationRenderer
     {
         return $this->applicationContainer->getPaginationRenderer();

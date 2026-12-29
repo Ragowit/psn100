@@ -8,7 +8,6 @@ class ApplicationContainer
 {
     public function __construct(
         private readonly Database $database,
-        private readonly Utility $utility,
         private readonly PaginationRenderer $paginationRenderer,
     ) {
     }
@@ -28,7 +27,6 @@ class ApplicationContainer
     {
         return new self(
             Database::fromEnvironment($_ENV),
-            new Utility(),
             new PaginationRenderer()
         );
     }
@@ -36,11 +34,6 @@ class ApplicationContainer
     public function getDatabase(): Database
     {
         return $this->database;
-    }
-
-    public function getUtility(): Utility
-    {
-        return $this->utility;
     }
 
     public function getPaginationRenderer(): PaginationRenderer
@@ -93,7 +86,6 @@ class ApplicationContainer
         if ($this->templateRenderer === null) {
             $this->templateRenderer = new TemplateRenderer(
                 $this->getDatabase(),
-                $this->getUtility(),
                 $this->getPaginationRenderer()
             );
         }

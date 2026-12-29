@@ -6,10 +6,7 @@ namespace PSN100;
 
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GamePlayerProgress;
 use PSN100\Game\GameTrophyGroup;
-use PSN100\Game\GameTrophyGroupPlayer;
-use PSN100\Game\GameTrophyRow;
 
 final class GamePage
 {
@@ -21,7 +18,7 @@ final class GamePage
 
     private ?string $playerAccountId;
 
-    private ?GamePlayerProgress $gamePlayer;
+    private ?TrophyProgress $gamePlayer;
 
     /**
      * @var GameTrophyGroup[]
@@ -29,14 +26,14 @@ final class GamePage
     private array $trophyGroups = [];
 
     /**
-     * @var array<string, GameTrophyGroupPlayer>|null
+     * @var array<string, TrophyProgress>|null
      */
     private ?array $trophyGroupPlayers = null;
 
     /**
-     * @var array<string, array<int, array<string, mixed>>>
+     * @var array<string, list<PlayerTrophy>>|null
      */
-    private array $trophiesByGroup = [];
+    private ?array $trophiesByGroup = null;
 
     private ?string $playerOnlineId;
 
@@ -46,7 +43,6 @@ final class GamePage
     public function __construct(
         private readonly GameService $gameService,
         private readonly GameHeaderService $gameHeaderService,
-        private readonly Utility $utility,
         int $gameId,
         array $queryParameters = [],
         ?string $playerOnlineId = null
@@ -58,7 +54,7 @@ final class GamePage
         $this->sort = $this->gameService->resolveSort($queryParameters);
         $this->playerAccountId = $this->resolvePlayerAccountId();
         $this->gamePlayer = $this->playerAccountId !== null
-            ? $this->gameService->getGamePlayer($this->game->getNpCommunicationId(), $this->playerAccountId)
+            ? $this->gameService->getGamePlayer($this->game->npCommunicationId, $this->playerAccountId)
             : null;
     }
 
@@ -83,8 +79,8 @@ final class GamePage
 
         if ($accountId === null) {
             throw new GameLeaderboardPlayerNotFoundException(
-                $this->game->getId(),
-                $this->game->getName()
+                $this->game->id,
+                $this->game->name
             );
         }
 
@@ -111,7 +107,7 @@ final class GamePage
         return $this->playerAccountId;
     }
 
-    public function getGamePlayer(): ?GamePlayerProgress
+    public function getGamePlayer(): ?TrophyProgress
     {
         return $this->gamePlayer;
     }
@@ -122,11 +118,7 @@ final class GamePage
     public function getTrophyGroups(): array
     {
         if ($this->trophyGroups === []) {
-            $usesPlayStation5Assets = $this->usesPlayStation5Assets();
-            $this->trophyGroups = array_map(
-                static fn (array $group) => GameTrophyGroup::fromArray($group, $usesPlayStation5Assets),
-                $this->gameService->getTrophyGroups($this->game->getNpCommunicationId())
-            );
+            $this->trophyGroups = $this->gameService->getTrophyGroups($this->game);
         }
 
         return $this->trophyGroups;
@@ -136,14 +128,14 @@ final class GamePage
      * What the player has earned of a trophy group, or null when no player is shown or the player has
      * not played the game.
      */
-    public function getTrophyGroupPlayer(string $groupId): ?GameTrophyGroupPlayer
+    public function getTrophyGroupPlayer(string $groupId): ?TrophyProgress
     {
         if ($this->playerAccountId === null || $this->gamePlayer === null) {
             return null;
         }
 
         $this->trophyGroupPlayers ??= $this->gameService->getTrophyGroupPlayers(
-            $this->game->getNpCommunicationId(),
+            $this->game->npCommunicationId,
             $this->playerAccountId
         );
 
@@ -151,66 +143,32 @@ final class GamePage
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(string $groupId): array
     {
-        if (!array_key_exists($groupId, $this->trophiesByGroup)) {
-            $this->trophiesByGroup[$groupId] = $this->gameService->getTrophies(
-                $this->game->getNpCommunicationId(),
-                $groupId,
-                $this->playerAccountId,
-                $this->sort
-            );
-        }
+        $this->trophiesByGroup ??= $this->gameService->getTrophies($this->game, $this->playerAccountId, $this->sort);
 
-        return $this->trophiesByGroup[$groupId];
-    }
-
-    /**
-     * @return GameTrophyRow[]
-     */
-    public function getTrophyRows(string $groupId): array
-    {
-        $usesPlayStation5Assets = $this->usesPlayStation5Assets();
-
-        return array_map(
-            fn (array $trophy): GameTrophyRow => GameTrophyRow::fromArray(
-                $trophy,
-                $this->utility,
-                $usesPlayStation5Assets
-            ),
-            $this->getTrophies($groupId)
-        );
+        return $this->trophiesByGroup[$groupId] ?? [];
     }
 
     #[\NoDiscard]
     public function createMetaData(): PageMetaData
     {
         return (new PageMetaData())
-            ->withTitle($this->game->getName() . ' Trophies')
+            ->withTitle($this->game->name . ' Trophies')
             ->withDescription(
-                $this->game->getBronze() . ' Bronze ~ '
-                . $this->game->getSilver() . ' Silver ~ '
-                . $this->game->getGold() . ' Gold ~ '
-                . $this->game->getPlatinum() . ' Platinum'
+                $this->game->trophies->bronze . ' Bronze ~ '
+                . $this->game->trophies->silver . ' Silver ~ '
+                . $this->game->trophies->gold . ' Gold ~ '
+                . $this->game->trophies->platinum . ' Platinum'
             )
-            ->withImage('/img/title/' . $this->game->getIconUrl())
-            ->withUrl('/game/' . $this->game->getId() . '-' . $this->getGameSlug());
+            ->withImage($this->game->getIconPath())
+            ->withUrl($this->game->getPath());
     }
 
     public function getPageTitle(): string
     {
-        return $this->game->getName() . ' Trophies ~ PSN 100%';
-    }
-
-    public function getGameSlug(): string
-    {
-        return $this->utility->slugify($this->game->getName());
-    }
-
-    private function usesPlayStation5Assets(): bool
-    {
-        return Platform::usesPlayStation5Assets($this->game->getPlatform());
+        return $this->game->name . ' Trophies ~ PSN 100%';
     }
 }

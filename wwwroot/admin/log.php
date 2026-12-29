@@ -13,7 +13,7 @@ use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$formatter = new LogEntryFormatter($database, $utility);
+$formatter = new LogEntryFormatter($database);
 $logService = new LogService($database, $formatter);
 $logPage = new LogPage($logService);
 

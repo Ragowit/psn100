@@ -8,7 +8,6 @@ class TemplateRenderer
 {
     public function __construct(
         private readonly Database $database,
-        private readonly Utility $utility,
         private readonly PaginationRenderer $paginationRenderer,
     ) {
     }
@@ -23,7 +22,6 @@ class TemplateRenderer
         }
 
         $database = $this->database;
-        $utility = $this->utility;
         $paginationRenderer = $this->paginationRenderer;
 
         require $templatePath;

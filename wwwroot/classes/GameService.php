@@ -6,8 +6,7 @@ namespace PSN100;
 
 use PDO;
 use PSN100\Game\GameDetails;
-use PSN100\Game\GamePlayerProgress;
-use PSN100\Game\GameTrophyGroupPlayer;
+use PSN100\Game\GameTrophyGroup;
 
 readonly class GameService
 {
@@ -17,32 +16,11 @@ readonly class GameService
 
     public function getGame(int $gameId): ?GameDetails
     {
+        $columns = GameDetails::COLUMNS;
         $query = $this->database->prepare(
-            <<<'SQL'
+            <<<SQL
             SELECT
-                tt.id,
-                tt.np_communication_id,
-                tt.name,
-                tt.detail,
-                tt.icon_url,
-                tt.platform,
-                tt.bronze,
-                tt.silver,
-                tt.gold,
-                tt.platinum,
-                tt.set_version,
-                ttm.message,
-                ttm.status,
-                ttm.recent_players,
-                ttm.owners_completed,
-                ttm.owners,
-                ttm.difficulty,
-                ttm.psnprofiles_id,
-                ttm.parent_np_communication_id,
-                ttm.region,
-                ttm.rarity_points,
-                ttm.in_game_rarity_points,
-                ttm.obsolete_ids
+                {$columns}
             FROM
                 trophy_title tt
                 JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
@@ -59,7 +37,7 @@ readonly class GameService
             return null;
         }
 
-        return GameDetails::fromArray($game);
+        return GameDetails::fromRow($game);
     }
 
     /**
@@ -75,42 +53,44 @@ readonly class GameService
         return (new GamePlayerProgressService($this->database))->getPlayerAccountId($onlineId);
     }
 
-    public function getGamePlayer(string $npCommunicationId, int|string $accountId): ?GamePlayerProgress
+    public function getGamePlayer(string $npCommunicationId, int|string $accountId): ?TrophyProgress
     {
         return (new GamePlayerProgressService($this->database))->getGamePlayer($npCommunicationId, (string) $accountId);
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return list<GameTrophyGroup> the base game first
      */
-    public function getTrophyGroups(string $npCommunicationId): array
+    public function getTrophyGroups(GameDetails $game): array
     {
+        $columns = GameTrophyGroup::COLUMNS;
         $defaultGroupId = TrophyGroupId::Default->toSqlLiteral();
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                *
+                {$columns}
             FROM
-                trophy_group
+                trophy_group tg
             WHERE
-                np_communication_id = :np_communication_id
+                tg.np_communication_id = :np_communication_id
             ORDER BY
-                (group_id != {$defaultGroupId}),
-                group_id
+                (tg.group_id != {$defaultGroupId}),
+                tg.group_id
             SQL
         );
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':np_communication_id', $game->npCommunicationId, PDO::PARAM_STR);
         $query->execute();
 
-        $groups = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return $groups;
+        return array_map(
+            static fn (array $row): GameTrophyGroup => GameTrophyGroup::fromRow($row, $game),
+            array_values($query->fetchAll(PDO::FETCH_ASSOC))
+        );
     }
 
     /**
      * What a player has earned of each trophy group in a game, counted from the player's trophies.
      *
-     * @return array<string, GameTrophyGroupPlayer> by group id
+     * @return array<string, TrophyProgress> by group id
      */
     public function getTrophyGroupPlayers(string $npCommunicationId, int|string $accountId): array
     {
@@ -154,89 +134,62 @@ readonly class GameService
 
         /** @var array<string, int|string|null> $row */
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $groupPlayers[(string) $row['group_id']] = GameTrophyGroupPlayer::fromArray($row);
+            $groupPlayers[(string) $row['group_id']] = TrophyProgress::fromRow($row);
         }
 
         return $groupPlayers;
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @param int|string|null $accountId whose earned trophies to show
+     * @return array<string, list<PlayerTrophy>> by group id
      */
-    public function getTrophies(
-        string $npCommunicationId,
-        string $groupId,
-        int|string|null $accountId,
-        GameTrophySort $sort
-    ): array {
+    public function getTrophies(GameDetails $game, int|string|null $accountId, GameTrophySort $sort): array
+    {
+        $columns = 't.group_id, ' . Trophy::COLUMNS;
+        $earnedJoin = '';
+
         if ($accountId !== null) {
-            $accountIdParameter = $this->getAccountIdParameter();
-            $sql = <<<SQL
-                SELECT
-                    t.id,
-                    t.order_id,
-                    t.type,
-                    t.name,
-                    t.detail,
-                    t.icon_url,
-                    tm.rarity_percent,
-                    tm.in_game_rarity_percent,
-                    tm.status,
-                    t.progress_target_value,
-                    t.reward_name,
-                    t.reward_image_url,
-                    CASE
-                        WHEN te.trophy_id IS NULL THEN NULL
-                        ELSE IFNULL(te.earned_date, 'No Timestamp')
-                    END AS earned_date,
-                    te.progress,
-                    te.earned
-                FROM
-                    trophy t
-                JOIN trophy_meta tm ON tm.trophy_id = t.id
-                LEFT JOIN trophy_earned te ON te.trophy_id = t.id AND te.account_id = {$accountIdParameter}
-                WHERE
-                    t.np_communication_id = :np_communication_id
-                    AND t.group_id = :group_id
-            SQL;
-
-            $sql .= $this->buildAccountSortSql($sort);
-
-            $query = $this->database->prepare($sql);
-            $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
-        } else {
-            $sql = <<<'SQL'
-                SELECT
-                    t.id,
-                    t.order_id,
-                    t.type,
-                    t.name,
-                    t.detail,
-                    t.icon_url,
-                    tm.rarity_percent,
-                    tm.in_game_rarity_percent,
-                    tm.status,
-                    t.progress_target_value,
-                    t.reward_name,
-                    t.reward_image_url
-                FROM
-                    trophy t
-                JOIN trophy_meta tm ON tm.trophy_id = t.id
-                WHERE
-                    t.np_communication_id = :np_communication_id
-                    AND t.group_id = :group_id
-            SQL;
-
-            $sql .= $this->buildPublicSortSql($sort);
-
-            $query = $this->database->prepare($sql);
+            $columns .= ', te.earned, te.earned_date, te.progress';
+            $earnedJoin = 'LEFT JOIN trophy_earned te ON te.trophy_id = t.id AND te.account_id = '
+                . $this->getAccountIdParameter();
         }
 
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':group_id', $groupId, PDO::PARAM_STR);
-        $query->execute();
+        $typeOrder = TrophyType::sqlFieldOrder('t.type');
+        $order = match (true) {
+            $sort === GameTrophySort::Rarity => "tm.rarity_percent DESC, {$typeOrder}, t.order_id",
+            $sort === GameTrophySort::Date && $accountId !== null
+                => "te.trophy_id IS NULL, te.earned_date IS NULL, te.earned_date, {$typeOrder}, t.order_id",
+            default => 't.order_id',
+        };
 
-        $trophies = $query->fetchAll(PDO::FETCH_ASSOC);
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT
+                {$columns}
+            FROM
+                trophy t
+                JOIN trophy_meta tm ON tm.trophy_id = t.id
+                {$earnedJoin}
+            WHERE
+                t.np_communication_id = :np_communication_id
+            ORDER BY
+                {$order}
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $game->npCommunicationId, PDO::PARAM_STR);
+
+        if ($accountId !== null) {
+            $query->bindValue(':account_id', (string) $accountId, PDO::PARAM_STR);
+        }
+
+        $query->execute();
+        $trophies = [];
+
+        /** @var array<string, mixed> $row */
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $trophies[(string) $row['group_id']][] = PlayerTrophy::fromRow($row, $game);
+        }
 
         return $trophies;
     }
@@ -247,28 +200,5 @@ readonly class GameService
         return $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
             ? 'CAST(:account_id AS UNSIGNED)'
             : ':account_id';
-    }
-
-    private function buildAccountSortSql(GameTrophySort $sort): string
-    {
-        $trophyTypeSort = TrophyType::sqlFieldOrder('t.type');
-
-        return match ($sort) {
-            GameTrophySort::Date => " ORDER BY te.trophy_id IS NULL, te.earned_date IS NULL, te.earned_date, "
-                . "{$trophyTypeSort}, t.order_id",
-            GameTrophySort::Rarity => " ORDER BY tm.rarity_percent DESC, {$trophyTypeSort}, t.order_id",
-            GameTrophySort::Default => ' ORDER BY t.order_id',
-        };
-    }
-
-    private function buildPublicSortSql(GameTrophySort $sort): string
-    {
-        if ($sort !== GameTrophySort::Rarity) {
-            return ' ORDER BY t.order_id';
-        }
-
-        $trophyTypeSort = TrophyType::sqlFieldOrder('t.type');
-
-        return " ORDER BY tm.rarity_percent DESC, {$trophyTypeSort}, t.order_id";
     }
 }

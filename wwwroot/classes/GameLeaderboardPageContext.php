@@ -27,7 +27,6 @@ final readonly class GameLeaderboardPageContext
     #[\NoDiscard]
     public static function fromGlobals(
         PDO $database,
-        Utility $utility,
         ?int $gameId,
         ?string $player,
         array $queryParameters
@@ -48,23 +47,22 @@ final readonly class GameLeaderboardPageContext
                 $queryParameters
             );
 
-            return self::createFromPage($page, $utility);
+            return self::createFromPage($page);
         } catch (GameNotFoundException $exception) {
             return self::createRedirect('/game/');
         } catch (GameLeaderboardPlayerNotFoundException $exception) {
-            $redirectSlug = $utility->slugify($exception->getGameName());
-            $redirectPath = '/game/' . $exception->getGameId() . '-' . $redirectSlug;
+            $slug = Slug::create($exception->getGameId(), $exception->getGameName());
 
-            return self::createRedirect($redirectPath);
+            return self::createRedirect(RouteName::Game->getPath($slug));
         }
     }
 
-    private static function createFromPage(GameLeaderboardPage $page, Utility $utility): self
+    private static function createFromPage(GameLeaderboardPage $page): self
     {
         return new self(
             $page,
             $page->getPageTitle(),
-            $page->getGameSlug($utility),
+            $page->getGame()->getSlug(),
             null,
             0
         );

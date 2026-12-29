@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
+use PSN100\Game\GameHeaderData;
+use PSN100\GameAvailabilityStatus;
 use PSN100\GameHeaderService;
 use PSN100\PsnpPlusClient;
 
@@ -59,6 +62,7 @@ final class GameHeaderServiceTest extends TestCase
             'id INTEGER PRIMARY KEY, ' .
             'np_communication_id TEXT NOT NULL, ' .
             '`name` TEXT NOT NULL, ' .
+            "icon_url TEXT NOT NULL DEFAULT '', " .
             'platform TEXT NOT NULL)'
         );
 
@@ -66,6 +70,7 @@ final class GameHeaderServiceTest extends TestCase
             'CREATE TABLE trophy_title_meta (' .
             'np_communication_id TEXT PRIMARY KEY, ' .
             'parent_np_communication_id TEXT NULL, ' .
+            '`status` INTEGER NOT NULL DEFAULT 0, ' .
             'region TEXT NULL, ' .
             'obsolete_ids TEXT NULL, ' .
             'psnprofiles_id TEXT NULL, ' .
@@ -171,65 +176,40 @@ final class GameHeaderServiceTest extends TestCase
             'np_communication_id' => 'MERGE-123',
         ]);
 
-        $game = $this->createGameDetails([
-            'status' => 2,
-            'np_communication_id' => 'MERGE-123',
-            'parent_np_communication_id' => 'PARENT-GAME',
-            'obsolete_ids' => '202,201',
-        ]);
+        $headerData = $this->service->buildHeaderData(new GameDetails(
+            1,
+            'Example Game',
+            'MERGE-123',
+            status: GameAvailabilityStatus::MERGED,
+            parentNpCommunicationId: 'PARENT-GAME',
+            obsoleteGameIds: [202, 201],
+        ));
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertTrue($headerData->hasMergedParent());
-        $this->assertSame(100, $headerData->getParentGame()?->getId());
-        $this->assertSame('Parent Game', $headerData->getParentGame()?->getName());
-
-        $this->assertTrue($headerData->hasStacks());
-        $this->assertCount(2, $headerData->getStacks());
-        $this->assertSame('Stack Alpha', $headerData->getStacks()[0]->getName());
-        $this->assertSame('PS5', $headerData->getStacks()[0]->getPlatform());
-        $this->assertSame('NA', $headerData->getStacks()[0]->getRegion());
-        $this->assertSame('Stack Beta', $headerData->getStacks()[1]->getName());
-        $this->assertSame('PS4', $headerData->getStacks()[1]->getPlatform());
-        $this->assertSame(null, $headerData->getStacks()[1]->getRegion());
-
-        $this->assertSame(2, $headerData->getUnobtainableTrophyCount());
-        $this->assertTrue($headerData->hasUnobtainableTrophies());
-        $this->assertTrue($headerData->hasObsoleteReplacements());
-        $this->assertCount(2, $headerData->getObsoleteReplacements());
-        $this->assertSame(202, $headerData->getObsoleteReplacements()[0]->getId());
-        $this->assertSame('Replacement Two', $headerData->getObsoleteReplacements()[0]->getName());
-        $this->assertSame(201, $headerData->getObsoleteReplacements()[1]->getId());
-        $this->assertSame('Replacement One', $headerData->getObsoleteReplacements()[1]->getName());
-        $this->assertTrue($headerData->hasReplacedTitles());
-        $this->assertCount(1, $headerData->getReplacedTitles());
-        $this->assertSame(301, $headerData->getReplacedTitles()[0]->getId());
-        $this->assertSame('Older Game', $headerData->getReplacedTitles()[0]->getName());
-        $this->assertSame('PS4', $headerData->getReplacedTitles()[0]->getPlatform());
-        $this->assertSame('EU', $headerData->getReplacedTitles()[0]->getRegion());
+        $this->assertSame('Parent Game', $headerData->parentGame?->name);
+        $this->assertSame(
+            [[101, 'Stack Alpha', 'PS5', 'NA'], [102, 'Stack Beta', 'PS4', null]],
+            $this->summarize($headerData->stacks)
+        );
+        $this->assertSame(2, $headerData->unobtainableTrophyCount);
+        $this->assertSame(
+            [[202, 'Replacement Two', 'PS4', null], [201, 'Replacement One', 'PS5', null]],
+            $this->summarize($headerData->replacements),
+            'In the order of the ids.'
+        );
+        $this->assertSame([[301, 'Older Game', 'PS4', 'EU']], $this->summarize($headerData->replacedGames));
     }
 
     public function testBuildHeaderDataOmitsOptionalDataWhenNotAvailable(): void
     {
-        $game = $this->createGameDetails([
-            'status' => 1,
-            'np_communication_id' => 'NPWR-1',
-            'parent_np_communication_id' => 'PARENT-GAME',
-        ]);
+        $headerData = $this->service->buildHeaderData(new GameDetails(
+            1,
+            'Example Game',
+            'NPWR-1',
+            status: GameAvailabilityStatus::DELISTED,
+            parentNpCommunicationId: 'PARENT-GAME',
+        ));
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertFalse($headerData->hasMergedParent());
-        $this->assertSame(null, $headerData->getParentGame());
-        $this->assertFalse($headerData->hasStacks());
-        $this->assertSame([], $headerData->getStacks());
-        $this->assertSame(0, $headerData->getUnobtainableTrophyCount());
-        $this->assertFalse($headerData->hasUnobtainableTrophies());
-        $this->assertFalse($headerData->hasObsoleteReplacements());
-        $this->assertSame([], $headerData->getObsoleteReplacements());
-        $this->assertFalse($headerData->hasReplacedTitles());
-        $this->assertSame([], $headerData->getReplacedTitles());
-        $this->assertFalse($headerData->hasPsnpPlusNote());
+        $this->assertSame((array) new GameHeaderData(), (array) $headerData);
     }
 
     public function testBuildHeaderDataIncludesPsnpPlusNote(): void
@@ -238,14 +218,11 @@ final class GameHeaderServiceTest extends TestCase
             321 => 'Servers were shutdown.',
         ]);
 
-        $game = $this->createGameDetails([
-            'psnprofiles_id' => 321,
-        ]);
+        $headerData = $this->service->buildHeaderData(
+            new GameDetails(1, 'Example Game', 'NPWR-1', psnprofilesId: 321)
+        );
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertTrue($headerData->hasPsnpPlusNote());
-        $this->assertSame('Servers were shutdown.', $headerData->getPsnpPlusNote());
+        $this->assertSame('Servers were shutdown.', $headerData->psnpPlusNote);
     }
 
     public function testBuildHeaderDataConvertsPsnpPlusNoteMarkdownLinks(): void
@@ -254,15 +231,13 @@ final class GameHeaderServiceTest extends TestCase
             555 => 'Server fix in progress. [More info](https://example.com/fix).',
         ]);
 
-        $game = $this->createGameDetails([
-            'psnprofiles_id' => 555,
-        ]);
-
-        $headerData = $this->service->buildHeaderData($game);
+        $headerData = $this->service->buildHeaderData(
+            new GameDetails(1, 'Example Game', 'NPWR-1', psnprofilesId: 555)
+        );
 
         $this->assertSame(
             'Server fix in progress. <a href="https://example.com/fix" target="_blank" rel="noopener">More info</a>.',
-            $headerData->getPsnpPlusNote()
+            $headerData->psnpPlusNote
         );
     }
 
@@ -282,16 +257,11 @@ final class GameHeaderServiceTest extends TestCase
             654 => 'See parent entry for details.',
         ]);
 
-        $game = $this->createGameDetails([
-            'np_communication_id' => 'CHILD-GAME',
-            'parent_np_communication_id' => 'PARENT-GAME',
-            'psnprofiles_id' => null,
-        ]);
+        $headerData = $this->service->buildHeaderData(
+            new GameDetails(1, 'Example Game', 'CHILD-GAME', parentNpCommunicationId: 'PARENT-GAME')
+        );
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertTrue($headerData->hasPsnpPlusNote());
-        $this->assertSame('See parent entry for details.', $headerData->getPsnpPlusNote());
+        $this->assertSame('See parent entry for details.', $headerData->psnpPlusNote);
     }
 
     public function testBuildHeaderDataUsesChildNoteForMergeTitles(): void
@@ -320,15 +290,9 @@ final class GameHeaderServiceTest extends TestCase
             888 => 'Child stack note.',
         ]);
 
-        $game = $this->createGameDetails([
-            'np_communication_id' => 'MERGE-555',
-            'psnprofiles_id' => null,
-        ]);
+        $headerData = $this->service->buildHeaderData(new GameDetails(1, 'Example Game', 'MERGE-555'));
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertTrue($headerData->hasPsnpPlusNote());
-        $this->assertSame('Child stack note.', $headerData->getPsnpPlusNote());
+        $this->assertSame('Child stack note.', $headerData->psnpPlusNote);
     }
 
     public function testBuildHeaderDataPrefersRegionalOrderForMergePsnpPlusNotes(): void
@@ -380,15 +344,9 @@ final class GameHeaderServiceTest extends TestCase
             3004 => 'HK note.',
         ]);
 
-        $game = $this->createGameDetails([
-            'np_communication_id' => 'MERGE-600',
-            'psnprofiles_id' => null,
-        ]);
+        $headerData = $this->service->buildHeaderData(new GameDetails(1, 'Example Game', 'MERGE-600'));
 
-        $headerData = $this->service->buildHeaderData($game);
-
-        $this->assertTrue($headerData->hasPsnpPlusNote());
-        $this->assertSame('NA note.', $headerData->getPsnpPlusNote());
+        $this->assertSame('NA note.', $headerData->psnpPlusNote);
     }
 
     /**
@@ -454,33 +412,14 @@ final class GameHeaderServiceTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $overrides
+     * @param list<Game> $games
+     * @return list<array{int, string, string, ?string}>
      */
-    private function createGameDetails(array $overrides): GameDetails
+    private function summarize(array $games): array
     {
-        $defaults = [
-            'id' => 1,
-            'name' => 'Example Game',
-            'np_communication_id' => 'NPWR-DEFAULT',
-            'parent_np_communication_id' => null,
-            'platform' => 'PS4',
-            'icon_url' => 'icon.png',
-            'set_version' => '01.00',
-            'region' => 'US',
-            'message' => null,
-            'platinum' => 0,
-            'gold' => 0,
-            'silver' => 0,
-            'bronze' => 0,
-            'owners_completed' => 0,
-            'owners' => 0,
-            'difficulty' => 'Normal',
-            'status' => 0,
-            'rarity_points' => 0,
-            'obsolete_ids' => null,
-            'psnprofiles_id' => null,
-        ];
-
-        return GameDetails::fromArray(array_merge($defaults, $overrides));
+        return array_map(
+            static fn (Game $game): array => [$game->id, $game->name, $game->platform, $game->region],
+            $games
+        );
     }
 }

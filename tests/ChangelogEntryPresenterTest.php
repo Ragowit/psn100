@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\ChangelogEntry;
 use PSN100\ChangelogEntryPresenter;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -18,7 +17,7 @@ final class ChangelogEntryPresenterTest extends TestCase
             'extra' => '<script>alert(1)</script>',
         ]);
 
-        $presenter = new ChangelogEntryPresenter($entry, new Utility());
+        $presenter = new ChangelogEntryPresenter($entry);
         $message = $presenter->getMessage();
 
         $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $message);

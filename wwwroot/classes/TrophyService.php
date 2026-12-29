@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PSN100\Game\Game;
 
 final readonly class TrophyService
 {
@@ -14,43 +15,28 @@ final readonly class TrophyService
     {
     }
 
-    public function getTrophyById(int $trophyId): ?TrophyDetails
+    public function getTrophyById(int $trophyId): ?Trophy
     {
+        $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
         $query = $this->database->prepare(
-            'SELECT
-                t.id AS trophy_id,
-                t.type AS trophy_type,
-                t.name AS trophy_name,
-                t.detail AS trophy_detail,
-                t.icon_url AS trophy_icon,
-                tm.rarity_percent,
-                tm.in_game_rarity_percent,
-                tm.status,
-                t.progress_target_value,
-                t.reward_name,
-                t.reward_image_url,
-                tt.id AS game_id,
-                tt.name AS game_name,
-                tt.icon_url AS game_icon,
-                tt.platform
+            <<<SQL
+            SELECT
+                {$columns}
             FROM
                 trophy t
-            JOIN trophy_meta tm ON tm.trophy_id = t.id
-            JOIN trophy_title tt USING(np_communication_id)
+                JOIN trophy_meta tm ON tm.trophy_id = t.id
+                JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+                JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             WHERE
-                t.id = :id'
+                t.id = :id
+            SQL
         );
-
         $query->bindValue(':id', $trophyId, PDO::PARAM_INT);
         $query->execute();
 
         $trophy = $query->fetch(PDO::FETCH_ASSOC);
 
-        if ($trophy === false) {
-            return null;
-        }
-
-        return TrophyDetails::fromArray($trophy);
+        return is_array($trophy) ? Trophy::fromRow($trophy, Game::fromRow($trophy)) : null;
     }
 
     public function getPlayerAccountId(string $onlineId): ?int
@@ -60,34 +46,22 @@ final readonly class TrophyService
         return $accountId === null ? null : (int) $accountId;
     }
 
-    public function getPlayerTrophy(
-        int $accountId,
-        int $trophyId,
-        ?string $progressTargetValue
-    ): ?PlayerTrophyProgress {
+    public function getPlayerTrophy(int $accountId, Trophy $trophy): PlayerTrophy
+    {
         $query = $this->database->prepare(
-            'SELECT
-                earned_date,
-                progress,
-                earned
-            FROM
-                trophy_earned
-            WHERE
-                trophy_id = :trophy_id AND
-                account_id = :account_id'
+            'SELECT earned, earned_date, progress
+            FROM trophy_earned
+            WHERE trophy_id = :trophy_id AND account_id = :account_id'
         );
-
-        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
+        $query->bindValue(':trophy_id', $trophy->id, PDO::PARAM_INT);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
         $query->execute();
 
-        $playerTrophy = $query->fetch(PDO::FETCH_ASSOC);
+        $row = $query->fetch(PDO::FETCH_ASSOC);
 
-        if ($playerTrophy === false) {
-            return null;
-        }
-
-        return PlayerTrophyProgress::fromArray($playerTrophy, $progressTargetValue);
+        return is_array($row)
+            ? new PlayerTrophy($trophy, (bool) $row['earned'], $row['earned_date'], (int) $row['progress'])
+            : new PlayerTrophy($trophy);
     }
 
     /**

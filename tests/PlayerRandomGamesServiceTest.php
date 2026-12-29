@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use PSN100\GameListItem;
 use PSN100\Platform;
 use PSN100\PlayerRandomGamesFilter;
 use PSN100\PlayerRandomGamesService;
-use PSN100\Utility;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -41,6 +41,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
             CREATE TABLE trophy_title_meta (
                 np_communication_id TEXT PRIMARY KEY,
                 status INTEGER NOT NULL,
+                region TEXT,
                 owners INTEGER NOT NULL DEFAULT 0,
                 difficulty TEXT,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
@@ -61,7 +62,6 @@ final class PlayerRandomGamesServiceTest extends TestCase
 
         $this->service = new PlayerRandomGamesService(
             $this->database,
-            new Utility(),
             new Randomizer(new Mt19937(1234))
         );
     }
@@ -79,7 +79,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
 
         $this->assertCount(5, $games);
         foreach ($games as $game) {
-            $this->assertTrue(in_array('PS3', $game->getPlatforms(), true));
+            $this->assertTrue($game->game->platform === 'PS3');
         }
     }
 
@@ -96,7 +96,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
 
         $this->assertCount(6, $games);
         foreach ($games as $game) {
-            $this->assertSame(['PSVR'], $game->getPlatforms());
+            $this->assertSame('PSVR', $game->game->platform);
         }
     }
 
@@ -114,7 +114,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
             );
 
             $this->assertCount(1, $games);
-            $id = $games[0]->getId();
+            $id = $games[0]->game->id;
             $selectionCounts[$id] = ($selectionCounts[$id] ?? 0) + 1;
         }
 
@@ -136,14 +136,11 @@ final class PlayerRandomGamesServiceTest extends TestCase
             limit: 10
         );
 
-        $progressById = [];
-        foreach ($games as $game) {
-            $progressById[$game->getId()] = $game->getProgress();
-        }
-        ksort($progressById);
+        $ids = array_map(static fn (GameListItem $game): int => $game->game->id, $games);
+        sort($ids);
 
         // Game 1 is completed by this player. Game 3 is completed only by someone else.
-        $this->assertSame([2 => '40', 3 => '', 4 => ''], $progressById);
+        $this->assertSame([2, 3, 4], $ids);
     }
 
     private function insertEligibleGames(int $total, string $platform, int $startingId = 1): void
@@ -178,7 +175,6 @@ final class PlayerRandomGamesServiceTest extends TestCase
     {
         return new PlayerRandomGamesService(
             $this->database,
-            new Utility(),
             new Randomizer(new Mt19937($seed))
         );
     }

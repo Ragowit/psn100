@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GamePlayerProgress;
-use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\GameHeaderService;
 use PSN100\GamePage;
 use PSN100\GameService;
-use PSN100\Utility;
+use PSN100\TrophyProgress;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -17,10 +15,10 @@ final class GamePageTest extends TestCase
 {
     public function testTrophyGroupPlayerIsOnlyShownForPlayersOfTheGame(): void
     {
-        $groupPlayers = ['default' => GameTrophyGroupPlayer::fromArray(['bronze' => 3, 'progress' => 42])];
+        $groupPlayers = ['default' => TrophyProgress::fromRow(['bronze' => 3, 'progress' => 42])];
 
-        $page = $this->createPage(GamePlayerProgress::fromArray(['progress' => 21]), $groupPlayers, 'Player');
-        $this->assertSame(42, $page->getTrophyGroupPlayer('default')?->getProgress());
+        $page = $this->createPage(TrophyProgress::fromRow(['progress' => 21]), $groupPlayers, 'Player');
+        $this->assertSame(42, $page->getTrophyGroupPlayer('default')?->percent);
         $this->assertSame(null, $page->getTrophyGroupPlayer('001'));
 
         $page = $this->createPage(null, $groupPlayers, 'Player');
@@ -31,22 +29,22 @@ final class GamePageTest extends TestCase
     }
 
     /**
-     * @param array<string, GameTrophyGroupPlayer> $groupPlayers
+     * @param array<string, TrophyProgress> $groupPlayers
      */
-    private function createPage(?GamePlayerProgress $gamePlayer, array $groupPlayers, ?string $onlineId): GamePage
+    private function createPage(?TrophyProgress $gamePlayer, array $groupPlayers, ?string $onlineId): GamePage
     {
         $gameService = new readonly class ($gamePlayer, $groupPlayers) extends GameService {
             /**
-             * @param array<string, GameTrophyGroupPlayer> $groupPlayers
+             * @param array<string, TrophyProgress> $groupPlayers
              */
-            public function __construct(private ?GamePlayerProgress $gamePlayer, private array $groupPlayers)
+            public function __construct(private ?TrophyProgress $gamePlayer, private array $groupPlayers)
             {
             }
 
             #[\Override]
             public function getGame(int $gameId): GameDetails
             {
-                return GameDetails::fromArray(['id' => $gameId, 'np_communication_id' => 'NPWR00001_00']);
+                return new GameDetails($gameId, 'Example Game', 'NPWR00001_00');
             }
 
             #[\Override]
@@ -56,7 +54,7 @@ final class GamePageTest extends TestCase
             }
 
             #[\Override]
-            public function getGamePlayer(string $npCommunicationId, int|string $accountId): ?GamePlayerProgress
+            public function getGamePlayer(string $npCommunicationId, int|string $accountId): ?TrophyProgress
             {
                 return $this->gamePlayer;
             }
@@ -75,10 +73,10 @@ final class GamePageTest extends TestCase
             #[\Override]
             public function buildHeaderData(GameDetails $game): GameHeaderData
             {
-                return new GameHeaderData(null, [], 0, [], null);
+                return new GameHeaderData();
             }
         };
 
-        return new GamePage($gameService, $headerService, new Utility(), 1, [], $onlineId);
+        return new GamePage($gameService, $headerService, 1, [], $onlineId);
     }
 }

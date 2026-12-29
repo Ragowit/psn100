@@ -20,14 +20,13 @@ readonly class PlayerRandomGamesService
 
     public function __construct(
         private PDO $database,
-        private Utility $utility,
         ?Randomizer $randomizer = null,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
     }
 
     /**
-     * @return PlayerRandomGame[]
+     * @return list<GameListItem>
      */
     public function getRandomGames(int $accountId, PlayerRandomGamesFilter $filter, int $limit = 8): array
     {
@@ -45,38 +44,12 @@ readonly class PlayerRandomGamesService
 
         $rows = $this->fetchSampledGames($accountId, $filter, $sampledIds);
 
-        return array_map(
-            fn(array $gameData): PlayerRandomGame => PlayerRandomGame::fromArray($gameData, $this->utility),
-            $rows
-        );
+        return array_map(GameListItem::fromRow(...), $rows);
     }
 
     private function buildSelectableQuery(PlayerRandomGamesFilter $filter): string
     {
-        return <<<'SQL'
-            SELECT
-                tt.id,
-                tt.np_communication_id,
-                tt.name,
-                tt.icon_url,
-                tt.platform,
-                ttm.owners,
-                ttm.difficulty,
-                tt.platinum,
-                tt.gold,
-                tt.silver,
-                tt.bronze,
-                ttm.rarity_points,
-                ttm.in_game_rarity_points,
-                ttp.progress
-            SQL
-            . self::FROM_TITLES
-            . <<<'SQL'
-            LEFT JOIN trophy_title_player ttp ON
-                ttp.np_communication_id = tt.np_communication_id
-                AND ttp.account_id = :account_id
-            SQL
-            . $this->buildEligibilityConditions($filter);
+        return 'SELECT ' . GameListItem::COLUMNS . self::FROM_TITLES . $this->buildEligibilityConditions($filter);
     }
 
     /**
@@ -159,7 +132,7 @@ readonly class PlayerRandomGamesService
 
     /**
      * @param list<int> $ids
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
     private function fetchSampledGames(
         int $accountId,
@@ -179,7 +152,6 @@ readonly class PlayerRandomGamesService
             . sprintf(' AND tt.id IN (%s)', implode(', ', $placeholders));
 
         $statement = $this->database->prepare($sql);
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
         $statement->bindValue(':completed_account_id', $accountId, PDO::PARAM_INT);
 
         foreach ($ids as $index => $id) {
@@ -188,17 +160,8 @@ readonly class PlayerRandomGamesService
 
         $statement->execute();
 
-        $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-
-        if ($rows === []) {
-            return [];
-        }
-
-        $rows = $rows
-            |> (fn(array $rows): array => array_filter($rows, is_array(...)))
-            |> array_values(...);
-
-        $rows = $this->randomizer->shuffleArray($rows);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->randomizer->shuffleArray($statement->fetchAll(PDO::FETCH_ASSOC));
 
         return $rows;
     }

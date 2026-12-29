@@ -49,4 +49,38 @@ final readonly class TrophyCounts
             && $this->gold === $other->gold
             && $this->platinum === $other->platinum;
     }
+
+    /**
+     * The counts with an icon each, as HTML.
+     *
+     * @param ?self $total the trophies there are, when these are the ones that a player has earned
+     * @param bool $withPlatinum false for DLC, where only the base game has a platinum trophy
+     */
+    #[\NoDiscard]
+    public function render(?self $total = null, bool $withPlatinum = true): string
+    {
+        $html = [];
+
+        foreach (array_reverse(TrophyType::cases()) as $type) {
+            if ($type === TrophyType::Platinum && !$withPlatinum) {
+                continue;
+            }
+
+            $count = $this->get($type) . ($total === null ? '' : '/' . $total->get($type));
+            $html[] = "<img src=\"{$type->iconPath()}\" alt=\"{$type->label()}\" height=\"18\">"
+                . " <span class=\"trophy-{$type->value}\">{$count}</span>";
+        }
+
+        return implode(' &bull; ', $html);
+    }
+
+    private function get(TrophyType $type): int
+    {
+        return match ($type) {
+            TrophyType::Bronze => $this->bronze,
+            TrophyType::Silver => $this->silver,
+            TrophyType::Gold => $this->gold,
+            TrophyType::Platinum => $this->platinum,
+        };
+    }
 }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\CheatDetection\PlayerCheatGame;
 use PSN100\CheatDetection\PlayerCheatGameRepository;
 use PSN100\CheatDetection\PlayerCheatGamesRenderer;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/CheatDetectionTestDatabase.php';
@@ -64,7 +63,7 @@ final class PlayerCheatGamesTest extends TestCase
 
     public function testRenderLinksGamesAndEscapesNames(): void
     {
-        $html = (new PlayerCheatGamesRenderer(new Utility()))->render(
+        $html = new PlayerCheatGamesRenderer()->render(
             [
                 new PlayerCheatGame('NPWR00001_00', 10, 'Tom & <Jerry>'),
                 new PlayerCheatGame('NPWR00002_00', null, 'NPWR00002_00'),
@@ -82,7 +81,7 @@ final class PlayerCheatGamesTest extends TestCase
 
     public function testRenderUsesSingularForOneGame(): void
     {
-        $html = (new PlayerCheatGamesRenderer(new Utility()))->render(
+        $html = new PlayerCheatGamesRenderer()->render(
             [new PlayerCheatGame('NPWR00001_00', 10, 'Game')],
             'Player',
             4

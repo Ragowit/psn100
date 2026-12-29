@@ -23,7 +23,7 @@ final readonly class CountryFilterOptions
      * @param list<string> $countryCodes
      */
     #[\NoDiscard]
-    public static function fromCountryCodes(array $countryCodes, ?string $selectedCountry, Utility $utility): self
+    public static function fromCountryCodes(array $countryCodes, ?string $selectedCountry): self
     {
         $selectedCode = PlayerCountryCode::normalize($selectedCountry);
         $selectedCode = $selectedCode !== null && preg_match('/^[a-z]{2}$/', $selectedCode) === 1
@@ -47,7 +47,7 @@ final readonly class CountryFilterOptions
         $options = [];
 
         foreach (array_keys($codes) as $code) {
-            $name = PlayerCountryCode::isUnknown($code) ? 'Unknown' : $utility->getCountryName($code);
+            $name = PlayerCountryCode::isUnknown($code) ? 'Unknown' : PlayerCountryCode::getName($code);
             $options[] = new CountryFilterOption((string) $code, $name, $code === $selectedCode);
         }
 

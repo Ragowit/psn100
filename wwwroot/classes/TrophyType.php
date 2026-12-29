@@ -41,6 +41,17 @@ enum TrophyType: string
         return $this->value |> mb_ucfirst(...);
     }
 
+    #[\NoDiscard]
+    public function renderIcon(int $height): string
+    {
+        return sprintf(
+            '<img src="%1$s" alt="%2$s" title="%2$s" height="%3$d">',
+            $this->iconPath(),
+            $this->label(),
+            $height
+        );
+    }
+
     /**
      * SQL FIELD() argument list for trophy type ordering.
      */

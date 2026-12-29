@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PSN100\Game\Game;
 
 final readonly class TrophyListService
 {
@@ -52,32 +53,20 @@ final readonly class TrophyListService
     }
 
     /**
-     * @return TrophyListItem[]
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(Paginator $paginator): array
     {
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
+        $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
         $joinOrder = $paginator->getOffset() > $this->deepOffset ? 'ttm, t, tm' : 'tm, t, ttm';
 
         // Find the page's trophy IDs first, so that texts and images are only read for the rows shown.
         // Many trophies share a rarity; the ID keeps their order, and thereby the pages, stable.
         $query = $this->database->prepare(
             "SELECT
-                t.id AS trophy_id,
-                t.type AS trophy_type,
-                t.name AS trophy_name,
-                t.detail AS trophy_detail,
-                t.icon_url AS trophy_icon,
-                tm.rarity_percent,
-                tm.in_game_rarity_percent,
-                t.progress_target_value,
-                t.reward_name,
-                t.reward_image_url,
-                tt.id AS game_id,
-                tt.name AS game_name,
-                tt.icon_url AS game_icon,
-                tt.platform
+                {$columns}
             FROM (
                 SELECT /*+ JOIN_ORDER({$joinOrder}) */
                     tm.trophy_id
@@ -91,6 +80,7 @@ final readonly class TrophyListService
             JOIN trophy_meta tm ON tm.trophy_id = page.trophy_id
             JOIN trophy t ON t.id = page.trophy_id
             JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
             ORDER BY tm.rarity_percent DESC, tm.trophy_id DESC"
         );
 
@@ -98,9 +88,6 @@ final readonly class TrophyListService
         $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
 
-        /** @var array<int, array<string, mixed>> $trophies */
-        $trophies = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(TrophyListItem::fromArray(...), $trophies);
+        return array_map(PlayerTrophy::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 }

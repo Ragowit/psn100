@@ -41,4 +41,21 @@ enum PlayerCountryCode: string
     {
         return self::normalize($value) ?? self::Unknown->value;
     }
+
+    /**
+     * The English name of the country, or the code itself when it has none.
+     */
+    #[\NoDiscard]
+    public static function getName(?string $code): string
+    {
+        $code = strtoupper(trim($code ?? ''));
+
+        if ($code === '') {
+            return 'Unknown';
+        }
+
+        $name = \Locale::getDisplayRegion('-' . $code, 'en');
+
+        return is_string($name) && $name !== '' ? $name : $code;
+    }
 }

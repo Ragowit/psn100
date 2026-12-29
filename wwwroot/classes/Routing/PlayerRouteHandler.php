@@ -6,7 +6,7 @@ namespace PSN100\Routing;
 
 use PSN100\PlayerRepository;
 use PSN100\PlayerRouteView;
-use PSN100\PlayerUrlBuilder;
+use PSN100\RouteName;
 use PSN100\RouteResult;
 
 final readonly class PlayerRouteHandler implements RouteHandlerInterface
@@ -56,6 +56,6 @@ final readonly class PlayerRouteHandler implements RouteHandlerInterface
 
         return $view !== null
             ? RouteResult::include($view->includeFile(), $variables)
-            : RouteResult::redirect(PlayerUrlBuilder::playerPath($onlineId));
+            : RouteResult::redirect(RouteName::Player->getPath($onlineId));
     }
 }

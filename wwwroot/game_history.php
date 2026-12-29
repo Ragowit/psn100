@@ -10,9 +10,9 @@ use PSN100\GameNavigationRenderer;
 use PSN100\GameNotFoundException;
 use PSN100\GamePlayerProgressService;
 use PSN100\GameService;
-use PSN100\HistoryIconType;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameInfoService;
+use PSN100\Image\PsnImageType;
 use PSN100\RouteName;
 
 if (!isset($gameId)) {
@@ -29,7 +29,6 @@ try {
         $gameService,
         $gameHistoryService,
         $gameHeaderService,
-        $utility,
         (int) $gameId
     );
 } catch (GameNotFoundException) {
@@ -39,14 +38,14 @@ try {
 }
 
 $game = $gameHistoryPage->getGame();
-$gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$gameSlug = $game->getSlug();
 $gameHeaderData = $gameHistoryPage->getGameHeaderData();
 $gamePlayer = null;
 if (isset($player)) {
     $playerProgressService = new GamePlayerProgressService($database);
     $accountId = $playerProgressService->getPlayerAccountId((string) $player);
     if ($accountId !== null) {
-        $gamePlayer = $playerProgressService->getGamePlayer($game->getNpCommunicationId(), $accountId);
+        $gamePlayer = $playerProgressService->getGamePlayer($game->npCommunicationId, $accountId);
     }
 }
 $historyEntries = $gameHistoryPage->getHistoryEntries();
@@ -160,8 +159,8 @@ require_once 'header.php';
                                             <?= $historyRenderer->renderIconDiff(
                                                 $titleFieldDiffs['icon_url'] ?? null,
                                                 $game,
-                                                HistoryIconType::Title,
-                                                $game->getName(),
+                                                PsnImageType::Title,
+                                                $game->name,
                                                 $titleIsNewRow
                                             ); ?>
                                         </div>
@@ -250,7 +249,7 @@ require_once 'header.php';
                                                                 <?= $historyRenderer->renderSingleIcon(
                                                                     $groupChange['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Group,
+                                                                    PsnImageType::Group,
                                                                     $groupChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } elseif (
@@ -259,14 +258,14 @@ require_once 'header.php';
                                                                 <?= $historyRenderer->renderIconDiff(
                                                                     $groupFieldDiffs['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Group,
+                                                                    PsnImageType::Group,
                                                                     $groupChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } else { ?>
                                                                 <?= $historyRenderer->renderSingleIcon(
                                                                     $groupChange['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Group,
+                                                                    PsnImageType::Group,
                                                                     $groupChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } ?>
@@ -404,7 +403,7 @@ require_once 'header.php';
                                                                 <?= $historyRenderer->renderSingleIcon(
                                                                     $trophyChange['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Trophy,
+                                                                    PsnImageType::Trophy,
                                                                     $trophyChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } elseif (
@@ -413,14 +412,14 @@ require_once 'header.php';
                                                                 <?= $historyRenderer->renderIconDiff(
                                                                     $trophyFieldDiffs['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Trophy,
+                                                                    PsnImageType::Trophy,
                                                                     $trophyChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } else { ?>
                                                                 <?= $historyRenderer->renderSingleIcon(
                                                                     $trophyChange['icon_url'] ?? null,
                                                                     $game,
-                                                                    HistoryIconType::Trophy,
+                                                                    PsnImageType::Trophy,
                                                                     $trophyChange['name'] ?? ''
                                                                 ); ?>
                                                             <?php } ?>

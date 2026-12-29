@@ -7,7 +7,6 @@ use PSN100\Leaderboard\PlayerRank;
 use PSN100\PlayerHeaderViewModel;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummary;
-use PSN100\Utility;
 
 final class PlayerHeaderViewModelTest extends TestCase
 {
@@ -71,6 +70,6 @@ final class PlayerHeaderViewModelTest extends TestCase
      */
     private static function createHeader(array $player): PlayerHeaderViewModel
     {
-        return new PlayerHeaderViewModel([...self::PLAYER, ...$player], new PlayerSummary(0, 0, null, 0), new Utility());
+        return new PlayerHeaderViewModel([...self::PLAYER, ...$player], new PlayerSummary(0, 0, null, 0));
     }
 }

@@ -42,6 +42,15 @@ enum TrophyMetaStatus: int
         };
     }
 
+    #[\NoDiscard]
+    public function warningMessage(): ?string
+    {
+        return match ($this) {
+            self::Unobtainable => 'This trophy is unobtainable and not accounted for on any leaderboard.',
+            self::Obtainable => null,
+        };
+    }
+
     public function changeType(): ChangelogEntryType
     {
         return match ($this) {

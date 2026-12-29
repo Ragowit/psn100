@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogPage;
 use PSN100\Admin\LogService;
-use PSN100\Utility;
 
 final class AdminLogPageTest extends TestCase
 {
@@ -21,7 +20,7 @@ final class AdminLogPageTest extends TestCase
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 11:00:00', 'Second entry for deletion test')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 12:00:00', 'Third entry for deletion test')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
         $page = new LogPage($service, 10);
 
@@ -42,7 +41,7 @@ final class AdminLogPageTest extends TestCase
         $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (5, 'NPWR00005_00', 'Example Game 5')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'Only entry remaining after failed delete')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
         $page = new LogPage($service, 10);
 

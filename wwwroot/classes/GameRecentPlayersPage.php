@@ -6,13 +6,12 @@ namespace PSN100;
 
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GamePlayerProgress;
 
 final readonly class GameRecentPlayersPage
 {
     /**
      * @param GameRecentPlayer[] $recentPlayers
-     * @param GamePlayerProgress|null $gamePlayer
+     * @param TrophyProgress|null $gamePlayer
      */
     private function __construct(
         private GameDetails $game,
@@ -20,7 +19,7 @@ final readonly class GameRecentPlayersPage
         private GameRecentPlayersFilter $filter,
         private array $recentPlayers,
         private ?string $playerAccountId,
-        private ?GamePlayerProgress $gamePlayer,
+        private ?TrophyProgress $gamePlayer,
     ) {
     }
 
@@ -51,20 +50,20 @@ final readonly class GameRecentPlayersPage
             $playerAccountId = $recentPlayersService->getPlayerAccountId($player);
 
             if ($playerAccountId === null) {
-                $gameIdValue = $game->getId();
-                $gameName = $game->getName();
+                $gameIdValue = $game->id;
+                $gameName = $game->name;
 
                 throw new GameLeaderboardPlayerNotFoundException($gameIdValue, $gameName);
             }
 
             $gamePlayer = $recentPlayersService->getGamePlayer(
-                $game->getNpCommunicationId(),
+                $game->npCommunicationId,
                 $playerAccountId
             );
         }
 
         $recentPlayers = $recentPlayersService->getRecentPlayers(
-            $game->getNpCommunicationId(),
+            $game->npCommunicationId,
             $filter,
             $filter->getView()
         );
@@ -110,20 +109,15 @@ final readonly class GameRecentPlayersPage
     }
 
     /**
-     * @return GamePlayerProgress|null
+     * @return TrophyProgress|null
      */
-    public function getGamePlayer(): ?GamePlayerProgress
+    public function getGamePlayer(): ?TrophyProgress
     {
         return $this->gamePlayer;
     }
 
-    public function getGameSlug(Utility $utility): string
-    {
-        return $this->game->getId() . '-' . $utility->slugify($this->game->getName());
-    }
-
     public function getPageTitle(): string
     {
-        return $this->game->getName() . ' Recent Players ~ PSN 100%';
+        return $this->game->name . ' Recent Players ~ PSN 100%';
     }
 }

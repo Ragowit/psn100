@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
-use PSN100\Homepage\HomepageDlc;
-use PSN100\Homepage\HomepageNewGame;
-use PSN100\Homepage\HomepagePopularGame;
+use PSN100\Game\Game;
+use PSN100\Game\GameTrophyGroup;
 
 final readonly class HomepageContentService
 {
@@ -20,23 +19,17 @@ final readonly class HomepageContentService
     }
 
     /**
-     * @return HomepageNewGame[]
+     * @return list<GameListItem>
      */
     public function getNewGames(int $limit = self::DEFAULT_NEW_GAME_LIMIT): array
     {
+        $columns = GameListItem::COLUMNS;
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
 
-        $query = $this->database->prepare(
+        return array_map(GameListItem::fromRow(...), $this->fetchRows(
             <<<SQL
             SELECT
-                tt.id,
-                tt.name,
-                tt.icon_url,
-                tt.platform,
-                tt.platinum,
-                tt.gold,
-                tt.silver,
-                tt.bronze
+                {$columns}
             FROM
                 trophy_title tt
                 JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
@@ -46,92 +39,91 @@ final readonly class HomepageContentService
                 tt.id DESC
             LIMIT
                 :limit
-            SQL
-        );
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(HomepageNewGame::fromArray(...), $rows);
+            SQL,
+            $limit
+        ));
     }
 
     /**
-     * @return HomepageDlc[]
+     * @return list<GameTrophyGroup>
      */
     public function getNewDlcs(int $limit = self::DEFAULT_NEW_DLCS_LIMIT): array
     {
+        $columns = Game::COLUMNS . ', ' . GameTrophyGroup::COLUMNS;
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
         $defaultGroupId = TrophyGroupId::Default->toSqlLiteral();
 
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                tt.id,
-                tt.name AS game_name,
-                tt.platform,
-                tg.icon_url,
-                tg.name AS group_name,
-                tg.group_id,
-                tg.bronze,
-                tg.silver,
-                tg.gold
-            FROM
-                trophy_group tg
-                JOIN trophy_title tt USING (np_communication_id)
-                JOIN trophy_title_meta ttm USING (np_communication_id)
-            WHERE
-                ttm.status <> {$mergedStatus}
-                AND tg.group_id <> {$defaultGroupId}
-            ORDER BY
-                tg.id DESC
-            LIMIT
-                :limit
-            SQL
+        return array_map(
+            static fn (array $row): GameTrophyGroup => GameTrophyGroup::fromRow($row, Game::fromRow($row)),
+            $this->fetchRows(
+                <<<SQL
+                SELECT
+                    {$columns}
+                FROM
+                    trophy_group tg
+                    JOIN trophy_title tt USING (np_communication_id)
+                    JOIN trophy_title_meta ttm USING (np_communication_id)
+                WHERE
+                    ttm.status <> {$mergedStatus}
+                    AND tg.group_id <> {$defaultGroupId}
+                ORDER BY
+                    tg.id DESC
+                LIMIT
+                    :limit
+                SQL,
+                $limit
+            )
         );
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(HomepageDlc::fromArray(...), $rows);
     }
 
     /**
-     * @return HomepagePopularGame[]
+     * @return list<HomepagePopularGame>
      */
     public function getPopularGames(
-        int $limit = self::DEFAULT_POPULAR_GAME_LIMIT,
-        ?HomepagePopularGamesFilter $filter = null
+        HomepagePopularGamesFilter $filter,
+        int $limit = self::DEFAULT_POPULAR_GAME_LIMIT
     ): array {
-        $filter ??= HomepagePopularGamesFilter::fromArray([]);
+        $columns = Game::COLUMNS;
         $whereClause = implode(' AND ', $this->buildPopularGamesWhereClauses($filter));
 
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                tt.id,
-                tt.icon_url,
-                tt.platform,
-                tt.name,
-                ttm.recent_players
-            FROM
-                trophy_title tt
-                JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-            WHERE
-                {$whereClause}
-            ORDER BY
-                ttm.recent_players DESC
-            LIMIT
-                :limit
-            SQL
+        return array_map(
+            static fn (array $row): HomepagePopularGame => new HomepagePopularGame(
+                Game::fromRow($row),
+                (int) $row['recent_players']
+            ),
+            $this->fetchRows(
+                <<<SQL
+                SELECT
+                    {$columns},
+                    ttm.recent_players
+                FROM
+                    trophy_title tt
+                    JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+                WHERE
+                    {$whereClause}
+                ORDER BY
+                    ttm.recent_players DESC
+                LIMIT
+                    :limit
+                SQL,
+                $limit
+            )
         );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchRows(string $sql, int $limit): array
+    {
+        $query = $this->database->prepare($sql);
         $query->bindValue(':limit', $limit, PDO::PARAM_INT);
         $query->execute();
 
+        /** @var list<array<string, mixed>> $rows */
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(HomepagePopularGame::fromArray(...), $rows);
+        return $rows;
     }
 
     /**

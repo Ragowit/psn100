@@ -13,6 +13,7 @@ use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionRequest;
 use PSN100\Igdb\IgdbSubmissionService;
 use PSN100\IpRateLimitService;
+use PSN100\RouteName;
 
 if (!isset($gameId)) {
     header('Location: /game/', true, 303);
@@ -29,7 +30,7 @@ if ($game === null) {
 
 $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 $gameHeaderData = $gameHeaderService->buildHeaderData($game);
-$gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$gameSlug = $game->getSlug();
 
 $igdbSubmissionService = new IgdbSubmissionService(
     new IgdbLinkRepository($database),
@@ -38,8 +39,8 @@ $igdbSubmissionService = new IgdbSubmissionService(
     new IpRateLimitService($database),
 );
 $igdbTarget = $igdbSubmissionService->resolveTarget(
-    $game->getNpCommunicationId(),
-    $game->getParentNpCommunicationId()
+    $game->npCommunicationId,
+    $game->parentNpCommunicationId
 );
 $igdbRequest = IgdbSubmissionRequest::fromArrays($_POST ?? [], $_SERVER ?? []);
 $igdbResult = $igdbSubmissionService->handle($igdbTarget, $igdbRequest);
@@ -47,7 +48,7 @@ $igdbLink = $igdbTarget->link;
 $igdbInputValue = ($igdbResult !== null && !$igdbResult->success) ? $igdbRequest->reference : '';
 
 $igdbSubmissionPage = true;
-$title = $game->getName() . ' IGDB ~ PSN 100%';
+$title = $game->name . ' IGDB ~ PSN 100%';
 require_once 'header.php';
 ?>
 <main class="container">
@@ -56,7 +57,9 @@ require_once 'header.php';
     <div class="p-3">
         <div class="row">
             <div class="col-12 text-center">
-                <a class="btn btn-outline-primary" href="/game/<?= Html::escape($gameSlug); ?>">Back to the game</a>
+                <a class="btn btn-outline-primary" href="<?=
+                    Html::escape(RouteName::Game->getPath($gameSlug));
+                ?>">Back to the game</a>
             </div>
         </div>
     </div>
@@ -110,7 +113,7 @@ require_once 'header.php';
                     }
                     ?>.
                     <?php
-                    if ($igdbTarget->npCommunicationId !== $game->getNpCommunicationId()) {
+                    if ($igdbTarget->npCommunicationId !== $game->npCommunicationId) {
                         ?>
                         The link belongs to the merged game this list is part of.
                         <?php

@@ -7,8 +7,8 @@ namespace PSN100\Admin;
 use PDO;
 use PDOException;
 use PSN100\Html;
-use PSN100\PlayerUrlBuilder;
-use PSN100\Utility;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 final class LogEntryFormatter
 {
@@ -22,10 +22,8 @@ final class LogEntryFormatter
      */
     private array $gameCacheByNpId = [];
 
-    public function __construct(
-        private readonly PDO $database,
-        private readonly Utility $utility,
-    ) {
+    public function __construct(private readonly PDO $database)
+    {
     }
 
     #[\NoDiscard]
@@ -172,7 +170,7 @@ final class LogEntryFormatter
      */
     private function buildGameHistoryLink(array $game, string $displayText): string
     {
-        return $this->buildAnchor($this->buildGamePath($game, '/game-history/'), $displayText);
+        return $this->buildAnchor($this->buildGamePath($game, RouteName::GameHistory), $displayText);
     }
 
     /**
@@ -180,7 +178,7 @@ final class LogEntryFormatter
      */
     private function buildGameLink(array $game, string $displayText): string
     {
-        return $this->buildAnchor($this->buildGamePath($game, '/game/'), $displayText);
+        return $this->buildAnchor($this->buildGamePath($game, RouteName::Game), $displayText);
     }
 
     /**
@@ -188,33 +186,22 @@ final class LogEntryFormatter
      */
     private function buildGroupLink(array $game, string $groupId): string
     {
-        $path = $this->buildGamePath($game, '/game/');
-        $url = \Uri\Rfc3986\Uri::parse($path)
-            ?->withFragment(rawurlencode($groupId))
-            ->toRawString()
-            ?? $path . '#' . rawurlencode($groupId);
+        $path = $this->buildGamePath($game, RouteName::Game) . '#' . rawurlencode($groupId);
 
-        return $this->buildAnchor($url, $groupId);
+        return $this->buildAnchor($path, $groupId);
     }
 
     /**
      * @param array{id: int|string, name?: string} $game
      */
-    private function buildGamePath(array $game, string $prefix): string
+    private function buildGamePath(array $game, RouteName $page): string
     {
-        $slug = $this->createSlug($game['name'] ?? '');
-        $path = $prefix . $game['id'];
-
-        if ($slug !== '') {
-            $path .= '-' . $slug;
-        }
-
-        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return $page->getPath(Slug::create($game['id'], $game['name'] ?? ''));
     }
 
     private function buildPlayerLink(string $onlineId): string
     {
-        return $this->buildAnchor(PlayerUrlBuilder::playerPath($onlineId), $onlineId);
+        return $this->buildAnchor(RouteName::Player->getPath($onlineId), $onlineId);
     }
 
     private function buildAnchor(string $url, string $displayText): string
@@ -229,13 +216,6 @@ final class LogEntryFormatter
     private function escape(string $text): string
     {
         return Html::escape($text);
-    }
-
-    private function createSlug(?string $name): string
-    {
-        $slug = $this->utility->slugify($name);
-
-        return $slug;
     }
 
     /**

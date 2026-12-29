@@ -10,10 +10,8 @@ final readonly class AboutPageService implements AboutPageDataProviderInterface
 {
     private const int DEFAULT_SCAN_LOG_LIMIT = 10;
 
-    public function __construct(
-        private PDO $database,
-        private Utility $utility
-    ) {
+    public function __construct(private PDO $database)
+    {
     }
 
     #[\Override]
@@ -80,10 +78,7 @@ final readonly class AboutPageService implements AboutPageDataProviderInterface
         /** @var list<array<string, mixed>> $rows */
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(
-            fn (array $row): AboutPagePlayer => AboutPagePlayer::fromArray($row, $this->utility),
-            $rows
-        );
+        return array_map(AboutPagePlayer::fromArray(...), $rows);
     }
 
     private function toInt(mixed $value): int

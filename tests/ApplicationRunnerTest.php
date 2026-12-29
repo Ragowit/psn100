@@ -10,7 +10,6 @@ use PSN100\HttpRequest;
 use PSN100\MaintenanceMode;
 use PSN100\MaintenanceResponder;
 use PSN100\PaginationRenderer;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -28,7 +27,6 @@ final class ThrowingApplicationContainerStub extends ApplicationContainer
     {
         parent::__construct(
             new ApplicationRunnerTestDatabase(),
-            new Utility(),
             new PaginationRenderer()
         );
     }
@@ -71,7 +69,6 @@ final class ApplicationContainerSpy extends ApplicationContainer
     {
         parent::__construct(
             new ApplicationRunnerTestDatabase(),
-            new Utility(),
             new PaginationRenderer()
         );
 

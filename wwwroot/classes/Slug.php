@@ -4,26 +4,35 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-class Utility
+/**
+ * How an address names a game or a trophy, such as "123-game-name". Only the id is read back.
+ */
+final class Slug
 {
-    private const string SLUG_TRANSLITERATOR_RULES = ':: Any-Latin;'
+    private const string TRANSLITERATOR_RULES = ':: Any-Latin;'
         . ':: NFD;'
         . ':: [:Nonspacing Mark:] Remove;'
         . ':: NFC;'
         . ':: [:Punctuation:] Remove;'
         . ':: Lower();'
         . '[:Separator:] > \'-\'';
-    private static ?\Transliterator $slugTransliterator = null;
+
+    private static ?\Transliterator $transliterator = null;
 
     #[\NoDiscard]
-    public function slugify(?string $text): string
+    public static function create(int|string $id, string $name): string
     {
-        $text = ($text ?? '')
+        return rtrim($id . '-' . self::slugify($name), '-');
+    }
+
+    private static function slugify(string $name): string
+    {
+        $text = $name
             |> (fn(string $value): string => preg_replace('/\s+/', ' ', $value) ?? $value)
             |> trim(...)
             |> (fn(string $value): string => str_replace(['&', '%', ' - '], ['and', 'percent', ' '], $value));
 
-        $slug = self::getSlugTransliterator()->transliterate($text);
+        $slug = self::getTransliterator()->transliterate($text);
         if (!is_string($slug) || $slug === '') {
             $slug = $text;
         }
@@ -37,29 +46,10 @@ class Utility
             |> (fn(string $value): string => trim($value, '-'));
     }
 
-    #[\NoDiscard]
-    public function getCountryName(?string $countryCode): string
+    private static function getTransliterator(): \Transliterator
     {
-        $countryCode = ($countryCode ?? '')
-            |> trim(...)
-            |> strtoupper(...);
-
-        if ($countryCode === '') {
-            return 'Unknown';
-        }
-
-        $name = \Locale::getDisplayRegion('-' . $countryCode, 'en');
-        if (is_string($name) && $name !== '') {
-            return $name;
-        }
-
-        return $countryCode;
-    }
-
-    private static function getSlugTransliterator(): \Transliterator
-    {
-        return self::$slugTransliterator
-            ??= \Transliterator::createFromRules(self::SLUG_TRANSLITERATOR_RULES)
+        return self::$transliterator
+            ??= \Transliterator::createFromRules(self::TRANSLITERATOR_RULES)
                 ?? throw new \RuntimeException('Unable to create slug transliterator.');
     }
 }

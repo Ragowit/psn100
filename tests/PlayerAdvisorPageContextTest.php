@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
 use PSN100\Paginator;
-use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorPage;
 use PSN100\PlayerAdvisorPageContext;
@@ -11,8 +11,9 @@ use PSN100\PlayerPlatformFilterOption;
 use PSN100\PlayerStatus;
 use PSN100\PlayerStatusNotice;
 use PSN100\PlayerSummary;
-use PSN100\TrophyRarityFormatter;
-use PSN100\Utility;
+use PSN100\PlayerTrophy;
+use PSN100\Trophy;
+use PSN100\TrophyType;
 
 final class PlayerAdvisorPageContextTest extends TestCase
 {
@@ -20,7 +21,7 @@ final class PlayerAdvisorPageContextTest extends TestCase
     {
         $filter = PlayerAdvisorFilter::fromArray(['ps5' => 'true']);
         $playerSummary = new PlayerSummary(10, 3, 75.0, 25);
-        $trophies = [$this->createAdvisableTrophy()];
+        $trophies = [new PlayerTrophy(new Trophy(new Game(7, 'Sample Game'), 42, TrophyType::Gold, 'Trophy'))];
         $page = $this->createPageStub($trophies);
 
         $context = PlayerAdvisorPageContext::fromComponents(
@@ -56,8 +57,6 @@ final class PlayerAdvisorPageContextTest extends TestCase
 
         $this->assertTrue($ps5Option instanceof PlayerPlatformFilterOption);
         $this->assertTrue($ps5Option->isSelected());
-
-        $this->assertTrue($context->getTrophyRarityFormatter() instanceof TrophyRarityFormatter);
     }
 
     public function testContextCreatesStatusNoticeForFlaggedPlayers(): void
@@ -101,13 +100,13 @@ final class PlayerAdvisorPageContextTest extends TestCase
     }
 
     /**
-     * @param PlayerAdvisableTrophy[] $trophies
+     * @param list<PlayerTrophy> $trophies
      */
     private function createPageStub(array $trophies): PlayerAdvisorPage
     {
         return new readonly class ($trophies) extends PlayerAdvisorPage {
             /**
-             * @param PlayerAdvisableTrophy[] $trophies
+             * @param list<PlayerTrophy> $trophies
              */
             public function __construct(private array $trophies)
             {
@@ -123,26 +122,5 @@ final class PlayerAdvisorPageContextTest extends TestCase
                 return new Paginator(1, count($this->trophies), 50);
             }
         };
-    }
-
-    private function createAdvisableTrophy(): PlayerAdvisableTrophy
-    {
-        $utility = new Utility();
-
-        return PlayerAdvisableTrophy::fromArray(
-            [
-                'trophy_id' => 42,
-                'trophy_type' => 'gold',
-                'trophy_name' => 'Advisable Trophy',
-                'trophy_detail' => 'Complete the refactor.',
-                'trophy_icon' => 'icon.png',
-                'rarity_percent' => 12.5,
-                'game_id' => 7,
-                'game_name' => 'Sample Game',
-                'game_icon' => 'game.png',
-                'platform' => 'PS5',
-            ],
-            $utility
-        );
     }
 }

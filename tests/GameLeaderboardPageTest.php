@@ -100,7 +100,7 @@ final class GameLeaderboardPageTest extends TestCase
 
             public function buildHeaderData(GameDetails $game): GameHeaderData
             {
-                return new GameHeaderData(null, [], 0, [], null);
+                return new GameHeaderData();
             }
         };
     }

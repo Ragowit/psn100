@@ -54,7 +54,6 @@ final class GameHistoryPage
         private readonly GameService $gameService,
         private readonly GameHistoryService $historyService,
         private readonly GameHeaderService $gameHeaderService,
-        private readonly Utility $utility,
         int $gameId,
         ?GameHistoryChangeFilter $historyChangeFilter = null
     ) {
@@ -105,7 +104,7 @@ final class GameHistoryPage
     public function getHistoryEntries(): array
     {
         if ($this->historyEntries === null) {
-            $history = $this->historyService->getHistoryForGame($this->game->getId());
+            $history = $this->historyService->getHistoryForGame($this->game->id);
             $this->historyEntries = $this->historyChangeFilter->filter($history);
         }
 
@@ -116,19 +115,14 @@ final class GameHistoryPage
     public function createMetaData(): PageMetaData
     {
         return (new PageMetaData())
-            ->withTitle($this->game->getName() . ' Trophy Data History')
-            ->withDescription('Version history and trophy data changes for ' . $this->game->getName())
-            ->withImage('/img/title/' . $this->game->getIconUrl())
-            ->withUrl('/game-history/' . $this->game->getId() . '-' . $this->getGameSlug());
+            ->withTitle($this->game->name . ' Trophy Data History')
+            ->withDescription('Version history and trophy data changes for ' . $this->game->name)
+            ->withImage($this->game->getIconPath())
+            ->withUrl(RouteName::GameHistory->getPath($this->game->getSlug()));
     }
 
     public function getPageTitle(): string
     {
-        return $this->game->getName() . ' Trophy Data History ~ PSN 100%';
-    }
-
-    public function getGameSlug(): string
-    {
-        return $this->utility->slugify($this->game->getName());
+        return $this->game->name . ' Trophy Data History ~ PSN 100%';
     }
 }

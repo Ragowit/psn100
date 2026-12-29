@@ -18,12 +18,12 @@ final readonly class PlayStationTrophyLevelCalculator
      * Returns the PSN trophy score for the given trophy counts.
      */
     #[\NoDiscard('The calculated trophy points must be used.')]
-    public static function calculateTrophyPoints(int $bronze, int $silver, int $gold, int $platinum): int
+    public static function calculateTrophyPoints(TrophyCounts $trophies): int
     {
-        return ($bronze * self::BRONZE_POINTS)
-            + ($silver * self::SILVER_POINTS)
-            + ($gold * self::GOLD_POINTS)
-            + ($platinum * self::PLATINUM_POINTS);
+        return ($trophies->bronze * self::BRONZE_POINTS)
+            + ($trophies->silver * self::SILVER_POINTS)
+            + ($trophies->gold * self::GOLD_POINTS)
+            + ($trophies->platinum * self::PLATINUM_POINTS);
     }
 
     /**

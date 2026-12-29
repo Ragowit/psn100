@@ -128,12 +128,7 @@ final readonly class PlayerScanCompletionService
 
     private function saveTrophiesAndLevel(string $accountId, TrophyCounts $trophies): void
     {
-        $points = PlayStationTrophyLevelCalculator::calculateTrophyPoints(
-            $trophies->bronze,
-            $trophies->silver,
-            $trophies->gold,
-            $trophies->platinum
-        );
+        $points = PlayStationTrophyLevelCalculator::calculateTrophyPoints($trophies);
         $levelAndProgress = PlayStationTrophyLevelCalculator::calculate($points);
 
         $query = $this->database->prepare("UPDATE player

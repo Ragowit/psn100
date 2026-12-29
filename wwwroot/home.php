@@ -2,22 +2,20 @@
 
 declare(strict_types=1);
 
-use PSN100\HomepageController;
+use PSN100\GameCardPicture;
+use PSN100\HomepageContentService;
 use PSN100\HomepagePopularGamesFilter;
 use PSN100\Html;
 use PSN100\PsnOnlineIdValidator;
 use PSN100\StaticAsset;
 
 $popularGamesFilter = HomepagePopularGamesFilter::fromArray($_GET ?? []);
-$homepageController = HomepageController::fromDatabase($database)
-    ->withPopularGamesFilter($popularGamesFilter);
-$homepageViewModel = $homepageController->getViewModel();
+$contentService = new HomepageContentService($database);
+$newGames = $contentService->getNewGames();
+$newDlcs = $contentService->getNewDlcs();
+$popularGames = $contentService->getPopularGames($popularGamesFilter);
 
-$title = $homepageViewModel->getTitle();
-$newGames = $homepageViewModel->getNewGames();
-$newDlcs = $homepageViewModel->getNewDlcs();
-$popularGames = $homepageViewModel->getPopularGames();
-$popularGamesFilter = $homepageViewModel->getPopularGamesFilter();
+$title = 'PSN 100% ~ PlayStation Leaderboards & Trophies';
 require_once("header.php");
 ?>
 
@@ -50,52 +48,24 @@ require_once("header.php");
                         <h1>New Games</h1>
                         <div class="row">
                             <?php
-                            foreach ($newGames as $game) {
-                                $gameUrl = $game->getRelativeUrl($utility);
+                            foreach ($newGames as $item) {
+                                $game = $item->game;
                                 ?>
                                 <div class="col-12 col-md-6 col-lg-4 col-xl-3 text-center mb-2">
                                     <div class="vstack gap-1">
-                                        <!-- image, platforms and status -->
-                                        <div>
-                                            <div class="card">
-                                                <div class="d-flex justify-content-center align-items-center"
-                                                    style="min-height: 11.5rem;">
-                                                    <a href="<?= $gameUrl; ?>">
-                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
-                                                            src="<?= $game->getIconPath(); ?>"
-                                                            alt="<?= Html::escape($game->getName()); ?>">
-                                                        <div class="card-img-overlay d-flex align-items-end p-2">
-                                                            <?php
-                                                            foreach ($game->getPlatforms() as $platform) {
-                                                                echo '<span class="badge rounded-pill '
-                                                                    . 'text-bg-primary p-2 me-1">'
-                                                                    . Html::escape($platform) . '</span> ';
-                                                            }
-                                                            ?>
-                                                        </div>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- trophies -->
-                                        <div>
-                                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                                <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
-                                                <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                                <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
-                                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                                                <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
-                                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                                                <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
-                                        </div>
-
-                                        <!-- name -->
+                                        <?= GameCardPicture::render(
+                                            $game,
+                                            $game->getPath(),
+                                            $game->getIconPath(),
+                                            $game->name
+                                        ); ?>
+                                        <div><?= $item->trophies->render(); ?></div>
                                         <div class="text-center">
                                             <a class="link-underline link-underline-opacity-0
-                                                link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
-                                                <?= Html::escape($game->getName()); ?>
-                                            </a>
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($game->getPath()); ?>"><?=
+                                                    Html::escape($game->name);
+                                                ?></a>
                                         </div>
                                     </div>
                                 </div>
@@ -115,49 +85,22 @@ require_once("header.php");
                         <div class="row">
                             <?php
                             foreach ($newDlcs as $dlc) {
-                                $dlcUrl = $dlc->getRelativeUrl($utility);
                                 ?>
                                 <div class="col-12 col-md-6 col-lg-4 col-xl-3 text-center mb-2">
-                                    <!-- image, platforms and status -->
                                     <div class="vstack gap-1">
-                                        <div>
-                                            <div class="card">
-                                                <div class="d-flex justify-content-center align-items-center"
-                                                    style="min-height: 11.5rem;">
-                                                    <a href="<?= $dlcUrl; ?>">
-                                                        <img class="card-img object-fit-scale" style="height: 11.5rem;"
-                                                            src="<?= $dlc->getIconPath(); ?>"
-                                                            alt="<?= Html::escape($dlc->getGroupName()); ?>">
-                                                        <div class="card-img-overlay d-flex align-items-end p-2">
-                                                            <?php
-                                                            foreach ($dlc->getPlatforms() as $platform) {
-                                                                echo '<span class="badge rounded-pill '
-                                                                    . 'text-bg-primary p-2 me-1">'
-                                                                    . Html::escape($platform) . '</span> ';
-                                                            }
-                                                            ?>
-                                                        </div>
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <!-- trophies -->
-                                        <div>
-                                            <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                                <span class="trophy-gold"><?= $dlc->getGold(); ?></span> &bull;
-                                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                                                <span class="trophy-silver"><?= $dlc->getSilver(); ?></span> &bull;
-                                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                                                <span class="trophy-bronze"><?= $dlc->getBronze(); ?></span>
-                                        </div>
-
-                                        <!-- name -->
+                                        <?= GameCardPicture::render(
+                                            $dlc->game,
+                                            $dlc->getPath(),
+                                            $dlc->getIconPath(),
+                                            $dlc->name
+                                        ); ?>
+                                        <div><?= $dlc->trophies->render(withPlatinum: false); ?></div>
                                         <div class="text-center">
                                             <a class="link-underline link-underline-opacity-0
-                                                link-underline-opacity-100-hover" href="<?= $dlcUrl; ?>">
-                                                <small><?= Html::escape($dlc->getName()); ?></small><br><?=
-                                                    Html::escape($dlc->getGroupName());
+                                                link-underline-opacity-100-hover"
+                                                href="<?= Html::escape($dlc->getPath()); ?>">
+                                                <small><?= Html::escape($dlc->game->name); ?></small><br><?=
+                                                    Html::escape($dlc->name);
                                                 ?>
                                             </a>
                                         </div>
@@ -213,18 +156,19 @@ require_once("header.php");
                     </div>
                 </form>
                 <?php
-                foreach ($popularGames as $game) {
-                    $gameUrl = $game->getRelativeUrl($utility);
+                foreach ($popularGames as $popularGame) {
+                    $game = $popularGame->game;
+                    $gamePath = Html::escape($game->getPath());
                     ?>
                     <div class="row mb-3">
                         <!-- image -->
                         <div class="col-4">
                             <div class="card">
                                 <div class="d-flex justify-content-center align-items-center" style="height: 7rem;">
-                                    <a href="<?= $gameUrl; ?>">
+                                    <a href="<?= $gamePath; ?>">
                                         <img class="card-img object-fit-cover" style="height: 7rem;"
-                                            src="<?= $game->getIconPath(); ?>"
-                                            alt="<?= Html::escape($game->getName()); ?>">
+                                            src="<?= Html::escape($game->getIconPath()); ?>"
+                                            alt="<?= Html::escape($game->name); ?>">
                                     </a>
                                 </div>
                             </div>
@@ -236,20 +180,13 @@ require_once("header.php");
                                 <div class="row">
                                     <div class="col">
                                         <a class="link-underline link-underline-opacity-0
-                                            link-underline-opacity-100-hover" href="<?= $gameUrl; ?>">
-                                            <?= Html::escape($game->getName()); ?>
+                                            link-underline-opacity-100-hover" href="<?= $gamePath; ?>">
+                                            <?= Html::escape($game->name); ?>
                                         </a>
                                     </div>
                                 </div>
                                 <div class="row">
-                                    <div class="col">
-                                        <?php
-                                        foreach ($game->getPlatforms() as $platform) {
-                                            echo "<span class=\"badge rounded-pill text-bg-primary p-2 mt-2\">"
-                                                . Html::escape($platform) . "</span> ";
-                                        }
-                                        ?>
-                                    </div>
+                                    <div class="col"><?= $game->renderPlatforms('mt-2'); ?></div>
                                 </div>
                             </div>
                         </div>
@@ -257,7 +194,8 @@ require_once("header.php");
                         <!-- Recent Players -->
                         <div class="col-3 text-end d-flex align-items-center">
                             <div class="ms-auto">
-                                <span class="fw-bold"><?= number_format($game->getRecentPlayers()); ?></span><br>Players
+                                <span class="fw-bold"><?= number_format($popularGame->recentPlayers); ?></span>
+                                <br>Players
                             </div>
                         </div>
                     </div>

@@ -6,245 +6,76 @@ namespace PSN100\Game;
 
 use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
-use PSN100\GameStatusBadge;
+use PSN100\Image\PsnImageType;
+use PSN100\TrophyCounts;
 
-final readonly class GameDetails
+/**
+ * A game with everything that its own pages show.
+ */
+final readonly class GameDetails extends Game
 {
     /**
-     * @param int[] $obsoleteGameIds
+     * What fromRow() reads, from trophy_title tt and trophy_title_meta ttm.
      */
-    private function __construct(
-        private int $id,
-        private string $name,
-        private string $npCommunicationId,
-        private ?string $parentNpCommunicationId,
-        private ?int $psnprofilesId,
-        private string $platform,
-        private string $iconUrl,
-        private string $setVersion,
-        private ?string $region,
-        private ?string $message,
-        private int $platinum,
-        private int $gold,
-        private int $silver,
-        private int $bronze,
-        private int $ownersCompleted,
-        private int $owners,
-        private string $difficulty,
-        private GameAvailabilityStatus $status,
-        private int $rarityPoints,
-        private int $inGameRarityPoints,
-        private array $obsoleteGameIds,
+    public const string COLUMNS = parent::COLUMNS . ', tt.np_communication_id, tt.set_version, tt.bronze, tt.silver,'
+        . ' tt.gold, tt.platinum, ttm.parent_np_communication_id, ttm.psnprofiles_id, ttm.message,'
+        . ' ttm.owners_completed, ttm.owners, ttm.difficulty, ttm.rarity_points, ttm.in_game_rarity_points,'
+        . ' ttm.obsolete_ids';
+
+    /**
+     * @param list<int> $obsoleteGameIds the games to play instead of this one
+     */
+    public function __construct(
+        int $id,
+        string $name,
+        public string $npCommunicationId,
+        string $iconUrl = PsnImageType::NO_FILE,
+        string $platform = '',
+        GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
+        ?string $region = null,
+        public ?string $parentNpCommunicationId = null,
+        public ?int $psnprofilesId = null,
+        public string $setVersion = '',
+        public string $message = '',
+        public TrophyCounts $trophies = new TrophyCounts(),
+        public int $ownersCompleted = 0,
+        public int $owners = 0,
+        public string $difficulty = '0',
+        public int $rarityPoints = 0,
+        public int $inGameRarityPoints = 0,
+        public array $obsoleteGameIds = [],
     ) {
+        parent::__construct($id, $name, $iconUrl, $platform, $status, $region);
     }
 
     /**
      * @param array<string, mixed> $row
      */
     #[\NoDiscard]
-    public static function fromArray(array $row): self
+    #[\Override]
+    public static function fromRow(array $row): self
     {
+        $game = parent::fromRow($row);
+
         return new self(
-            (int) ($row['id'] ?? 0),
-            (string) ($row['name'] ?? ''),
-            (string) ($row['np_communication_id'] ?? ''),
-            isset($row['parent_np_communication_id'])
-                ? self::toNullableString($row['parent_np_communication_id'])
-                : null,
-            self::toNullableInt($row['psnprofiles_id'] ?? null),
-            (string) ($row['platform'] ?? ''),
-            (string) ($row['icon_url'] ?? ''),
-            (string) ($row['set_version'] ?? ''),
-            self::toNullableString($row['region'] ?? null),
-            self::toNullableString($row['message'] ?? null),
-            (int) ($row['platinum'] ?? 0),
-            (int) ($row['gold'] ?? 0),
-            (int) ($row['silver'] ?? 0),
-            (int) ($row['bronze'] ?? 0),
-            (int) ($row['owners_completed'] ?? 0),
-            (int) ($row['owners'] ?? 0),
-            (string) ($row['difficulty'] ?? '0'),
-            GameAvailabilityStatus::fromInt((int) ($row['status'] ?? GameAvailabilityStatus::NORMAL->value)),
-            (int) ($row['rarity_points'] ?? 0),
-            (int) ($row['in_game_rarity_points'] ?? 0),
-            self::parseObsoleteIds($row['obsolete_ids'] ?? null),
+            $game->id,
+            $game->name,
+            (string) $row['np_communication_id'],
+            $game->iconUrl,
+            $game->platform,
+            $game->status,
+            $game->region,
+            (string) $row['parent_np_communication_id'] ?: null,
+            $row['psnprofiles_id'] === null ? null : (int) $row['psnprofiles_id'],
+            (string) $row['set_version'],
+            (string) $row['message'],
+            TrophyCounts::fromRow($row),
+            (int) $row['owners_completed'],
+            (int) $row['owners'],
+            (string) $row['difficulty'],
+            (int) $row['rarity_points'],
+            (int) $row['in_game_rarity_points'],
+            array_map(intval(...), CommaSeparatedValues::parseTrimmed((string) $row['obsolete_ids'])),
         );
-    }
-
-    private static function toNullableString(mixed $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $stringValue = (string) $value;
-
-        return $stringValue === '' ? null : $stringValue;
-    }
-
-    private static function toNullableInt(mixed $value): ?int
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if (is_int($value)) {
-            return $value;
-        }
-
-        $stringValue = (string) $value;
-
-        return ctype_digit($stringValue) ? (int) $stringValue : null;
-    }
-
-    /**
-     * @return int[]
-     */
-    private static function parseObsoleteIds(mixed $value): array
-    {
-        if (!is_string($value) || trim($value) === '') {
-            return [];
-        }
-
-        return CommaSeparatedValues::parseTrimmed($value)
-            |> (fn(array $segments): array => array_filter($segments, ctype_digit(...)))
-            |> (fn(array $segments): array => array_map(intval(...), $segments))
-            |> array_unique(...)
-            |> array_values(...);
-    }
-
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    public function getNpCommunicationId(): string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function getParentNpCommunicationId(): ?string
-    {
-        return $this->parentNpCommunicationId;
-    }
-
-    public function getPsnprofilesId(): ?int
-    {
-        return $this->psnprofilesId;
-    }
-
-    public function getPlatform(): string
-    {
-        return $this->platform;
-    }
-
-    public function getIconUrl(): string
-    {
-        return $this->iconUrl;
-    }
-
-    public function getSetVersion(): string
-    {
-        return $this->setVersion;
-    }
-
-    public function getRegion(): ?string
-    {
-        return $this->region;
-    }
-
-    public function getMessage(): ?string
-    {
-        return $this->message;
-    }
-
-    public function hasMessage(): bool
-    {
-        return $this->message !== null && $this->message !== '';
-    }
-
-    public function getPlatinum(): int
-    {
-        return $this->platinum;
-    }
-
-    public function getGold(): int
-    {
-        return $this->gold;
-    }
-
-    public function getSilver(): int
-    {
-        return $this->silver;
-    }
-
-    public function getBronze(): int
-    {
-        return $this->bronze;
-    }
-
-    public function getOwnersCompleted(): int
-    {
-        return $this->ownersCompleted;
-    }
-
-    public function getOwners(): int
-    {
-        return $this->owners;
-    }
-
-    public function getDifficulty(): string
-    {
-        return $this->difficulty;
-    }
-
-    public function getStatus(): GameAvailabilityStatus
-    {
-        return $this->status;
-    }
-
-    public function shouldShowRarityPoints(): bool
-    {
-        return $this->status === GameAvailabilityStatus::NORMAL;
-    }
-
-    public function getStatusBadge(): ?GameStatusBadge
-    {
-        $label = $this->status->badgeLabel();
-        $message = $this->status->warningMessage();
-
-        if ($label === null || $message === null) {
-            return null;
-        }
-
-        return new GameStatusBadge($label, $message);
-    }
-
-    public function getRarityPoints(): int
-    {
-        return $this->rarityPoints;
-    }
-
-    public function getInGameRarityPoints(): int
-    {
-        return $this->inGameRarityPoints;
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getObsoleteGameIds(): array
-    {
-        return $this->obsoleteGameIds;
-    }
-
-    public function hasObsoleteReplacements(): bool
-    {
-        return $this->obsoleteGameIds !== [];
     }
 }

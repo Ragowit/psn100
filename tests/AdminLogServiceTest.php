@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogService;
 use PSN100\Paginator;
-use PSN100\Utility;
 
 final class AdminLogServiceTest extends TestCase
 {
@@ -19,7 +18,7 @@ final class AdminLogServiceTest extends TestCase
         $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (59688, 'NPWR47160_00', 'Food Truck Kingdom')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'SET VERSION for Food Truck Kingdom. NPWR47160_00, default, Food Truck Kingdom')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
 
         $entries = $service->fetchEntries(new Paginator(1, 10, 10));
@@ -43,7 +42,7 @@ final class AdminLogServiceTest extends TestCase
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'First message for Game One. NPWR00001_00, default, Game One')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-02 10:00:00', 'Second message for Game Two. NPWR00002_00, default, Game Two')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
 
         $entries = $service->fetchEntries(new Paginator(1, 10, 10));
@@ -62,7 +61,7 @@ final class AdminLogServiceTest extends TestCase
         $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (42, 'NPWR00042_00', 'Example Game')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'Recorded new trophy_title_history entry 123 for trophy_title.id 42')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
 
         $this->assertSame(1, $service->countEntries());
@@ -83,7 +82,7 @@ final class AdminLogServiceTest extends TestCase
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 11:00:00', 'Example message for entry 2')");
         $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 12:00:00', 'Example message for entry 3')");
 
-        $formatter = new LogEntryFormatter($database, new Utility());
+        $formatter = new LogEntryFormatter($database);
         $service = new LogService($database, $formatter);
 
         $deletedCount = $service->deleteLogsByIds([1, 3, 99]);

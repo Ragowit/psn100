@@ -19,8 +19,6 @@ use RuntimeException;
  */
 final readonly class TrophyImageDownloader
 {
-    public const string PLACEHOLDER_FILENAME = '.png';
-
     public function __construct(
         private ImageHashCalculator $imageHashCalculator,
         private ?\Closure $logger = null,
@@ -52,7 +50,7 @@ final readonly class TrophyImageDownloader
                 $this->log(sprintf('Unable to download %s from "%s".', $description, $url));
             }
 
-            return self::PLACEHOLDER_FILENAME;
+            return PsnImageType::NO_FILE;
         }
 
         $storedFilename = $this->storeImageContentsForScan(
@@ -63,7 +61,7 @@ final readonly class TrophyImageDownloader
             $existingFilename
         );
 
-        return $storedFilename ?? self::PLACEHOLDER_FILENAME;
+        return $storedFilename ?? PsnImageType::NO_FILE;
     }
 
     /**
@@ -86,7 +84,7 @@ final readonly class TrophyImageDownloader
                 $this->log(sprintf('Unable to download %s from "%s".', $description, $url));
             }
 
-            return self::PLACEHOLDER_FILENAME;
+            return PsnImageType::NO_FILE;
         }
 
         $storedFilename = $this->storeImageContentsForScan(
@@ -97,7 +95,7 @@ final readonly class TrophyImageDownloader
             $existingFilename
         );
 
-        return $storedFilename ?? self::PLACEHOLDER_FILENAME;
+        return $storedFilename ?? PsnImageType::NO_FILE;
     }
 
     /**
@@ -257,7 +255,7 @@ final readonly class TrophyImageDownloader
             return true;
         }
 
-        return $existingFilename !== self::PLACEHOLDER_FILENAME;
+        return $existingFilename !== PsnImageType::NO_FILE;
     }
 
     private function storeImageContentsForScan(

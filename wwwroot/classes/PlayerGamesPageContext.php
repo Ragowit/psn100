@@ -180,7 +180,7 @@ final readonly class PlayerGamesPageContext
         $metaData = (new PageMetaData())
             ->withTitle($this->buildTitle($playerData))
             ->withImage('/img/avatar/' . $this->extractString($playerData['avatar_url'] ?? ''))
-            ->withUrl(PlayerUrlBuilder::playerPath($this->extractString($playerData['online_id'] ?? '')));
+            ->withUrl(RouteName::Player->getPath($this->extractString($playerData['online_id'] ?? '')));
 
         $status = self::extractPlayerStatus($playerData);
 

@@ -30,8 +30,6 @@ use RuntimeException;
  */
 final readonly class PsnImageResolver
 {
-    private const string PLACEHOLDER_FILENAME = '.png';
-
     public function __construct(
         private PsnImageAnalyzer $analyzer,
         private PsnImageRegistry $registry,
@@ -116,7 +114,7 @@ final readonly class PsnImageResolver
         if (
             $currentFilename === null
             || $currentFilename === ''
-            || $currentFilename === self::PLACEHOLDER_FILENAME
+            || $currentFilename === PsnImageType::NO_FILE
             || basename($currentFilename) !== $currentFilename
             || !is_file($directory . $currentFilename)
         ) {

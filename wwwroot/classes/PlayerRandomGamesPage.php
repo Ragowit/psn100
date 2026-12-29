@@ -9,7 +9,7 @@ final readonly class PlayerRandomGamesPage
     private PlayerSummary $playerSummary;
 
     /**
-     * @var PlayerRandomGame[]
+     * @var list<GameListItem>
      */
     private array $randomGames;
 
@@ -37,7 +37,7 @@ final readonly class PlayerRandomGamesPage
     }
 
     /**
-     * @return PlayerRandomGame[]
+     * @return list<GameListItem>
      */
     public function getRandomGames(): array
     {

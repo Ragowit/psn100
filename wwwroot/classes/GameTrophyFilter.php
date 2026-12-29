@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-use PSN100\Game\GameTrophyGroupPlayer;
-use PSN100\Game\GameTrophyRow;
-
 final readonly class GameTrophyFilter
 {
     private function __construct(private bool $unearnedOnly)
@@ -33,28 +30,17 @@ final readonly class GameTrophyFilter
         return $this->unearnedOnly;
     }
 
-    public function shouldDisplayGroup(?GameTrophyGroupPlayer $trophyGroupPlayer): bool
+    public function shouldDisplayGroup(?TrophyProgress $trophyGroupPlayer): bool
     {
         if (!$this->unearnedOnly || $trophyGroupPlayer === null) {
             return true;
         }
 
-        return !$trophyGroupPlayer->isComplete();
+        return !$trophyGroupPlayer->isCompleted();
     }
 
-    /**
-     * @param array<string, mixed>|GameTrophyRow $trophy
-     */
-    public function shouldDisplayTrophy(array|GameTrophyRow $trophy): bool
+    public function shouldDisplayTrophy(PlayerTrophy $trophy): bool
     {
-        if (!$this->unearnedOnly) {
-            return true;
-        }
-
-        if ($trophy instanceof GameTrophyRow) {
-            return !$trophy->isEarned();
-        }
-
-        return (int) ($trophy['earned'] ?? 0) !== 1;
+        return !$this->unearnedOnly || !$trophy->isEarned;
     }
 }

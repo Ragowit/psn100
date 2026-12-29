@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerLogEntry;
+use PSN100\Game\Game;
 use PSN100\PlayerLogFilter;
 use PSN100\PlayerLogPage;
 use PSN100\PlayerLogPageContext;
@@ -10,7 +10,9 @@ use PSN100\PlayerLogService;
 use PSN100\PlayerPlatformFilterOption;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummary;
-use PSN100\TrophyRarityFormatter;
+use PSN100\PlayerTrophy;
+use PSN100\Trophy;
+use PSN100\TrophyType;
 
 final class PlayerLogPageContextTest extends TestCase
 {
@@ -18,21 +20,7 @@ final class PlayerLogPageContextTest extends TestCase
     {
         $filter = PlayerLogFilter::fromArray(['ps5' => 'true', 'sort' => 'rarity']);
         $entries = [
-            PlayerLogEntry::fromArray([
-                'trophy_id' => 123,
-                'trophy_type' => 'gold',
-                'trophy_name' => 'Gold Trophy',
-                'trophy_detail' => 'Do something impressive',
-                'trophy_icon' => 'gold.png',
-                'rarity_percent' => '1.5',
-                'trophy_status' => 0,
-                'game_id' => 456,
-                'game_name' => 'Example Game',
-                'game_status' => 0,
-                'game_icon' => 'example.png',
-                'platform' => 'PS5',
-                'earned_date' => '2024-01-01 00:00:00',
-            ]),
+            new PlayerTrophy(new Trophy(new Game(456, 'Example Game'), 123, TrophyType::Gold, 'Gold Trophy'), true),
         ];
 
         $playerLogPage = $this->createPlayerLogPage($filter, $entries, PlayerStatus::NORMAL, 99);
@@ -73,7 +61,6 @@ final class PlayerLogPageContextTest extends TestCase
 
         $this->assertTrue($ps5Option instanceof PlayerPlatformFilterOption);
         $this->assertTrue($ps5Option->isSelected());
-        $this->assertTrue($context->getTrophyRarityFormatter() instanceof TrophyRarityFormatter);
     }
 
     public function testContextReflectsPlayerStatuses(): void
@@ -109,7 +96,7 @@ final class PlayerLogPageContextTest extends TestCase
     }
 
     /**
-     * @param PlayerLogEntry[] $entries
+     * @param list<PlayerTrophy> $entries
      */
     private function createPlayerLogPage(
         PlayerLogFilter $filter,
@@ -118,7 +105,7 @@ final class PlayerLogPageContextTest extends TestCase
         int $accountId
     ): PlayerLogPage {
         $service = new readonly class ($entries) extends PlayerLogService {
-            /** @var PlayerLogEntry[] */
+            /** @var list<PlayerTrophy> */
             private array $entries;
 
             public function __construct(array $entries)

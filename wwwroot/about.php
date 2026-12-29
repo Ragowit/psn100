@@ -5,11 +5,13 @@ declare(strict_types=1);
 use PSN100\AboutPageContext;
 use PSN100\AboutPageService;
 use PSN100\Html;
+use PSN100\RarityScale;
+use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/init.php';
 
-$aboutPageService = new AboutPageService($database, $utility);
+$aboutPageService = new AboutPageService($database);
 $aboutPageContext = AboutPageContext::create($aboutPageService);
 
 $scanSummary = $aboutPageContext->getScanSummary();
@@ -123,7 +125,7 @@ require_once("header.php");
                                         $rankDeltaColor = $player->getRankDeltaColor();
                                         $progress = $player->getProgress();
                                         $level = $player->getLevel();
-                                        $encodedOnlineId = rawurlencode($onlineId);
+                                        $playerPath = Html::escape(RouteName::Player->getPath($onlineId));
                                         $escapedOnlineId = Html::escape($onlineId);
                                         $escapedAvatarUrl = Html::escape($player->getAvatarUrl());
                                         $lastUpdateElementId = 'lastUpdate' . preg_replace(
@@ -171,7 +173,7 @@ require_once("header.php");
                                                     <div>
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
-                                                            href="/player/<?= $encodedOnlineId; ?>">
+                                                            href="<?= $playerPath; ?>">
                                                             <img src="/img/avatar/<?= $escapedAvatarUrl; ?>" alt=""
                                                                 height="50" width="50" />
                                                         </a>
@@ -181,7 +183,7 @@ require_once("header.php");
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             style="white-space: nowrap;"
-                                                            href="/player/<?= $encodedOnlineId; ?>"><?=
+                                                            href="<?= $playerPath; ?>"><?=
                                                                 $escapedOnlineId;
                                                             ?></a>
                                                     </div>
@@ -323,32 +325,39 @@ require_once("header.php");
                 <p>We use two distinct rarity scales based on player data from the top 10,000 players.</p>
 
                 <div class="row">
-                    <!-- Rarity % -->
-                    <div class="col-md-6">
-                        <h4 class="h5 text-decoration-underline">Rarity %</h4>
-                        <p class="small text-muted">Calculated against the entire top 10,000 player pool.</p>
-                        <ul class="list-unstyled">
-                            <li><span class="trophy-legendary">0.00 - 0.02% ~ Legendary</span></li>
-                            <li><span class="trophy-epic">0.03 - 0.20% ~ Epic</span></li>
-                            <li><span class="trophy-rare">0.21 - 2.00% ~ Rare</span></li>
-                            <li><span class="trophy-uncommon">2.01 - 10.00% ~ Uncommon</span></li>
-                            <li>10.01 - 100% ~ Common</li>
-                        </ul>
-                    </div>
-
-                    <!-- Difficulty % -->
-                    <div class="col-md-6">
-                        <h4 class="h5 text-decoration-underline">Difficulty %</h4>
-                        <p class="small text-muted">Calculated against owners of the specific game within the top
-                            10,000.</p>
-                        <ul class="list-unstyled">
-                            <li><span class="trophy-legendary">0.00 - 1.00% ~ Legendary</span></li>
-                            <li><span class="trophy-epic">1.01 - 5.00% ~ Epic</span></li>
-                            <li><span class="trophy-rare">5.01 - 20.00% ~ Rare</span></li>
-                            <li><span class="trophy-uncommon">20.01 - 60.00% ~ Uncommon</span></li>
-                            <li>60.01 - 100% ~ Common</li>
-                        </ul>
-                    </div>
+                    <?php
+                    foreach (
+                        [
+                            [RarityScale::Rarity, 'Calculated against the entire top 10,000 player pool.'],
+                            [
+                                RarityScale::Difficulty,
+                                'Calculated against owners of the specific game within the top 10,000.',
+                            ],
+                        ] as [$rarityScale, $explanation]
+                    ) {
+                        ?>
+                        <div class="col-md-6">
+                            <h4 class="h5 text-decoration-underline"><?= $rarityScale->value; ?> %</h4>
+                            <p class="small text-muted"><?= $explanation; ?></p>
+                            <ul class="list-unstyled">
+                                <?php
+                                $lowestPercent = 0;
+                                foreach ($rarityScale->getLimits() as [$rarityName, $highestPercent]) {
+                                    printf(
+                                        '<li><span class="%s">%.2F - %.2F%% ~ %s</span></li>',
+                                        $rarityName->cssClass(),
+                                        $lowestPercent,
+                                        $highestPercent,
+                                        $rarityName->label()
+                                    );
+                                    $lowestPercent = $highestPercent + 0.01;
+                                }
+                                ?>
+                            </ul>
+                        </div>
+                        <?php
+                    }
+                    ?>
                 </div>
             </div>
         </div>

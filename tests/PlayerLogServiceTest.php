@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\PlayerLogFilter;
-use PSN100\PlayerLogEntry;
 use PSN100\PlayerLogService;
+use PSN100\PlayerTrophy;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -22,7 +22,7 @@ final class PlayerLogServiceTest extends TestCase
         $this->database = new PDO('sqlite::memory:');
         $this->database->exec(
             'CREATE TABLE trophy_title (id INTEGER, np_communication_id TEXT, name TEXT, icon_url TEXT, platform TEXT);
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER);
+            CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER, region TEXT);
             CREATE TABLE trophy (id INTEGER, np_communication_id TEXT, type TEXT, name TEXT, detail TEXT, icon_url TEXT,
                 progress_target_value INTEGER, reward_name TEXT, reward_image_url TEXT);
             CREATE TABLE trophy_meta (trophy_id INTEGER, rarity_percent REAL, in_game_rarity_percent REAL,
@@ -36,7 +36,7 @@ final class PlayerLogServiceTest extends TestCase
         $this->database->exec(
             "INSERT INTO trophy_title VALUES (1, 'NP1', 'Game 1', 'g1.png', 'PS4'), (2, 'NP2', 'Game 2', 'g2.png', 'PS5'),
                 (3, 'NP3', 'Game 3', 'g3.png', 'PS5');
-            INSERT INTO trophy_title_meta VALUES ('NP1', 0), ('NP2', 0), ('NP3', 2);
+            INSERT INTO trophy_title_meta VALUES ('NP1', 0, NULL), ('NP2', 0, NULL), ('NP3', 2, NULL);
             INSERT INTO trophy_meta VALUES (1, 50, 5, 0), (2, 10, 90, 0), (3, 30, 40, 0), (4, 1, 1, 1), (5, 2, 2, 0),
                 (6, 3, 3, 0);
             INSERT INTO trophy_earned VALUES
@@ -62,7 +62,8 @@ final class PlayerLogServiceTest extends TestCase
 
         $trophies = $this->service->getTrophies(self::ACCOUNT_ID, PlayerLogFilter::fromArray([]), 2, 50);
         $this->assertCount(1, $trophies);
-        $this->assertSame('10/10', $trophies[0]->getProgressDisplay());
+        $this->assertSame('Detail<br><b>10/10</b>', $trophies[0]->renderDetails());
+        $this->assertSame('2026-01-01 00:00:00', $trophies[0]->earnedDate);
     }
 
     public function testSortsAndPagesTheSameWayAsTheCount(): void
@@ -105,7 +106,7 @@ final class PlayerLogServiceTest extends TestCase
     private function trophyIds(array $parameters = [], int $offset = 0, int $limit = 50): array
     {
         return array_map(
-            static fn (PlayerLogEntry $entry): int => $entry->getTrophyId(),
+            static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
             $this->service->getTrophies(self::ACCOUNT_ID, PlayerLogFilter::fromArray($parameters), $offset, $limit)
         );
     }

@@ -38,29 +38,13 @@ final readonly class PlayerGamesService
     }
 
     /**
-     * @return PlayerGame[]
+     * @return list<PlayerGame>
      */
     public function getPlayerGames(int $accountId, PlayerGamesFilter $filter, Paginator $paginator): array
     {
         $columns = [
-            'tt.id',
-            'tt.np_communication_id',
-            'tt.name',
-            'tt.icon_url',
-            'tt.platform',
-            'tt.bronze AS max_bronze',
-            'tt.silver AS max_silver',
-            'tt.gold AS max_gold',
-            'tt.platinum AS max_platinum',
-            'ttm.status AS status',
-            'ttm.rarity_points AS max_rarity_points',
-            'ttm.in_game_rarity_points AS max_in_game_rarity_points',
-            'ttp.bronze',
-            'ttp.silver',
-            'ttp.gold',
-            'ttp.platinum',
-            'ttp.progress',
-            'ttp.last_updated_date',
+            PlayerGame::COLUMNS,
+            'ttp.np_communication_id',
             'ttp.first_trophy_date',
             'ttp.last_trophy_date',
         ];
@@ -98,7 +82,7 @@ final readonly class PlayerGamesService
         $games = [];
         foreach ($rows as $row) {
             $row += $rarityPoints[$row['np_communication_id']] ?? [];
-            $games[] = PlayerGame::fromArray($row, $this->buildCompletionLabel($row));
+            $games[] = PlayerGame::fromRow($row, $this->buildCompletionLabel($row));
         }
 
         return $games;
@@ -246,14 +230,14 @@ final readonly class PlayerGamesService
     private function buildOrderByClause(PlayerGamesFilter $filter): string
     {
         return match ($filter->getSort()) {
-            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, `name`',
+            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name',
             PlayerGamesSort::Difficulty =>
-                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, `name`",
-            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, `name`',
-            PlayerGamesSort::Name => 'ORDER BY `name`',
-            PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, `name`",
-            PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
-            default => 'ORDER BY last_updated_date DESC',
+                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name",
+            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, tt.name',
+            PlayerGamesSort::Name => 'ORDER BY tt.name',
+            PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name",
+            PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
+            default => 'ORDER BY ttp.last_updated_date DESC',
         };
     }
 

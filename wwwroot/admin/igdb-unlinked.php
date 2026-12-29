@@ -9,6 +9,8 @@ use PSN100\Html;
 use PSN100\Igdb\IgdbMatchResult;
 use PSN100\Paginator;
 use PSN100\RequestParameter;
+use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -105,7 +107,7 @@ $renderDate = static function (?DateTimeImmutable $time): string {
                     <tbody>
                         <?php foreach ($unlinkedLists as $unlinked) { ?>
                             <?php
-                            $gamePath = '/game/' . $unlinked->gameId . '-' . $utility->slugify($unlinked->name);
+                            $gamePath = RouteName::Game->getPath(Slug::create($unlinked->gameId, $unlinked->name));
                             $result = $unlinked->lastResult === null
                                 ? null
                                 : $resultLabels[$unlinked->lastResult->value];

@@ -4,27 +4,32 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use PSN100\Game\Game;
+
+/**
+ * A game that a player has played.
+ */
 final readonly class PlayerGame
 {
-    private function __construct(
-        private int $id,
-        private string $npCommunicationId,
-        private string $name,
-        private string $iconUrl,
-        private string $platform,
-        private GameAvailabilityStatus $status,
-        private int $maxRarityPoints,
-        private int $maxInGameRarityPoints,
-        private int $maxTrophyPoints,
-        private int $bronze,
-        private int $silver,
-        private int $gold,
-        private int $platinum,
-        private int $progress,
-        private string $lastUpdatedDate,
-        private int $rarityPoints,
-        private int $inGameRarityPoints,
-        private ?string $completionDurationLabel,
+    /**
+     * What fromRow() reads, from trophy_title tt, trophy_title_meta ttm and trophy_title_player ttp. The points
+     * that the player has are in rarity_points and in_game_rarity_points.
+     */
+    public const string COLUMNS = Game::COLUMNS . ', tt.bronze AS max_bronze, tt.silver AS max_silver,'
+        . ' tt.gold AS max_gold, tt.platinum AS max_platinum, ttm.rarity_points AS max_rarity_points,'
+        . ' ttm.in_game_rarity_points AS max_in_game_rarity_points, ttp.bronze, ttp.silver, ttp.gold, ttp.platinum,'
+        . ' ttp.progress, ttp.last_updated_date';
+
+    public function __construct(
+        public Game $game,
+        public TrophyProgress $progress,
+        public TrophyCounts $maxTrophies,
+        public int $rarityPoints,
+        public int $maxRarityPoints,
+        public int $inGameRarityPoints,
+        public int $maxInGameRarityPoints,
+        public string $lastUpdatedDate,
+        public ?string $completionLabel = null,
     ) {
     }
 
@@ -32,185 +37,35 @@ final readonly class PlayerGame
      * @param array<string, mixed> $row
      */
     #[\NoDiscard]
-    public static function fromArray(array $row, ?string $completionDurationLabel = null): self
+    public static function fromRow(array $row, ?string $completionLabel): self
     {
-        $bronze = (int) ($row['bronze'] ?? 0);
-        $silver = (int) ($row['silver'] ?? 0);
-        $gold = (int) ($row['gold'] ?? 0);
-        $platinum = (int) ($row['platinum'] ?? 0);
-        $maxBronze = (int) ($row['max_bronze'] ?? 0);
-        $maxSilver = (int) ($row['max_silver'] ?? 0);
-        $maxGold = (int) ($row['max_gold'] ?? 0);
-        $maxPlatinum = (int) ($row['max_platinum'] ?? 0);
-
         return new self(
-            (int) ($row['id'] ?? 0),
-            (string) ($row['np_communication_id'] ?? ''),
-            (string) ($row['name'] ?? ''),
-            (string) ($row['icon_url'] ?? ''),
-            (string) ($row['platform'] ?? ''),
-            GameAvailabilityStatus::fromInt((int) ($row['status'] ?? GameAvailabilityStatus::NORMAL->value)),
-            (int) ($row['max_rarity_points'] ?? 0),
-            (int) ($row['max_in_game_rarity_points'] ?? 0),
-            PlayStationTrophyLevelCalculator::calculateTrophyPoints($maxBronze, $maxSilver, $maxGold, $maxPlatinum),
-            $bronze,
-            $silver,
-            $gold,
-            $platinum,
-            (int) ($row['progress'] ?? 0),
-            (string) ($row['last_updated_date'] ?? ''),
+            Game::fromRow($row),
+            TrophyProgress::fromRow($row),
+            TrophyCounts::fromRow($row, 'max_'),
             (int) ($row['rarity_points'] ?? 0),
+            (int) $row['max_rarity_points'],
             (int) ($row['in_game_rarity_points'] ?? 0),
-            $completionDurationLabel,
+            (int) $row['max_in_game_rarity_points'],
+            (string) $row['last_updated_date'],
+            $completionLabel,
         );
-    }
-
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
-    public function getNpCommunicationId(): string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    public function getIconFileName(): string
-    {
-        if ($this->iconUrl === '.png') {
-            return Platform::usesPlayStation5Assets($this->platform)
-                ? '../missing-ps5-game-and-trophy.png'
-                : '../missing-ps4-game.png';
-        }
-
-        return $this->iconUrl;
     }
 
     /**
-     * @return array<int, string>
+     * What the player has and can have of each kind of points.
+     *
+     * @return array<string, array{int, int}>
      */
-    public function getPlatforms(): array
+    public function getPoints(): array
     {
-        return CommaSeparatedValues::parseTrimmed($this->platform);
-    }
-
-    public function isActive(): bool
-    {
-        return $this->status === GameAvailabilityStatus::NORMAL;
-    }
-
-    public function shouldShowRarityPoints(): bool
-    {
-        return $this->status === GameAvailabilityStatus::NORMAL;
-    }
-
-    public function getStatusBadge(): ?GameStatusBadge
-    {
-        $label = $this->status->badgeLabel();
-        $message = $this->status->warningMessage();
-
-        if ($label === null || $message === null) {
-            return null;
-        }
-
-        return new GameStatusBadge($label, $message);
-    }
-
-    public function isCompleted(): bool
-    {
-        return $this->progress === 100;
-    }
-
-    public function getRowClass(): ?string
-    {
-        if ($this->status->isUnavailable()) {
-            return 'table-warning';
-        }
-
-        if ($this->isCompleted()) {
-            return 'table-success';
-        }
-
-        return null;
-    }
-
-    public function getRowTitle(): ?string
-    {
-        return $this->status->warningMessage();
-    }
-
-    public function getBronze(): int
-    {
-        return $this->bronze;
-    }
-
-    public function getSilver(): int
-    {
-        return $this->silver;
-    }
-
-    public function getGold(): int
-    {
-        return $this->gold;
-    }
-
-    public function getPlatinum(): int
-    {
-        return $this->platinum;
-    }
-
-    public function getProgress(): int
-    {
-        return $this->progress;
-    }
-
-    public function getLastUpdatedDate(): string
-    {
-        return $this->lastUpdatedDate;
-    }
-
-    public function getTrophyPoints(): int
-    {
-        return PlayStationTrophyLevelCalculator::calculateTrophyPoints(
-            $this->bronze,
-            $this->silver,
-            $this->gold,
-            $this->platinum
-        );
-    }
-
-    public function getMaxTrophyPoints(): int
-    {
-        return $this->maxTrophyPoints;
-    }
-
-    public function getRarityPoints(): int
-    {
-        return $this->rarityPoints;
-    }
-
-    public function getInGameRarityPoints(): int
-    {
-        return $this->inGameRarityPoints;
-    }
-
-    public function getMaxRarityPoints(): int
-    {
-        return $this->maxRarityPoints;
-    }
-
-    public function getMaxInGameRarityPoints(): int
-    {
-        return $this->maxInGameRarityPoints;
-    }
-
-    public function getCompletionDurationLabel(): ?string
-    {
-        return $this->completionDurationLabel;
+        return [
+            'Trophy' => [
+                PlayStationTrophyLevelCalculator::calculateTrophyPoints($this->progress->trophies),
+                PlayStationTrophyLevelCalculator::calculateTrophyPoints($this->maxTrophies),
+            ],
+            'Rarity' => [$this->rarityPoints, $this->maxRarityPoints],
+            'Difficulty' => [$this->inGameRarityPoints, $this->maxInGameRarityPoints],
+        ];
     }
 }

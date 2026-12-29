@@ -23,18 +23,18 @@ final readonly class ChangelogPage
      * @param array<string, mixed> $queryParameters
      */
     #[\NoDiscard]
-    public static function create(PDO $database, Utility $utility, array $queryParameters): self
+    public static function create(PDO $database, array $queryParameters): self
     {
         $service = new ChangelogService($database);
 
-        return self::fromService($service, $utility, $queryParameters);
+        return self::fromService($service, $queryParameters);
     }
 
     /**
      * @param array<string, mixed> $queryParameters
      */
     #[\NoDiscard]
-    public static function fromService(ChangelogService $service, Utility $utility, array $queryParameters): self
+    public static function fromService(ChangelogService $service, array $queryParameters): self
     {
         $paginator = new Paginator(
             RequestParameter::toPage($queryParameters['page'] ?? null),
@@ -44,7 +44,7 @@ final readonly class ChangelogPage
         $entries = $service->getChanges($paginator);
 
         $presenters = array_map(
-            static fn(ChangelogEntry $entry): ChangelogEntryPresenter => new ChangelogEntryPresenter($entry, $utility),
+            static fn(ChangelogEntry $entry): ChangelogEntryPresenter => new ChangelogEntryPresenter($entry),
             $entries
         );
 

@@ -12,8 +12,6 @@ final readonly class PlayerLogPageContext
 
     private PlayerPlatformFilterOptions $platformFilterOptions;
 
-    private TrophyRarityFormatter $trophyRarityFormatter;
-
     private string $title;
 
     /**
@@ -80,7 +78,6 @@ final readonly class PlayerLogPageContext
         $this->platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
             fn (string $platform): bool => $this->filter->isPlatformSelected($platform)
         );
-        $this->trophyRarityFormatter = new TrophyRarityFormatter();
         $this->title = sprintf("%s's Trophy Log ~ PSN 100%%", $playerOnlineId);
     }
 
@@ -107,11 +104,6 @@ final readonly class PlayerLogPageContext
     public function getPlatformFilterOptions(): PlayerPlatformFilterOptions
     {
         return $this->platformFilterOptions;
-    }
-
-    public function getTrophyRarityFormatter(): TrophyRarityFormatter
-    {
-        return $this->trophyRarityFormatter;
     }
 
     public function getTitle(): string
@@ -145,7 +137,7 @@ final readonly class PlayerLogPageContext
     }
 
     /**
-     * @return PlayerLogEntry[]
+     * @return list<PlayerTrophy>
      */
     public function getTrophies(): array
     {

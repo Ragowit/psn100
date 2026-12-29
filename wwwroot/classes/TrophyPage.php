@@ -11,23 +11,19 @@ final readonly class TrophyPage
      * @param list<TrophyAchiever> $latestAchievers
      */
     private function __construct(
-        private TrophyDetails $trophy,
-        private ?PlayerTrophyProgress $playerTrophy,
+        private Trophy $trophy,
+        private PlayerTrophy $playerTrophy,
         private array $firstAchievers,
         private array $latestAchievers,
         private ?string $playerOnlineId,
         private PageMetaData $metaData,
         private string $pageTitle,
-        private TrophyRarity $metaRarity,
-        private TrophyRarity $inGameRarity,
     ) {
     }
 
     #[\NoDiscard]
     public static function create(
         TrophyService $trophyService,
-        Utility $utility,
-        TrophyRarityFormatter $rarityFormatter,
         int $trophyId,
         ?string $player
     ): self {
@@ -36,38 +32,30 @@ final readonly class TrophyPage
             throw new TrophyNotFoundException('Trophy not found.');
         }
 
-        $trophyName = $trophy->getName();
         $metaData = (new PageMetaData())
-            ->withTitle($trophyName . ' Trophy')
-            ->withDescription(Html::escape($trophy->getDetail()))
-            ->withImage('/img/trophy/' . $trophy->getIconFileName())
-            ->withUrl('/trophy/' . $trophy->getTrophySlug($utility));
+            ->withTitle($trophy->name . ' Trophy')
+            ->withDescription($trophy->detail)
+            ->withImage($trophy->getIconPath())
+            ->withUrl($trophy->getPath());
 
-        $pageTitle = $trophyName . ' Trophy ~ PSN 100%';
-        $metaRarity = $rarityFormatter->formatMeta($trophy->getRarityPercent(), $trophy->getStatus());
-        $inGameRarity = $rarityFormatter->formatInGame($trophy->getInGameRarityPercent(), $trophy->getStatus());
-
+        $pageTitle = $trophy->name . ' Trophy ~ PSN 100%';
         $playerOnlineId = null;
-        $playerTrophy = null;
+        $playerTrophy = new PlayerTrophy($trophy);
 
         $player = self::sanitizePlayer($player);
         if ($player !== null) {
             $playerAccountId = $trophyService->getPlayerAccountId($player);
 
             if ($playerAccountId === null) {
-                throw new TrophyPlayerNotFoundException((string) $trophy->getId(), $trophyName);
+                throw new TrophyPlayerNotFoundException((string) $trophy->id, $trophy->name);
             }
 
             $playerOnlineId = $player;
-            $playerTrophy = $trophyService->getPlayerTrophy(
-                $playerAccountId,
-                $trophy->getId(),
-                $trophy->getProgressTargetValue()
-            );
+            $playerTrophy = $trophyService->getPlayerTrophy($playerAccountId, $trophy);
         }
 
-        $firstAchievers = $trophyService->getFirstAchievers($trophy->getId());
-        $latestAchievers = $trophyService->getLatestAchievers($trophy->getId());
+        $firstAchievers = $trophyService->getFirstAchievers($trophy->id);
+        $latestAchievers = $trophyService->getLatestAchievers($trophy->id);
 
         return new self(
             $trophy,
@@ -76,18 +64,16 @@ final readonly class TrophyPage
             $latestAchievers,
             $playerOnlineId,
             $metaData,
-            $pageTitle,
-            $metaRarity,
-            $inGameRarity
+            $pageTitle
         );
     }
 
-    public function getTrophy(): TrophyDetails
+    public function getTrophy(): Trophy
     {
         return $this->trophy;
     }
 
-    public function getPlayerTrophy(): ?PlayerTrophyProgress
+    public function getPlayerTrophy(): PlayerTrophy
     {
         return $this->playerTrophy;
     }
@@ -121,16 +107,6 @@ final readonly class TrophyPage
     public function getPageTitle(): string
     {
         return $this->pageTitle;
-    }
-
-    public function getMetaRarity(): TrophyRarity
-    {
-        return $this->metaRarity;
-    }
-
-    public function getInGameRarity(): TrophyRarity
-    {
-        return $this->inGameRarity;
     }
 
     private static function sanitizePlayer(?string $player): ?string

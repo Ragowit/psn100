@@ -39,11 +39,6 @@ final readonly class PlayerTimelineEntry
         );
     }
 
-    public function getGameId(): int
-    {
-        return $this->gameId;
-    }
-
     public function getName(): string
     {
         return $this->name;
@@ -52,6 +47,16 @@ final readonly class PlayerTimelineEntry
     public function getGroupId(): ?string
     {
         return $this->groupId;
+    }
+
+    /**
+     * The player's trophies in the game, or in the add-on.
+     */
+    public function getPath(string $playerOnlineId): string
+    {
+        $path = RouteName::Game->getPath(Slug::create($this->gameId, $this->name), $playerOnlineId);
+
+        return $this->groupId === null ? $path : $path . '#' . rawurlencode($this->groupId);
     }
 
     /**

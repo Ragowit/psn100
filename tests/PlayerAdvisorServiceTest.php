@@ -3,11 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\Paginator;
-use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
 use PSN100\PlayerAdvisorSort;
-use PSN100\Utility;
+use PSN100\PlayerTrophy;
 
 final class PlayerAdvisorServiceTest extends TestCase
 {
@@ -101,7 +100,7 @@ final class PlayerAdvisorServiceTest extends TestCase
             )'
         );
 
-        $this->service = new PlayerAdvisorService($this->database, new Utility());
+        $this->service = new PlayerAdvisorService($this->database);
     }
 
     public function testCountAdvisableTrophiesIgnoresEarnedAndUnselectedPlatforms(): void
@@ -187,7 +186,7 @@ final class PlayerAdvisorServiceTest extends TestCase
         $trophies = $this->service->getAdvisableTrophies(42, $filter, new Paginator(1, 50, 50));
 
         $this->assertSame(1, $this->service->countAdvisableTrophies(42, $filter));
-        $this->assertSame([1], array_map(static fn(PlayerAdvisableTrophy $t): int => $t->getTrophyId(), $trophies));
+        $this->assertSame([1], array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies));
     }
 
     public function testGetAdvisableTrophiesReturnsOrderedTrophyCollection(): void
@@ -249,18 +248,18 @@ final class PlayerAdvisorServiceTest extends TestCase
         $trophies = $this->service->getAdvisableTrophies(99, $filter, new Paginator(1, 50, 50));
 
         $this->assertCount(3, $trophies);
-        $this->assertSame(PlayerAdvisableTrophy::class, $trophies[0]::class);
 
         $this->assertSame(
             [2, 3, 1],
             [
-                $trophies[0]->getTrophyId(),
-                $trophies[1]->getTrophyId(),
-                $trophies[2]->getTrophyId(),
+                $trophies[0]->trophy->id,
+                $trophies[1]->trophy->id,
+                $trophies[2]->trophy->id,
             ]
         );
 
-        $this->assertSame('25/100', $trophies[1]->getProgressTargetLabel());
+        $this->assertSame([25, 100], [$trophies[1]->progress, $trophies[1]->trophy->progressTarget]);
+        $this->assertSame('Third Game', $trophies[1]->trophy->game->name);
     }
 
     public function testGetAdvisableTrophiesSortsByDifficultyWhenRequested(): void
@@ -317,12 +316,12 @@ final class PlayerAdvisorServiceTest extends TestCase
         $this->assertSame(
             [2, 3, 1],
             [
-                $trophies[0]->getTrophyId(),
-                $trophies[1]->getTrophyId(),
-                $trophies[2]->getTrophyId(),
+                $trophies[0]->trophy->id,
+                $trophies[1]->trophy->id,
+                $trophies[2]->trophy->id,
             ]
         );
-        $this->assertSame(25.0, $trophies[0]->getInGameRarityPercent());
+        $this->assertSame(25.0, $trophies[0]->trophy->inGameRarityPercent);
     }
 
     public function testPagesDoNotOverlapWhenTrophiesShareRarityAndDate(): void
@@ -345,7 +344,7 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $filter = PlayerAdvisorFilter::fromArray([]);
         $trophyIds = fn(int $page): array => array_map(
-            static fn(PlayerAdvisableTrophy $trophy): int => $trophy->getTrophyId(),
+            static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
             $this->service->getAdvisableTrophies(42, $filter, new Paginator($page, 4, 2))
         );
 

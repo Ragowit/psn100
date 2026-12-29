@@ -9,7 +9,7 @@ use PSN100\Admin\DeletePlayerService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\PlayerOptOutMarker;
-use PSN100\PlayerUrlBuilder;
+use PSN100\RouteName;
 
 require_once __DIR__ . '/bootstrap.php';
 
@@ -45,7 +45,7 @@ $encodedOnlineIdValue = Html::escape($onlineIdValue);
 $confirmationOnlineId = $confirmation?->getOnlineId();
 $confirmationDisplayName = $confirmationOnlineId ?? $accountIdValue;
 $confirmationUrl = $confirmationOnlineId !== null
-    ? PlayerUrlBuilder::playerPath($confirmationOnlineId)
+    ? RouteName::Player->getPath($confirmationOnlineId)
     : null;
 $confirmationAccountId = $confirmation?->getAccountId();
 $encodedConfirmationAccountId = $confirmationAccountId === null ? '' : Html::escape($confirmationAccountId);

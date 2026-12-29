@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PSN100\Game\GameDetails;
 use PSN100\GameHistoryRenderer;
-use PSN100\HistoryIconType;
+use PSN100\Image\PsnImageType;
 
 final class GameHistoryRendererTest extends TestCase
 {
@@ -49,7 +49,7 @@ final class GameHistoryRendererTest extends TestCase
         $html = $renderer->renderIconDiff([
             'previous' => '.png',
             'current' => '.png',
-        ], $game, HistoryIconType::Title, 'Sample');
+        ], $game, PsnImageType::Title, 'Sample');
 
         $this->assertStringContainsString('missing-ps5-game-and-trophy.png', $html);
     }
@@ -59,33 +59,13 @@ final class GameHistoryRendererTest extends TestCase
         $renderer = new GameHistoryRenderer();
         $game = $this->createGameDetails();
 
-        $html = $renderer->renderSingleIcon(null, $game, HistoryIconType::Trophy, 'Reward');
+        $html = $renderer->renderSingleIcon(null, $game, PsnImageType::Trophy, 'Reward');
 
         $this->assertStringContainsString('history-diff__empty', $html);
     }
 
     private function createGameDetails(): GameDetails
     {
-        return GameDetails::fromArray([
-            'id' => 1,
-            'name' => 'Sample Game',
-            'np_communication_id' => 'NPWR00001',
-            'parent_np_communication_id' => null,
-            'platform' => 'PS5',
-            'icon_url' => 'icon.png',
-            'set_version' => '01.00',
-            'region' => 'US',
-            'message' => null,
-            'platinum' => 1,
-            'gold' => 2,
-            'silver' => 3,
-            'bronze' => 4,
-            'owners_completed' => 5,
-            'owners' => 10,
-            'difficulty' => '5',
-            'status' => 0,
-            'rarity_points' => 100,
-            'obsolete_ids' => '',
-        ]);
+        return new GameDetails(1, 'Sample Game', 'NPWR00001_00', platform: 'PS5');
     }
 }

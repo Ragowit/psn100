@@ -12,8 +12,6 @@ final readonly class PlayerAdvisorPageContext
 
     private PlayerPlatformFilterOptions $platformFilterOptions;
 
-    private TrophyRarityFormatter $trophyRarityFormatter;
-
     private ?PlayerStatusNotice $playerStatusNotice;
 
     private string $title;
@@ -25,7 +23,6 @@ final readonly class PlayerAdvisorPageContext
     #[\NoDiscard]
     public static function fromGlobals(
         PDO $database,
-        Utility $utility,
         array $playerData,
         int $accountId,
         array $queryParameters
@@ -36,7 +33,7 @@ final readonly class PlayerAdvisorPageContext
         $playerAccountIdValue = self::extractPlayerAccountId($playerData);
 
         $playerAdvisorPage = new PlayerAdvisorPage(
-            new PlayerAdvisorService($database, $utility),
+            new PlayerAdvisorService($database),
             $filter,
             $accountId,
             $playerStatus
@@ -86,7 +83,6 @@ final readonly class PlayerAdvisorPageContext
         $this->platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
             fn (string $platform): bool => $this->filter->isPlatformSelected($platform)
         );
-        $this->trophyRarityFormatter = new TrophyRarityFormatter();
         $this->title = sprintf("%s's Trophy Advisor ~ PSN 100%%", $playerOnlineId);
         $this->playerStatusNotice = $this->createPlayerStatusNotice();
     }
@@ -114,11 +110,6 @@ final readonly class PlayerAdvisorPageContext
     public function getPlatformFilterOptions(): PlayerPlatformFilterOptions
     {
         return $this->platformFilterOptions;
-    }
-
-    public function getTrophyRarityFormatter(): TrophyRarityFormatter
-    {
-        return $this->trophyRarityFormatter;
     }
 
     public function getPlayerStatusNotice(): ?PlayerStatusNotice

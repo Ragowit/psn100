@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\Paginator;
-use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
-use PSN100\Utility;
+use PSN100\PlayerTrophy;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -49,14 +48,14 @@ final class PlayerAdvisorServiceMysqlTest extends TestCase
             SQL
         );
 
-        $service = new PlayerAdvisorService($database, new Utility());
+        $service = new PlayerAdvisorService($database);
         $filter = PlayerAdvisorFilter::fromArray([]);
         $trophies = $service->getAdvisableTrophies(self::ACCOUNT_ID, $filter, new Paginator(1, 50, 50));
 
         // MySQL only warns about a hint that names a missing index, and then ignores it.
         $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());
-        $this->assertSame([3, 1], array_map(static fn(PlayerAdvisableTrophy $trophy): int => $trophy->getTrophyId(), $trophies));
-        $this->assertSame('25/100', $trophies[0]->getProgressTargetLabel());
+        $this->assertSame([3, 1], array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies));
+        $this->assertSame([25, 100], [$trophies[0]->progress, $trophies[0]->trophy->progressTarget]);
         $this->assertSame(2, $service->countAdvisableTrophies(self::ACCOUNT_ID, $filter));
         $this->assertSame(0, $service->countAdvisableTrophies(self::ACCOUNT_ID, PlayerAdvisorFilter::fromArray(['ps4' => '1'])));
     }

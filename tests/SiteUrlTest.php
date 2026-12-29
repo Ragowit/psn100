@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerUrlBuilder;
+use PSN100\RouteName;
 use PSN100\SiteUrl;
 
 require_once __DIR__ . '/TestCase.php';
@@ -32,11 +32,11 @@ final class SiteUrlTest extends TestCase
         );
     }
 
-    public function testAbsoluteComposesWithPlayerUrlBuilder(): void
+    public function testAPlayersPathBecomesAnAbsoluteAddress(): void
     {
         $this->assertSame(
             'https://psn100.net/player/Queue%20%3CUser%3E',
-            SiteUrl::absolute(PlayerUrlBuilder::playerPath('Queue <User>'))
+            SiteUrl::absolute(RouteName::Player->getPath('Queue <User>'))
         );
     }
 }

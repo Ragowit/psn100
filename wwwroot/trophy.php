@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\RarityScale;
+use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\TrophyNotFoundException;
 use PSN100\TrophyPage;
 use PSN100\TrophyPlayerNotFoundException;
-use PSN100\TrophyRarityFormatter;
 use PSN100\TrophyService;
 
 if (!isset($trophyId)) {
@@ -15,13 +17,10 @@ if (!isset($trophyId)) {
 }
 
 $trophyService = new TrophyService($database);
-$trophyRarityFormatter = new TrophyRarityFormatter();
 
 try {
     $trophyPage = TrophyPage::create(
         $trophyService,
-        $utility,
-        $trophyRarityFormatter,
         (int) $trophyId,
         isset($player) ? (string) $player : null
     );
@@ -30,8 +29,8 @@ try {
     require __DIR__ . '/404.php';
     exit();
 } catch (TrophyPlayerNotFoundException $exception) {
-    $slug = $utility->slugify($exception->getTrophyName());
-    header("Location: /trophy/" . $exception->getTrophyId() . '-' . $slug, true, 303);
+    $slug = Slug::create($exception->getTrophyId(), $exception->getTrophyName());
+    header('Location: ' . RouteName::Trophy->getPath($slug), true, 303);
     die();
 }
 
@@ -41,154 +40,67 @@ $firstAchievers = $trophyPage->getFirstAchievers();
 $latestAchievers = $trophyPage->getLatestAchievers();
 $metaData = $trophyPage->getMetaData();
 $title = $trophyPage->getPageTitle();
-$metaRarity = $trophyPage->getMetaRarity();
-$inGameRarity = $trophyPage->getInGameRarity();
+$warning = $trophy->status->warningMessage();
 $playerOnlineId = $trophyPage->getPlayerOnlineId();
 
 require_once("header.php");
 ?>
 
 <main class="container">
-    <?php
-    if ($trophy->isUnobtainable()) {
-        ?>
-        <div class="row">
-            <div class="col-12">
-                <div class="alert alert-warning" role="alert">
-                    This trophy is unobtainable and not accounted for on any leaderboard.
-                </div>
-            </div>
-        </div>
-        <?php
-    }
-    ?>
+    <?php if ($warning !== null) { ?>
+        <div class="alert alert-warning" role="alert"><?= Html::escape($warning); ?></div>
+    <?php } ?>
 
     <div class="row">
         <div class="col-12">
             <div class="card rounded-4">
                 <div class="d-flex justify-content-center align-items-center">
                     <img fetchpriority="high" class="card-img object-fit-cover rounded-4" style="height: 25rem;"
-                        src="/img/title/<?= Html::escape($trophy->getGameIconPath()); ?>"
-                        alt="<?= Html::escape($trophy->getGameName()); ?>"
-                        title="<?= Html::escape($trophy->getGameName()); ?>" />
+                        src="<?= Html::escape($trophy->game->getIconPath()); ?>"
+                        alt="<?= Html::escape($trophy->game->name); ?>"
+                        title="<?= Html::escape($trophy->game->name); ?>">
                     <div class="card-img-overlay d-flex align-items-end">
                         <div class="bg-body-tertiary p-3 rounded w-100">
                             <div class="row gy-3">
                                 <div class="col-12 col-md-7 text-break">
                                     <div class="hstack gap-3">
-                                        <div>
-                                            <img fetchpriority="high"
-                                                src="/img/trophy/<?= Html::escape($trophy->getTrophyIconPath()); ?>"
-                                                alt="<?= Html::escape($trophy->getName()); ?>"
-                                                title="<?= Html::escape($trophy->getName()); ?>" style="width: 5rem;" />
-                                        </div>
+                                        <img fetchpriority="high"
+                                            src="<?= Html::escape($trophy->getIconPath()); ?>"
+                                            alt="<?= Html::escape($trophy->name); ?>"
+                                            title="<?= Html::escape($trophy->name); ?>" style="width: 5rem;">
 
                                         <div>
-                                            <div class="vstack gap-1">
-                                                <div class="d-flex flex-wrap flex-md-nowrap align-items-center
-                                                    column-gap-3">
-                                                    <div>
-                                                        <b><?= Html::escape($trophy->getName()); ?></b>
-                                                    </div>
+                                            <div class="d-flex flex-wrap flex-md-nowrap align-items-center
+                                                column-gap-3 mb-1">
+                                                <div><b><?= Html::escape($trophy->name); ?></b></div>
+                                                <div><?= $playerTrophy->renderEarnedBadge(); ?></div>
+                                            </div>
 
-                                                    <?php
-                                                    if ($playerTrophy !== null && $playerTrophy->wasEarned()) {
-                                                        $earnedDate = $playerTrophy->getEarnedDate();
-                                                        ?>
-                                                        <div>
-                                                            <span
-                                                                class="badge rounded-pill text-bg-success
-                                                                    js-localized-date"
-                                                                <?php if ($earnedDate !== null) { ?>
-                                                                data-prefix="Earned "
-                                                                data-timestamp="<?= Html::escape($earnedDate); ?>"
-                                                                <?php } else { ?>
-                                                                data-fallback="Earned"
-                                                                <?php } ?>
-                                                            ></span>
-                                                        </div>
-                                                        <?php
-                                                    }
-                                                    ?>
-                                                </div>
+                                            <div class="mb-1"><?= $playerTrophy->renderDetails(); ?></div>
 
-                                                <div>
-                                                    <?= $trophy->getDetail() |> Html::escape(...) |> nl2br(...); ?>
-                                                    <?php
-                                                    $progressTargetValue = $trophy->getProgressTargetValue();
-                                                    if ($progressTargetValue !== null) {
-                                                        $progress = $playerTrophy?->getProgress();
-                                                        ?>
-                                                        <br><b><?= Html::escape($progress ?? '0'); ?>/<?=
-                                                            Html::escape($progressTargetValue);
-                                                        ?></b>
-                                                        <?php
-                                                    }
+                                            <div class="hstack gap-1">
+                                                <?= $trophy->game->renderPlatforms(''); ?>
 
-                                                    $rewardName = $trophy->getRewardName();
-                                                    $rewardImageUrl = $trophy->getRewardImageUrl();
-                                                    if ($rewardName !== null && $rewardImageUrl !== null) {
-                                                        ?>
-                                                        <br>Reward:
-                                                            <a href="/img/reward/<?=
-                                                                Html::escape($rewardImageUrl);
-                                                            ?>"><?= Html::escape($rewardName); ?></a>
-                                                        <?php
-                                                    }
-                                                    ?>
-                                                </div>
-
-                                                <div>
-                                                    <div class="hstack gap-1">
-                                                        <?php
-                                                        foreach ($trophy->getPlatforms() as $platform) {
-                                                            echo '<span class="badge rounded-pill '
-                                                                . 'text-bg-primary p-2">'
-                                                                . Html::escape($platform) . '</span> ';
-                                                        }
-                                                        ?>
-
-                                                        <a class="link-underline link-underline-opacity-0
-                                                            link-underline-opacity-100-hover"
-                                                            href="<?=
-                                                                Html::escape($trophy->getGameLink(
-                                                                    $utility,
-                                                                    $playerOnlineId
-                                                                ));
-                                                                ?>"><?= Html::escape($trophy->getGameName()); ?></a>
-                                                    </div>
-                                                </div>
+                                                <a class="link-underline link-underline-opacity-0
+                                                    link-underline-opacity-100-hover"
+                                                    href="<?= Html::escape($trophy->game->getPath($playerOnlineId)); ?>"
+                                                    ><?= Html::escape($trophy->game->name); ?></a>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div class="col-4 col-md-2 text-center align-self-center">
-                                    <div class="small text-uppercase text-secondary">Rarity</div>
-                                    <div>
-                                        <?php if ($metaRarity->isUnobtainable()) { ?>
-                                            <?= $metaRarity->getLabel(); ?>
-                                        <?php } else { ?>
-                                            <?= $metaRarity->renderSpan(); ?>
-                                        <?php } ?>
+                                <?php foreach (RarityScale::cases() as $rarityScale) { ?>
+                                    <div class="col-4 col-md-2 text-center align-self-center">
+                                        <div class="small text-uppercase text-secondary"><?=
+                                            $rarityScale->value;
+                                        ?></div>
+                                        <div><?= $trophy->renderRarity($rarityScale); ?></div>
                                     </div>
-                                </div>
-
-                                <div class="col-4 col-md-2 text-center align-self-center">
-                                    <div class="small text-uppercase text-secondary">Difficulty</div>
-                                    <div>
-                                        <?php if ($inGameRarity->isUnobtainable()) { ?>
-                                            <?= $inGameRarity->getLabel(); ?>
-                                        <?php } else { ?>
-                                            <?= $inGameRarity->renderSpan(); ?>
-                                        <?php } ?>
-                                    </div>
-                                </div>
+                                <?php } ?>
 
                                 <div class="col-4 col-md-1 text-center align-self-center">
-                                    <img src="<?= Html::escape($trophy->getType()->iconPath()); ?>"
-                                        alt="<?= Html::escape($trophy->getType()->label()); ?>"
-                                        title="<?= Html::escape($trophy->getType()->label()); ?>" height="50" />
+                                    <?= $trophy->type->renderIcon(50); ?>
                                 </div>
                             </div>
                         </div>
@@ -239,11 +151,10 @@ require_once("header.php");
                                                         height="60" />
                                                     <a class="link-underline link-underline-opacity-0
                                                         link-underline-opacity-100-hover"
-                                                        href="/game/<?=
-                                                            Html::escape($trophy->getGameSlug($utility));
-                                                        ?>/<?= rawurlencode($result->getOnlineId()); ?>"><?=
-                                                            Html::escape($result->getOnlineId());
-?></a>
+                                                        href="<?=
+                                                            $trophy->game->getPath($result->getOnlineId())
+                                                                |> Html::escape(...);
+                                                        ?>"><?= Html::escape($result->getOnlineId()); ?></a>
                                                     <?php
                                                     if ($result->hasHiddenTrophies()) {
                                                         echo " <span style='color: #9d9d9d; font-weight: "
@@ -307,11 +218,10 @@ require_once("header.php");
                                                         height="60" />
                                                     <a class="link-underline link-underline-opacity-0
                                                         link-underline-opacity-100-hover"
-                                                        href="/game/<?=
-                                                            Html::escape($trophy->getGameSlug($utility));
-                                                        ?>/<?= rawurlencode($result->getOnlineId()); ?>"><?=
-                                                            Html::escape($result->getOnlineId());
-?></a>
+                                                        href="<?=
+                                                            $trophy->game->getPath($result->getOnlineId())
+                                                                |> Html::escape(...);
+                                                        ?>"><?= Html::escape($result->getOnlineId()); ?></a>
                                                     <?php
                                                     if ($result->hasHiddenTrophies()) {
                                                         echo " <span style='color: #9d9d9d; font-weight: "

@@ -62,18 +62,6 @@ final class DailyCronJobTest extends TestCase
         $this->assertFalse(str_contains($source, 'player_ranking'));
     }
 
-    public function testApplyTrophyRarityQueryAssignsRarityNamesFromThresholds(): void
-    {
-        $source = $this->invokeBuildApplyTrophyRarityQuery();
-
-        $this->assertStringContainsString("WHEN r.rarity_percent > 10 THEN 'COMMON'", $source);
-        $this->assertStringContainsString("WHEN r.rarity_percent > 2 THEN 'UNCOMMON'", $source);
-        $this->assertStringContainsString("WHEN r.rarity_percent > 0.2 THEN 'RARE'", $source);
-        $this->assertStringContainsString("WHEN r.rarity_percent > 0.02 THEN 'EPIC'", $source);
-        $this->assertStringContainsString("ELSE 'LEGENDARY'", $source);
-        $this->assertStringContainsString("WHEN r.in_game_rarity_percent <= 1 THEN 'LEGENDARY'", $source);
-    }
-
     public function testRankedOwnerTempTableUsesPrimaryKeyForLookup(): void
     {
         $source = $this->readPrivateConstant('CREATE_RANKED_OWNER_TEMP_TABLE_QUERY');

@@ -23,4 +23,10 @@ enum PlayerRouteView: string
             self::Timeline => 'player_timeline.php',
         };
     }
+
+    #[\NoDiscard]
+    public function getPath(string $onlineId): string
+    {
+        return RouteName::Player->getPath($onlineId, $this->value);
+    }
 }

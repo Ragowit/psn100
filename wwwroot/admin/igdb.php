@@ -13,6 +13,8 @@ use PSN100\Igdb\IgdbLookupStatus;
 use PSN100\Igdb\IgdbSubmissionQueue;
 use PSN100\Igdb\IgdbSubmissionQueueEntry;
 use PSN100\Igdb\IgdbSubmissionRepository;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 require_once __DIR__ . '/bootstrap.php';
 
@@ -84,7 +86,7 @@ $renderAction = static function (
             <?php } ?>
 
             <?php foreach ($queueEntries as $entry) { ?>
-                <?php $gamePath = '/game/' . $entry->gameId . '-' . $utility->slugify($entry->gameName); ?>
+                <?php $gamePath = RouteName::Game->getPath(Slug::create($entry->gameId, $entry->gameName)); ?>
                 <div class="card mb-3">
                     <div class="card-header">
                         <a href="<?= Html::escape($gamePath); ?>" target="_blank" rel="noopener">

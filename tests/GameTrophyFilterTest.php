@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-use PSN100\Game\GameTrophyGroupPlayer;
-use PSN100\Game\GameTrophyRow;
+use PSN100\Game\Game;
 use PSN100\GameTrophyFilter;
-use PSN100\Utility;
+use PSN100\PlayerTrophy;
+use PSN100\Trophy;
+use PSN100\TrophyCounts;
+use PSN100\TrophyProgress;
+use PSN100\TrophyType;
 
 final class GameTrophyFilterTest extends TestCase
 {
@@ -42,11 +45,9 @@ final class GameTrophyFilterTest extends TestCase
         $filter = GameTrophyFilter::fromQueryParameters(['unearned' => true], true);
 
         $this->assertTrue($filter->shouldDisplayGroup(null));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer()));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 50])));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => '75'])));
-        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 100])));
-        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => '100'])));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(0)));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(50)));
+        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(100)));
     }
 
     public function testShouldDisplayGroupAlwaysReturnsTrueWhenUnearnedFilterDisabled(): void
@@ -54,68 +55,20 @@ final class GameTrophyFilterTest extends TestCase
         $filter = GameTrophyFilter::fromQueryParameters([], false);
 
         $this->assertTrue($filter->shouldDisplayGroup(null));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 0])));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 100])));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(0)));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(100)));
     }
 
-    public function testShouldDisplayTrophyRequiresUnearnedFlag(): void
+    public function testOnlyUnearnedTrophiesAreShownWhenTheFilterIsOn(): void
     {
-        $filter = GameTrophyFilter::fromQueryParameters(['unearned' => true], true);
+        $trophy = new Trophy(new Game(1, 'Game'), 1, TrophyType::Bronze, 'Trophy');
 
-        $this->assertTrue($filter->shouldDisplayTrophy(['earned' => 0]));
-        $this->assertTrue($filter->shouldDisplayTrophy(['earned' => null]));
-        $this->assertTrue($filter->shouldDisplayTrophy([]));
-        $this->assertFalse($filter->shouldDisplayTrophy(['earned' => 1]));
-        $this->assertFalse($filter->shouldDisplayTrophy(['earned' => '1']));
-    }
+        foreach ([[[], true, true], [['unearned' => 'true'], true, false]] as [$query, $showsUnearned, $showsEarned]) {
+            $filter = GameTrophyFilter::fromQueryParameters($query, true);
 
-    public function testShouldDisplayTrophyAlwaysReturnsTrueWhenUnearnedFilterDisabled(): void
-    {
-        $filter = GameTrophyFilter::fromQueryParameters([], false);
-
-        $this->assertTrue($filter->shouldDisplayTrophy(['earned' => 1]));
-        $this->assertTrue($filter->shouldDisplayTrophy(['earned' => 0]));
-        $this->assertTrue($filter->shouldDisplayTrophy([]));
-    }
-
-    public function testShouldDisplayTrophySupportsViewModelInstances(): void
-    {
-        $filter = GameTrophyFilter::fromQueryParameters(['unearned' => true], true);
-
-        $utility = new Utility();
-        $pendingTrophy = GameTrophyRow::fromArray(
-            [
-                'id' => 1,
-                'order_id' => 1,
-                'type' => 'bronze',
-                'name' => 'Pending Trophy',
-                'detail' => 'Detail',
-                'icon_url' => 'icon.png',
-                'rarity_percent' => 10,
-                'status' => 0,
-            ],
-            $utility,
-            false
-        );
-
-        $earnedTrophy = GameTrophyRow::fromArray(
-            [
-                'id' => 2,
-                'order_id' => 2,
-                'type' => 'silver',
-                'name' => 'Earned Trophy',
-                'detail' => 'Detail',
-                'icon_url' => 'icon.png',
-                'rarity_percent' => 5,
-                'status' => 0,
-                'earned' => 1,
-            ],
-            $utility,
-            false
-        );
-
-        $this->assertTrue($filter->shouldDisplayTrophy($pendingTrophy));
-        $this->assertFalse($filter->shouldDisplayTrophy($earnedTrophy));
+            $this->assertSame($showsUnearned, $filter->shouldDisplayTrophy(new PlayerTrophy($trophy)));
+            $this->assertSame($showsEarned, $filter->shouldDisplayTrophy(new PlayerTrophy($trophy, true)));
+        }
     }
 
     public function testFromQueryParametersTreatsUnexpectedTypesAsFalsy(): void
@@ -125,16 +78,8 @@ final class GameTrophyFilterTest extends TestCase
         $this->assertFalse($filter->shouldShowUnearnedOnly());
     }
 
-    private function createGroupPlayer(array $overrides = []): GameTrophyGroupPlayer
+    private function createGroupPlayer(int $percent): TrophyProgress
     {
-        $defaults = [
-            'bronze' => 0,
-            'silver' => 0,
-            'gold' => 0,
-            'platinum' => 0,
-            'progress' => 0,
-        ];
-
-        return GameTrophyGroupPlayer::fromArray($overrides + $defaults);
+        return new TrophyProgress(new TrophyCounts(), $percent);
     }
 }

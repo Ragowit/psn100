@@ -9,7 +9,8 @@ use PSN100\Html;
 use PSN100\Leaderboard\Leaderboard;
 use PSN100\Leaderboard\LeaderboardPage;
 use PSN100\Leaderboard\LeaderboardService;
-use PSN100\PlayerUrlBuilder;
+use PSN100\PlayerCountryCode;
+use PSN100\RouteName;
 
 $leaderboard ??= Leaderboard::Trophy;
 $leaderboardPage = new LeaderboardPage($leaderboard, new LeaderboardService($database), $_GET ?? []);
@@ -17,8 +18,7 @@ $filter = $leaderboardPage->getFilter();
 $filterParameters = $filter->getFilterParameters();
 $countryFilterOptions = CountryFilterOptions::fromCountryCodes(
     (new CountryFilterRepository($database))->findCountryCodes(),
-    $filter->getCountry(),
-    $utility
+    $filter->getCountry()
 );
 
 $title = "PSN {$leaderboard->name} Leaderboard ~ PSN 100%";
@@ -78,7 +78,7 @@ require_once("header.php");
                                 $rankChange = $row->rankChange;
                                 $avatarQuery = http_build_query($filter->withAvatar($row->avatarUrl));
                                 $countryQuery = http_build_query($filter->withCountry($row->country));
-                                $countryName = Html::escape($utility->getCountryName($row->country));
+                                $countryName = Html::escape(PlayerCountryCode::getName($row->country));
                                 ?>
                                 <tr id="<?= Html::escape($row->onlineId); ?>"<?=
                                     $leaderboardPage->isHighlighted($row) ? ' class="table-primary"' : '';
@@ -112,7 +112,7 @@ require_once("header.php");
                                                 <a class="link-underline link-underline-opacity-0
                                                     link-underline-opacity-100-hover"
                                                     href="<?=
-                                                        Html::escape(PlayerUrlBuilder::playerPath($row->onlineId));
+                                                        Html::escape(RouteName::Player->getPath($row->onlineId));
                                                     ?>"><?= Html::escape($row->onlineId); ?></a>
                                             </div>
 
