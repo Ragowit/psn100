@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\DateDurationSummary;
 use PSN100\GameHeaderService;
 use PSN100\GameLeaderboardPlayerNotFoundException;
+use PSN100\GameNavigationRenderer;
 use PSN100\GameNotFoundException;
 use PSN100\GamePage;
 use PSN100\GameService;
@@ -12,6 +13,7 @@ use PSN100\GameTrophyFilter;
 use PSN100\GameTrophySort;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameInfoService;
+use PSN100\RouteName;
 use PSN100\TrophyRarityFormatter;
 
 if (!isset($gameId)) {
@@ -43,7 +45,6 @@ try {
 
 $game = $gamePage->getGame();
 $gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
-$encodedGamePlayer = isset($player) ? '/' . rawurlencode((string) $player) : '';
 $gameHeaderData = $gamePage->getGameHeaderData();
 $sort = $gamePage->getSort();
 $accountId = $gamePage->getPlayerAccountId();
@@ -66,17 +67,11 @@ require_once("header.php");
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
-                <div class="btn-group">
-                    <a class="btn btn-primary active"
-                        href="/game/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Trophies</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-leaderboard/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Leaderboard</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-recent-players/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">Recent
-                        Players</a>
-                    <a class="btn btn-outline-primary"
-                        href="/game-history/<?= Html::escape($gameSlug . $encodedGamePlayer); ?>">History</a>
-                </div>
+                <?= (new GameNavigationRenderer())->render(
+                    RouteName::Game,
+                    $gameSlug,
+                    isset($player) ? (string) $player : null
+                ); ?>
             </div>
 
             <div class="col-12 col-lg-3 mb-3">

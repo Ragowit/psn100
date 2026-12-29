@@ -14,7 +14,7 @@ final readonly class PlayerNavigationRenderer
             |> (fn (array $links): string => implode(PHP_EOL, $links));
 
         return <<<HTML
-<div class="btn-group d-flex align-items-stretch">
+<div class="btn-group d-flex flex-wrap flex-lg-nowrap align-items-stretch">
 {$linksHtml}
 </div>
 HTML;
