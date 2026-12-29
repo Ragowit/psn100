@@ -95,99 +95,6 @@ final readonly class GameListPage
         return $this->totalPages > 0 ? $this->totalPages : 1;
     }
 
-    public function hasPreviousPage(): bool
-    {
-        return $this->getCurrentPage() > 1;
-    }
-
-    public function getPreviousPage(): int
-    {
-        return max(1, $this->getCurrentPage() - 1);
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getPreviousPages(): array
-    {
-        $pages = [];
-
-        for ($i = 2; $i >= 1; $i--) {
-            $candidate = $this->getCurrentPage() - $i;
-
-            if ($candidate > 0) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
-    }
-
-    public function hasNextPage(): bool
-    {
-        return $this->totalPages > 0 && $this->getCurrentPage() < $this->getLastPage();
-    }
-
-    public function getNextPage(): int
-    {
-        return min($this->getCurrentPage() + 1, $this->getLastPage());
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getNextPages(): array
-    {
-        $pages = [];
-
-        if ($this->totalPages === 0) {
-            return $pages;
-        }
-
-        for ($i = 1; $i <= 2; $i++) {
-            $candidate = $this->getCurrentPage() + $i;
-
-            if ($candidate <= $this->getLastPage()) {
-                $pages[] = $candidate;
-            }
-        }
-
-        return $pages;
-    }
-
-    public function shouldShowFirstPage(): bool
-    {
-        return $this->totalPages > 0 && $this->getCurrentPage() > 3;
-    }
-
-    public function shouldShowLeadingEllipsis(): bool
-    {
-        return $this->shouldShowFirstPage();
-    }
-
-    public function shouldShowLastPage(): bool
-    {
-        return $this->totalPages > 0 && $this->getCurrentPage() < $this->getLastPage() - 2;
-    }
-
-    public function shouldShowTrailingEllipsis(): bool
-    {
-        return $this->shouldShowLastPage();
-    }
-
-    public function getFirstPage(): int
-    {
-        return 1;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function getPaginationParameters(): array
-    {
-        return $this->paginationParameters;
-    }
-
     /**
      * @return array<string, string>
      */
@@ -197,22 +104,6 @@ final readonly class GameListPage
         $parameters['page'] = (string) $page;
 
         return $parameters;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function getCurrentPageParameters(): array
-    {
-        return $this->getPageQueryParameters($this->getCurrentPage());
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function getLastPageParameters(): array
-    {
-        return $this->getPageQueryParameters($this->getLastPage());
     }
 
     private function normalizePageNumber(int $requestedPage, int $totalPages): int

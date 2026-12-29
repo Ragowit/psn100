@@ -15,7 +15,6 @@ $accountId = $playerPageAccessGuard->requireAccountId();
 
 $context = PlayerTimelinePageContext::fromGlobals(
     $database,
-    $utility,
     $player,
     (int) $accountId,
     $_GET ?? []

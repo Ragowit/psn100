@@ -19,9 +19,6 @@ final readonly class TrophyService
         $query = $this->database->prepare(
             'SELECT
                 t.id AS trophy_id,
-                t.np_communication_id,
-                t.group_id,
-                t.order_id,
                 t.type AS trophy_type,
                 t.name AS trophy_name,
                 t.detail AS trophy_detail,

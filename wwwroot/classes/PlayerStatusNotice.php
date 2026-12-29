@@ -11,7 +11,6 @@ final readonly class PlayerStatusNotice
         = 'https://www.playstation.com/en-us/support/account/privacy-settings-psn/';
 
     private function __construct(
-        private PlayerStatusNoticeType $type,
         private string $message,
     ) {
     }
@@ -26,7 +25,7 @@ final readonly class PlayerStatusNotice
             Html::escape($disputeUrl)
         );
 
-        return new self(PlayerStatusNoticeType::Flagged, $message);
+        return new self($message);
     }
 
     #[\NoDiscard]
@@ -38,7 +37,7 @@ final readonly class PlayerStatusNotice
             self::PRIVATE_PROFILE_URL |> Html::escape(...)
         );
 
-        return new self(PlayerStatusNoticeType::Private, $message);
+        return new self($message);
     }
 
     #[\NoDiscard]
@@ -60,21 +59,6 @@ final readonly class PlayerStatusNotice
     public function getMessage(): string
     {
         return $this->message;
-    }
-
-    public function getType(): string
-    {
-        return $this->type->value;
-    }
-
-    public function isFlagged(): bool
-    {
-        return $this->type === PlayerStatusNoticeType::Flagged;
-    }
-
-    public function isPrivateProfile(): bool
-    {
-        return $this->type === PlayerStatusNoticeType::Private;
     }
 
     private static function buildDisputeQuery(string $onlineId, ?string $accountId): string

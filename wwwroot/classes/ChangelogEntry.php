@@ -24,7 +24,6 @@ final readonly class ChangelogEntry
         private ?int $param2Id,
         private ?string $param2Name,
         private array $param2Platforms,
-        private ?string $param2Region,
         private ?string $extra
     ) {
     }
@@ -46,7 +45,6 @@ final readonly class ChangelogEntry
             isset($row['param_2']) ? (int) $row['param_2'] : null,
             isset($row['param_2_name']) ? (string) $row['param_2_name'] : null,
             self::normalizePlatforms($row['param_2_platform'] ?? null),
-            isset($row['param_2_region']) ? (string) $row['param_2_region'] : null,
             isset($row['extra']) ? (string) $row['extra'] : null
         );
     }
@@ -131,11 +129,6 @@ final readonly class ChangelogEntry
     public function getParam2Platforms(): array
     {
         return $this->param2Platforms;
-    }
-
-    public function getParam2Region(): ?string
-    {
-        return $this->param2Region;
     }
 
     public function getExtra(): ?string

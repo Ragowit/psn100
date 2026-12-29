@@ -224,12 +224,4 @@ final readonly class IgdbSubmissionRepository
 
         return $query->rowCount();
     }
-
-    public function countTrophyTitlesWithSubmissions(): int
-    {
-        $query = $this->database->prepare('SELECT COUNT(DISTINCT np_communication_id) FROM igdb_submission');
-        $query->execute();
-
-        return (int) $query->fetchColumn();
-    }
 }

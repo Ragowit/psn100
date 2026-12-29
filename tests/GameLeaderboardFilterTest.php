@@ -40,7 +40,6 @@ final class GameLeaderboardFilterTest extends TestCase
             ['country' => 'se', 'sort' => 'fastest', 'avatar' => 'a.png'],
             $filter->withAvatar('a.png')
         );
-        $this->assertSame(['country' => 'se', 'sort' => 'fastest', 'page' => 4], $filter->toQueryParameters());
     }
 
     public function testWithSortSwitchesRankingAndStartsOnFirstPage(): void

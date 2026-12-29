@@ -195,32 +195,4 @@ final class GameRescanProgressReporterTest extends TestCase
         $this->assertSame('Beat the boss', $reporter->describeTrophy($withDetailOnly));
         $this->assertSame('Trophy 3', $reporter->describeTrophy($withIdOnly));
     }
-
-    public function testResetAllowsProgressToDropAgain(): void
-    {
-        $events = [];
-        $reporter = new GameRescanProgressReporter(new class ($events) implements GameRescanProgressListener {
-            /**
-             * @param list<array{int, string}> $events
-             */
-            public function __construct(private array &$events)
-            {
-            }
-
-            #[\Override]
-            public function onProgress(int $percent, string $message): void
-            {
-                $this->events[] = [$percent, $message];
-            }
-        });
-
-        $reporter->notify(80, 'High');
-        $reporter->reset();
-        $reporter->notify(10, 'Restarted');
-
-        $this->assertSame([
-            [80, 'High'],
-            [10, 'Restarted'],
-        ], $events);
-    }
 }

@@ -53,12 +53,6 @@ parameters:
             identifier: deadCode.unreachable
             path: wwwroot/classes/GameHistoryRenderer.php
             count: 1
-        # TrophyGroupId currently has one named case; isDefault() stays correct
-        # if more named groups are added.
-        -
-            identifier: identical.alwaysTrue
-            path: wwwroot/classes/TrophyGroupId.php
-            count: 1
         # The constant names the "top 10000" literal in the snapshot SQL and is
         # asserted by HourlyCronJobTest.
         -

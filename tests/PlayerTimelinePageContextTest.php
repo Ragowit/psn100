@@ -12,7 +12,6 @@ use PSN100\PlayerTimelinePage;
 use PSN100\PlayerTimelinePageContext;
 use PSN100\PlayerTimelineService;
 use PSN100\PlayerTimelineView;
-use PSN100\Utility;
 
 final class PlayerTimelinePageContextTest extends TestCase
 {
@@ -25,19 +24,13 @@ final class PlayerTimelinePageContextTest extends TestCase
         $context = PlayerTimelinePageContext::fromComponents(
             $page,
             $summary,
-            'ExampleUser',
-            123,
-            PlayerStatus::NORMAL
+            'ExampleUser'
         );
 
         $this->assertSame($page, $context->getPlayerTimelinePage());
         $this->assertSame($summary, $context->getPlayerSummary());
         $this->assertSame("ExampleUser's Timeline ~ PSN 100%", $context->getTitle());
-        $this->assertSame('ExampleUser', $context->getPlayerOnlineId());
-        $this->assertSame(123, $context->getPlayerAccountId());
         $this->assertTrue($context->shouldShowTimeline());
-        $this->assertFalse($context->isPlayerFlagged());
-        $this->assertFalse($context->isPlayerPrivate());
         $this->assertSame($timelineData, $context->getTimelineData());
 
         $links = $context->getPlayerNavigation()->getLinks();
@@ -64,12 +57,9 @@ final class PlayerTimelinePageContextTest extends TestCase
         $flaggedContext = PlayerTimelinePageContext::fromComponents(
             $flaggedPage,
             $summary,
-            'FlaggedUser',
-            99,
-            PlayerStatus::FLAGGED
+            'FlaggedUser'
         );
 
-        $this->assertTrue($flaggedContext->isPlayerFlagged());
         $this->assertTrue($flaggedContext->shouldShowFlaggedMessage());
         $this->assertFalse($flaggedContext->shouldShowTimeline());
         $this->assertSame(null, $flaggedContext->getTimelineData());
@@ -78,12 +68,9 @@ final class PlayerTimelinePageContextTest extends TestCase
         $privateContext = PlayerTimelinePageContext::fromComponents(
             $privatePage,
             $summary,
-            'PrivateUser',
-            88,
-            PlayerStatus::PRIVATE_PROFILE
+            'PrivateUser'
         );
 
-        $this->assertTrue($privateContext->isPlayerPrivate());
         $this->assertTrue($privateContext->shouldShowPrivateMessage());
         $this->assertFalse($privateContext->shouldShowTimeline());
         $this->assertSame(null, $privateContext->getTimelineData());
@@ -99,7 +86,7 @@ final class PlayerTimelinePageContextTest extends TestCase
         );
         $player = ['online_id' => 'PrivateUser', 'status' => PlayerStatus::PRIVATE_PROFILE->value];
         $getView = static fn (array $queryParameters): PlayerTimelineView
-            => PlayerTimelinePageContext::fromGlobals($database, new Utility(), $player, 1, $queryParameters)->getView();
+            => PlayerTimelinePageContext::fromGlobals($database, $player, 1, $queryParameters)->getView();
 
         $this->assertSame(PlayerTimelineView::Groups, $getView(['show' => 'groups']));
         $this->assertSame(PlayerTimelineView::Groups, $getView(PlayerTimelineView::Groups->toQueryParameters()));

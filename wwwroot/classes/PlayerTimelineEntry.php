@@ -96,9 +96,4 @@ final readonly class PlayerTimelineEntry
 
         return PlayerTimelineStatus::Playing;
     }
-
-    public function getStatusClass(DateTimeImmutable $today): string
-    {
-        return $this->getStatus($today)->cssClass();
-    }
 }

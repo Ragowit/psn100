@@ -34,11 +34,6 @@ enum TrophyMetaStatus: int
         return $this === self::Unobtainable;
     }
 
-    public function isObtainable(): bool
-    {
-        return $this === self::Obtainable;
-    }
-
     public function label(): string
     {
         return match ($this) {

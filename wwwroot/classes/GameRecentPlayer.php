@@ -113,14 +113,6 @@ final readonly class GameRecentPlayer
     }
 
     /**
-     * Date of the player's last earned trophy in this game, or null when none is stored.
-     */
-    public function getLastTrophyDate(): ?string
-    {
-        return $this->lastTrophyDate;
-    }
-
-    /**
      * The date to show for the given view: completion date for players at 100%, otherwise last activity.
      */
     public function getDisplayDate(GameRecentPlayersView $view): string

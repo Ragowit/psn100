@@ -91,7 +91,6 @@ class TrophyMergeService
                 $this->metadataRepository()->markGameAsMergedByNpId($childTrophy['np_communication_id']);
                 $this->earnedCopier()->copyTrophyMapping(
                     $childTrophy['np_communication_id'],
-                    $childTrophy['group_id'],
                     (int) $childTrophy['order_id'],
                     $parentNpCommunicationId,
                     $parentTrophy['group_id'],

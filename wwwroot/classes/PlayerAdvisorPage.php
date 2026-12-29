@@ -49,11 +49,6 @@ class PlayerAdvisorPage
         return $this->playerSummary;
     }
 
-    public function getFilter(): PlayerAdvisorFilter
-    {
-        return $this->filter;
-    }
-
     public function getCurrentPage(): int
     {
         return $this->filter->getPage();

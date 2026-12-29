@@ -19,7 +19,6 @@ final readonly class PlayerTimelinePageContext
     #[\NoDiscard]
     public static function fromGlobals(
         PDO $database,
-        Utility $utility,
         array $playerData,
         int $accountId,
         array $queryParameters
@@ -40,9 +39,7 @@ final readonly class PlayerTimelinePageContext
         return self::fromComponents(
             $playerTimelinePage,
             $playerTimelinePage->getPlayerSummary(),
-            self::extractOnlineId($playerData),
-            $accountId,
-            $playerStatus
+            self::extractOnlineId($playerData)
         );
     }
 
@@ -50,25 +47,19 @@ final readonly class PlayerTimelinePageContext
     public static function fromComponents(
         PlayerTimelinePage $playerTimelinePage,
         PlayerSummary $playerSummary,
-        string $playerOnlineId,
-        int $playerAccountId,
-        PlayerStatus $playerStatus
+        string $playerOnlineId
     ): self {
         return new self(
             $playerTimelinePage,
             $playerSummary,
-            $playerOnlineId,
-            $playerAccountId,
-            $playerStatus
+            $playerOnlineId
         );
     }
 
     private function __construct(
         private PlayerTimelinePage $playerTimelinePage,
         private PlayerSummary $playerSummary,
-        private string $playerOnlineId,
-        private int $playerAccountId,
-        private PlayerStatus $playerStatus,
+        string $playerOnlineId,
     ) {
         $this->playerNavigation = PlayerNavigation::forSection($playerOnlineId, PlayerNavigationSection::TIMELINE);
         $this->title = sprintf("%s's Timeline ~ PSN 100%%", $playerOnlineId);
@@ -92,26 +83,6 @@ final readonly class PlayerTimelinePageContext
     public function getTitle(): string
     {
         return $this->title;
-    }
-
-    public function getPlayerOnlineId(): string
-    {
-        return $this->playerOnlineId;
-    }
-
-    public function getPlayerAccountId(): int
-    {
-        return $this->playerAccountId;
-    }
-
-    public function isPlayerFlagged(): bool
-    {
-        return $this->playerStatus->isFlagged();
-    }
-
-    public function isPlayerPrivate(): bool
-    {
-        return $this->playerStatus->isPrivateProfile();
     }
 
     public function shouldShowFlaggedMessage(): bool

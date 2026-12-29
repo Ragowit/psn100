@@ -21,7 +21,7 @@ final class AdminPlayerReportPageTest extends TestCase
         $service = new PlayerReportAdminService($database);
         $page = new PlayerReportAdminPage($service);
 
-        $result = $page->handle([], ['delete_id' => '5'], 'POST');
+        $result = $page->handle(['delete_id' => '5'], 'POST');
 
         $this->assertSame('Report 5 deleted successfully.', $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());
@@ -40,7 +40,7 @@ final class AdminPlayerReportPageTest extends TestCase
         $service = new PlayerReportAdminService($database);
         $page = new PlayerReportAdminPage($service);
 
-        $result = $page->handle(['delete' => '5'], [], 'GET');
+        $result = $page->handle(['delete_id' => '5'], 'GET');
 
         $this->assertSame(null, $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());

@@ -10,7 +10,6 @@ final readonly class PlayerReportPage
 
     private string $explanation;
 
-    private bool $explanationSubmitted;
 
     private PlayerReportResult $reportResult;
 
@@ -28,7 +27,6 @@ final readonly class PlayerReportPage
         $this->playerSummary = $playerSummaryService->getSummary($accountId);
         $request = PlayerReportRequest::fromArrays($postParameters, $serverParameters);
         $this->explanation = $request->getExplanation();
-        $this->explanationSubmitted = $request->wasExplanationSubmitted();
         $this->reportResult = $playerReportHandler->handleReportRequest($accountId, $request);
     }
 
@@ -40,11 +38,6 @@ final readonly class PlayerReportPage
     public function getExplanation(): string
     {
         return $this->explanation;
-    }
-
-    public function wasExplanationSubmitted(): bool
-    {
-        return $this->explanationSubmitted;
     }
 
     public function getReportResult(): PlayerReportResult

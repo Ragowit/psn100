@@ -12,9 +12,6 @@ final readonly class TrophyDetails
 
     public function __construct(
         private int $id,
-        private string $npCommunicationId,
-        private int $groupId,
-        private int $orderId,
         private TrophyType $type,
         private string $name,
         private string $detail,
@@ -40,9 +37,6 @@ final readonly class TrophyDetails
     {
         return new self(
             (int) ($data['trophy_id'] ?? 0),
-            (string) ($data['np_communication_id'] ?? ''),
-            (int) ($data['group_id'] ?? 0),
-            (int) ($data['order_id'] ?? 0),
             TrophyType::fromMixed($data['trophy_type'] ?? null),
             (string) ($data['trophy_name'] ?? ''),
             (string) ($data['trophy_detail'] ?? ''),
@@ -63,21 +57,6 @@ final readonly class TrophyDetails
     public function getId(): int
     {
         return $this->id;
-    }
-
-    public function getNpCommunicationId(): string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function getGroupId(): int
-    {
-        return $this->groupId;
-    }
-
-    public function getOrderId(): int
-    {
-        return $this->orderId;
     }
 
     public function getType(): TrophyType
@@ -130,24 +109,9 @@ final readonly class TrophyDetails
         return $this->rewardImageUrl;
     }
 
-    public function getGameId(): int
-    {
-        return $this->gameId;
-    }
-
     public function getGameName(): string
     {
         return $this->gameName;
-    }
-
-    public function getGameIconFileName(): string
-    {
-        return $this->gameIconFileName;
-    }
-
-    public function getPlatform(): string
-    {
-        return $this->platform;
     }
 
     /**

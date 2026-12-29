@@ -99,16 +99,6 @@ final readonly class PlayerGame
         return CommaSeparatedValues::parseTrimmed($this->platform);
     }
 
-    public function getStatus(): int
-    {
-        return $this->status->value;
-    }
-
-    public function getAvailabilityStatus(): GameAvailabilityStatus
-    {
-        return $this->status;
-    }
-
     public function isActive(): bool
     {
         return $this->status === GameAvailabilityStatus::NORMAL;

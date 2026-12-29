@@ -129,11 +129,6 @@ final readonly class PlayerAdvisableTrophy
         return $this->rewardImageUrl;
     }
 
-    public function getGameId(): int
-    {
-        return $this->gameId;
-    }
-
     public function getGameName(): string
     {
         return $this->gameName;

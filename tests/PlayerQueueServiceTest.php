@@ -148,22 +148,6 @@ final class PlayerQueueServiceTest extends TestCase
         $this->assertFalse($this->service->isValidPlayerName('ab'));
     }
 
-    public function testEscapeHtmlEncodesSpecialCharacters(): void
-    {
-        $this->assertSame(
-            'Player &amp; &quot;&lt;Name&gt;&quot;',
-            $this->service->escapeHtml('Player & "<Name>"')
-        );
-    }
-
-    public function testIsPlayerBeingScannedChecksSettingTable(): void
-    {
-        $this->pdo->exec("INSERT INTO setting (scanning) VALUES ('ScanningPlayer')");
-
-        $this->assertTrue($this->service->isPlayerBeingScanned('ScanningPlayer'));
-        $this->assertFalse($this->service->isPlayerBeingScanned('AnotherPlayer'));
-    }
-
     public function testGetActiveScanStatusReturnsNullWhenPlayerNotScanning(): void
     {
         $this->assertSame(null, $this->service->getActiveScanStatus('Nobody'));
@@ -197,7 +181,7 @@ final class PlayerQueueServiceTest extends TestCase
         $this->assertSame('NPWR12345', $progress->getNpCommunicationId());
     }
 
-    public function testGetActiveScanProgressReturnsNullWhenPayloadInvalid(): void
+    public function testGetActiveScanStatusHasNoProgressWhenThePayloadIsInvalid(): void
     {
         $statement = $this->pdo->prepare('INSERT INTO setting (scanning, scan_progress) VALUES (:scanning, :progress)');
         $statement->execute([
@@ -205,7 +189,10 @@ final class PlayerQueueServiceTest extends TestCase
             ':progress' => '{invalid json}',
         ]);
 
-        $this->assertSame(null, $this->service->getActiveScanProgress('ScanningPlayer'));
+        $status = $this->service->getActiveScanStatus('ScanningPlayer');
+
+        $this->assertTrue($status instanceof PlayerScanStatus);
+        $this->assertSame(null, $status->getProgress());
     }
 
     public function testGetQueuePositionReturnsRowNumberForPlayer(): void

@@ -16,11 +16,6 @@ final class GameRescanProgressReporter
     ) {
     }
 
-    public function reset(): void
-    {
-        $this->lastProgress = 0;
-    }
-
     public function notify(int $percent, string $message): void
     {
         if ($this->listener === null) {

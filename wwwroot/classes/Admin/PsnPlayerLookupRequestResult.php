@@ -31,19 +31,9 @@ final readonly class PsnPlayerLookupRequestResult
         return $this->result;
     }
 
-    public function hasResult(): bool
-    {
-        return $this->result !== null;
-    }
-
     public function getErrorMessage(): ?string
     {
         return $this->errorMessage;
-    }
-
-    public function hasError(): bool
-    {
-        return $this->errorMessage !== null;
     }
 
     public function getDecodedNpId(): ?string

@@ -22,12 +22,6 @@ final readonly class MaintenanceMode
         return new self(true, $templatePath);
     }
 
-    #[\NoDiscard]
-    public static function fromFlag(bool $enabled, string $templatePath): self
-    {
-        return new self($enabled, $templatePath);
-    }
-
     /**
      * @param array<string, mixed> $server
      */

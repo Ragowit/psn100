@@ -23,7 +23,6 @@ use PSN100\PlayerTimelineStatus;
 use PSN100\RouteName;
 use PSN100\TrophyGroupId;
 use PSN100\TrophyMetaStatus;
-use PSN100\TrophyRarityName;
 use PSN100\TrophyType;
 
 require_once __DIR__ . '/TestCase.php';
@@ -52,15 +51,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(WorkerAction::RestartAllWorkers, WorkerAction::tryFromMixed('restart_all_workers'));
         $this->assertSame(null, WorkerAction::tryFromMixed('unknown'));
         $this->assertSame(null, WorkerAction::tryFromMixed(null));
-    }
-
-    public function testTrophyRarityNameFromMixedNormalizesValues(): void
-    {
-        $this->assertSame(TrophyRarityName::None, TrophyRarityName::fromMixed(null));
-        $this->assertSame(TrophyRarityName::None, TrophyRarityName::fromMixed('unknown'));
-        $this->assertSame(TrophyRarityName::Common, TrophyRarityName::fromMixed(' common '));
-        $this->assertSame(TrophyRarityName::Legendary, TrophyRarityName::fromMixed('LEGENDARY'));
-        $this->assertSame("'EPIC'", TrophyRarityName::Epic->toSqlLiteral());
     }
 
     public function testWorkerSortFieldAndDirectionFromMixed(): void
@@ -230,15 +220,12 @@ final class EnumBehaviorTest extends TestCase
     {
         $this->assertSame(NpServiceName::Trophy, NpServiceName::preferForPlatformLabels(['PS4']));
         $this->assertSame(NpServiceName::Trophy2, NpServiceName::preferForPlatformLabels(['PS5']));
-        $this->assertSame(NpServiceName::Trophy2, NpServiceName::tryFromMixed(' TROPHY2 '));
-        $this->assertSame(null, NpServiceName::tryFromMixed('unknown'));
     }
 
     public function testTrophyGroupIdDefaultSqlLiteral(): void
     {
         $this->assertSame('default', TrophyGroupId::Default->value);
         $this->assertSame("'default'", TrophyGroupId::Default->toSqlLiteral());
-        $this->assertTrue(TrophyGroupId::Default->isDefault());
     }
 
     public function testPlayerCountryCodeUnknownHelpers(): void

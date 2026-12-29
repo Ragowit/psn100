@@ -138,11 +138,6 @@ final readonly class GameDetails
         return $this->psnprofilesId;
     }
 
-    public function hasPsnprofilesId(): bool
-    {
-        return $this->psnprofilesId !== null;
-    }
-
     public function getPlatform(): string
     {
         return $this->platform;

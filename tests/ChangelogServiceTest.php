@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\ChangelogEntryType;
+use PSN100\ChangelogEntry;
 use PSN100\ChangelogPaginator;
 use PSN100\ChangelogService;
 
@@ -49,7 +49,7 @@ final class ChangelogServiceTest extends TestCase
         $this->service = new ChangelogService($this->database);
     }
 
-    public function testGetChangesLoadsRegionsFromMeta(): void
+    public function testGetChangesLoadsTheRegionOfTheChangedGame(): void
     {
         $this->insertTitle(1, 'NPWR-1', 'Parent Game', 'PS5', 'US');
         $this->insertTitle(2, 'NPWR-2', 'Child Game', 'PS4', 'EU');
@@ -65,12 +65,10 @@ final class ChangelogServiceTest extends TestCase
 
         $this->assertCount(1, $entries);
 
-        $entry = $entries[0];
-        $this->assertSame('EU', $entry->getParam1Region());
-        $this->assertSame('US', $entry->getParam2Region());
+        $this->assertSame('EU', $entries[0]->getParam1Region());
     }
 
-    public function testGetChangesAndCountExcludeGameRescanAndGameVersion(): void
+    public function testRescansAndNewVersionsAreNeitherListedNorCounted(): void
     {
         $this->database->exec(
             "INSERT INTO psn100_change (time, change_type, param_1, param_2, extra) VALUES " .
@@ -78,29 +76,40 @@ final class ChangelogServiceTest extends TestCase
             "('2024-01-02 00:00:00', 'GAME_VERSION', 1, 2, NULL), " .
             "('2024-01-01 00:00:00', 'GAME_UPDATE', 1, 2, NULL), " .
             "('2023-12-31 12:00:00', 'GAME_RESCAN', 1, 2, NULL), " .
-            "('2023-12-31 00:00:00', 'PLAYER_CREATE', 1, 2, NULL)"
+            "('2023-12-31 00:00:00', 'GAME_RESET', 1, 2, NULL)"
         );
 
         $this->assertSame(3, $this->service->getTotalChangeCount());
+        $this->assertSame(['GAME_MERGE'], $this->listTypes(1, 1));
+        $this->assertSame(['GAME_UPDATE'], $this->listTypes(2, 1));
+        $this->assertSame(['GAME_RESET'], $this->listTypes(3, 1));
+    }
 
-        $pageOnePaginator = new ChangelogPaginator(1, 1, 1);
-        $pageOneEntries = $this->service->getChanges($pageOnePaginator);
+    public function testChangesOfTheSameSecondKeepTheirOrderOnEveryPage(): void
+    {
+        $this->database->exec(
+            "INSERT INTO psn100_change (time, change_type, param_1) VALUES " .
+            "('2024-01-02 00:00:00', 'GAME_CLONE', 1), " .
+            "('2024-01-02 00:00:00', 'GAME_MERGE', 1), " .
+            "('2024-01-03 00:00:00', 'GAME_RESET', 1), " .
+            "('2024-01-02 00:00:00', 'GAME_UPDATE', 1)"
+        );
 
-        $this->assertCount(1, $pageOneEntries);
-        $this->assertSame(ChangelogEntryType::GAME_MERGE, $pageOneEntries[0]->getChangeType());
+        $this->assertSame(['GAME_RESET', 'GAME_UPDATE'], $this->listTypes(1, 2));
+        $this->assertSame(['GAME_MERGE', 'GAME_CLONE'], $this->listTypes(2, 2));
+    }
 
-        $pageTwoPaginator = new ChangelogPaginator(2, 3, 1);
-        $pageTwoEntries = $this->service->getChanges($pageTwoPaginator);
+    /**
+     * @return list<string>
+     */
+    private function listTypes(int $page, int $limit): array
+    {
+        $paginator = new ChangelogPaginator($page, $this->service->getTotalChangeCount(), $limit);
 
-        $this->assertCount(1, $pageTwoEntries);
-        $this->assertSame(ChangelogEntryType::GAME_UPDATE, $pageTwoEntries[0]->getChangeType());
-        $this->assertSame('GAME_UPDATE', $pageTwoEntries[0]->getChangeTypeValue());
-
-        $pageThreePaginator = new ChangelogPaginator(3, 3, 1);
-        $pageThreeEntries = $this->service->getChanges($pageThreePaginator);
-
-        $this->assertCount(1, $pageThreeEntries);
-        $this->assertSame('PLAYER_CREATE', $pageThreeEntries[0]->getChangeTypeValue());
+        return array_map(
+            static fn (ChangelogEntry $entry): string => $entry->getChangeTypeValue(),
+            $this->service->getChanges($paginator)
+        );
     }
 
     private function insertTitle(int $id, string $npCommunicationId, string $name, string $platform, string $region): void

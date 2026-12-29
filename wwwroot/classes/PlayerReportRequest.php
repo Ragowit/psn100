@@ -45,11 +45,6 @@ final readonly class PlayerReportRequest
         return $this->ipAddress;
     }
 
-    public function getCsrfToken(): string
-    {
-        return $this->csrfToken;
-    }
-
     public function hasValidCsrfToken(): bool
     {
         return CsrfTokenManager::validate('public', $this->csrfToken);

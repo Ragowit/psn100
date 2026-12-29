@@ -39,22 +39,12 @@ final readonly class PsnpPlusReport
         return $this->gameDifferences;
     }
 
-    public function hasGameDifferences(): bool
-    {
-        return $this->gameDifferences !== [];
-    }
-
     /**
      * @return PsnpPlusFixedGame[]
      */
     public function getFixedGames(): array
     {
         return $this->fixedGames;
-    }
-
-    public function hasFixedGames(): bool
-    {
-        return $this->fixedGames !== [];
     }
 
     /**

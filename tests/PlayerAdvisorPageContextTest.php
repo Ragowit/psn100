@@ -26,7 +26,6 @@ final class PlayerAdvisorPageContextTest extends TestCase
             $page,
             $filter,
             'ExampleUser',
-            123,
             PlayerStatus::NORMAL,
             '456789'
         );
@@ -36,8 +35,6 @@ final class PlayerAdvisorPageContextTest extends TestCase
         $this->assertSame($filter, $context->getFilter());
         $this->assertSame("ExampleUser's Trophy Advisor ~ PSN 100%", $context->getTitle());
         $this->assertSame('ExampleUser', $context->getPlayerOnlineId());
-        $this->assertSame(123, $context->getPlayerAccountId());
-        $this->assertTrue($context->shouldDisplayAdvisor());
         $this->assertTrue($context->getPlayerStatusNotice() === null);
 
         $navigation = $context->getPlayerNavigation();
@@ -71,14 +68,13 @@ final class PlayerAdvisorPageContextTest extends TestCase
             $page,
             $filter,
             'FlaggedUser',
-            99,
             PlayerStatus::FLAGGED,
             '123456'
         );
 
         $notice = $context->getPlayerStatusNotice();
         $this->assertTrue($notice instanceof PlayerStatusNotice);
-        $this->assertTrue($notice->isFlagged());
+        $this->assertStringContainsString('funny looking trophy data', $notice->getMessage());
     }
 
     public function testContextCreatesStatusNoticeForPrivatePlayers(): void
@@ -91,14 +87,13 @@ final class PlayerAdvisorPageContextTest extends TestCase
             $page,
             $filter,
             'PrivateUser',
-            88,
             PlayerStatus::PRIVATE_PROFILE,
             null
         );
 
         $notice = $context->getPlayerStatusNotice();
         $this->assertTrue($notice instanceof PlayerStatusNotice);
-        $this->assertTrue($notice->isPrivateProfile());
+        $this->assertStringContainsString('private</a> profile', $notice->getMessage());
     }
 
     /**

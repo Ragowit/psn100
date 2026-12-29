@@ -8,30 +8,36 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
 {
     public const int PAGE_SIZE = 50;
 
-    private const string COUNT_SQL =
-        <<<'SQL'
-        SELECT
-            COUNT(*)
-        FROM
-            player_ranking r
-        JOIN player p ON p.account_id = r.account_id
-        WHERE
-            p.status = 
-        SQL . PlayerStatus::NORMAL->value;
+    /**
+     * Up to this offset MySQL picks the best way to read a country's page by itself. Beyond it, following the
+     * ranking until the page is found gets slow, while finding all players of the country and sorting them
+     * takes the same time for any page.
+     */
+    private const int DEEP_OFFSET = 5_000;
 
-    public function __construct(final protected \PDO $database)
+    /**
+     * Finds the players with the most selective index only. Combining the ones on avatar and country would read
+     * every player of the country.
+     */
+    private const string PLAYERS_FIRST = '/*+ JOIN_ORDER(p, r) NO_INDEX_MERGE(p) */';
+
+    public function __construct(final protected \PDO $database, private int $deepOffset = self::DEEP_OFFSET)
     {
     }
 
+    /**
+     * PlayerRankingUpdater stores the number of ranked players per country each time it updates the rankings,
+     * so only the players with a certain avatar have to be counted.
+     */
     #[\Override]
     final public function countPlayers(PlayerLeaderboardFilter $filter): int
     {
-        $cachedTotal = $this->fetchCachedTotal($filter);
-        if ($cachedTotal !== null) {
-            return $cachedTotal;
-        }
-
-        $query = $this->database->prepare(self::COUNT_SQL . $this->buildFilterSql($filter));
+        $query = $this->database->prepare(match (true) {
+            $filter->hasAvatar() => 'SELECT ' . self::PLAYERS_FIRST . ' COUNT(*) FROM player_ranking r'
+                . $this->buildFilterJoin($filter),
+            $filter->hasCountry() => 'SELECT players FROM player_ranking_total WHERE country = :country',
+            default => 'SELECT SUM(players) FROM player_ranking_total',
+        });
         $this->bindFilterParameters($query, $filter);
         $query->execute();
 
@@ -41,127 +47,44 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
     #[\Override]
     final public function getPlayers(PlayerLeaderboardFilter $filter, int $limit = self::PAGE_SIZE): array
     {
-        return $this->fetchPlayerRows($filter, $limit, false);
-    }
-
-    final public function getPlayersWithTotal(
-        PlayerLeaderboardFilter $filter,
-        int $limit = self::PAGE_SIZE,
-    ): PlayerLeaderboardQueryResult {
-        $cachedTotal = $this->fetchCachedTotal($filter);
-        if ($cachedTotal !== null) {
-            return new PlayerLeaderboardQueryResult($this->fetchPlayerRows($filter, $limit, false), $cachedTotal);
-        }
-
-        $rows = $this->fetchPlayerRows($filter, $limit, true);
-
-        if ($rows === []) {
-            return new PlayerLeaderboardQueryResult([], null);
-        }
-
-        $firstRow = array_first($rows);
-        $totalPlayers = is_numeric($firstRow['total_rows'] ?? null)
-            ? max(0, (int) $firstRow['total_rows'])
-            : null;
-
-        $players = array_map(
-            static function (array $row): array {
-                unset($row['total_rows']);
-
-                return $row;
-            },
-            $rows
-        );
-
-        return new PlayerLeaderboardQueryResult($players, $totalPlayers);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    private function fetchPlayerRows(
-        PlayerLeaderboardFilter $filter,
-        int $limit,
-        bool $includeTotalCount,
-    ): array {
         $normalStatus = PlayerStatus::NORMAL->value;
-        $totalCountProjection = $includeTotalCount ? ', COUNT(*) OVER() AS total_rows' : '';
+        $ranking = $this->getOrderByExpression();
+        $offset = $filter->getOffset($limit);
 
-        $sql = <<<SQL
+        // Few players share an avatar, so it is always faster to find them first and sort them.
+        $findsPlayersFirst = $filter->hasAvatar() || ($filter->hasCountry() && $offset > $this->deepOffset);
+        $hint = $findsPlayersFirst ? self::PLAYERS_FIRST : '';
+
+        // Find the page's account IDs first, so that names and trophies are only read for the players shown.
+        // Players can share a rank; the account ID keeps their order, and thereby the pages, stable.
+        $query = $this->database->prepare(
+            <<<SQL
             SELECT
                 {$this->getPlayerProjection()},
-                {$this->getRankingProjection()}{$totalCountProjection}
-            FROM
-                player_ranking r
-            JOIN player p ON p.account_id = r.account_id
+                {$this->getRankingProjection()}
+            FROM (
+                SELECT {$hint}
+                    r.account_id
+                FROM
+                    player_ranking r{$this->buildFilterJoin($filter)}
+                ORDER BY
+                    {$ranking}, r.account_id
+                LIMIT :limit OFFSET :offset
+            ) page
+            JOIN player_ranking r ON r.account_id = page.account_id
+            JOIN player p ON p.account_id = page.account_id
             WHERE
                 p.status = {$normalStatus}
-        SQL;
-
-        $sql .= $this->buildFilterSql($filter);
-
-        $sql .= <<<SQL
             ORDER BY
-                {$this->getOrderByExpression()}
-            LIMIT :limit OFFSET :offset
-        SQL;
-
-        $query = $this->database->prepare($sql);
+                {$ranking}, r.account_id
+            SQL
+        );
         $query->bindValue(':limit', $limit, \PDO::PARAM_INT);
-        $query->bindValue(':offset', $filter->getOffset($limit), \PDO::PARAM_INT);
+        $query->bindValue(':offset', $offset, \PDO::PARAM_INT);
         $this->bindFilterParameters($query, $filter);
         $query->execute();
 
-        $rows = $query->fetchAll(\PDO::FETCH_ASSOC);
-
-        return $rows;
-    }
-
-    /**
-     * Ranked player total stored by PlayerRankingUpdater after each ranking
-     * rebuild, so a page view does not count every ranked player. Returns null
-     * when the live count must be used: for the avatar filter, and while
-     * player_ranking_total is missing or not filled yet.
-     */
-    private function fetchCachedTotal(PlayerLeaderboardFilter $filter): ?int
-    {
-        if ($filter->hasAvatar()) {
-            return null;
-        }
-
-        try {
-            $query = $this->database->prepare(
-                <<<'SQL'
-                SELECT
-                    COUNT(*) AS countries,
-                    COALESCE(SUM(players), 0) AS players,
-                    COALESCE(SUM(CASE WHEN country = :country THEN players ELSE 0 END), 0) AS country_players
-                FROM
-                    player_ranking_total
-                SQL
-            );
-            $query->bindValue(':country', (string) $filter->getCountry(), \PDO::PARAM_STR);
-            $query->execute();
-            $row = $query->fetch(\PDO::FETCH_ASSOC);
-        } catch (\PDOException $exception) {
-            if (self::isMissingTable($exception)) {
-                return null;
-            }
-
-            throw $exception;
-        }
-
-        if (!is_array($row) || (int) $row['countries'] === 0) {
-            return null;
-        }
-
-        return (int) ($filter->hasCountry() ? $row['country_players'] : $row['players']);
-    }
-
-    private static function isMissingTable(\PDOException $exception): bool
-    {
-        return ($exception->errorInfo[1] ?? null) === 1146
-            || str_contains($exception->getMessage(), 'no such table');
+        return $query->fetchAll(\PDO::FETCH_ASSOC);
     }
 
     #[\Override]
@@ -180,26 +103,27 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
      */
     abstract protected function getPlayerProjection(): string;
 
-    final protected function buildFilterSql(PlayerLeaderboardFilter $filter): string
+    private function buildFilterJoin(PlayerLeaderboardFilter $filter): string
     {
-        $clauses = [];
+        $conditions = [];
 
         if ($filter->hasCountry()) {
-            $clauses[] = 'p.country = :country';
+            $conditions[] = 'p.country = :country';
         }
 
         if ($filter->hasAvatar()) {
-            $clauses[] = 'p.avatar_url = :avatar';
+            $conditions[] = 'p.avatar_url = :avatar';
         }
 
-        if ($clauses === []) {
+        if ($conditions === []) {
             return '';
         }
 
-        return ' AND ' . implode(' AND ', $clauses);
+        return ' JOIN player p ON p.account_id = r.account_id AND p.status = ' . PlayerStatus::NORMAL->value
+            . ' AND ' . implode(' AND ', $conditions);
     }
 
-    final protected function bindFilterParameters(\PDOStatement $query, PlayerLeaderboardFilter $filter): void
+    private function bindFilterParameters(\PDOStatement $query, PlayerLeaderboardFilter $filter): void
     {
         if ($filter->hasCountry()) {
             $query->bindValue(':country', (string) $filter->getCountry(), \PDO::PARAM_STR);

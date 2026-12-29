@@ -72,11 +72,6 @@ final readonly class TrophyListItem
         return $this->trophyDetail;
     }
 
-    public function getTrophyIcon(): string
-    {
-        return $this->trophyIcon;
-    }
-
     public function getTrophyIconPath(): string
     {
         if ($this->trophyIcon === '.png') {
@@ -123,11 +118,6 @@ final readonly class TrophyListItem
         return $this->gameName;
     }
 
-    public function getGameIcon(): string
-    {
-        return $this->gameIcon;
-    }
-
     public function getGameIconPath(): string
     {
         if ($this->gameIcon === '.png') {
@@ -137,11 +127,6 @@ final readonly class TrophyListItem
         }
 
         return $this->gameIcon;
-    }
-
-    public function getPlatform(): string
-    {
-        return $this->platform;
     }
 
     /**

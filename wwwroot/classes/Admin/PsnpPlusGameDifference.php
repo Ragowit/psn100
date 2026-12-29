@@ -35,8 +35,6 @@ final readonly class PsnpPlusGameDifference
     public function __construct(
         private int $gameId,
         private string $gameName,
-        private string $npCommunicationId,
-        private int $psnprofilesId,
         array $unobtainableOrders,
         array $unobtainableTrophyIds,
         array $obtainableOrders,
@@ -58,24 +56,6 @@ final readonly class PsnpPlusGameDifference
         return $this->gameName;
     }
 
-    public function getNpCommunicationId(): string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function getPsnprofilesId(): int
-    {
-        return $this->psnprofilesId;
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getUnobtainableOrders(): array
-    {
-        return $this->unobtainableOrders;
-    }
-
     public function hasUnobtainable(): bool
     {
         return $this->unobtainableOrders !== [];
@@ -86,25 +66,9 @@ final readonly class PsnpPlusGameDifference
         return $this->formatList($this->unobtainableOrders);
     }
 
-    /**
-     * @return int[]
-     */
-    public function getUnobtainableTrophyIds(): array
-    {
-        return $this->unobtainableTrophyIds;
-    }
-
     public function getUnobtainableTrophyIdQuery(): string
     {
         return $this->formatQuery($this->unobtainableTrophyIds);
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getObtainableOrders(): array
-    {
-        return $this->obtainableOrders;
     }
 
     public function hasObtainable(): bool
@@ -115,14 +79,6 @@ final readonly class PsnpPlusGameDifference
     public function getObtainableOrderList(): string
     {
         return $this->formatList($this->obtainableOrders);
-    }
-
-    /**
-     * @return int[]
-     */
-    public function getObtainableTrophyIds(): array
-    {
-        return $this->obtainableTrophyIds;
     }
 
     public function getObtainableTrophyIdQuery(): string

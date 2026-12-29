@@ -34,12 +34,6 @@ final readonly class PaginationItem
     }
 
     #[\NoDiscard]
-    public function markAsDisabled(): self
-    {
-        return clone($this, ['disabled' => true]);
-    }
-
-    #[\NoDiscard]
     public function withAriaLabel(?string $ariaLabel): self
     {
         return clone($this, ['ariaLabel' => $ariaLabel]);

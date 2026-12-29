@@ -21,9 +21,4 @@ interface ImageProcessorInterface
     public function convertPaletteToTrueColor(\GdImage $image): void;
 
     public function getColorAt(\GdImage $image, int $x, int $y): int;
-
-    /**
-     * @return array{red: int, green: int, blue: int, alpha: int}
-     */
-    public function getColorComponents(\GdImage $image, int $color): array;
 }

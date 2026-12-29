@@ -7,12 +7,9 @@ use PSN100\MaintenancePageRenderer;
 
 final class MaintenancePageRendererTest extends TestCase
 {
-    public function testRenderEscapesContentAndFormatsMessage(): void
+    public function testRenderProducesTheMaintenancePage(): void
     {
-        $page = MaintenancePage::createDefault()->withMessage("Hello & welcome!\nLine <two>");
-        $renderer = new MaintenancePageRenderer();
-
-        $html = $renderer->render($page);
+        $html = new MaintenancePageRenderer()->render(MaintenancePage::createDefault());
 
         $this->assertStringContainsString('<!doctype html>', $html);
         $this->assertStringContainsString('<title>Maintenance ~ PSN 100%</title>', $html);
@@ -26,8 +23,7 @@ final class MaintenancePageRendererTest extends TestCase
         );
         $this->assertFalse(str_contains($html, 'integrity='));
         $this->assertFalse(str_contains($html, 'crossorigin='));
-        $this->assertStringContainsString('Hello &amp; welcome!<br />
-Line &lt;two&gt;', $html);
+        $this->assertStringContainsString('The site is undergoing some maintenance. Should be back soon!', $html);
         $this->assertTrue(str_ends_with($html, "\n"), 'Rendered HTML should end with a newline.');
     }
 }

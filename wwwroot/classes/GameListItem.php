@@ -71,11 +71,6 @@ final readonly class GameListItem
         return substr($value, 0, 10);
     }
 
-    public function getId(): int
-    {
-        return $this->id;
-    }
-
     public function getName(): string
     {
         return $this->name;
@@ -166,11 +161,6 @@ final readonly class GameListItem
     public function getInGameRarityPoints(): int
     {
         return $this->inGameRarityPoints;
-    }
-
-    public function getProgress(): int
-    {
-        return $this->progress;
     }
 
     public function isCompleted(): bool

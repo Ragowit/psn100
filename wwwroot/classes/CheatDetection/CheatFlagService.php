@@ -295,17 +295,6 @@ final readonly class CheatFlagService
     }
 
     /**
-     * Flags a player by hand. Rules being turned off never unflag such a player.
-     */
-    public function flagManually(int $accountId, string $note = ''): void
-    {
-        $this->inTransaction(function () use ($accountId, $note): void {
-            $this->flagRepository->flag($accountId);
-            $this->flagRepository->markManual($accountId, $note);
-        });
-    }
-
-    /**
      * One-time setup: applies all rules, then marks flagged players that no rule
      * explains as manually flagged.
      *
