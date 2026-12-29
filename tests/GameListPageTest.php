@@ -70,11 +70,9 @@ final class GameListPageTest extends TestCase
             GameListFilter::fromArray(['page' => '999'])
         );
 
-        $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(1, $page->getLastPage());
-        $this->assertSame(3, $page->getTotalGames());
-        $this->assertSame(1, $page->getRangeStart());
-        $this->assertSame(3, $page->getRangeEnd());
+        $paginator = $page->getPaginator();
+        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(3, $paginator->getTotalCount());
         $this->assertCount(3, $page->getGames());
         $this->assertSame('Charlie Game', $page->getGames()[0]->getName());
     }
@@ -90,11 +88,9 @@ final class GameListPageTest extends TestCase
             GameListFilter::fromArray(['page' => '5'])
         );
 
-        $this->assertSame(2, $page->getCurrentPage());
-        $this->assertSame(2, $page->getLastPage());
-        $this->assertSame(45, $page->getTotalGames());
-        $this->assertSame(41, $page->getRangeStart());
-        $this->assertSame(45, $page->getRangeEnd());
+        $paginator = $page->getPaginator();
+        $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(45, $paginator->getTotalCount());
         $this->assertCount(5, $page->getGames());
         $this->assertSame('Game 05', $page->getGames()[0]->getName());
         $this->assertSame('Game 01', $page->getGames()[4]->getName());
@@ -129,7 +125,7 @@ final class GameListPageTest extends TestCase
         foreach ($expectedTotals as [$query, $expectedTotal]) {
             $page = new GameListPage($this->gameListService, GameListFilter::fromArray($query));
 
-            $this->assertSame($expectedTotal, $page->getTotalGames());
+            $this->assertSame($expectedTotal, $page->getPaginator()->getTotalCount());
             $this->assertCount($expectedTotal, $page->getGames());
         }
     }
@@ -141,11 +137,9 @@ final class GameListPageTest extends TestCase
             GameListFilter::fromArray(['page' => '10'])
         );
 
-        $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(1, $page->getLastPage());
-        $this->assertSame(0, $page->getTotalGames());
-        $this->assertSame(0, $page->getRangeStart());
-        $this->assertSame(0, $page->getRangeEnd());
+        $paginator = $page->getPaginator();
+        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame(0, $paginator->getTotalCount());
         $this->assertCount(0, $page->getGames());
     }
 

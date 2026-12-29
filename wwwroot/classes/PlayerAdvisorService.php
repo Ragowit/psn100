@@ -62,8 +62,7 @@ final readonly class PlayerAdvisorService
     public function getAdvisableTrophies(
         int $accountId,
         PlayerAdvisorFilter $filter,
-        int $offset,
-        int $limit = self::PAGE_SIZE
+        Paginator $paginator
     ): array {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
@@ -121,8 +120,8 @@ final readonly class PlayerAdvisorService
 
         $query = $this->database->prepare($sql);
         $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $query->bindValue(':offset', $offset, PDO::PARAM_INT);
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
 
         $trophies = [];

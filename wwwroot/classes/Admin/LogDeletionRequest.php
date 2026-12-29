@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\RequestParameter;
+
 final readonly class LogDeletionRequest
 {
     /**
@@ -31,7 +33,7 @@ final readonly class LogDeletionRequest
 
         if (array_key_exists('delete_id', $postData)) {
             $action = LogDeletionAction::Single;
-            $singleDeletionId = self::parsePositiveInt($postData['delete_id'] ?? null);
+            $singleDeletionId = RequestParameter::toPositiveInt($postData['delete_id'] ?? null);
 
             if ($singleDeletionId === null) {
                 $errorMessage = 'Please provide a valid log entry ID to delete.';
@@ -81,27 +83,6 @@ final readonly class LogDeletionRequest
         return $this->bulkDeletionIds;
     }
 
-    private static function parsePositiveInt(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value > 0 ? $value : null;
-        }
-
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-
-        $intValue = (int) $trimmed;
-
-        return $intValue > 0 ? $intValue : null;
-    }
-
     /**
      * @param mixed $values
      * @return list<int>
@@ -115,7 +96,7 @@ final readonly class LogDeletionRequest
         $uniqueValues = [];
 
         foreach ($values as $value) {
-            $parsed = self::parsePositiveInt($value);
+            $parsed = RequestParameter::toPositiveInt($value);
 
             if ($parsed === null) {
                 continue;

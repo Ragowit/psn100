@@ -10,7 +10,7 @@ use PSN100\PlayerPlatformFilterOption;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummary;
 
-final class PlayerGamesPageContextPageStub extends PlayerGamesPage
+final readonly class PlayerGamesPageContextPageStub extends PlayerGamesPage
 {
     public function __construct()
     {

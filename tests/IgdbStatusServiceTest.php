@@ -7,6 +7,7 @@ use PSN100\Admin\IgdbUnlinkedSort;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbMatchResult;
+use PSN100\Paginator;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/IgdbTestDatabase.php';
@@ -110,17 +111,17 @@ final class IgdbStatusServiceTest extends TestCase
             UPDATE trophy_title_meta SET owners = 1234, status = 1 WHERE np_communication_id = 'NPWR00005_00'"
         );
 
-        $newest = $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, 1);
+        $newest = $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, new Paginator(1, 4, 50));
         $this->assertSame([7, 6, 5, 4], array_map(static fn($list): int => $list->gameId, $newest));
         $this->assertSame(
             [7, 6, 5, 4],
-            array_map(static fn($list): int => $list->gameId, array_reverse($this->service->unlinkedLists(IgdbUnlinkedSort::Oldest, 1)))
+            array_map(static fn($list): int => $list->gameId, array_reverse($this->service->unlinkedLists(IgdbUnlinkedSort::Oldest, new Paginator(1, 4, 50))))
         );
 
         $this->database->exec("UPDATE trophy_title_meta SET owners = 50 WHERE np_communication_id IN ('NPWR00004_00', 'NPWR00007_00')");
         $this->assertSame(
             [5, 7, 4, 6],
-            array_map(static fn($list): int => $list->gameId, $this->service->unlinkedLists(IgdbUnlinkedSort::MostOwners, 1))
+            array_map(static fn($list): int => $list->gameId, $this->service->unlinkedLists(IgdbUnlinkedSort::MostOwners, new Paginator(1, 4, 50)))
         );
 
         [$never, $suggested, $ambiguous, $noMatch] = $newest;
@@ -136,7 +137,13 @@ final class IgdbStatusServiceTest extends TestCase
         $this->assertSame('Game 4', $noMatch->name);
         $this->assertSame('NPWR00004_00', $noMatch->npCommunicationId);
 
-        $this->assertSame([], $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, 2));
+        $this->assertSame(
+            [5, 4],
+            array_map(
+                static fn($list): int => $list->gameId,
+                $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, new Paginator(2, 4, 2))
+            )
+        );
     }
 
     public function testUnlinkedSortFallsBackToNewest(): void

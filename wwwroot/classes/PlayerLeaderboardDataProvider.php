@@ -11,7 +11,7 @@ interface PlayerLeaderboardDataProvider
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function getPlayers(PlayerLeaderboardFilter $filter, int $limit): array;
+    public function getPlayers(PlayerLeaderboardFilter $filter, Paginator $paginator): array;
 
     public function getPageSize(): int;
 }

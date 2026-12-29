@@ -45,14 +45,14 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
     }
 
     #[\Override]
-    final public function getPlayers(PlayerLeaderboardFilter $filter, int $limit = self::PAGE_SIZE): array
+    final public function getPlayers(PlayerLeaderboardFilter $filter, Paginator $paginator): array
     {
         $normalStatus = PlayerStatus::NORMAL->value;
         $ranking = $this->getOrderByExpression();
-        $offset = $filter->getOffset($limit);
 
         // Few players share an avatar, so it is always faster to find them first and sort them.
-        $findsPlayersFirst = $filter->hasAvatar() || ($filter->hasCountry() && $offset > $this->deepOffset);
+        $findsPlayersFirst = $filter->hasAvatar()
+            || ($filter->hasCountry() && $paginator->getOffset() > $this->deepOffset);
         $hint = $findsPlayersFirst ? self::PLAYERS_FIRST : '';
 
         // Find the page's account IDs first, so that names and trophies are only read for the players shown.
@@ -79,8 +79,8 @@ abstract readonly class AbstractPlayerLeaderboardService implements PlayerLeader
                 {$ranking}, r.account_id
             SQL
         );
-        $query->bindValue(':limit', $limit, \PDO::PARAM_INT);
-        $query->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), \PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), \PDO::PARAM_INT);
         $this->bindFilterParameters($query, $filter);
         $query->execute();
 

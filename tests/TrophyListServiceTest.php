@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\TrophyListItem;
 use PSN100\TrophyListService;
 
@@ -47,7 +48,7 @@ final class TrophyListServiceTest extends TestCase
 
     public function testListsMostCommonTrophiesFirstWithAStableOrderForEqualRarity(): void
     {
-        $trophies = new TrophyListService($this->database)->getTrophies(0);
+        $trophies = new TrophyListService($this->database)->getTrophies(new Paginator(1, 4, 50));
 
         $this->assertSame([2, 4, 3, 1], $this->trophyIds($trophies));
         $this->assertSame('Trophy 2', $trophies[0]->getTrophyName());
@@ -61,8 +62,8 @@ final class TrophyListServiceTest extends TestCase
         $service = new TrophyListService($this->database, deepOffset: 1);
 
         $ids = [];
-        for ($offset = 0; $offset < 5; $offset++) {
-            $ids = [...$ids, ...$this->trophyIds($service->getTrophies($offset, 1))];
+        for ($page = 1; $page <= 4; $page++) {
+            $ids = [...$ids, ...$this->trophyIds($service->getTrophies(new Paginator($page, 4, 1)))];
         }
 
         $this->assertSame([2, 4, 3, 1], $ids);

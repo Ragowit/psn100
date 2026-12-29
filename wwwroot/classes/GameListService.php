@@ -13,7 +13,7 @@ use PSN100\Igdb\IgdbRelation;
 
 final readonly class GameListService
 {
-    private const int PAGE_LIMIT = 40;
+    public const int PAGE_SIZE = 40;
 
     public function __construct(
         private PDO $database,
@@ -57,50 +57,37 @@ final readonly class GameListService
         return $onlineId;
     }
 
-    public function getLimit(): int
-    {
-        return self::PAGE_LIMIT;
-    }
-
-    public function getOffset(GameListFilter $filter): int
-    {
-        return $filter->getOffset(self::PAGE_LIMIT);
-    }
-
+    /**
+     * Counting separately lets MySQL stop reading the list as soon as the page is full.
+     */
     public function countGames(GameListFilter $filter): int
     {
-        return $this->fetchCount($filter);
+        $statement = $this->database->prepare($this->buildCountQuery($filter));
+        if ($filter->shouldFilterUncompleted()) {
+            $this->bindPlayer($statement, $filter);
+        }
+        $this->bindCommonParameters($statement, $filter, false);
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
     }
 
     /**
      * @return GameListItem[]
      */
-    public function getGames(GameListFilter $filter): array
+    public function getGames(GameListFilter $filter, Paginator $paginator): array
     {
-        return $this->getGamesPage($filter)->games;
-    }
-
-    public function getGamesPage(GameListFilter $filter): GameListPageResult
-    {
-        $totalGames = $this->fetchCount($filter);
-        if ($totalGames <= $this->getOffset($filter)) {
-            return new GameListPageResult([], $totalGames);
-        }
-
-        // Counting separately lets MySQL stop reading as soon as the page is full.
         $statement = $this->database->prepare($this->buildListQuery($filter));
         $this->bindPlayer($statement, $filter);
         $this->bindCommonParameters($statement, $filter, true);
-        $statement->bindValue(':offset', $this->getOffset($filter), PDO::PARAM_INT);
-        $statement->bindValue(':limit', self::PAGE_LIMIT, PDO::PARAM_INT);
+        $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
+        $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->execute();
 
         /** @var list<array<string, mixed>> $games */
         $games = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        $items = array_map(GameListItem::fromArray(...), $games);
-
-        return new GameListPageResult($items, $totalGames);
+        return array_map(GameListItem::fromArray(...), $games);
     }
 
     private function bindPlayer(PDOStatement $statement, GameListFilter $filter): void
@@ -276,21 +263,6 @@ final readonly class GameListService
         }
 
         return implode(' AND ', $conditions);
-    }
-
-    private function fetchCount(GameListFilter $filter): int
-    {
-        $sql = $this->buildCountQuery($filter);
-        $statement = $this->database->prepare($sql);
-        if ($filter->shouldFilterUncompleted()) {
-            $this->bindPlayer($statement, $filter);
-        }
-        $this->bindCommonParameters($statement, $filter, false);
-        $statement->execute();
-
-        $count = $statement->fetchColumn();
-
-        return $count === false ? 0 : (int) $count;
     }
 
     private function buildOrderByClause(GameListFilter $filter): string

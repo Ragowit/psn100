@@ -2,72 +2,67 @@
 
 declare(strict_types=1);
 
-use PSN100\ChangelogPaginator;
+use PSN100\Paginator;
 
-final class ChangelogPaginatorTest extends TestCase
+final class PaginatorTest extends TestCase
 {
-    public function testPaginationCalculatesValuesForMiddlePage(): void
+    public function testCalculatesValuesForMiddlePage(): void
     {
-        $paginator = new ChangelogPaginator(2, 55, 10);
+        $paginator = new Paginator(2, 55, 10);
 
         $this->assertSame(2, $paginator->getCurrentPage());
         $this->assertSame(10, $paginator->getLimit());
         $this->assertSame(55, $paginator->getTotalCount());
-        $this->assertSame(6, $paginator->getTotalPages());
-        $this->assertTrue($paginator->hasResults());
+        $this->assertSame(6, $paginator->getLastPage());
         $this->assertSame(10, $paginator->getOffset());
         $this->assertSame(11, $paginator->getRangeStart());
         $this->assertSame(20, $paginator->getRangeEnd());
-        $this->assertSame(6, $paginator->getLastPageNumber());
     }
 
     public function testRequestedPageIsClampedWithinValidRange(): void
     {
-        $paginator = new ChangelogPaginator(99, 12, 5);
+        $paginator = new Paginator(99, 12, 5);
 
-        $this->assertSame(3, $paginator->getTotalPages());
+        $this->assertSame(3, $paginator->getLastPage());
         $this->assertSame(3, $paginator->getCurrentPage());
         $this->assertSame(11, $paginator->getRangeStart());
         $this->assertSame(12, $paginator->getRangeEnd());
-        $this->assertSame(3, $paginator->getLastPageNumber());
     }
 
     public function testHandlesRequestedPageBelowOne(): void
     {
-        $paginator = new ChangelogPaginator(-5, 20, 7);
+        $paginator = new Paginator(-5, 20, 7);
 
         $this->assertSame(1, $paginator->getCurrentPage());
         $this->assertSame(7, $paginator->getLimit());
-        $this->assertSame(3, $paginator->getTotalPages());
+        $this->assertSame(3, $paginator->getLastPage());
         $this->assertSame(1, $paginator->getRangeStart());
         $this->assertSame(7, $paginator->getRangeEnd());
     }
 
     public function testHandlesEmptyOrInvalidTotalCount(): void
     {
-        $paginator = new ChangelogPaginator(1, -10, 0);
+        $paginator = new Paginator(1, -10, 0);
 
         $this->assertSame(1, $paginator->getCurrentPage());
         $this->assertSame(0, $paginator->getTotalCount());
         $this->assertSame(1, $paginator->getLimit());
-        $this->assertSame(0, $paginator->getTotalPages());
-        $this->assertFalse($paginator->hasResults());
+        $this->assertSame(1, $paginator->getLastPage());
         $this->assertSame(0, $paginator->getRangeStart());
         $this->assertSame(0, $paginator->getRangeEnd());
         $this->assertSame(0, $paginator->getOffset());
-        $this->assertSame(1, $paginator->getLastPageNumber());
     }
 
-    public function testTotalPagesUsesExactIntegerArithmetic(): void
+    public function testLastPageUsesExactIntegerArithmetic(): void
     {
-        $paginator = new ChangelogPaginator(1, PHP_INT_MAX, 3);
+        $paginator = new Paginator(1, PHP_INT_MAX, 3);
 
-        $this->assertSame(intdiv(PHP_INT_MAX, 3) + 1, $paginator->getTotalPages());
+        $this->assertSame(intdiv(PHP_INT_MAX, 3) + 1, $paginator->getLastPage());
     }
 
     public function testLastPageRangeAvoidsIntegerOverflow(): void
     {
-        $paginator = new ChangelogPaginator(PHP_INT_MAX, PHP_INT_MAX, 3);
+        $paginator = new Paginator(PHP_INT_MAX, PHP_INT_MAX, 3);
 
         $this->assertSame(intdiv(PHP_INT_MAX, 3) + 1, $paginator->getCurrentPage());
         $this->assertSame(PHP_INT_MAX - 1, $paginator->getOffset());

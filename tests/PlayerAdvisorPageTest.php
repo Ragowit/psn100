@@ -6,8 +6,6 @@ use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorPage;
 use PSN100\PlayerAdvisorService;
 use PSN100\PlayerStatus;
-use PSN100\PlayerSummary;
-use PSN100\PlayerSummaryService;
 use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
@@ -17,8 +15,6 @@ final class PlayerAdvisorPageTest extends TestCase
     private PDO $database;
 
     private PlayerAdvisorService $advisorService;
-
-    private PlayerSummaryService $summaryService;
 
     protected function setUp(): void
     {
@@ -85,12 +81,6 @@ final class PlayerAdvisorPageTest extends TestCase
         );
 
         $this->advisorService = new PlayerAdvisorService($this->database, new Utility());
-        $this->summaryService = new readonly class ($this->database) extends PlayerSummaryService {
-            public function getSummary(int $accountId): PlayerSummary
-            {
-                return new PlayerSummary(0, 0, null, 0);
-            }
-        };
     }
 
     public function testCurrentPageIsClampedWhenRequestedPageExceedsTotalPages(): void
@@ -101,16 +91,14 @@ final class PlayerAdvisorPageTest extends TestCase
 
         $page = new PlayerAdvisorPage(
             $this->advisorService,
-            $this->summaryService,
             PlayerAdvisorFilter::fromArray(['page' => '999']),
             42,
             PlayerStatus::NORMAL
         );
 
-        $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(1, $page->getTotalPages());
-        $this->assertSame(0, $page->getOffset());
-        $this->assertSame(3, $page->getTotalTrophies());
+        $this->assertSame(1, $page->getPaginator()->getCurrentPage());
+        $this->assertSame(1, $page->getPaginator()->getLastPage());
+        $this->assertSame(3, $page->getPaginator()->getTotalCount());
         $this->assertCount(3, $page->getAdvisableTrophies());
         $this->assertSame('Trophy One', $page->getAdvisableTrophies()[0]->getTrophyName());
     }
@@ -123,16 +111,14 @@ final class PlayerAdvisorPageTest extends TestCase
 
         $page = new PlayerAdvisorPage(
             $this->advisorService,
-            $this->summaryService,
             PlayerAdvisorFilter::fromArray(['page' => '5']),
             42,
             PlayerStatus::NORMAL
         );
 
-        $this->assertSame(2, $page->getCurrentPage());
-        $this->assertSame(2, $page->getTotalPages());
-        $this->assertSame(50, $page->getOffset());
-        $this->assertSame(55, $page->getTotalTrophies());
+        $this->assertSame(2, $page->getPaginator()->getCurrentPage());
+        $this->assertSame(2, $page->getPaginator()->getLastPage());
+        $this->assertSame(55, $page->getPaginator()->getTotalCount());
         $this->assertCount(5, $page->getAdvisableTrophies());
         $this->assertSame('Trophy 05', $page->getAdvisableTrophies()[0]->getTrophyName());
         $this->assertSame('Trophy 01', $page->getAdvisableTrophies()[4]->getTrophyName());
@@ -142,17 +128,26 @@ final class PlayerAdvisorPageTest extends TestCase
     {
         $page = new PlayerAdvisorPage(
             $this->advisorService,
-            $this->summaryService,
             PlayerAdvisorFilter::fromArray(['page' => '10']),
             42,
             PlayerStatus::NORMAL
         );
 
-        $this->assertSame(1, $page->getCurrentPage());
-        $this->assertSame(0, $page->getTotalPages());
-        $this->assertSame(0, $page->getOffset());
-        $this->assertSame(0, $page->getTotalTrophies());
-        $this->assertCount(0, $page->getAdvisableTrophies());
+        $this->assertSame(1, $page->getPaginator()->getCurrentPage());
+        $this->assertSame(0, $page->getPaginator()->getTotalCount());
+        $this->assertSame([], $page->getAdvisableTrophies());
+    }
+
+    public function testPlayersWhoseTrophiesAreNotShownGetNoAdvice(): void
+    {
+        $this->insertAdvisableTrophy(42, 1, 'Trophy One', 30.0);
+
+        foreach ([PlayerStatus::FLAGGED, PlayerStatus::PRIVATE_PROFILE] as $status) {
+            $page = new PlayerAdvisorPage($this->advisorService, PlayerAdvisorFilter::fromArray([]), 42, $status);
+
+            $this->assertSame(0, $page->getPaginator()->getTotalCount());
+            $this->assertSame([], $page->getAdvisableTrophies());
+        }
     }
 
     private function insertAdvisableTrophy(int $accountId, int $trophyId, string $name, float $rarityPercent): void

@@ -99,8 +99,11 @@ final readonly class GameLeaderboardService
     /**
      * @return GameLeaderboardRow[]
      */
-    public function getLeaderboardRows(string $npCommunicationId, GameLeaderboardFilter $filter, int $limit): array
-    {
+    public function getLeaderboardRows(
+        string $npCommunicationId,
+        GameLeaderboardFilter $filter,
+        Paginator $paginator
+    ): array {
         $normalStatus = PlayerStatus::NORMAL->value;
 
         $sql = <<<SQL
@@ -136,8 +139,8 @@ final readonly class GameLeaderboardService
 
         $query = $this->database->prepare($sql);
         $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':offset', $filter->getOffset($limit), PDO::PARAM_INT);
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $this->bindFilterParameters($query, $filter);
         $query->execute();
 

@@ -49,18 +49,6 @@ final readonly class GameLeaderboardFilter extends GamePlayerFilter
         return $this->sort === $sort;
     }
 
-    #[\NoDiscard]
-    public function withPageNumber(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
-    }
-
-    #[\NoDiscard]
-    public function getOffset(int $limit): int
-    {
-        return ($this->page - 1) * $limit;
-    }
-
     /**
      * Country and avatar filters, plus the sort when it is not the default, so filter links keep it.
      *
@@ -75,18 +63,6 @@ final readonly class GameLeaderboardFilter extends GamePlayerFilter
         if ($this->sort !== GameLeaderboardSort::Progress) {
             $parameters['sort'] = $this->sort->value;
         }
-
-        return $parameters;
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    #[\NoDiscard]
-    public function withPage(int $page): array
-    {
-        $parameters = $this->getFilterParameters();
-        $parameters['page'] = max($page, 1);
 
         return $parameters;
     }

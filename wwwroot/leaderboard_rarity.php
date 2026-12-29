@@ -144,23 +144,12 @@ $shouldShowCountryRank = $rarityLeaderboardPageContext->shouldShowCountryRank();
         </div>
     </div>
 
-    <div class="row mt-3">
-        <div class="col-12">
-            <p class="text-center">
-                <?= $playerLeaderboardPage->getTotalPlayers() === 0
-                    ? '0'
-                    : $playerLeaderboardPage->getRangeStart(); ?>-<?= $playerLeaderboardPage->getRangeEnd(); ?> of
-                    <?= number_format($playerLeaderboardPage->getTotalPlayers()); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $playerLeaderboardPage->getCurrentPage(),
-                $playerLeaderboardPage->getLastPage(),
-                static fn (int $pageNumber): array => $playerLeaderboardPage->getPageQueryParameters($pageNumber),
-                'Leaderboard page navigation'
-            ); ?>
-        </div>
+    <div class="mt-3">
+        <?= $paginationRenderer->renderListFooter(
+            $playerLeaderboardPage->getPaginator(),
+            $filterParameters,
+            'Leaderboard page navigation'
+        ); ?>
     </div>
 </main>
 

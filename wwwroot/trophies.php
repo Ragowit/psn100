@@ -3,14 +3,15 @@
 declare(strict_types=1);
 
 use PSN100\Html;
-use PSN100\TrophyListFilter;
+use PSN100\RequestParameter;
 use PSN100\TrophyListPage;
 use PSN100\TrophyListService;
 use PSN100\TrophyRarityFormatter;
 
-$trophyListFilter = TrophyListFilter::fromArray($_GET ?? []);
-$trophyListService = new TrophyListService($database);
-$trophyListPage = new TrophyListPage($trophyListService, $trophyListFilter);
+$trophyListPage = new TrophyListPage(
+    new TrophyListService($database),
+    RequestParameter::toPage($_GET['page'] ?? null)
+);
 $trophyRarityFormatter = new TrophyRarityFormatter();
 
 $title = "Trophies ~ PSN 100%";
@@ -139,21 +140,8 @@ require_once('header.php');
         </div>
     </div>
 
-    <div class="row mt-3">
-        <div class="col-12">
-            <p class="text-center">
-                <?= $trophyListPage->getRangeStart(); ?>-<?= $trophyListPage->getRangeEnd(); ?> of
-                    <?= number_format($trophyListPage->getTotalCount()); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $trophyListPage->getCurrentPage(),
-                $trophyListPage->getLastPage(),
-                static fn (int $pageNumber): array => $trophyListPage->getPageQueryParameters($pageNumber),
-                'Trophies page navigation'
-            ); ?>
-        </div>
+    <div class="mt-3">
+        <?= $paginationRenderer->renderListFooter($trophyListPage->getPaginator(), [], 'Trophies page navigation'); ?>
     </div>
 </main>
 

@@ -9,6 +9,8 @@ use PDOStatement;
 
 final readonly class PlayerGamesService
 {
+    public const int PAGE_SIZE = 50;
+
     public function __construct(
         private PDO $database,
         private SearchQueryHelper $searchQueryHelper
@@ -38,7 +40,7 @@ final readonly class PlayerGamesService
     /**
      * @return PlayerGame[]
      */
-    public function getPlayerGames(int $accountId, PlayerGamesFilter $filter): array
+    public function getPlayerGames(int $accountId, PlayerGamesFilter $filter, Paginator $paginator): array
     {
         $columns = [
             'tt.id',
@@ -85,8 +87,8 @@ final readonly class PlayerGamesService
 
         $statement = $this->database->prepare($sql);
         $this->bindCommonParameters($statement, $accountId, $filter, true);
-        $statement->bindValue(':offset', $filter->getOffset(), PDO::PARAM_INT);
-        $statement->bindValue(':limit', $filter->getLimit(), PDO::PARAM_INT);
+        $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
+        $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->execute();
 
         /** @var list<array<string, mixed>> $rows */

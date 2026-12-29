@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
@@ -50,7 +51,7 @@ final class PlayerAdvisorServiceMysqlTest extends TestCase
 
         $service = new PlayerAdvisorService($database, new Utility());
         $filter = PlayerAdvisorFilter::fromArray([]);
-        $trophies = $service->getAdvisableTrophies(self::ACCOUNT_ID, $filter, 0);
+        $trophies = $service->getAdvisableTrophies(self::ACCOUNT_ID, $filter, new Paginator(1, 50, 50));
 
         // MySQL only warns about a hint that names a missing index, and then ignores it.
         $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());

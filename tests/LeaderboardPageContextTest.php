@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PSN100\Leaderboard\AbstractLeaderboardPageContext;
 use PSN100\Leaderboard\AbstractLeaderboardRow;
+use PSN100\Paginator;
 use PSN100\PlayerLeaderboardDataProvider;
 use PSN100\PlayerLeaderboardFilter;
 use PSN100\Utility;
@@ -67,9 +68,8 @@ final class LeaderboardPageContextTest extends TestCase
 
         $this->assertSame(FakeLeaderboardPageContext::TITLE, $context->getTitle());
         $this->assertSame(['country' => 'US'], $context->getFilterQueryParameters());
-        $this->assertSame(['country' => 'US', 'page' => 2], $context->getCurrentPageQueryParameters());
         $this->assertTrue($context->shouldShowCountryRank());
-        $this->assertSame(2, $context->getLeaderboardPage()->getCurrentPage());
+        $this->assertSame(2, $context->getLeaderboardPage()->getPaginator()->getCurrentPage());
 
         $rows = $context->getRows();
         $this->assertCount(2, $rows);
@@ -85,7 +85,7 @@ final class LeaderboardPageContextTest extends TestCase
 
         $this->assertCount(1, $dataProvider->getPlayersCalls);
         $this->assertSame(2, $dataProvider->getPlayersCalls[0]['filter']->getPage());
-        $this->assertSame(2, $dataProvider->getPlayersCalls[0]['limit']);
+        $this->assertSame(2, $dataProvider->getPlayersCalls[0]['paginator']->getLimit());
     }
 
     public function testFromGlobalsIgnoresEmptyHighlightedPlayer(): void
@@ -121,7 +121,6 @@ final class LeaderboardPageContextTest extends TestCase
         );
 
         $this->assertSame([], $context->getFilterQueryParameters());
-        $this->assertSame(['page' => 1], $context->getCurrentPageQueryParameters());
         $this->assertFalse($context->shouldShowCountryRank());
 
         $rows = $context->getRows();
@@ -258,7 +257,7 @@ final class FakePlayerLeaderboardDataProvider implements PlayerLeaderboardDataPr
     public array $countPlayersFilters = [];
 
     /**
-     * @var array<int, array{filter: PlayerLeaderboardFilter, limit: int}>
+     * @var array<int, array{filter: PlayerLeaderboardFilter, paginator: Paginator}>
      */
     public array $getPlayersCalls = [];
 
@@ -281,11 +280,11 @@ final class FakePlayerLeaderboardDataProvider implements PlayerLeaderboardDataPr
     }
 
     #[\Override]
-    public function getPlayers(PlayerLeaderboardFilter $filter, int $limit): array
+    public function getPlayers(PlayerLeaderboardFilter $filter, Paginator $paginator): array
     {
         $this->getPlayersCalls[] = [
             'filter' => $filter,
-            'limit' => $limit,
+            'paginator' => $paginator,
         ];
 
         return $this->players;

@@ -35,12 +35,8 @@ final readonly class PlayerAdvisorPageContext
         $playerOnlineId = self::extractPlayerOnlineId($playerData);
         $playerAccountIdValue = self::extractPlayerAccountId($playerData);
 
-        $playerAdvisorService = new PlayerAdvisorService($database, $utility);
-        $playerSummaryService = new PlayerSummaryService($database);
-
         $playerAdvisorPage = new PlayerAdvisorPage(
-            $playerAdvisorService,
-            $playerSummaryService,
+            new PlayerAdvisorService($database, $utility),
             $filter,
             $accountId,
             $playerStatus
@@ -48,6 +44,7 @@ final readonly class PlayerAdvisorPageContext
 
         return self::fromComponents(
             $playerAdvisorPage,
+            new PlayerSummaryService($database)->getSummary($accountId),
             $filter,
             $playerOnlineId,
             $playerStatus,
@@ -58,6 +55,7 @@ final readonly class PlayerAdvisorPageContext
     #[\NoDiscard]
     public static function fromComponents(
         PlayerAdvisorPage $playerAdvisorPage,
+        PlayerSummary $playerSummary,
         PlayerAdvisorFilter $filter,
         string $playerOnlineId,
         PlayerStatus $playerStatus,
@@ -65,7 +63,7 @@ final readonly class PlayerAdvisorPageContext
     ): self {
         return new self(
             $playerAdvisorPage,
-            $playerAdvisorPage->getPlayerSummary(),
+            $playerSummary,
             $filter,
             $playerOnlineId,
             $playerStatus,
@@ -140,10 +138,6 @@ final readonly class PlayerAdvisorPageContext
 
     private function createPlayerStatusNotice(): ?PlayerStatusNotice
     {
-        if ($this->playerAdvisorPage->shouldDisplayAdvisor()) {
-            return null;
-        }
-
         return match (true) {
             $this->playerStatus->isFlagged() => PlayerStatusNotice::flagged(
                 $this->playerOnlineId,

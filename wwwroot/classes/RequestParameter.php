@@ -55,6 +55,20 @@ final readonly class RequestParameter
     }
 
     /**
+     * Parse the ID of a row. Anything but a positive whole number gives null.
+     */
+    #[\NoDiscard]
+    public static function toPositiveInt(mixed $value): ?int
+    {
+        if (is_string($value)) {
+            $value = trim($value);
+            $value = ctype_digit($value) ? (int) $value : null;
+        }
+
+        return is_int($value) && $value > 0 ? $value : null;
+    }
+
+    /**
      * Parse a page number from a request value.
      *
      * Non-numeric values give 1. Numeric values are truncated and clamped to

@@ -34,11 +34,7 @@ $countryFilterOptions = CountryFilterOptions::fromCountryCodes(
     $utility
 );
 $isFastest = $filter->isSort(GameLeaderboardSort::Fastest);
-$totalPlayers = $pageContext->getTotalPlayers();
-$currentPage = $pageContext->getCurrentPage();
-$limit = $pageContext->getLimit();
-$offset = $pageContext->getOffset();
-$totalPagesCount = $pageContext->getTotalPagesCount();
+$paginator = $pageContext->getPaginator();
 $rows = $pageContext->getRows();
 $accountId = $pageContext->getPlayerAccountId();
 $gamePlayer = $accountId !== null
@@ -104,7 +100,7 @@ require_once("header.php");
 
                         <tbody>
                             <?php
-                            $rank = $offset;
+                            $rank = $paginator->getOffset();
                             foreach ($rows as $row) {
                                 $countryName = Html::escape($row->getCountryName($utility));
                                 $paramsAvatar = $row->getAvatarQueryParameters($filter);
@@ -210,22 +206,11 @@ require_once("header.php");
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <p class="text-center">
-                <?= ($totalPlayers === 0 ? "0" : $offset + 1); ?>-<?= min($offset + $limit, $totalPlayers); ?> of
-                    <?= number_format($totalPlayers) ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $currentPage,
-                $totalPagesCount,
-                static fn (int $pageNumber): array => $filter->withPage($pageNumber),
-                'Game Leaderboard page navigation'
-            ); ?>
-        </div>
-    </div>
+    <?= $paginationRenderer->renderListFooter(
+        $paginator,
+        $filter->getFilterParameters(),
+        'Game Leaderboard page navigation'
+    ); ?>
 </main>
 
 <?php

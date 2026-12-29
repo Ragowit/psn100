@@ -122,24 +122,9 @@ final readonly class GameLeaderboardPageContext
         return $this->getPage()->getFilter();
     }
 
-    public function getTotalPlayers(): int
+    public function getPaginator(): Paginator
     {
-        return $this->getPage()->getTotalPlayers();
-    }
-
-    public function getLimit(): int
-    {
-        return $this->getPage()->getLimit();
-    }
-
-    public function getOffset(): int
-    {
-        return $this->getPage()->getOffset();
-    }
-
-    public function getTotalPagesCount(): int
-    {
-        return $this->getPage()->getTotalPagesCount();
+        return $this->getPage()->getPaginator();
     }
 
     /**
@@ -153,11 +138,6 @@ final readonly class GameLeaderboardPageContext
     public function getPlayerAccountId(): ?string
     {
         return $this->getPage()->getPlayerAccountId();
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->getPage()->getPage();
     }
 
     public function getTitle(): string

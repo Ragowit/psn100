@@ -41,18 +41,6 @@ final readonly class PlayerAdvisorFilter
         return $this->page;
     }
 
-    #[\NoDiscard]
-    public function withPage(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
-    }
-
-    #[\NoDiscard]
-    public function getOffset(int $limit): int
-    {
-        return ($this->page - 1) * $limit;
-    }
-
     public function hasPlatformFilters(): bool
     {
         return $this->platforms !== [];

@@ -30,7 +30,7 @@ final readonly class PlayerLeaderboardFilter extends GamePlayerFilter
         $baseFilter = parent::fromArray($queryParameters);
         $country = $baseFilter->getCountry();
         $avatar = $baseFilter->getAvatar();
-        $page = self::normalizePage($queryParameters['page'] ?? null);
+        $page = RequestParameter::toPage($queryParameters['page'] ?? null);
 
         return new self($country, $avatar, $page);
     }
@@ -38,48 +38,5 @@ final readonly class PlayerLeaderboardFilter extends GamePlayerFilter
     public function getPage(): int
     {
         return $this->page;
-    }
-
-    #[\NoDiscard]
-    public function getOffset(int $limit): int
-    {
-        return ($this->page - 1) * $limit;
-    }
-
-    /**
-     * @return array{country?: string, avatar?: string}
-     */
-    #[\Override]
-    #[\NoDiscard]
-    public function getFilterParameters(): array
-    {
-        return parent::getFilterParameters();
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    #[\NoDiscard]
-    public function withPage(int $page): array
-    {
-        $parameters = $this->getFilterParameters();
-        $parameters['page'] = max($page, 1);
-
-        return $parameters;
-    }
-
-    #[\NoDiscard]
-    public function withPageNumber(int $page): self
-    {
-        return clone($this, ['page' => RequestParameter::clampPage($page)]);
-    }
-
-    private static function normalizePage(mixed $value): int
-    {
-        if (is_array($value)) {
-            return 1;
-        }
-
-        return RequestParameter::toPage($value);
     }
 }

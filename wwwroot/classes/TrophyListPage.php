@@ -6,28 +6,17 @@ namespace PSN100;
 
 final readonly class TrophyListPage
 {
-    private ChangelogPaginator $paginator;
+    private Paginator $paginator;
 
     /**
      * @var TrophyListItem[]
      */
     private array $trophies;
 
-    public function __construct(
-        TrophyListService $service,
-        private TrophyListFilter $filter,
-    ) {
-        $totalTrophies = $service->countTrophies();
-        $this->paginator = new ChangelogPaginator(
-            $filter->getPage(),
-            $totalTrophies,
-            TrophyListService::PAGE_SIZE
-        );
-
-        $this->trophies = $service->getTrophies(
-            $this->paginator->getOffset(),
-            $this->paginator->getLimit()
-        );
+    public function __construct(TrophyListService $service, int $requestedPage)
+    {
+        $this->paginator = new Paginator($requestedPage, $service->countTrophies(), TrophyListService::PAGE_SIZE);
+        $this->trophies = $service->getTrophies($this->paginator);
     }
 
     /**
@@ -38,36 +27,8 @@ final readonly class TrophyListPage
         return $this->trophies;
     }
 
-    public function getRangeStart(): int
+    public function getPaginator(): Paginator
     {
-        return $this->paginator->getRangeStart();
-    }
-
-    public function getRangeEnd(): int
-    {
-        return $this->paginator->getRangeEnd();
-    }
-
-    public function getTotalCount(): int
-    {
-        return $this->paginator->getTotalCount();
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->paginator->getCurrentPage();
-    }
-
-    public function getLastPage(): int
-    {
-        return $this->paginator->getLastPageNumber();
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    public function getPageQueryParameters(int $page): array
-    {
-        return $this->filter->withPage($page);
+        return $this->paginator;
     }
 }

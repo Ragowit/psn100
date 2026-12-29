@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\PlayerLeaderboardFilter;
 use PSN100\PlayerRarityLeaderboardService;
 
@@ -37,7 +38,7 @@ final class PlayerRarityLeaderboardServiceTest extends TestCase
     public function testGetPlayersReturnsOrderedResultsAndHonorsPagination(): void
     {
         $filter = PlayerLeaderboardFilter::create(null, null, 1);
-        $firstPage = $this->service->getPlayers($filter, 2);
+        $firstPage = $this->service->getPlayers($filter, new Paginator(1, 3, 2));
 
         $this->assertCount(2, $firstPage);
         $this->assertSame('2', $firstPage[0]['account_id']);
@@ -46,7 +47,7 @@ final class PlayerRarityLeaderboardServiceTest extends TestCase
         $this->assertSame('1', $firstPage[1]['account_id']);
         $this->assertSame(2, (int) $firstPage[1]['ranking']);
 
-        $secondPage = $this->service->getPlayers(PlayerLeaderboardFilter::create(null, null, 2), 2);
+        $secondPage = $this->service->getPlayers($filter, new Paginator(2, 3, 2));
         $this->assertCount(1, $secondPage);
         $this->assertSame('3', $secondPage[0]['account_id']);
         $this->assertSame(3, (int) $secondPage[0]['ranking']);

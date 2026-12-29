@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
@@ -183,7 +184,7 @@ final class PlayerAdvisorServiceTest extends TestCase
         );
 
         $filter = PlayerAdvisorFilter::fromArray([]);
-        $trophies = $this->service->getAdvisableTrophies(42, $filter, 0);
+        $trophies = $this->service->getAdvisableTrophies(42, $filter, new Paginator(1, 50, 50));
 
         $this->assertSame(1, $this->service->countAdvisableTrophies(42, $filter));
         $this->assertSame([1], array_map(static fn(PlayerAdvisableTrophy $t): int => $t->getTrophyId(), $trophies));
@@ -245,7 +246,7 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $filter = PlayerAdvisorFilter::fromArray([]);
 
-        $trophies = $this->service->getAdvisableTrophies(99, $filter, 0, 50);
+        $trophies = $this->service->getAdvisableTrophies(99, $filter, new Paginator(1, 50, 50));
 
         $this->assertCount(3, $trophies);
         $this->assertSame(PlayerAdvisableTrophy::class, $trophies[0]::class);
@@ -311,7 +312,7 @@ final class PlayerAdvisorServiceTest extends TestCase
 
         $filter = PlayerAdvisorFilter::fromArray(['sort' => PlayerAdvisorSort::Difficulty->value]);
 
-        $trophies = $this->service->getAdvisableTrophies(22, $filter, 0, 50);
+        $trophies = $this->service->getAdvisableTrophies(22, $filter, new Paginator(1, 50, 50));
 
         $this->assertSame(
             [2, 3, 1],
@@ -343,10 +344,13 @@ final class PlayerAdvisorServiceTest extends TestCase
         );
 
         $filter = PlayerAdvisorFilter::fromArray([]);
-        $toId = static fn(PlayerAdvisableTrophy $trophy): int => $trophy->getTrophyId();
+        $trophyIds = fn(int $page): array => array_map(
+            static fn(PlayerAdvisableTrophy $trophy): int => $trophy->getTrophyId(),
+            $this->service->getAdvisableTrophies(42, $filter, new Paginator($page, 4, 2))
+        );
 
-        $this->assertSame([1, 2], array_map($toId, $this->service->getAdvisableTrophies(42, $filter, 0, 2)));
-        $this->assertSame([3, 4], array_map($toId, $this->service->getAdvisableTrophies(42, $filter, 2, 2)));
+        $this->assertSame([1, 2], $trophyIds(1));
+        $this->assertSame([3, 4], $trophyIds(2));
     }
 
     public function testReadsOnlyIndexedColumnsOfTrophyEarnedToPickTheTrophies(): void

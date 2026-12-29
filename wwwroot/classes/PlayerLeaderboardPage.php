@@ -6,7 +6,7 @@ namespace PSN100;
 
 final readonly class PlayerLeaderboardPage
 {
-    private ChangelogPaginator $paginator;
+    private Paginator $paginator;
 
     /**
      * @var array<int, array<string, mixed>>
@@ -17,15 +17,12 @@ final readonly class PlayerLeaderboardPage
         PlayerLeaderboardDataProvider $service,
         private PlayerLeaderboardFilter $requestedFilter,
     ) {
-        $this->paginator = new ChangelogPaginator(
+        $this->paginator = new Paginator(
             $this->requestedFilter->getPage(),
             $service->countPlayers($this->requestedFilter),
             $service->getPageSize()
         );
-        $this->players = $service->getPlayers(
-            $this->requestedFilter->withPageNumber($this->paginator->getCurrentPage()),
-            $this->paginator->getLimit()
-        );
+        $this->players = $service->getPlayers($this->requestedFilter, $this->paginator);
     }
 
     /**
@@ -36,37 +33,9 @@ final readonly class PlayerLeaderboardPage
         return $this->players;
     }
 
-    public function getTotalPlayers(): int
+    public function getPaginator(): Paginator
     {
-        return $this->paginator->getTotalCount();
-    }
-
-    public function getRangeStart(): int
-    {
-        return $this->paginator->getRangeStart();
-    }
-
-    public function getRangeEnd(): int
-    {
-        return $this->paginator->getRangeEnd();
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->paginator->getCurrentPage();
-    }
-
-    public function getLastPage(): int
-    {
-        return $this->paginator->getLastPageNumber();
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    public function getPageQueryParameters(int $page): array
-    {
-        return $this->requestedFilter->withPage($page);
+        return $this->paginator;
     }
 
     /**

@@ -19,16 +19,8 @@ $logPage = new LogPage($logService);
 
 $pageResult = $logPage->handle($_GET, $_POST, $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value);
 
-$pagination = '';
-
-if ($pageResult->getTotalPages() > 1) {
-    $pagination = $paginationRenderer->render(
-        $pageResult->getCurrentPage(),
-        $pageResult->getTotalPages(),
-        static fn (int $page): array => ['page' => $page],
-        'Log pagination'
-    );
-}
+$paginator = $pageResult->getPaginator();
+$pagination = $paginator->getLastPage() > 1 ? $paginationRenderer->render($paginator, [], 'Log pagination') : '';
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">

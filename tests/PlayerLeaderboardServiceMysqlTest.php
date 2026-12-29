@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use PSN100\AbstractPlayerLeaderboardService;
 use PSN100\Cron\PlayerRankingUpdater;
+use PSN100\Paginator;
 use PSN100\PlayerDifficultyLeaderboardService;
 use PSN100\PlayerLeaderboardFilter;
 use PSN100\PlayerLeaderboardPage;
@@ -52,18 +53,17 @@ final class PlayerLeaderboardServiceMysqlTest extends TestCase
             // Both ways to read a country's page: along the ranking, and from the players.
             foreach ([1000, -1] as $deepOffset) {
                 $service = new PlayerLeaderboardService($database, $deepOffset);
+                $filter = PlayerLeaderboardFilter::create($country, $avatar, 1);
+                $lastPage = new Paginator(1, count($expected), 7)->getLastPage();
                 $listed = [];
 
-                for ($page = 1; $page <= 8; $page++) {
-                    $filter = PlayerLeaderboardFilter::create($country, $avatar, $page);
-                    array_push($listed, ...array_column($service->getPlayers($filter, 7), 'account_id'));
+                for ($page = 1; $page <= $lastPage; $page++) {
+                    $players = $service->getPlayers($filter, new Paginator($page, count($expected), 7));
+                    array_push($listed, ...array_column($players, 'account_id'));
                 }
 
                 $this->assertSame($expected, array_map(intval(...), $listed));
-                $this->assertSame(
-                    count($expected),
-                    $service->countPlayers(PlayerLeaderboardFilter::create($country, $avatar, 1))
-                );
+                $this->assertSame(count($expected), $service->countPlayers($filter));
             }
         }
     }
@@ -82,7 +82,7 @@ final class PlayerLeaderboardServiceMysqlTest extends TestCase
                 (int) $row['ranking'],
                 (int) $row['ranking_country'],
             ],
-            $service->getPlayers($filter, 2)
+            $service->getPlayers($filter, new Paginator(1, 6, 2))
         );
 
         $this->assertSame([[1, 1, 1], [2, 2, 1]], $firstPlayers(new PlayerLeaderboardService($database)));
@@ -99,9 +99,10 @@ final class PlayerLeaderboardServiceMysqlTest extends TestCase
 
         $database->exec('UPDATE player SET status = 1 WHERE account_id = 2');
         $service = new PlayerLeaderboardService($database);
+        $filter = PlayerLeaderboardFilter::create(null, null, 1);
         $accountIds = static fn (int $page): array => array_map(
             intval(...),
-            array_column($service->getPlayers(PlayerLeaderboardFilter::create(null, null, $page), 2), 'account_id')
+            array_column($service->getPlayers($filter, new Paginator($page, 6, 2)), 'account_id')
         );
 
         $this->assertSame([[1], [3, 4], [6, 5]], [$accountIds(1), $accountIds(2), $accountIds(3)]);
@@ -119,7 +120,11 @@ final class PlayerLeaderboardServiceMysqlTest extends TestCase
             PlayerLeaderboardFilter::create('se', null, 99)
         );
 
-        $this->assertSame([1, 1, 4], [$page->getCurrentPage(), $page->getLastPage(), $page->getTotalPlayers()]);
+        $paginator = $page->getPaginator();
+        $this->assertSame(
+            [1, 1, 4],
+            [$paginator->getCurrentPage(), $paginator->getLastPage(), $paginator->getTotalCount()]
+        );
         $this->assertSame([2, 4, 6, 5], array_map(intval(...), array_column($page->getPlayers(), 'account_id')));
     }
 

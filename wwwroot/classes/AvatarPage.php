@@ -8,7 +8,7 @@ final readonly class AvatarPage
 {
     private const int PAGE_SIZE = 48;
 
-    private ChangelogPaginator $paginator;
+    private Paginator $paginator;
 
     /**
      * @var list<Avatar>
@@ -25,11 +25,11 @@ final readonly class AvatarPage
 
         if ($list->avatars === [] && $page > 1) {
             // There is no such page, so show the last one.
-            $page = new ChangelogPaginator($page, $avatarService->countAvatars(), $limit)->getCurrentPage();
+            $page = new Paginator($page, $avatarService->countAvatars(), $limit)->getCurrentPage();
             $list = $avatarService->getAvatars($page, $limit);
         }
 
-        $this->paginator = new ChangelogPaginator($page, $list->total, $limit);
+        $this->paginator = new Paginator($page, $list->total, $limit);
         $this->avatars = $list->avatars;
     }
 
@@ -45,14 +45,9 @@ final readonly class AvatarPage
         return new self($avatarService, RequestParameter::toPage($queryParameters['page'] ?? null), $limit);
     }
 
-    public function getCurrentPage(): int
+    public function getPaginator(): Paginator
     {
-        return $this->paginator->getCurrentPage();
-    }
-
-    public function getLastPage(): int
-    {
-        return $this->paginator->getLastPageNumber();
+        return $this->paginator;
     }
 
     /**

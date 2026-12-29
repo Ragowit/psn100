@@ -9,7 +9,7 @@ final class PaginationTest extends TestCase
 {
     public function testBuildItemsForMiddlePage(): void
     {
-        $pagination = Pagination::create(3, 5);
+        $pagination = new Pagination(3, 5);
         $items = $pagination->buildItems();
 
         $this->assertCount(7, $items);
@@ -37,7 +37,7 @@ final class PaginationTest extends TestCase
 
     public function testBuildItemsAddsEllipsisWhenSkippingRanges(): void
     {
-        $pagination = Pagination::create(8, 10);
+        $pagination = new Pagination(8, 10);
         $items = $pagination->buildItems();
 
         $this->assertCount(9, $items);
@@ -65,9 +65,9 @@ final class PaginationTest extends TestCase
         );
     }
 
-    public function testCreateNormalizesCurrentPageAndTotalPages(): void
+    public function testNormalizesCurrentPageAndTotalPages(): void
     {
-        $pagination = Pagination::create(-5, 0);
+        $pagination = new Pagination(-5, 0);
         $items = $pagination->buildItems();
 
         $this->assertCount(1, $items);
@@ -81,7 +81,7 @@ final class PaginationTest extends TestCase
 
     public function testBuildItemsAvoidsOverflowAtMaximumPage(): void
     {
-        $items = Pagination::create(PHP_INT_MAX, PHP_INT_MAX)->buildItems();
+        $items = new Pagination(PHP_INT_MAX, PHP_INT_MAX)->buildItems();
 
         $this->assertCount(6, $items);
 

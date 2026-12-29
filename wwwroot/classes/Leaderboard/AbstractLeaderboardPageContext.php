@@ -17,11 +17,6 @@ abstract class AbstractLeaderboardPageContext
      */
     private array $filterParameters;
 
-    /**
-     * @var array<string, int|string>
-     */
-    private array $currentPageParameters;
-
     private ?string $highlightedPlayerId;
 
     /**
@@ -39,7 +34,6 @@ abstract class AbstractLeaderboardPageContext
         array $queryParameters,
     ) {
         $this->filterParameters = $leaderboardPage->getFilterParameters();
-        $this->currentPageParameters = $leaderboardPage->getPageQueryParameters($leaderboardPage->getCurrentPage());
         $this->highlightedPlayerId = $this->resolveHighlightedPlayerId($queryParameters);
         $this->rows = $this->buildRows();
     }
@@ -73,14 +67,6 @@ abstract class AbstractLeaderboardPageContext
     final public function getFilterQueryParameters(): array
     {
         return $this->filterParameters;
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    final public function getCurrentPageQueryParameters(): array
-    {
-        return $this->currentPageParameters;
     }
 
     final public function getSelectedCountry(): ?string

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\RequestParameter;
+
 final readonly class PlayerReportDeletionRequest
 {
     private function __construct(
@@ -22,7 +24,7 @@ final readonly class PlayerReportDeletionRequest
             return new self(null, null);
         }
 
-        $deleteId = self::parsePositiveInt($postData['delete_id'] ?? null);
+        $deleteId = RequestParameter::toPositiveInt($postData['delete_id'] ?? null);
 
         if ($deleteId === null) {
             return new self(null, 'Please provide a valid report ID to delete.');
@@ -50,26 +52,5 @@ final readonly class PlayerReportDeletionRequest
     public function getDeleteId(): ?int
     {
         return $this->deleteId;
-    }
-
-    private static function parsePositiveInt(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value > 0 ? $value : null;
-        }
-
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-
-        if ($trimmed === '' || !ctype_digit($trimmed)) {
-            return null;
-        }
-
-        $intValue = (int) $trimmed;
-
-        return $intValue > 0 ? $intValue : null;
     }
 }

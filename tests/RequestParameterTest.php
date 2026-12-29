@@ -51,6 +51,17 @@ final class RequestParameterTest extends TestCase
         }
     }
 
+    public function testToPositiveIntAcceptsOnlyPositiveWholeNumbers(): void
+    {
+        foreach ([[5, 5], ['12', 12], [' 7 ', 7], ['007', 7]] as [$value, $expected]) {
+            $this->assertSame($expected, RequestParameter::toPositiveInt($value));
+        }
+
+        foreach ([null, 0, -3, '0', '-3', '', '1.5', '1e3', 'abc', 2.0, true, ['4']] as $value) {
+            $this->assertSame(null, RequestParameter::toPositiveInt($value));
+        }
+    }
+
     public function testToPageAcceptsValidPageNumbers(): void
     {
         $this->assertSame(1, RequestParameter::toPage('1'));

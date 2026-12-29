@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Paginator;
 use PSN100\Platform;
 use PSN100\PlayerGame;
 use PSN100\PlayerGamesFilter;
@@ -330,7 +331,11 @@ final class PlayerGamesServiceTest extends TestCase
      */
     private function getGames(array $parameters): array
     {
-        return $this->service->getPlayerGames(self::PLAYER, PlayerGamesFilter::fromArray($parameters));
+        return $this->service->getPlayerGames(
+            self::PLAYER,
+            PlayerGamesFilter::fromArray($parameters),
+            new Paginator(1, 50, 50)
+        );
     }
 
     /**

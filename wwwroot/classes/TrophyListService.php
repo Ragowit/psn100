@@ -54,13 +54,11 @@ final readonly class TrophyListService
     /**
      * @return TrophyListItem[]
      */
-    public function getTrophies(int $offset, int $limit = self::PAGE_SIZE): array
+    public function getTrophies(Paginator $paginator): array
     {
-        $offset = max($offset, 0);
-        $limit = max($limit, 1);
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
-        $joinOrder = $offset > $this->deepOffset ? 'ttm, t, tm' : 'tm, t, ttm';
+        $joinOrder = $paginator->getOffset() > $this->deepOffset ? 'ttm, t, tm' : 'tm, t, ttm';
 
         // Find the page's trophy IDs first, so that texts and images are only read for the rows shown.
         // Many trophies share a rarity; the ID keeps their order, and thereby the pages, stable.
@@ -96,8 +94,8 @@ final readonly class TrophyListService
             ORDER BY tm.rarity_percent DESC, tm.trophy_id DESC"
         );
 
-        $query->bindValue(':offset', $offset, PDO::PARAM_INT);
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
+        $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
 
         /** @var array<int, array<string, mixed>> $trophies */

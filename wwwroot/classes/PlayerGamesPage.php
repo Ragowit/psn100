@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-class PlayerGamesPage
+readonly class PlayerGamesPage
 {
-    private PlayerGamesFilter $requestedFilter;
-
-    private ChangelogPaginator $paginator;
+    private Paginator $paginator;
 
     /**
      * @var PlayerGame[]
@@ -21,24 +19,9 @@ class PlayerGamesPage
         int $accountId,
         PlayerStatus $playerStatus
     ) {
-        $this->requestedFilter = $filter;
-
-        $limit = $filter->getLimit();
-        $shouldLoadGames = $this->shouldLoadPlayerGames($playerStatus);
-        $totalGames = 0;
-
-        if ($shouldLoadGames) {
-            $totalGames = $service->countPlayerGames($accountId, $filter);
-        }
-
-        $this->paginator = new ChangelogPaginator($filter->getPage(), $totalGames, $limit);
-
-        if ($shouldLoadGames && $totalGames > 0) {
-            $resolvedFilter = $this->createFilterForPage($this->paginator->getCurrentPage());
-            $this->games = $service->getPlayerGames($accountId, $resolvedFilter);
-        } else {
-            $this->games = [];
-        }
+        $totalGames = $playerStatus->isRestricted() ? 0 : $service->countPlayerGames($accountId, $filter);
+        $this->paginator = new Paginator($filter->getPage(), $totalGames, PlayerGamesService::PAGE_SIZE);
+        $this->games = $totalGames === 0 ? [] : $service->getPlayerGames($accountId, $filter, $this->paginator);
     }
 
     /**
@@ -49,50 +32,8 @@ class PlayerGamesPage
         return $this->games;
     }
 
-    public function getTotalGames(): int
+    public function getPaginator(): Paginator
     {
-        return $this->paginator->getTotalCount();
-    }
-
-    public function getRangeStart(): int
-    {
-        return $this->paginator->getRangeStart();
-    }
-
-    public function getRangeEnd(): int
-    {
-        return $this->paginator->getRangeEnd();
-    }
-
-    public function getCurrentPage(): int
-    {
-        return $this->paginator->getCurrentPage();
-    }
-
-    public function getLastPage(): int
-    {
-        return $this->paginator->getLastPageNumber();
-    }
-
-    /**
-     * @return array<string, int|string>
-     */
-    public function getPageQueryParameters(int $page): array
-    {
-        return $this->requestedFilter->withPage($page);
-    }
-
-    private function shouldLoadPlayerGames(PlayerStatus $playerStatus): bool
-    {
-        return !$playerStatus->isRestricted();
-    }
-
-    private function createFilterForPage(int $page): PlayerGamesFilter
-    {
-        if ($this->requestedFilter->getPage() === $page) {
-            return $this->requestedFilter;
-        }
-
-        return $this->requestedFilter->withPageNumber($page);
+        return $this->paginator;
     }
 }

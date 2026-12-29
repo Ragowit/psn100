@@ -23,13 +23,7 @@ $playerAdvisorPageContext = PlayerAdvisorPageContext::fromGlobals(
 $playerAdvisorPage = $playerAdvisorPageContext->getPlayerAdvisorPage();
 $playerSummary = $playerAdvisorPageContext->getPlayerSummary();
 $playerAdvisorFilter = $playerAdvisorPageContext->getFilter();
-$page = $playerAdvisorPage->getCurrentPage();
-$limit = $playerAdvisorPage->getPageSize();
-$offset = $playerAdvisorPage->getOffset();
-$totalTrophies = $playerAdvisorPage->getTotalTrophies();
 $advisableTrophies = $playerAdvisorPage->getAdvisableTrophies();
-$totalPages = $playerAdvisorPage->getTotalPages();
-$filterParameters = $playerAdvisorPage->getFilterParameters();
 $trophyRarityFormatter = $playerAdvisorPageContext->getTrophyRarityFormatter();
 $playerNavigation = $playerAdvisorPageContext->getPlayerNavigation();
 $platformFilterOptions = $playerAdvisorPageContext->getPlatformFilterOptions();
@@ -204,25 +198,11 @@ require_once("header.php");
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <p class="text-center">
-                <?= ($totalTrophies === 0 ? '0' : $offset + 1); ?>-<?= min($offset + $limit, $totalTrophies); ?> of
-                    <?= number_format($totalTrophies); ?>
-            </p>
-        </div>
-        <div class="col-12">
-            <?= $paginationRenderer->render(
-                $page,
-                $totalPages,
-                static fn (int $pageNumber): array => [
-                    ...$filterParameters,
-                    'page' => (string) $pageNumber,
-                ],
-                'Player log navigation'
-            ); ?>
-        </div>
-    </div>
+    <?= $paginationRenderer->renderListFooter(
+        $playerAdvisorPage->getPaginator(),
+        $playerAdvisorFilter->getFilterParameters(),
+        'Trophy advisor navigation'
+    ); ?>
 </main>
 
 <?php
