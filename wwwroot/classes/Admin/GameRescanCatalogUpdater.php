@@ -30,7 +30,6 @@ final readonly class GameRescanCatalogUpdater
 
     /**
      * @param UserTrophyTitle $trophyTitle
-     * @return list<PsnTrophyGroupApiAdapter>
      */
     public function updateFromPsn(
         PsnClient $client,
@@ -38,7 +37,7 @@ final readonly class GameRescanCatalogUpdater
         string $npCommunicationId,
         GameRescanProgressReporter $progressReporter,
         GameRescanDifferenceTracker $differenceTracker
-    ): array {
+    ): void {
         $existingTitleInfo = $this->trophyCatalogSynchronizer->fetchExistingTrophyTitleInfo($npCommunicationId);
 
         // A rescan is an explicit request to refresh the catalog. PSN can return
@@ -83,7 +82,7 @@ final readonly class GameRescanCatalogUpdater
         if ($groupData === []) {
             $progressReporter->notify(70, 'Refreshing trophy details…');
 
-            return [];
+            return;
         }
 
         $currentStep = 0;
@@ -312,8 +311,6 @@ final readonly class GameRescanCatalogUpdater
                 );
             }
         }
-
-        return array_column($groupData, 'group');
     }
 
     public static function isSetVersionAtLeastCurrent(string $newVersion, ?string $currentVersion): bool

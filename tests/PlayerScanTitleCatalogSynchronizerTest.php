@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
-use PSN100\Cron\PlayerScanTitleCatalogSyncResult;
 use PSN100\ImageHashCalculator;
 use PSN100\Psn100Logger;
 use PSN100\TrophyImageDirectories;
@@ -15,22 +14,6 @@ require_once __DIR__ . '/PlayerScanTitleHeaderSynchronizerTest.php';
 
 final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 {
-    public function testSynchronizeCatalogResultFactoryPreservesMergeParents(): void
-    {
-        $result = PlayerScanTitleCatalogSyncResult::synced(
-            newTrophies: true,
-            isNewTitle: true,
-            titleId: 42,
-            mergeParentsToRecompute: ['NPWR99999_00'],
-        );
-
-        $this->assertFalse($result->restartScan);
-        $this->assertTrue($result->newTrophies);
-        $this->assertTrue($result->isNewTitle);
-        $this->assertSame(42, $result->titleId);
-        $this->assertSame(['NPWR99999_00'], $result->mergeParentsToRecompute);
-    }
-
     public function testSynchronizeCatalogRestartsBeforeWritingWhenWorkerPayloadsDiffer(): void
     {
         $database = new PDO('sqlite::memory:');
@@ -47,13 +30,13 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
             },
         );
 
-        $result = $synchronizer->synchronizeCatalog(
+        $catalogSaved = $synchronizer->synchronizeCatalog(
             new PlayerScanTitleCatalogTestTrophyTitle('NPWR12345_00'),
             new stdClass(),
             new stdClass(),
         );
 
-        $this->assertTrue($result->restartScan);
+        $this->assertFalse($catalogSaved);
         $this->assertSame(2, $fetches);
         $messages = $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertCount(1, $messages);
@@ -62,7 +45,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 
     public function testSynchronizeCatalogAcceptsGroupsAndTrophiesInAnotherOrder(): void
     {
-        [$result, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
+        [$catalogSaved, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
             $trophyData['trophyGroups'][0]['trophies'] = array_reverse($trophyData['trophyGroups'][0]['trophies']);
             $trophyData['trophyGroups'] = array_reverse($trophyData['trophyGroups']);
 
@@ -70,20 +53,20 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
         });
 
         // The incomplete title metadata stops the scan, but only after the payloads matched.
-        $this->assertTrue($result->restartScan);
+        $this->assertFalse($catalogSaved);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString('did not include complete title metadata', $messages[0]);
     }
 
     public function testSynchronizeCatalogNamesTheGroupMissingFromOnePayload(): void
     {
-        [$result, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
+        [$catalogSaved, $messages] = $this->synchronizeWithVerification(static function (array $trophyData): array {
             array_shift($trophyData['trophyGroups']);
 
             return $trophyData;
         });
 
-        $this->assertTrue($result->restartScan);
+        $this->assertFalse($catalogSaved);
         $this->assertCount(1, $messages);
         $this->assertStringContainsString('Differences: trophyGroups.id default: {', $messages[0]);
         $this->assertStringContainsString('vs (missing)', $messages[0]);
@@ -92,7 +75,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
 
     /**
      * @param \Closure(array<string, mixed>): array<string, mixed> $alterVerification
-     * @return array{PlayerScanTitleCatalogSyncResult, list<string>}
+     * @return array{bool, list<string>}
      */
     private function synchronizeWithVerification(\Closure $alterVerification): array
     {
@@ -112,13 +95,13 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
             },
         );
 
-        $result = $synchronizer->synchronizeCatalog(
+        $catalogSaved = $synchronizer->synchronizeCatalog(
             new PlayerScanTitleCatalogTestTrophyTitle('NPWR12345_00'),
             new stdClass(),
             new stdClass(),
         );
 
-        return [$result, $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN)];
+        return [$catalogSaved, $database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN)];
     }
 
     public function testSynchronizeCatalogIgnoresAnotherGamesDataInPlayersTrophyList(): void
@@ -147,7 +130,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
                 trophyDataFetcher: static fn (): array => self::orderTrophyData(),
             );
 
-            $result = $synchronizer->synchronizeCatalog(
+            $catalogSaved = $synchronizer->synchronizeCatalog(
                 new PlayerScanTitleCatalogTestTrophyTitle(
                     'NPWR06616_00',
                     name: "Cabela's Dangerous Hunts 2011",
@@ -158,7 +141,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
                 new stdClass(),
             );
 
-            $this->assertFalse($result->restartScan);
+            $this->assertTrue($catalogSaved);
             $this->assertSame([], $downloads);
             $this->assertSame(
                 ['The Order: 1886 Trophy Set', 'icon.png', '01.00'],
@@ -188,13 +171,13 @@ final class PlayerScanTitleCatalogSynchronizerTest extends TestCase
             },
         );
 
-        $result = $synchronizer->synchronizeCatalog(
+        $catalogSaved = $synchronizer->synchronizeCatalog(
             new PlayerScanTitleCatalogTestTrophyTitle('NPWR06616_00'),
             new stdClass(),
             new stdClass(),
         );
 
-        $this->assertTrue($result->restartScan);
+        $this->assertFalse($catalogSaved);
         $this->assertSame(1, (int) $database->query('SELECT COUNT(*) FROM log')->fetchColumn());
     }
 

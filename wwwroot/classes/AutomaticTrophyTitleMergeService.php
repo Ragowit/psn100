@@ -19,22 +19,19 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
     ) {
     }
 
-    /**
-     * @return list<string> Merge parent NP communication IDs to recompute.
-     */
     #[\Override]
-    public function handleNewTitle(string $npCommunicationId): array
+    public function handleNewTitle(string $npCommunicationId): void
     {
         $newTitle = $this->getTitleByNpCommunicationId($npCommunicationId);
 
         if ($newTitle === null) {
-            return [];
+            return;
         }
 
         $matchingTitles = $this->findMatchingTitles($newTitle);
 
         if ($matchingTitles === []) {
-            return [];
+            return;
         }
 
         $cloneCandidate = $this->selectCloneCandidate($matchingTitles);
@@ -46,7 +43,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
             );
 
             if (!$comparison['matches']) {
-                return [];
+                return;
             }
 
             $mergeMethod = $this->trophySetComparator->selectMergeMethod($comparison);
@@ -57,7 +54,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
                     $cloneCandidate['np_communication_id']
                 );
 
-                return [];
+                return;
             }
 
             if ($this->shouldCopyPlatforms($cloneCandidate['platforms'], $newTitle['platforms'])) {
@@ -80,14 +77,14 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
                 $cloneCandidate['np_communication_id']
             );
 
-            return [$cloneCandidate['np_communication_id']];
+            return;
         }
 
         $gamesToMerge = $this->createUniqueGameList($newTitle, $matchingTitles);
         $gameToClone = $this->selectGameToClone($gamesToMerge);
 
         if ($gameToClone === null) {
-            return [];
+            return;
         }
 
         $mergeMethods = [];
@@ -116,7 +113,7 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
         }
 
         if ($mergeMethods === []) {
-            return [];
+            return;
         }
 
         $cloneInfo = $this->trophyMergeService->cloneGameWithInfo($gameToClone['id']);
@@ -135,13 +132,6 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
                 $gameToClone['np_communication_id']
             );
         }
-
-        return [$cloneInfo['clone_np_communication_id']];
-    }
-
-    public function recomputeMergeProgressByParent(string $parentNpCommunicationId): void
-    {
-        $this->trophyMergeService->recomputeMergeProgressByParent($parentNpCommunicationId);
     }
 
     /**

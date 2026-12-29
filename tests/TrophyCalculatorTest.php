@@ -3,424 +3,383 @@
 declare(strict_types=1);
 
 use PSN100\TrophyCalculator;
+use PSN100\TrophyTotalsSql;
+
+require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class TrophyCalculatorTest extends TestCase
 {
-    private FakePDO $database;
-    private TrophyCalculator $calculator;
+    private const string TITLE = 'NPWR00001_00';
+    private const string OTHER_TITLE = 'NPWR00002_00';
+    private const string MERGED_TITLE = 'MERGE_000001';
+    private const string PLAYER = '7';
+    private const string OTHER_PLAYER = '8';
 
+    private ?MysqlTrophyFixture $fixture = null;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new FakePDO();
-        $this->calculator = new TrophyCalculator($this->database);
+        $database = MysqlTestDatabase::connect();
+        $this->fixture = $database === null ? null : new MysqlTrophyFixture($database);
     }
 
-    public function testRecalculateTrophyGroupEnsuresMinimumProgress(): void
+    public function testScanCountsWhatThereIsToEarnAndWhatThePlayerHasEarned(): void
     {
-        $npCommunicationId = 'NPWR99999';
-        $groupId = '000';
-        $accountId = '42';
-
-        $this->database->setTrophyGroup($npCommunicationId, $groupId);
-
-        for ($order = 1; $order <= 200; $order++) {
-            $this->database->addTrophy($npCommunicationId, $groupId, $order, 'bronze');
+        if ($this->fixture === null) {
+            return;
         }
 
-        $this->database->addEarnedTrophy($npCommunicationId, $groupId, 1, $accountId);
-
-        $this->calculator->recalculateTrophyGroup($npCommunicationId, $groupId, $accountId);
-
-        $group = $this->database->getTrophyGroup($npCommunicationId, $groupId);
-        $this->assertSame(200, $group['bronze']);
-        $this->assertSame(0, $group['silver']);
-        $this->assertSame(0, $group['gold']);
-        $this->assertSame(0, $group['platinum']);
-
-        $playerProgress = $this->database->getTrophyGroupPlayer($npCommunicationId, $groupId, $accountId);
-        $this->assertSame(1, $playerProgress['progress']);
-        $this->assertSame(1, $playerProgress['bronze']);
-        $this->assertSame(0, $playerProgress['silver']);
-        $this->assertSame(0, $playerProgress['gold']);
-        $this->assertSame(0, $playerProgress['platinum']);
-    }
-
-    public function testRecalculateTrophyGroupCapsProgressAtNinetyNineWithoutPlatinum(): void
-    {
-        $npCommunicationId = 'NPWR88888';
-        $groupId = '000';
-        $accountId = '99';
-
-        $this->database->setTrophyGroup($npCommunicationId, $groupId);
-
-        $this->database->addTrophy($npCommunicationId, $groupId, 1, 'bronze');
-        $this->database->addTrophy($npCommunicationId, $groupId, 2, 'silver');
-        $this->database->addTrophy($npCommunicationId, $groupId, 3, 'gold');
-        $this->database->addTrophy($npCommunicationId, $groupId, 4, 'platinum');
-
-        $this->database->addEarnedTrophy($npCommunicationId, $groupId, 1, $accountId);
-        $this->database->addEarnedTrophy($npCommunicationId, $groupId, 2, $accountId);
-        $this->database->addEarnedTrophy($npCommunicationId, $groupId, 3, $accountId);
-
-        $this->calculator->recalculateTrophyGroup($npCommunicationId, $groupId, $accountId);
-
-        $group = $this->database->getTrophyGroup($npCommunicationId, $groupId);
-        $this->assertSame(1, $group['bronze']);
-        $this->assertSame(1, $group['silver']);
-        $this->assertSame(1, $group['gold']);
-        $this->assertSame(1, $group['platinum']);
-
-        $playerProgress = $this->database->getTrophyGroupPlayer($npCommunicationId, $groupId, $accountId);
-        $this->assertSame(99, $playerProgress['progress']);
-        $this->assertSame(1, $playerProgress['bronze']);
-        $this->assertSame(1, $playerProgress['silver']);
-        $this->assertSame(1, $playerProgress['gold']);
-        $this->assertSame(0, $playerProgress['platinum']);
-    }
-
-    public function testRecalculateTrophyGroupWithZeroMaxScoreSetsFullProgress(): void
-    {
-        $npCommunicationId = 'NPWR77777';
-        $groupId = '100';
-        $accountId = '7';
-
-        $this->database->setTrophyGroup($npCommunicationId, $groupId);
-
-        $this->database->addTrophy($npCommunicationId, $groupId, 1, 'platinum');
-
-        $this->calculator->recalculateTrophyGroup($npCommunicationId, $groupId, $accountId);
-
-        $group = $this->database->getTrophyGroup($npCommunicationId, $groupId);
-        $this->assertSame(0, $group['bronze']);
-        $this->assertSame(0, $group['silver']);
-        $this->assertSame(0, $group['gold']);
-        $this->assertSame(1, $group['platinum']);
-
-        $playerProgress = $this->database->getTrophyGroupPlayer($npCommunicationId, $groupId, $accountId);
-        $this->assertSame(100, $playerProgress['progress']);
-        $this->assertSame(0, $playerProgress['bronze']);
-        $this->assertSame(0, $playerProgress['silver']);
-        $this->assertSame(0, $playerProgress['gold']);
-        $this->assertSame(0, $playerProgress['platinum']);
-    }
-
-    public function testRecalculateTrophyGroupPreservesAccountIdsAbovePhpIntMax(): void
-    {
-        $npCommunicationId = 'NPWR66666';
-        $groupId = '000';
-        $accountId = '9223372036854775808';
-
-        $this->database->setTrophyGroup($npCommunicationId, $groupId);
-        $this->database->addTrophy($npCommunicationId, $groupId, 1, 'bronze');
-        $this->database->addEarnedTrophy($npCommunicationId, $groupId, 1, $accountId);
-
-        $this->calculator->recalculateTrophyGroup($npCommunicationId, $groupId, $accountId);
-
-        $playerProgress = $this->database->getTrophyGroupPlayer($npCommunicationId, $groupId, $accountId);
-        $this->assertTrue($playerProgress !== null);
-        $this->assertSame($accountId, $playerProgress['account_id']);
-    }
-
-    public function testRecalculateTrophyTitleUsesSetBasedProgressUpdateWhenNewTrophies(): void
-    {
-        $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/TrophyCalculator.php');
-
-        $this->assertTrue(str_contains($source, 'SET progress = CASE'));
-        $this->assertTrue(str_contains($source, 'WHEN :max_score = 0 THEN 100'));
-        $this->assertTrue(str_contains($source, 'AND account_id != :account_id'));
-        $this->assertFalse(str_contains($source, 'while ($row = $select->fetch(PDO::FETCH_ASSOC))'));
-    }
-}
-
-final class FakePDO extends PDO
-{
-    /** @var list<array{np_communication_id:string,group_id:string,order_id:int,type:string,status:int}> */
-    public array $trophies = [];
-
-    /**
-     * @var array<string, array{np_communication_id:string,group_id:string,bronze:int,silver:int,gold:int,platinum:int}>
-     */
-    public array $trophyGroups = [];
-
-    /** @var list<array{np_communication_id:string,group_id:string,order_id:int,account_id:string,earned:int}> */
-    public array $trophyEarned = [];
-
-    /**
-     * @var array<string, array{np_communication_id:string,group_id:string,account_id:string,bronze:int,silver:int,gold:int,platinum:int,progress:int}>
-     */
-    public array $trophyGroupPlayers = [];
-
-    public function __construct()
-    {
-    }
-
-    public function prepare(string $query, array $options = []): FakePDOStatement
-    {
-        return new FakePDOStatement($this, $query);
-    }
-
-    public function addTrophy(string $npCommunicationId, string $groupId, int $orderId, string $type, int $status = 0): void
-    {
-        $this->trophies[] = [
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'order_id' => $orderId,
-            'type' => $type,
-            'status' => $status,
-        ];
-    }
-
-    public function setTrophyGroup(string $npCommunicationId, string $groupId): void
-    {
-        $this->trophyGroups[$this->buildGroupKey($npCommunicationId, $groupId)] = [
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'bronze' => 0,
-            'silver' => 0,
-            'gold' => 0,
-            'platinum' => 0,
-        ];
-    }
-
-    public function addEarnedTrophy(string $npCommunicationId, string $groupId, int $orderId, string $accountId, int $earned = 1): void
-    {
-        $this->trophyEarned[] = [
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'order_id' => $orderId,
-            'account_id' => $accountId,
-            'earned' => $earned,
-        ];
-    }
-
-    /**
-     * @return array{np_communication_id:string,group_id:string,bronze:int,silver:int,gold:int,platinum:int}
-     */
-    public function getTrophyGroup(string $npCommunicationId, string $groupId): array
-    {
-        return $this->trophyGroups[$this->buildGroupKey($npCommunicationId, $groupId)];
-    }
-
-    /**
-     * @return array{np_communication_id:string,group_id:string,account_id:string,bronze:int,silver:int,gold:int,platinum:int,progress:int}|null
-     */
-    public function getTrophyGroupPlayer(string $npCommunicationId, string $groupId, string $accountId): ?array
-    {
-        return $this->trophyGroupPlayers[$this->buildGroupPlayerKey($npCommunicationId, $groupId, $accountId)] ?? null;
-    }
-
-    public function updateTrophyGroupCounts(string $npCommunicationId, string $groupId, int $bronze, int $silver, int $gold, int $platinum): void
-    {
-        $key = $this->buildGroupKey($npCommunicationId, $groupId);
-
-        if (!isset($this->trophyGroups[$key])) {
-            $this->setTrophyGroup($npCommunicationId, $groupId);
-        }
-
-        $this->trophyGroups[$key]['bronze'] = $bronze;
-        $this->trophyGroups[$key]['silver'] = $silver;
-        $this->trophyGroups[$key]['gold'] = $gold;
-        $this->trophyGroups[$key]['platinum'] = $platinum;
-    }
-
-    public function saveTrophyGroupPlayer(string $npCommunicationId, string $groupId, string $accountId, int $bronze, int $silver, int $gold, int $platinum, int $progress): void
-    {
-        $this->trophyGroupPlayers[$this->buildGroupPlayerKey($npCommunicationId, $groupId, $accountId)] = [
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'account_id' => $accountId,
-            'bronze' => $bronze,
-            'silver' => $silver,
-            'gold' => $gold,
-            'platinum' => $platinum,
-            'progress' => $progress,
-        ];
-    }
-
-    public function findTrophy(string $npCommunicationId, string $groupId, int $orderId): ?array
-    {
-        foreach ($this->trophies as $trophy) {
-            if (
-                $trophy['np_communication_id'] === $npCommunicationId
-                && $trophy['group_id'] === $groupId
-                && $trophy['order_id'] === $orderId
-            ) {
-                return $trophy;
-            }
-        }
-
-        return null;
-    }
-
-    private function buildGroupKey(string $npCommunicationId, string $groupId): string
-    {
-        return $npCommunicationId . '|' . $groupId;
-    }
-
-    private function buildGroupPlayerKey(string $npCommunicationId, string $groupId, string $accountId): string
-    {
-        return $npCommunicationId . '|' . $groupId . '|' . $accountId;
-    }
-}
-
-final class FakePDOStatement extends PDOStatement
-{
-    private FakePDO $database;
-
-    private string $query;
-
-    /** @var array<string, mixed> */
-    private array $parameters = [];
-
-    /** @var array<mixed> */
-    private array $result = [];
-
-    public function __construct(FakePDO $database, string $query)
-    {
-        $this->database = $database;
-        $this->query = $query;
-    }
-
-    public function bindValue(string|int $param, mixed $value, int $type = PDO::PARAM_STR): bool
-    {
-        $this->parameters[$param] = $value;
-
-        return true;
-    }
-
-    /**
-     * @param array<string, mixed>|null $params
-     */
-    public function execute(?array $params = null): bool
-    {
-        if ($params !== null) {
-            foreach ($params as $key => $value) {
-                $this->parameters[$key] = $value;
-            }
-        }
-
-        $this->result = [];
-        $normalizedQuery = trim($this->query);
-
-        if (str_starts_with($normalizedQuery, 'SELECT t.type, COUNT(*) AS count')) {
-            $this->executeSelectTrophyCounts();
-            return true;
-        }
-
-        if (str_starts_with($normalizedQuery, 'UPDATE trophy_group')) {
-            $this->executeUpdateTrophyGroup();
-            return true;
-        }
-
-        if (str_starts_with($normalizedQuery, 'SELECT t.type, COUNT(t.type) AS count')) {
-            $this->executeSelectEarnedCounts();
-            return true;
-        }
-
-        if (str_starts_with($normalizedQuery, 'INSERT INTO trophy_group_player')) {
-            $this->executeSaveTrophyGroupPlayer();
-            return true;
-        }
-
-        throw new RuntimeException('Unhandled query: ' . $this->query);
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
-    {
-        if ($mode === PDO::FETCH_KEY_PAIR) {
-            return $this->result;
-        }
-
-        return $this->result;
-    }
-
-    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): array|false
-    {
-        if ($this->result === []) {
-            return false;
-        }
-
-        return array_first($this->result) ?? false;
-    }
-
-    private function executeSelectTrophyCounts(): void
-    {
-        $npCommunicationId = (string) $this->parameters[':np_communication_id'];
-        $groupId = (string) $this->parameters[':group_id'];
-
-        $counts = [];
-
-        foreach ($this->database->trophies as $trophy) {
-            if (
-                $trophy['np_communication_id'] === $npCommunicationId
-                && $trophy['group_id'] === $groupId
-                && $trophy['status'] === 0
-            ) {
-                $type = $trophy['type'];
-                $counts[$type] = ($counts[$type] ?? 0) + 1;
-            }
-        }
-
-        $this->result = $counts;
-    }
-
-    private function executeUpdateTrophyGroup(): void
-    {
-        $this->database->updateTrophyGroupCounts(
-            (string) $this->parameters[':np_communication_id'],
-            (string) $this->parameters[':group_id'],
-            (int) $this->parameters[':bronze'],
-            (int) $this->parameters[':silver'],
-            (int) $this->parameters[':gold'],
-            (int) $this->parameters[':platinum']
+        $this->fixture->addTitle(self::TITLE, [
+            'default' => ['platinum', 'gold', 'silver', 'bronze', 'bronze'],
+            '001' => ['silver', 'bronze'],
+        ]);
+        $this->fixture->setUnobtainable(self::TITLE, 4);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [
+            1 => '2024-03-02 10:00:00',
+            4 => '2024-03-01 09:00:00',
+            5 => null,
+            6 => '2024-04-05 12:00:00',
+        ]);
+        $this->fixture->execute(
+            "INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+            VALUES (?, ?, '2020-01-01 00:00:00', 5, 0)",
+            [$this->fixture->trophyId(self::TITLE, 2), self::PLAYER]
+        );
+
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05T12:30:00Z');
+
+        $this->assertSame([[1, 1, 1, 1], [1, 1, 0, 0]], $this->fetchGroups(self::TITLE));
+        $this->assertSame([2, 2, 1, 1], $this->fetchTitle(self::TITLE));
+        // 135 of 180 points. The unobtainable trophy gives no points, but it was the first one earned.
+        $this->assertSame(
+            [1, 1, 1, 0, 75, '2024-04-05 12:30:00', '2024-03-01 09:00:00', '2024-04-05 12:00:00'],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER)
         );
     }
 
-    private function executeSelectEarnedCounts(): void
+    public function testScanSavesAPlayerWhoHasEarnedNothing(): void
     {
-        $npCommunicationId = (string) $this->parameters[':np_communication_id'];
-        $groupId = (string) $this->parameters[':group_id'];
-        $accountId = (string) $this->parameters[':account_id'];
-
-        $counts = [];
-
-        foreach ($this->database->trophyEarned as $earned) {
-            if (
-                $earned['np_communication_id'] !== $npCommunicationId
-                || $earned['group_id'] !== $groupId
-                || $earned['account_id'] !== $accountId
-                || $earned['earned'] !== 1
-            ) {
-                continue;
-            }
-
-            $trophy = $this->database->findTrophy($npCommunicationId, $groupId, $earned['order_id']);
-
-            if ($trophy === null || $trophy['status'] !== 0) {
-                continue;
-            }
-
-            $type = $trophy['type'];
-            $counts[$type] = ($counts[$type] ?? 0) + 1;
+        if ($this->fixture === null) {
+            return;
         }
 
-        $this->result = $counts;
+        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
+
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05T12:30:00Z');
+
+        $this->assertSame(
+            [0, 0, 0, 0, 0, '2024-04-05 12:30:00', null, null],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER)
+        );
     }
 
-    private function executeSaveTrophyGroupPlayer(): void
+    public function testAccountIdsAbovePhpIntMaxStayExact(): void
     {
-        $this->database->saveTrophyGroupPlayer(
-            (string) $this->parameters[':np_communication_id'],
-            (string) $this->parameters[':group_id'],
-            (string) $this->parameters[':account_id'],
-            (int) $this->parameters[':bronze'],
-            (int) $this->parameters[':silver'],
-            (int) $this->parameters[':gold'],
-            (int) $this->parameters[':platinum'],
-            (int) $this->parameters[':progress']
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
+        $this->fixture->earn(self::TITLE, '9223372036854775809', [0 => '2024-01-01 00:00:00']);
+
+        $this->calculator()->recalculateScannedTitle(self::TITLE, '9223372036854775809', '2024-01-01T00:00:00Z');
+        $this->fixture->addTrophy(self::TITLE, 'default', 1, 'bronze');
+        $this->calculator()->recalculateTitle(self::TITLE);
+
+        $this->assertSame(
+            ['9223372036854775809', 50],
+            $this->fixture->execute('SELECT account_id, progress FROM trophy_title_player')->fetch(PDO::FETCH_NUM)
+        );
+    }
+
+    public function testNewTrophiesChangeTheProgressOfEveryPlayerOfTheTitle(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['platinum', 'gold']]);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01T00:00:00Z');
+        $this->assertSame(100, $this->fetchProgress(self::TITLE, self::PLAYER));
+
+        $this->fixture->addTrophy(self::TITLE, 'default', 2, 'gold');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-02-01T00:00:00Z');
+
+        $this->assertSame([0, 0, 2, 1], $this->fetchTitle(self::TITLE));
+        $this->assertSame(
+            [0, 0, 1, 1, 50, '2024-01-01 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER)
+        );
+    }
+
+    public function testInterruptedRecalculationIsFinishedByTheNextOne(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->fixture->addTrophy(self::TITLE, 'default', 2, 'silver');
+        $this->fixture->execute('UPDATE trophy_group SET silver = 1');
+
+        $this->calculator()->recalculateTitle(self::TITLE);
+
+        $this->assertSame([0, 1, 2, 0], $this->fetchTitle(self::TITLE));
+        $this->assertSame(42, $this->fetchProgress(self::TITLE, self::PLAYER));
+    }
+
+    public function testProgressCanBeRepairedInATitleThatHasNotChanged(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->fixture->execute('UPDATE trophy_title_player SET progress = 3');
+
+        $this->calculator()->recalculateTitle(self::TITLE);
+        $this->assertSame(3, $this->fetchProgress(self::TITLE, self::PLAYER));
+
+        $this->calculator()->recalculateProgress(self::TITLE);
+        $this->assertSame(50, $this->fetchProgress(self::TITLE, self::PLAYER));
+    }
+
+    public function testScannedTitleTakesTheGivenDateAndTheMergedTitleTheLatestOne(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->addMergedTitles();
+        $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [0 => '2023-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [1 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-05-05T00:00:00Z');
+
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-04T00:00:00Z');
+
+        $this->assertSame(
+            [1, 0, 0, 0, 25, '2024-04-04 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER)
+        );
+        $this->assertSame([2, 1, 0, 0], $this->fetchTitle(self::MERGED_TITLE));
+        $this->assertSame(
+            [2, 0, 0, 0, 50, '2024-05-05 00:00:00', '2023-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::PLAYER)
+        );
+    }
+
+    public function testMergedTitleIsCalculatedForEveryPlayerOfTheChild(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->addMergedTitles();
+        $this->fixture->earn(self::TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
+        $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, '9', '2024-01-01T00:00:00Z');
+        $this->fixture->execute('DELETE FROM trophy_title_player WHERE np_communication_id = ?', [self::MERGED_TITLE]);
+        $this->fixture->execute(
+            "INSERT INTO trophy_title_player
+                (np_communication_id, account_id, bronze, silver, gold, platinum, progress, last_updated_date)
+            VALUES (?, 7, 0, 1, 0, 0, 50, '2024-01-01'), (?, 8, 0, 0, 0, 0, 0, '2024-02-02')",
+            [self::TITLE, self::TITLE]
+        );
+
+        $progress = [];
+        $this->calculator()->recalculateMergedTitle(
+            self::MERGED_TITLE,
+            self::TITLE,
+            function (int $completed, int $total) use (&$progress): void {
+                $progress[] = [$completed, $total];
+            }
+        );
+
+        $this->assertSame([[2, 2]], $progress);
+        $this->assertSame(
+            [0, 1, 0, 0, 50, '2024-01-01 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::PLAYER)
+        );
+        $this->assertSame(
+            [0, 0, 0, 0, 0, '2024-02-02 00:00:00', null, null],
+            $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::OTHER_PLAYER)
+        );
+        $this->assertSame(null, $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, '9'));
+    }
+
+    public function testMergeCountsTrophiesThatWereSavedAfterItsTransactionBegan(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->addMergedTitles();
+        $this->fixture->execute('INSERT INTO trophy_earned (trophy_id, account_id, earned) VALUES (?, 7, 0)', [
+            $this->fixture->trophyId(self::MERGED_TITLE, 0),
+        ]);
+        $scan = new MysqlTrophyFixture(MysqlTestDatabase::openSecondConnection());
+
+        $this->fixture->database->beginTransaction();
+        $this->fixture->fetchValue('SELECT COUNT(*) FROM trophy_earned');
+        $scan->execute('UPDATE trophy_earned SET earned = 1 WHERE account_id = 7');
+        $scan->execute(
+            "INSERT INTO trophy_title_player
+                (np_communication_id, account_id, bronze, silver, gold, platinum, progress, last_updated_date)
+            VALUES (?, 7, 1, 0, 0, 0, 25, '2024-01-01')",
+            [self::TITLE]
+        );
+        $this->calculator()->recalculateMergedTitle(self::MERGED_TITLE, self::TITLE);
+        $this->fixture->database->commit();
+
+        $this->assertSame(25, $this->fetchProgress(self::MERGED_TITLE, self::PLAYER));
+    }
+
+    public function testStatusChangeRecalculatesTheTitleAndThoseWhoHaveEarnedTheTrophies(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze', 'silver']]);
+        $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-02-02 00:00:00']);
+        $this->fixture->earn(self::TITLE, self::OTHER_PLAYER, [1 => '2024-01-01 00:00:00']);
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-02-02T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01T00:00:00Z');
+
+        $this->fixture->setUnobtainable(self::TITLE, 0);
+        $this->calculator()->recalculateChangedTrophies(self::TITLE, [$this->fixture->trophyId(self::TITLE, 0)]);
+
+        $this->assertSame([1, 1, 0, 0], $this->fetchTitle(self::TITLE));
+        $this->assertSame(
+            [1, 0, 0, 0, 33, '2024-02-02 00:00:00', '2024-01-01 00:00:00', '2024-02-02 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER)
+        );
+        $this->assertSame(
+            [1, 0, 0, 0, 33, '2024-01-01 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $this->fixture->fetchTitlePlayer(self::TITLE, self::OTHER_PLAYER)
+        );
+    }
+
+    public function testInvalidDateIsRejectedBeforeAnythingIsSaved(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
+
+        try {
+            $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, 'not-a-date');
+            $this->fail('Expected an InvalidArgumentException.');
+        } catch (InvalidArgumentException) {
+            $this->assertSame([0, 0, 0, 0], $this->fetchTitle(self::TITLE));
+            $this->assertSame(null, $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER));
+        }
+    }
+
+    public function testProgressIsTheShareOfThePointsRoundedDown(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $query = $this->fixture->database->prepare(
+            'WITH RECURSIVE numbers AS (SELECT 0 AS n UNION ALL SELECT n + 1 FROM numbers WHERE n < 63)
+            SELECT ttp.silver, ' . TrophyTotalsSql::PROGRESS . '
+            FROM (SELECT n AS silver, 0 AS bronze, 0 AS gold, :earned_platinum AS platinum FROM numbers) AS ttp
+            CROSS JOIN (SELECT :silver AS silver, 0 AS bronze, 0 AS gold, 1 AS platinum) AS tt
+            WHERE ttp.silver <= tt.silver'
+        );
+
+        foreach (range(1, 63) as $silver) {
+            foreach ([0, 1] as $earnedPlatinum) {
+                $query->bindValue(':earned_platinum', $earnedPlatinum, PDO::PARAM_INT);
+                $query->bindValue(':silver', $silver, PDO::PARAM_INT);
+                $query->execute();
+
+                foreach ($query->fetchAll(PDO::FETCH_NUM) as [$earned, $progress]) {
+                    $expected = match (true) {
+                        $earned === $silver => $earnedPlatinum === 1 ? 100 : 99,
+                        $earned === 0 => 0,
+                        default => max(1, intdiv($earned * 100, $silver)),
+                    };
+                    $this->assertSame($expected, (int) $progress, "{$earned} of {$silver}: {$progress}");
+                }
+            }
+        }
+    }
+
+    public function testNothingToEarnCountsAsCompletedAndTheFirstPointAsOnePercent(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->fixture->addTitle(self::TITLE, ['default' => ['platinum']]);
+        $this->fixture->addTitle(self::OTHER_TITLE, ['default' => array_fill(0, 101, 'bronze')]);
+        $this->fixture->earn(self::OTHER_TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
+
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+
+        $this->assertSame(100, $this->fetchProgress(self::TITLE, self::PLAYER));
+        $this->assertSame(1, $this->fetchProgress(self::OTHER_TITLE, self::PLAYER));
+    }
+
+    private function addMergedTitles(): void
+    {
+        foreach ([self::TITLE, self::OTHER_TITLE, self::MERGED_TITLE] as $title) {
+            $this->fixture?->addTitle($title, ['default' => ['bronze', 'bronze', 'silver']]);
+        }
+
+        $this->fixture?->addMerge(self::TITLE, self::MERGED_TITLE);
+        $this->fixture?->addMerge(self::OTHER_TITLE, self::MERGED_TITLE);
+    }
+
+    private function calculator(): TrophyCalculator
+    {
+        return new TrophyCalculator($this->fixture->database);
+    }
+
+    /**
+     * @return list<list<int>> bronze, silver, gold and platinum of each group
+     */
+    private function fetchGroups(string $npCommunicationId): array
+    {
+        return $this->fixture
+            ->execute(
+                'SELECT bronze, silver, gold, platinum FROM trophy_group WHERE np_communication_id = ? ORDER BY id',
+                [$npCommunicationId]
+            )
+            ->fetchAll(PDO::FETCH_NUM);
+    }
+
+    /**
+     * @return list<int> bronze, silver, gold and platinum
+     */
+    private function fetchTitle(string $npCommunicationId): array
+    {
+        return $this->fixture
+            ->execute('SELECT bronze, silver, gold, platinum FROM trophy_title WHERE np_communication_id = ?', [
+                $npCommunicationId,
+            ])
+            ->fetch(PDO::FETCH_NUM);
+    }
+
+    private function fetchProgress(string $npCommunicationId, string $accountId): int
+    {
+        return (int) $this->fixture->fetchValue(
+            'SELECT progress FROM trophy_title_player WHERE np_communication_id = ? AND account_id = ?',
+            [$npCommunicationId, $accountId]
         );
     }
 }

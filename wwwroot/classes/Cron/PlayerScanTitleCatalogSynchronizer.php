@@ -51,17 +51,17 @@ final readonly class PlayerScanTitleCatalogSynchronizer
      * @param UserTrophyTitle $trophyTitle
      * @param PsnClient $client
      * @param PsnClient $verificationClient
+     * @return bool false when the catalog could not be verified, so the scan has to start over
      */
     public function synchronizeCatalog(
         object $trophyTitle,
         object $client,
         object $verificationClient,
-    ): PlayerScanTitleCatalogSyncResult {
+    ): bool {
         $npid = (string) $trophyTitle->npCommunicationId();
         $newTrophies = false;
         $groupDataChanged = false;
         $trophyDataChanged = false;
-        $titleId = null;
         $directories = $this->directories();
 
         try {
@@ -77,7 +77,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             //     $exception->getMessage()
             // ));
 
-            return PlayerScanTitleCatalogSyncResult::restartScan();
+            return false;
         }
 
         $canonicalTrophyData = $this->canonicalizeApiData($trophyData);
@@ -93,7 +93,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                 $this->describeRecentResponses($verificationClient),
             ));
 
-            return PlayerScanTitleCatalogSyncResult::restartScan();
+            return false;
         }
 
         $verifiedTitle = VerifiedTrophyTitle::fromTrophyData($npid, $trophyData);
@@ -105,7 +105,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                 $npid,
             ));
 
-            return PlayerScanTitleCatalogSyncResult::restartScan();
+            return false;
         }
 
         $listDifferences = $verifiedTitle->describeDifferences($trophyTitle);
@@ -124,7 +124,6 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         $headerSyncResult = $this->titleHeaderSynchronizer()->sync($verifiedTitle);
         $titleDataChanged = $headerSyncResult->titleDataChanged;
         $titleNeedsUpdate = $headerSyncResult->titleNeedsUpdate;
-        $isNewTitle = $headerSyncResult->isNewTitle;
 
         $trophyGroups = $trophyData['trophyGroups'] ?? [];
         if (!is_array($trophyGroups)) {
@@ -215,7 +214,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
                     $trophyGroupId
                 ));
 
-                return PlayerScanTitleCatalogSyncResult::restartScan();
+                return false;
             }
 
             foreach ($groupTrophies as $trophy) {
@@ -408,22 +407,16 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             }
         }
 
-        $sideEffectResult = $this->catalogSideEffects()->applyAfterCatalogSync(
+        $this->catalogSideEffects()->applyAfterCatalogSync(
             $npid,
             $titleDataChanged,
             $groupDataChanged,
             $trophyDataChanged,
-            $isNewTitle,
+            $headerSyncResult->isNewTitle,
             $newTrophies,
-            $titleId,
         );
 
-        return PlayerScanTitleCatalogSyncResult::synced(
-            $newTrophies,
-            $isNewTitle,
-            $sideEffectResult->titleId,
-            $sideEffectResult->mergeParentsToRecompute,
-        );
+        return true;
     }
 
     /**

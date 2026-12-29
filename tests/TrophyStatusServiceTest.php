@@ -2,203 +2,129 @@
 
 declare(strict_types=1);
 
-use PSN100\Admin\TrophyStatusProgressRecalculator;
 use PSN100\Admin\TrophyStatusService;
 use PSN100\TrophyMetaStatus;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class TrophyStatusServiceTest extends TestCase
 {
-    public function testUpdateTrophiesRejectsEmptyTrophyList(): void
-    {
-        $database = new RecordingTrophyStatusServicePDO();
-        $service = new TrophyStatusService($database, new RecordingTrophyStatusProgressRecalculator());
+    private const string TITLE = 'NPWR00001_00';
+    private const string OTHER_TITLE = 'NPWR00002_00';
 
+    private ?MysqlTrophyFixture $fixture = null;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $database = MysqlTestDatabase::connect();
+
+        if ($database === null) {
+            return;
+        }
+
+        $this->fixture = new MysqlTrophyFixture($database);
+        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'silver'], '001' => ['bronze', 'gold']]);
+        $this->fixture->addTitle(self::OTHER_TITLE, ['default' => ['bronze', 'bronze']]);
+    }
+
+    public function testRejectsAnEmptyTrophyList(): void
+    {
         try {
-            $service->updateTrophies([], 1);
+            new TrophyStatusService(new PDO('sqlite::memory:'))->updateTrophies([], TrophyMetaStatus::Unobtainable);
             $this->fail('Expected InvalidArgumentException for an empty trophy list.');
         } catch (InvalidArgumentException $exception) {
             $this->assertSame('No trophies were provided.', $exception->getMessage());
         }
     }
 
-    public function testUpdateTrophiesDelegatesGroupAndTitleRecalculation(): void
+    public function testChangesTheStatusTheTotalsAndTheChangelogOfEachTitle(): void
     {
-        $database = new RecordingTrophyStatusServicePDO();
-        $recalculator = new RecordingTrophyStatusProgressRecalculator();
-        $service = new TrophyStatusService($database, $recalculator);
+        if ($this->fixture === null) {
+            return;
+        }
 
-        $result = $service->updateTrophies([10, 10], 1);
+        $silver = $this->fixture->trophyId(self::TITLE, 1);
+        $gold = $this->fixture->trophyId(self::TITLE, 3);
+        $bronze = $this->fixture->trophyId(self::OTHER_TITLE, 0);
 
-        $this->assertSame(['10 (Test Trophy)'], $result->getTrophyNames());
+        $result = new TrophyStatusService($this->fixture->database)
+            ->updateTrophies([$silver, $silver, $gold, $bronze], TrophyMetaStatus::Unobtainable);
+
+        $this->assertSame(
+            ["{$silver} (silver 1)", "{$gold} (gold 3)", "{$bronze} (bronze 0)"],
+            $result->getTrophyNames()
+        );
         $this->assertSame('unobtainable', $result->getStatusText());
-
+        $this->assertSame([$silver, $gold, $bronze], $this->fetchUnobtainable());
+        $this->assertSame([[2, 0, 0], [1, 0, 0]], $this->fetchTitles());
         $this->assertSame(
-            [
-                [
-                    'np_communication_id' => 'NPWR00001_00',
-                    'group_id' => 'default',
-                    'trophy_ids' => [10],
-                ],
-            ],
-            $recalculator->groupCalls
+            [['GAME_UNOBTAINABLE', self::TITLE], ['GAME_UNOBTAINABLE', self::OTHER_TITLE]],
+            $this->fetchChanges()
         );
-        $this->assertSame(
-            [
-                [
-                    'np_communication_id' => 'NPWR00001_00',
-                    'status' => TrophyMetaStatus::Unobtainable,
-                    'trophy_ids' => [10],
-                ],
-            ],
-            $recalculator->titleCalls
-        );
-    }
 
-    public function testUpdateTrophiesUsesObtainableStatusText(): void
-    {
-        $database = new RecordingTrophyStatusServicePDO();
-        $recalculator = new RecordingTrophyStatusProgressRecalculator();
-        $service = new TrophyStatusService($database, $recalculator);
-
-        $result = $service->updateTrophies([10], 0);
+        $result = new TrophyStatusService($this->fixture->database)->updateTrophies([$gold], 0);
 
         $this->assertSame('obtainable', $result->getStatusText());
-        $this->assertSame(TrophyMetaStatus::Obtainable, $recalculator->titleCalls[0]['status']);
-    }
-}
-
-final class RecordingTrophyStatusProgressRecalculator extends TrophyStatusProgressRecalculator
-{
-    /** @var list<array{np_communication_id: string, group_id: string, trophy_ids: list<int>}> */
-    public array $groupCalls = [];
-
-    /** @var list<array{np_communication_id: string, status: TrophyMetaStatus, trophy_ids: list<int>}> */
-    public array $titleCalls = [];
-
-    public function __construct()
-    {
-        // Parent requires a PDO, but this stub never uses it.
-        parent::__construct(new RecordingTrophyStatusServicePDO());
+        $this->assertSame([$silver, $bronze], $this->fetchUnobtainable());
+        $this->assertSame([[2, 0, 1], [1, 0, 0]], $this->fetchTitles());
+        $this->assertSame(['GAME_OBTAINABLE', self::TITLE], $this->fetchChanges()[2]);
     }
 
-    public function recalculateGroup(string $npCommunicationId, string $groupId, array $affectedTrophyIds): void
+    public function testChangesNothingWhenOneOfTheTrophiesIsMissing(): void
     {
-        $this->groupCalls[] = [
-            'np_communication_id' => $npCommunicationId,
-            'group_id' => $groupId,
-            'trophy_ids' => $affectedTrophyIds,
-        ];
-    }
-
-    public function recalculateTitle(string $npCommunicationId, int|TrophyMetaStatus $status, array $affectedTrophyIds): void
-    {
-        $this->titleCalls[] = [
-            'np_communication_id' => $npCommunicationId,
-            'status' => TrophyMetaStatus::fromMixed($status),
-            'trophy_ids' => $affectedTrophyIds,
-        ];
-    }
-}
-
-final class RecordingTrophyStatusServicePDO extends PDO
-{
-    private bool $inTransaction = false;
-
-    public function __construct()
-    {
-    }
-
-    public function beginTransaction(): bool
-    {
-        $this->inTransaction = true;
-
-        return true;
-    }
-
-    public function commit(): bool
-    {
-        $this->inTransaction = false;
-
-        return true;
-    }
-
-    public function rollBack(): bool
-    {
-        $this->inTransaction = false;
-
-        return true;
-    }
-
-    public function inTransaction(): bool
-    {
-        return $this->inTransaction;
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement
-    {
-        $trimmedQuery = trim($query);
-
-        if (str_starts_with($trimmedQuery, 'UPDATE trophy_meta SET status = :status WHERE trophy_id = :trophy_id')) {
-            return new RecordingTrophyStatusServiceExecuteOnlyStatement();
+        if ($this->fixture === null) {
+            return;
         }
 
-        if (str_starts_with($trimmedQuery, 'SELECT np_communication_id, group_id, name FROM trophy WHERE id = :trophy_id')) {
-            return new RecordingTrophyStatusServiceFetchAssocStatement([
-                'np_communication_id' => 'NPWR00001_00',
-                'group_id' => 'default',
-                'name' => 'Test Trophy',
-            ]);
+        try {
+            new TrophyStatusService($this->fixture->database)->updateTrophies(
+                [$this->fixture->trophyId(self::TITLE, 0), 999999999],
+                TrophyMetaStatus::Unobtainable
+            );
+            $this->fail('Expected RuntimeException for a missing trophy.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Trophy not found: 999999999', $exception->getMessage());
         }
 
-        return new RecordingTrophyStatusServiceExecuteOnlyStatement();
-    }
-}
-
-final class RecordingTrophyStatusServiceExecuteOnlyStatement extends PDOStatement
-{
-    public function bindValue(string|int $param, mixed $value, int $type = PDO::PARAM_STR): bool
-    {
-        return true;
+        $this->assertSame([], $this->fetchUnobtainable());
+        $this->assertSame([], $this->fetchChanges());
     }
 
-    public function execute(?array $params = null): bool
+    /**
+     * @return list<int>
+     */
+    private function fetchUnobtainable(): array
     {
-        return true;
-    }
-}
-
-final class RecordingTrophyStatusServiceFetchAssocStatement extends PDOStatement
-{
-    /** @var array<string, string>|null */
-    private ?array $row;
-
-    /** @param array<string, string> $row */
-    public function __construct(array $row)
-    {
-        $this->row = $row;
+        return $this->fixture
+            ?->execute('SELECT trophy_id FROM trophy_meta WHERE status = 1 ORDER BY trophy_id')
+            ->fetchAll(PDO::FETCH_COLUMN) ?? [];
     }
 
-    public function bindValue(string|int $param, mixed $value, int $type = PDO::PARAM_STR): bool
+    /**
+     * @return list<list<int>> bronze, silver and gold of each title
+     */
+    private function fetchTitles(): array
     {
-        return true;
+        return $this->fixture
+            ?->execute('SELECT bronze, silver, gold FROM trophy_title ORDER BY np_communication_id')
+            ->fetchAll(PDO::FETCH_NUM) ?? [];
     }
 
-    public function execute(?array $params = null): bool
+    /**
+     * @return list<list<string>> change type and NP communication ID of the game
+     */
+    private function fetchChanges(): array
     {
-        return true;
-    }
-
-    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): array|false
-    {
-        if ($this->row === null) {
-            return false;
-        }
-
-        $row = $this->row;
-        $this->row = null;
-
-        return $row;
+        return $this->fixture
+            ?->execute(
+                'SELECT psn100_change.change_type, trophy_title.np_communication_id
+                FROM psn100_change
+                LEFT JOIN trophy_title ON trophy_title.id = psn100_change.param_1
+                ORDER BY psn100_change.id'
+            )
+            ->fetchAll(PDO::FETCH_NUM) ?? [];
     }
 }

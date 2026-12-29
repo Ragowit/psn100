@@ -93,10 +93,6 @@ final readonly class DeletePlayerService
                 'DELETE FROM trophy_earned WHERE account_id = :account_id',
                 $accountId
             );
-            $counts['trophy_group_player'] = $this->deleteByAccountId(
-                'DELETE FROM trophy_group_player WHERE account_id = :account_id',
-                $accountId
-            );
             $counts['trophy_title_player'] = $this->deleteByAccountId(
                 'DELETE FROM trophy_title_player WHERE account_id = :account_id',
                 $accountId

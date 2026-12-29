@@ -8,7 +8,6 @@ use PDO;
 use PSN100\ChangelogEntryType;
 use PSN100\Image\PsnImageResolver;
 use PSN100\ImageHashCalculator;
-use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\TrophyCalculator;
 use PSN100\TrophyCatalogSynchronizer;
 use PSN100\TrophyHistoryRecorder;
@@ -138,7 +137,7 @@ final class GameRescanService
             }
 
             $progressReporter->notify(25, 'Refreshing trophy details…');
-            $trophyGroups = $this->catalogUpdater->updateFromPsn(
+            $this->catalogUpdater->updateFromPsn(
                 $client,
                 $trophyTitle,
                 $npCommunicationId,
@@ -146,13 +145,9 @@ final class GameRescanService
                 $differenceTracker
             );
             $progressReporter->notify(70, 'Recalculating player statistics…');
-            $this->recalculateTrophies(
-                $trophyTitle,
-                $npCommunicationId,
-                (string) $user->accountId(),
-                $trophyGroups,
-                $progressReporter
-            );
+            $this->trophyCalculator->recalculateTitle($npCommunicationId);
+            // Also repairs a progress that was wrong before the rescan.
+            $this->trophyCalculator->recalculateProgress($npCommunicationId);
 
             $progressReporter->notify(85, 'Updating trophy set version…');
             $this->updateTrophySetVersion(
@@ -188,96 +183,6 @@ final class GameRescanService
         $query = $this->database->prepare('INSERT INTO log(message) VALUES(:message)');
         $query->bindValue(':message', $message, PDO::PARAM_STR);
         $query->execute();
-    }
-
-    /**
-     * @param UserTrophyTitle $trophyTitle
-     * @param list<PsnTrophyGroupApiAdapter> $trophyGroups
-     */
-    private function recalculateTrophies(
-        object $trophyTitle,
-        string $npCommunicationId,
-        string $accountId,
-        array $trophyGroups,
-        GameRescanProgressReporter $progressReporter
-    ): void {
-        $baseMessage = 'Recalculating player statistics…';
-        $totalGroups = count($trophyGroups);
-        $currentGroup = 0;
-
-        foreach ($trophyGroups as $trophyGroup) {
-            $this->trophyCalculator->recalculateTrophyGroup($npCommunicationId, $trophyGroup->id(), $accountId);
-
-            $currentGroup++;
-            $progressReporter->notifyRange(
-                70,
-                82,
-                $currentGroup,
-                $totalGroups,
-                sprintf('%s (%d/%d)', $baseMessage, $currentGroup, $totalGroups)
-            );
-        }
-
-        $this->trophyCalculator->recalculateTrophyTitle(
-            $npCommunicationId,
-            $trophyTitle->lastUpdatedDateTime(),
-            true,
-            $accountId,
-            false
-        );
-
-        $progressReporter->notify(83, $baseMessage);
-
-        $this->recalculateParentTitles(
-            $npCommunicationId,
-            $trophyTitle->lastUpdatedDateTime(),
-            $accountId,
-            $progressReporter
-        );
-
-        $progressReporter->notify(84, $baseMessage);
-    }
-
-    private function recalculateParentTitles(
-        string $childNpCommunicationId,
-        string $lastUpdatedDateTime,
-        string $accountId,
-        GameRescanProgressReporter $progressReporter
-    ): void {
-        $query = $this->database->prepare(
-            'SELECT DISTINCT parent_np_communication_id, parent_group_id
-            FROM trophy_merge
-            WHERE child_np_communication_id = :child_np_communication_id'
-        );
-        $query->bindValue(':child_np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-        $totalParents = count($rows);
-        $currentParent = 0;
-
-        foreach ($rows as $row) {
-            $parentNpCommunicationId = (string) $row['parent_np_communication_id'];
-            $parentGroupId = (string) $row['parent_group_id'];
-
-            $this->trophyCalculator->recalculateTrophyGroup($parentNpCommunicationId, $parentGroupId, $accountId);
-            $this->trophyCalculator->recalculateTrophyTitle(
-                $parentNpCommunicationId,
-                $lastUpdatedDateTime,
-                false,
-                $accountId,
-                true
-            );
-
-            $currentParent++;
-            $progressReporter->notifyRange(
-                83,
-                84,
-                $currentParent,
-                $totalParents,
-                sprintf('Recalculating merged trophy titles… (%d/%d)', $currentParent, $totalParents)
-            );
-        }
     }
 
     private function updateTrophySetVersion(

@@ -16,7 +16,6 @@ final class PlayerScanPrivacyServiceTest extends TestCase
 {
     private const array ACCOUNT_TABLES = [
         'trophy_earned',
-        'trophy_group_player',
         'trophy_title_player',
         'player_ranking',
         'player_report',

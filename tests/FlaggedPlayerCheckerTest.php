@@ -56,7 +56,6 @@ final class FlaggedPlayerCheckerTest extends TestCase
         foreach (
             [
                 'trophy_earned',
-                'trophy_group_player',
                 'trophy_title_player',
                 'player_ranking',
                 'player_report',

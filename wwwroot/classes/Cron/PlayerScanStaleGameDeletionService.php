@@ -113,14 +113,6 @@ final readonly class PlayerScanStaleGameDeletionService
     private function deletePlayerGameProgress(string $accountId, string $npCommunicationId): void
     {
         $query = $this->database->prepare(
-            "DELETE FROM trophy_group_player tgp WHERE tgp.account_id = :account_id AND tgp.np_communication_id = "
-            . ":np_communication_id"
-        );
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-
-        $query = $this->database->prepare(
             "DELETE FROM trophy_title_player ttp WHERE ttp.account_id = :account_id AND ttp.np_communication_id = "
             . ":np_communication_id"
         );

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Admin\TrophyMergeProgressListener;
 use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\TrophyMergeMethod;
-use PSN100\TrophyMergePlayerProgressUpdater;
 use PSN100\TrophyMergeService;
 
 final class AutomaticTrophyTitleMergeServiceTest extends TestCase
@@ -42,7 +41,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             [1, 'Trophy B', 'Detail B'],
         ]);
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([
             ['NP_NEW', 'MERGE_000001'],
@@ -71,7 +70,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             [0, 'Hidden Trophy', 'Secret'],
         ]);
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([], $this->mergeService->mergedGames);
     }
@@ -88,7 +87,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             [0, 'Trophy A', 'Detail A'],
         ]);
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([], $this->mergeService->copiedGames);
         $this->assertSame([
@@ -111,7 +110,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             [1, 'Trophy B', 'Detail B'],
         ]);
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([
             [1, 2, TrophyMergeMethod::Order],
@@ -133,7 +132,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             [1, 'Trophy B', 'Detail B'],
         ]);
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([
             ['NP_NEW', 'MERGE_000001'],
@@ -164,7 +163,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             'clone_np_communication_id' => 'MERGE_000099',
         ];
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([1], $this->mergeService->clonedGames);
         $this->assertSame([
@@ -173,7 +172,7 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
         ], $this->mergeService->mergedGames);
     }
 
-    public function testRecomputesMergeProgressWhenAmbiguousMappingIsSkipped(): void
+    public function testMergesTheOtherGamesWhenOneMappingIsAmbiguous(): void
     {
         $this->insertTitle(1, 'NP_NEW', 'Example Game', 'PS5');
         $this->insertTitle(2, 'NP_MATCH', 'Example Game', 'PS4');
@@ -199,34 +198,13 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
             'clone_np_communication_id' => 'MERGE_000099',
         ];
 
-        $parentsToRecompute = $this->service->handleNewTitle('NP_NEW');
+        $this->service->handleNewTitle('NP_NEW');
 
         $this->assertSame([1], $this->mergeService->clonedGames);
         $this->assertSame([
             [1, 99, TrophyMergeMethod::Order],
             [2, 99, TrophyMergeMethod::Order],
         ], $this->mergeService->mergedGames);
-        $this->assertSame(['MERGE_000099'], $parentsToRecompute);
-    }
-
-    public function testMergeTitleRecalculationUsesAllChildrenAfterSecondMerge(): void
-    {
-        $this->insertTitle(1, 'NP_CHILD_ONE', 'Example Game', 'PS4');
-        $this->insertTitle(2, 'NP_CHILD_TWO', 'Example Game', 'PS5');
-        $this->insertTitle(3, 'MERGE_000003', 'Example Game', 'PS4');
-
-        $this->insertTrophyMerge('NP_CHILD_ONE', 'MERGE_000003');
-        $this->insertTrophyTitlePlayer('NP_CHILD_ONE', 100, 1, 0, 0, 0, 10, 1000);
-
-        $this->insertTrophyMerge('NP_CHILD_TWO', 'MERGE_000003');
-
-        $updater = new TrophyMergePlayerProgressUpdater($this->database);
-
-        /** @var array{parent_np_communication_id:string, child_np_communication_ids:list<string>} $result */
-        $result = $updater->getMergeParentAndChildren('NP_CHILD_TWO');
-
-        $this->assertSame('MERGE_000003', $result['parent_np_communication_id']);
-        $this->assertSame(['NP_CHILD_ONE', 'NP_CHILD_TWO'], $result['child_np_communication_ids']);
     }
 
     public function testSkipsCloningMergeNpCommunicationId(): void
@@ -361,30 +339,6 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
                 detail TEXT NULL
             )'
         );
-
-        $this->database->exec(
-            'CREATE TABLE trophy_merge (
-                child_np_communication_id TEXT NOT NULL,
-                child_group_id TEXT NULL,
-                child_order_id INTEGER NULL,
-                parent_np_communication_id TEXT NOT NULL,
-                parent_group_id TEXT NULL,
-                parent_order_id INTEGER NULL
-            )'
-        );
-
-        $this->database->exec(
-            'CREATE TABLE trophy_title_player (
-                np_communication_id TEXT NOT NULL,
-                account_id INTEGER NOT NULL,
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0,
-                progress INTEGER NOT NULL DEFAULT 0,
-                last_updated_date INTEGER NOT NULL DEFAULT 0
-            )'
-        );
     }
 
     private function insertTitle(int $id, string $npCommunicationId, string $name, string $platform, int $status = 0): void
@@ -425,32 +379,6 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
         }
     }
 
-    private function insertTrophyMerge(string $childNpCommunicationId, string $parentNpCommunicationId): void
-    {
-        $query = $this->database->prepare(
-            'INSERT INTO trophy_merge (child_np_communication_id, parent_np_communication_id) VALUES (:child, :parent)'
-        );
-        $query->bindValue(':child', $childNpCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':parent', $parentNpCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-    }
-
-    private function insertTrophyTitlePlayer(string $npCommunicationId, int $accountId, int $bronze, int $silver, int $gold, int $platinum, int $progress, int $lastUpdatedDate): void
-    {
-        $query = $this->database->prepare(
-            'INSERT INTO trophy_title_player (np_communication_id, account_id, bronze, silver, gold, platinum, progress, last_updated_date) VALUES (:np, :account, :bronze, :silver, :gold, :platinum, :progress, :last_updated_date)'
-        );
-        $query->bindValue(':np', $npCommunicationId, PDO::PARAM_STR);
-        $query->bindValue(':account', $accountId, PDO::PARAM_INT);
-        $query->bindValue(':bronze', $bronze, PDO::PARAM_INT);
-        $query->bindValue(':silver', $silver, PDO::PARAM_INT);
-        $query->bindValue(':gold', $gold, PDO::PARAM_INT);
-        $query->bindValue(':platinum', $platinum, PDO::PARAM_INT);
-        $query->bindValue(':progress', $progress, PDO::PARAM_INT);
-        $query->bindValue(':last_updated_date', $lastUpdatedDate, PDO::PARAM_INT);
-        $query->execute();
-    }
-
     /**
      * @return array<string, list<array{group_id:string, order_id:int, name:string, detail:string}>>
      */
@@ -480,9 +408,6 @@ final class RecordingTrophyMergeService extends TrophyMergeService
     /** @var list<array{clone_game_id:int, clone_np_communication_id:string}> */
     public array $cloneInfoQueue = [];
 
-    /** @var list<string> */
-    public array $recomputedParents = [];
-
     public function __construct(PDO $database)
     {
         parent::__construct($database);
@@ -509,10 +434,5 @@ final class RecordingTrophyMergeService extends TrophyMergeService
         }
 
         return array_shift($this->cloneInfoQueue);
-    }
-
-    public function recomputeMergeProgressByParent(string $parentNpCommunicationId): void
-    {
-        $this->recomputedParents[] = $parentNpCommunicationId;
     }
 }

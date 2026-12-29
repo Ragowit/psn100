@@ -32,39 +32,21 @@ final readonly class PlayerScanCatalogSideEffects
         bool $trophyDataChanged,
         bool $isNewTitle,
         bool $newTrophies,
-        ?int $titleId = null,
-    ): PlayerScanCatalogSideEffectResult {
-        if ($titleDataChanged || $groupDataChanged || $trophyDataChanged) {
-            $titleId = $this->resolveTitleId($npCommunicationId, $titleId);
+    ): void {
+        $catalogChanged = $titleDataChanged || $groupDataChanged || $trophyDataChanged;
+        $titleId = $catalogChanged || $newTrophies ? $this->findTrophyTitleId($npCommunicationId) : null;
 
-            if ($titleId !== null) {
-                $this->historyRecorder()->recordByTitleId($titleId);
-            }
+        if ($catalogChanged && $titleId !== null) {
+            $this->historyRecorder()->recordByTitleId($titleId);
         }
 
-        $mergeParentsToRecompute = [];
         if ($isNewTitle) {
-            $mergeParentsToRecompute = $this->newTitleMergeHandler()->handleNewTitle($npCommunicationId);
+            $this->newTitleMergeHandler()->handleNewTitle($npCommunicationId);
         }
 
-        if ($newTrophies) {
-            $titleId = $this->resolveTitleId($npCommunicationId, $titleId);
-
-            if ($titleId !== null) {
-                $this->insertGameVersionChangelog($titleId);
-            }
+        if ($newTrophies && $titleId !== null) {
+            $this->insertGameVersionChangelog($titleId);
         }
-
-        return PlayerScanCatalogSideEffectResult::create($titleId, $mergeParentsToRecompute);
-    }
-
-    private function resolveTitleId(string $npCommunicationId, ?int $titleId): ?int
-    {
-        if ($titleId !== null) {
-            return $titleId;
-        }
-
-        return $this->findTrophyTitleId($npCommunicationId);
     }
 
     private function findTrophyTitleId(string $npCommunicationId): ?int

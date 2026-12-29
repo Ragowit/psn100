@@ -195,6 +195,22 @@ SQL
         $query->execute();
     }
 
+    public function hasMappings(string $childNpCommunicationId, string $parentNpCommunicationId): bool
+    {
+        $query = $this->database->prepare(
+            'SELECT 1
+            FROM trophy_merge
+            WHERE child_np_communication_id = :child_np_communication_id
+                AND parent_np_communication_id = :parent_np_communication_id
+            LIMIT 1'
+        );
+        $query->bindValue(':child_np_communication_id', $childNpCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
+        $query->execute();
+
+        return $query->fetchColumn() !== false;
+    }
+
     private function normalizeTrophyName(string $name): string
     {
         return $name

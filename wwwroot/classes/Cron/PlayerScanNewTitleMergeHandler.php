@@ -9,8 +9,5 @@ namespace PSN100\Cron;
  */
 interface PlayerScanNewTitleMergeHandler
 {
-    /**
-     * @return list<string> Merge parent NP communication IDs to recompute.
-     */
-    public function handleNewTitle(string $npCommunicationId): array;
+    public function handleNewTitle(string $npCommunicationId): void;
 }
