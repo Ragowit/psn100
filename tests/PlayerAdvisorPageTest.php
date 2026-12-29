@@ -6,7 +6,6 @@ use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorPage;
 use PSN100\PlayerAdvisorService;
 use PSN100\PlayerStatus;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -80,7 +79,7 @@ final class PlayerAdvisorPageTest extends TestCase
             SQL
         );
 
-        $this->advisorService = new PlayerAdvisorService($this->database, new Utility());
+        $this->advisorService = new PlayerAdvisorService($this->database);
     }
 
     public function testCurrentPageIsClampedWhenRequestedPageExceedsTotalPages(): void

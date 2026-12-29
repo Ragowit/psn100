@@ -137,18 +137,14 @@ final readonly class TrophyListItem
         return CommaSeparatedValues::parseTrimmed($this->platform);
     }
 
-    public function getGameUrl(Utility $utility): string
+    public function getGamePath(): string
     {
-        $path = '/game/' . $this->gameId . '-' . $utility->slugify($this->gameName);
-
-        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return RouteName::Game->getPath(Slug::create($this->gameId, $this->gameName));
     }
 
-    public function getTrophyUrl(Utility $utility): string
+    public function getTrophyPath(): string
     {
-        $path = '/trophy/' . $this->trophyId . '-' . $utility->slugify($this->trophyName);
-
-        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return RouteName::Trophy->getPath(Slug::create($this->trophyId, $this->trophyName));
     }
 
     private function usesPlayStation5Assets(): bool

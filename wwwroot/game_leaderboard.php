@@ -14,7 +14,6 @@ use PSN100\RouteName;
 
 $pageContext = GameLeaderboardPageContext::fromGlobals(
     $database,
-    $utility,
     isset($gameId) ? (int) $gameId : null,
     isset($player) ? (string) $player : null,
     $_GET ?? []
@@ -30,8 +29,7 @@ $gameHeaderData = $pageContext->getGameHeaderData();
 $filter = $pageContext->getFilter();
 $countryFilterOptions = CountryFilterOptions::fromCountryCodes(
     (new CountryFilterRepository($database))->findCountryCodes(),
-    $filter->getCountry(),
-    $utility
+    $filter->getCountry()
 );
 $isFastest = $filter->isSort(GameLeaderboardSort::Fastest);
 $paginator = $pageContext->getPaginator();
@@ -102,11 +100,11 @@ require_once("header.php");
                             <?php
                             $rank = $paginator->getOffset();
                             foreach ($rows as $row) {
-                                $countryName = Html::escape($row->getCountryName($utility));
+                                $countryName = Html::escape($row->getCountryName());
                                 $paramsAvatar = $row->getAvatarQueryParameters($filter);
                                 $paramsCountry = $row->getCountryQueryParameters($filter);
                                 $playerName = $row->getOnlineId();
-                                $playerUrl = '/game/' . $gameSlug . '/' . rawurlencode($playerName);
+                                $playerUrl = RouteName::Game->getPath($gameSlug, $playerName);
                                 $dateValue = $isFastest
                                     ? ($row->getLastTrophyDate() ?? $row->getLastKnownDate())
                                     : $row->getLastKnownDate();

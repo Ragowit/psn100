@@ -9,7 +9,6 @@ use PSN100\Leaderboard\RankChange;
 final readonly class AboutPagePlayer
 {
     public function __construct(
-        private Utility $utility,
         private string $onlineId,
         private string $countryCode,
         private string $avatarUrl,
@@ -28,10 +27,9 @@ final readonly class AboutPagePlayer
      * @param array<string, mixed> $row
      */
     #[\NoDiscard]
-    public static function fromArray(array $row, Utility $utility): self
+    public static function fromArray(array $row): self
     {
         return new self(
-            $utility,
             (string) ($row['online_id'] ?? ''),
             isset($row['country']) ? (string) $row['country'] : '',
             (string) ($row['avatar_url'] ?? ''),
@@ -58,7 +56,7 @@ final readonly class AboutPagePlayer
 
     public function getCountryName(): string
     {
-        return $this->utility->getCountryName($this->countryCode);
+        return PlayerCountryCode::getName($this->countryCode);
     }
 
     public function getAvatarUrl(): string

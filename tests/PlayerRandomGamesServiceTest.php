@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Platform;
 use PSN100\PlayerRandomGamesFilter;
 use PSN100\PlayerRandomGamesService;
-use PSN100\Utility;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -61,7 +60,6 @@ final class PlayerRandomGamesServiceTest extends TestCase
 
         $this->service = new PlayerRandomGamesService(
             $this->database,
-            new Utility(),
             new Randomizer(new Mt19937(1234))
         );
     }
@@ -178,7 +176,6 @@ final class PlayerRandomGamesServiceTest extends TestCase
     {
         return new PlayerRandomGamesService(
             $this->database,
-            new Utility(),
             new Randomizer(new Mt19937($seed))
         );
     }

@@ -72,9 +72,9 @@ final readonly class GameRecentPlayer
         return $this->countryCode;
     }
 
-    public function getCountryName(Utility $utility): string
+    public function getCountryName(): string
     {
-        return $utility->getCountryName($this->countryCode);
+        return PlayerCountryCode::getName($this->countryCode);
     }
 
     public function getOnlineId(): string

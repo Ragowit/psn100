@@ -7,7 +7,6 @@ use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
 use PSN100\PlayerAdvisorSort;
-use PSN100\Utility;
 
 final class PlayerAdvisorServiceTest extends TestCase
 {
@@ -101,7 +100,7 @@ final class PlayerAdvisorServiceTest extends TestCase
             )'
         );
 
-        $this->service = new PlayerAdvisorService($this->database, new Utility());
+        $this->service = new PlayerAdvisorService($this->database);
     }
 
     public function testCountAdvisableTrophiesIgnoresEarnedAndUnselectedPlatforms(): void

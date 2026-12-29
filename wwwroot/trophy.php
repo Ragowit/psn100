@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\TrophyNotFoundException;
 use PSN100\TrophyPage;
 use PSN100\TrophyPlayerNotFoundException;
@@ -20,7 +22,6 @@ $trophyRarityFormatter = new TrophyRarityFormatter();
 try {
     $trophyPage = TrophyPage::create(
         $trophyService,
-        $utility,
         $trophyRarityFormatter,
         (int) $trophyId,
         isset($player) ? (string) $player : null
@@ -30,8 +31,8 @@ try {
     require __DIR__ . '/404.php';
     exit();
 } catch (TrophyPlayerNotFoundException $exception) {
-    $slug = $utility->slugify($exception->getTrophyName());
-    header("Location: /trophy/" . $exception->getTrophyId() . '-' . $slug, true, 303);
+    $slug = Slug::create($exception->getTrophyId(), $exception->getTrophyName());
+    header('Location: ' . RouteName::Trophy->getPath($slug), true, 303);
     die();
 }
 
@@ -151,11 +152,8 @@ require_once("header.php");
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             href="<?=
-                                                                Html::escape($trophy->getGameLink(
-                                                                    $utility,
-                                                                    $playerOnlineId
-                                                                ));
-                                                                ?>"><?= Html::escape($trophy->getGameName()); ?></a>
+                                                                Html::escape($trophy->getGamePath($playerOnlineId));
+                                                            ?>"><?= Html::escape($trophy->getGameName()); ?></a>
                                                     </div>
                                                 </div>
                                             </div>
@@ -239,9 +237,9 @@ require_once("header.php");
                                                         height="60" />
                                                     <a class="link-underline link-underline-opacity-0
                                                         link-underline-opacity-100-hover"
-                                                        href="/game/<?=
-                                                            Html::escape($trophy->getGameSlug($utility));
-                                                        ?>/<?= rawurlencode($result->getOnlineId()); ?>"><?=
+                                                        href="<?=
+                                                            Html::escape($trophy->getGamePath($result->getOnlineId()));
+                                                        ?>"><?=
                                                             Html::escape($result->getOnlineId());
 ?></a>
                                                     <?php
@@ -307,9 +305,9 @@ require_once("header.php");
                                                         height="60" />
                                                     <a class="link-underline link-underline-opacity-0
                                                         link-underline-opacity-100-hover"
-                                                        href="/game/<?=
-                                                            Html::escape($trophy->getGameSlug($utility));
-                                                        ?>/<?= rawurlencode($result->getOnlineId()); ?>"><?=
+                                                        href="<?=
+                                                            Html::escape($trophy->getGamePath($result->getOnlineId()));
+                                                        ?>"><?=
                                                             Html::escape($result->getOnlineId());
 ?></a>
                                                     <?php

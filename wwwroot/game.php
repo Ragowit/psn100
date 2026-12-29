@@ -14,6 +14,7 @@ use PSN100\GameTrophySort;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameInfoService;
 use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\TrophyRarityFormatter;
 
 if (!isset($gameId)) {
@@ -28,7 +29,6 @@ try {
     $gamePage = new GamePage(
         $gameService,
         $gameHeaderService,
-        $utility,
         (int) $gameId,
         $_GET ?? [],
         isset($player) ? (string) $player : null
@@ -38,13 +38,13 @@ try {
     require __DIR__ . '/404.php';
     exit();
 } catch (GameLeaderboardPlayerNotFoundException $exception) {
-    $slug = $utility->slugify($exception->getGameName());
-    header("Location: /game/" . $exception->getGameId() . "-" . $slug, true, 303);
+    $slug = Slug::create($exception->getGameId(), $exception->getGameName());
+    header('Location: ' . RouteName::Game->getPath($slug), true, 303);
     die();
 }
 
 $game = $gamePage->getGame();
-$gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$gameSlug = $game->getSlug();
 $gameHeaderData = $gamePage->getGameHeaderData();
 $sort = $gamePage->getSort();
 $accountId = $gamePage->getPlayerAccountId();
@@ -293,7 +293,7 @@ require_once("header.php");
                                     }
 
                                     $rowAttributes = $trophyRow->getRowAttributes($accountId);
-                                    $trophyLink = $trophyRow->getTrophyLink(isset($player) ? (string) $player : null);
+                                    $trophyLink = $trophyRow->getPath(isset($player) ? (string) $player : null);
                                     $trophyTypeColor = $trophyRow->getTypeColor();
 
                                     $earnedCellStyles = [];

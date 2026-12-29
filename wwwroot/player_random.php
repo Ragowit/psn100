@@ -6,15 +6,14 @@ use PSN100\Html;
 use PSN100\PlayerPageAccessGuard;
 use PSN100\PlayerPlatformFilterRenderer;
 use PSN100\PlayerRandomGamesPageContext;
+use PSN100\PlayerRouteView;
 use PSN100\PlayerStatusNotice;
-use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
 
 $context = PlayerRandomGamesPageContext::fromGlobals(
     $database,
-    $utility,
     $player,
     (int) $accountId,
     $_GET ?? []
@@ -50,7 +49,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($player['online_id'])); ?>">Report
                     Player</a>
             </div>
 
@@ -74,7 +73,7 @@ require_once("header.php");
             <?php
         } elseif ($context->shouldShowRandomGames()) {
             foreach ($randomGames as $game) {
-                $gameLink = $game->getGameLink($player["online_id"]);
+                $gamePath = $game->getPath($player['online_id']);
                 ?>
                 <div class="col-md-6 col-xl-3">
                     <div class="bg-body-tertiary p-3 rounded mb-3 text-center vstack gap-1">
@@ -84,7 +83,7 @@ require_once("header.php");
                                 <div class="card">
                                     <div class="d-flex justify-content-center align-items-center"
                                         style="min-height: 11.5rem;">
-                                        <a href="/game/<?= Html::escape($gameLink); ?>">
+                                        <a href="<?= Html::escape($gamePath); ?>">
                                             <img class="card-img object-fit-scale" style="height: 11.5rem;"
                                                 src="/img/title/<?= Html::escape($game->getIconUrl()); ?>"
                                                 alt="<?= Html::escape($game->getName()); ?>">
@@ -111,7 +110,7 @@ require_once("header.php");
                             <!-- name -->
                             <div class="text-center">
                                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                                    href="/game/<?= Html::escape($gameLink); ?>">
+                                    href="<?= Html::escape($gamePath); ?>">
                                     <?= Html::escape($game->getName()); ?>
                                 </a>
                             </div>

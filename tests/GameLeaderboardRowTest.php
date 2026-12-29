@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\GameLeaderboardRow;
 use PSN100\PlayerListFilter;
-use PSN100\Utility;
 
 final class GameLeaderboardRowTest extends TestCase
 {
@@ -25,24 +24,12 @@ final class GameLeaderboardRowTest extends TestCase
             'last_known_date' => '2023-05-01',
         ]);
 
-        $utility = new class extends Utility {
-            public ?string $receivedCountryCode = null;
-
-            public function getCountryName(?string $countryCode): string
-            {
-                $this->receivedCountryCode = $countryCode;
-
-                return 'United States';
-            }
-        };
-
         $this->assertTrue($row->matchesAccountId('abc123'));
         $this->assertFalse($row->matchesAccountId(null));
         $this->assertFalse($row->matchesAccountId('different'));
         $this->assertSame('https://example.com/avatar.png', $row->getAvatarUrl());
         $this->assertSame('US', $row->getCountryCode());
-        $this->assertSame('United States', $row->getCountryName($utility));
-        $this->assertSame('US', $utility->receivedCountryCode);
+        $this->assertSame('United States', $row->getCountryName());
         $this->assertSame('PlayerOne', $row->getOnlineId());
         $this->assertSame(30, $row->getBronzeCount());
         $this->assertSame(40, $row->getSilverCount());

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\AboutPageService;
 use PSN100\PlayerStatus;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -143,37 +142,12 @@ final class AboutPageServicePdoStub extends PDO
     }
 }
 
-final class RecordingUtilityStub extends Utility
-{
-    /** @var list<string|null> */
-    private array $receivedCountryCodes = [];
-
-    public function getCountryName(?string $countryCode): string
-    {
-        $this->receivedCountryCodes[] = $countryCode;
-
-        if ($countryCode === null || $countryCode === '') {
-            return 'Country(Unknown)';
-        }
-
-        return 'Country(' . strtoupper($countryCode) . ')';
-    }
-
-    /**
-     * @return list<string|null>
-     */
-    public function getReceivedCountryCodes(): array
-    {
-        return $this->receivedCountryCodes;
-    }
-}
-
 final class AboutPageServiceTest extends TestCase
 {
     public function testGetScanSummaryReturnsCountsFromQueries(): void
     {
         $pdo = new AboutPageServicePdoStub('15', 'not numeric', []);
-        $service = new AboutPageService($pdo, new Utility());
+        $service = new AboutPageService($pdo);
 
         $summary = $service->getScanSummary();
 
@@ -213,8 +187,7 @@ final class AboutPageServiceTest extends TestCase
         ];
 
         $pdo = new AboutPageServicePdoStub(0, 0, $rows);
-        $utility = new RecordingUtilityStub();
-        $service = new AboutPageService($pdo, $utility);
+        $service = new AboutPageService($pdo);
 
         $players = $service->getScanLogPlayers(2);
 
@@ -237,7 +210,7 @@ final class AboutPageServiceTest extends TestCase
         $this->assertFalse($firstPlayer->isNew());
         $this->assertSame('#0bd413', $firstPlayer->getRankDeltaColor());
         $this->assertSame('(+2)', $firstPlayer->getRankDeltaLabel());
-        $this->assertSame('Country(US)', $firstPlayer->getCountryName());
+        $this->assertSame('United States', $firstPlayer->getCountryName());
 
         $secondPlayer = $players[1];
         $this->assertSame('NewPlayer', $secondPlayer->getOnlineId());
@@ -254,15 +227,13 @@ final class AboutPageServiceTest extends TestCase
         $this->assertTrue($secondPlayer->isNew());
         $this->assertSame(null, $secondPlayer->getRankDeltaColor());
         $this->assertSame(null, $secondPlayer->getRankDeltaLabel());
-        $this->assertSame('Country(Unknown)', $secondPlayer->getCountryName());
-
-        $this->assertSame(['us', ''], $utility->getReceivedCountryCodes());
+        $this->assertSame('Unknown', $secondPlayer->getCountryName());
     }
 
     public function testGetScanLogPlayersUsesDefaultLimitWhenNotProvided(): void
     {
         $pdo = new AboutPageServicePdoStub(0, 0, []);
-        $service = new AboutPageService($pdo, new Utility());
+        $service = new AboutPageService($pdo);
 
         $players = $service->getScanLogPlayers();
 

@@ -20,7 +20,6 @@ final readonly class PlayerRandomGame
         private int $rarityPoints,
         private int $inGameRarityPoints,
         private ?string $progress,
-        private Utility $utility,
     ) {
     }
 
@@ -28,7 +27,7 @@ final readonly class PlayerRandomGame
      * @param array<string, mixed> $data
      */
     #[\NoDiscard]
-    public static function fromArray(array $data, Utility $utility): self
+    public static function fromArray(array $data): self
     {
         return new self(
             id: (int) ($data['id'] ?? 0),
@@ -44,7 +43,6 @@ final readonly class PlayerRandomGame
             rarityPoints: (int) ($data['rarity_points'] ?? 0),
             inGameRarityPoints: (int) ($data['in_game_rarity_points'] ?? 0),
             progress: array_key_exists('progress', $data) ? (string) $data['progress'] : null,
-            utility: $utility,
         );
     }
 
@@ -122,14 +120,8 @@ final readonly class PlayerRandomGame
         return $this->iconUrl;
     }
 
-    public function getGameLink(string $playerOnlineId): string
+    public function getPath(string $playerOnlineId): string
     {
-        $slug = $this->id . '-' . $this->utility->slugify($this->name);
-
-        if ($playerOnlineId === '') {
-            return $slug;
-        }
-
-        return $slug . '/' . rawurlencode($playerOnlineId);
+        return RouteName::Game->getPath(Slug::create($this->id, $this->name), $playerOnlineId);
     }
 }

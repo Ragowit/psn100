@@ -11,28 +11,30 @@ use PSN100\GameMessageSanitizer;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\Platform;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 /** @var GameDetails $game */
 /** @var GameHeaderData $gameHeaderData */
 /** @var GamePlayerProgress|null $gamePlayer */
 
-$encodedPlayer = isset($player) ? rawurlencode((string) $player) : null;
-$escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
 ?>
 <div class="row">
     <?php
     if ($gameHeaderData->hasMergedParent()) {
         $parentGame = $gameHeaderData->getParentGame();
         if ($parentGame !== null) {
-            $parentLink = $parentGame->getId() . '-' . $utility->slugify($parentGame->getName());
-            if ($encodedPlayer !== null) {
-                $parentLink .= '/' . $encodedPlayer;
-            }
+            $parentPath = RouteName::Game->getPath(
+                Slug::create($parentGame->getId(), $parentGame->getName()),
+                $player ?? null
+            );
             ?>
             <div class="col-12">
                 <div class="alert alert-warning" role="alert">
                     This game has been merged into
-                        <a href="/game/<?= $parentLink; ?>"><?= Html::escape($parentGame->getName()); ?></a>. Earned
+                        <a href="<?= Html::escape($parentPath); ?>"><?=
+                            Html::escape($parentGame->getName());
+                        ?></a>. Earned
                         trophies in this entry will not be accounted for on any leaderboard.
                 </div>
             </div>
@@ -68,14 +70,13 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
     if ($gameHeaderData->hasObsoleteReplacements()) {
         $replacementLinks = [];
         foreach ($gameHeaderData->getObsoleteReplacements() as $replacement) {
-            $replacementLink = '/game/' . $replacement->getId() . '-' . $utility->slugify($replacement->getName());
-            if ($encodedPlayer !== null) {
-                $replacementLink .= '/' . $encodedPlayer;
-            }
-
+            $replacementPath = RouteName::Game->getPath(
+                Slug::create($replacement->getId(), $replacement->getName()),
+                $player ?? null
+            );
             $replacementLinks[] = sprintf(
                 '<a href="%s">%s</a>',
-                Html::escape($replacementLink),
+                Html::escape($replacementPath),
                 Html::escape($replacement->getName())
             );
         }
@@ -176,15 +177,14 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                             <ul class="dropdown-menu">
                                 <?php
                                 foreach ($stacks as $stack) {
-                                    $stackLink = $stack->getId() . '-' . $utility->slugify($stack->getName());
-                                    if ($encodedPlayer !== null) {
-                                        $stackLink .= '/' . $encodedPlayer;
-                                    }
-
+                                    $stackPath = RouteName::Game->getPath(
+                                        Slug::create($stack->getId(), $stack->getName()),
+                                        $player ?? null
+                                    );
                                     $region = $stack->getRegion();
                                     ?>
                                     <li class="dropdown-item">
-                                        <a class="dropdown-item" href="/game/<?= $stackLink; ?>">
+                                        <a class="dropdown-item" href="<?= Html::escape($stackPath); ?>">
                                             <?= Html::escape($stack->getName()); ?>
                                             <span class="badge rounded-pill
                                                 text-bg-primary"><?= Html::escape($stack->getPlatform()); ?></span>
@@ -218,17 +218,14 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
                                 <ul class="dropdown-menu">
                                     <?php
                                     foreach ($replacedTitles as $replacedTitle) {
-                                        $replacedTitleLink = $replacedTitle->getId() . '-' . $utility->slugify(
-                                            $replacedTitle->getName()
+                                        $replacedPath = RouteName::Game->getPath(
+                                            Slug::create($replacedTitle->getId(), $replacedTitle->getName()),
+                                            $player ?? null
                                         );
-                                        if ($encodedPlayer !== null) {
-                                            $replacedTitleLink .= '/' . $encodedPlayer;
-                                        }
-
                                         $region = $replacedTitle->getRegion();
                                         ?>
                                         <li>
-                                            <a class="dropdown-item" href="/game/<?= $replacedTitleLink; ?>">
+                                            <a class="dropdown-item" href="<?= Html::escape($replacedPath); ?>">
                                                 <?= Html::escape($replacedTitle->getName()); ?>
                                                 <span class="badge rounded-pill
                                                     text-bg-primary"><?=
@@ -280,11 +277,13 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
 
                 <div>
                     <?php
-                    if ($escapedPlayer !== null && $encodedPlayer !== null) {
+                    if (isset($player)) {
                         ?>
                         <small>Viewing as <a class="link-underline link-underline-opacity-0
                             link-underline-opacity-100-hover"
-                            href="/player/<?= $encodedPlayer; ?>"><?= $escapedPlayer; ?></a></small>
+                            href="<?= Html::escape(RouteName::Player->getPath($player)); ?>"><?=
+                                Html::escape($player);
+                            ?></a></small>
                         <?php
                     }
                     ?>
@@ -396,7 +395,7 @@ $escapedPlayer = isset($player) ? Html::escape((string) $player) : null;
 
 <?php
 $igdbGameInfo = $gameHeaderData->getIgdbGameInfo();
-$igdbPageSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$igdbPagePath = RouteName::GameIgdb->getPath($game->getSlug());
 if ($igdbGameInfo !== null) {
     // Each row is [label, value as HTML]. Values are escaped here.
     $igdbRows = [];
@@ -477,7 +476,7 @@ if ($igdbGameInfo !== null) {
                 }
                 ?>
             </small>
-            <small class="ms-auto"><a href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Wrong IGDB game?</a> &bull;
+            <small class="ms-auto"><a href="<?= Html::escape($igdbPagePath); ?>">Wrong IGDB game?</a> &bull;
             <?php
             if ($igdbGameInfo->url !== '') {
                 ?>
@@ -496,7 +495,7 @@ if ($igdbGameInfo !== null) {
 } elseif (!isset($igdbSubmissionPage)) {
     ?>
     <div class="text-end mb-3">
-        <small><a class="link-secondary" href="/game-igdb/<?= Html::escape($igdbPageSlug); ?>">Missing game
+        <small><a class="link-secondary" href="<?= Html::escape($igdbPagePath); ?>">Missing game
             info? Suggest the IGDB game</a></small>
     </div>
     <?php

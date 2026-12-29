@@ -29,7 +29,6 @@ try {
         $gameService,
         $gameHistoryService,
         $gameHeaderService,
-        $utility,
         (int) $gameId
     );
 } catch (GameNotFoundException) {
@@ -39,7 +38,7 @@ try {
 }
 
 $game = $gameHistoryPage->getGame();
-$gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$gameSlug = $game->getSlug();
 $gameHeaderData = $gameHistoryPage->getGameHeaderData();
 $gamePlayer = null;
 if (isset($player)) {

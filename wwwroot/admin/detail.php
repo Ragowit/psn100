@@ -12,6 +12,8 @@ use PSN100\GameMessageSanitizer;
 use PSN100\GameStatusService;
 use PSN100\Html;
 use PSN100\Igdb\IgdbLinkManager;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 require_once __DIR__ . '/bootstrap.php';
 
@@ -59,8 +61,7 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
 
             <?php if ($gameDetail !== null) { ?>
                 <?php
-                $gameSlug = $utility->slugify($gameDetail->getName());
-                $gameUrl = '/game/' . $gameDetail->getId() . '-' . $gameSlug;
+                $gameUrl = RouteName::Game->getPath(Slug::create($gameDetail->getId(), $gameDetail->getName()));
                 ?>
                 <p>
                     Game page:

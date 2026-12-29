@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace PSN100\Game;
 
 use PSN100\Html;
+use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\TrophyMetaStatus;
 use PSN100\TrophyType;
-use PSN100\Utility;
 
 final readonly class GameTrophyRow
 {
@@ -35,9 +36,9 @@ final readonly class GameTrophyRow
      * @param array<string, mixed> $data
      */
     #[\NoDiscard]
-    public static function fromArray(array $data, Utility $utility, bool $usesPlayStation5Assets): self
+    public static function fromArray(array $data, bool $usesPlayStation5Assets): self
     {
-        return new self($data, $utility, $usesPlayStation5Assets);
+        return new self($data, $usesPlayStation5Assets);
     }
 
     /**
@@ -45,7 +46,6 @@ final readonly class GameTrophyRow
      */
     private function __construct(
         array $data,
-        private Utility $utility,
         private bool $usesPlayStation5Assets,
     ) {
         $this->id = (int) ($data['id'] ?? 0);
@@ -164,16 +164,9 @@ final readonly class GameTrophyRow
     }
 
     #[\NoDiscard]
-    public function getTrophyLink(?string $playerOnlineId = null): string
+    public function getPath(?string $playerOnlineId = null): string
     {
-        $slug = $this->utility->slugify($this->name);
-        $playerSegment = ($playerOnlineId !== null && $playerOnlineId !== '')
-            ? '/' . rawurlencode($playerOnlineId)
-            : '';
-
-        $path = '/trophy/' . $this->id . '-' . $slug . $playerSegment;
-
-        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return RouteName::Trophy->getPath(Slug::create($this->id, $this->name), $playerOnlineId);
     }
 
     public function getTypeColor(): string

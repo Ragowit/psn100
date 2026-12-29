@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Admin\LogEntryFormatter;
-use PSN100\Utility;
 
 final class AdminLogEntryFormatterTest extends TestCase
 {
@@ -17,8 +16,7 @@ final class AdminLogEntryFormatterTest extends TestCase
         $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
 
-        $utility = new Utility();
-        $this->formatter = new LogEntryFormatter($this->database, $utility);
+        $this->formatter = new LogEntryFormatter($this->database);
     }
 
     public function testFormatsTrophyHistoryMessageWithGameHistoryLink(): void

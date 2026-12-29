@@ -273,7 +273,7 @@ require_once("header.php");
         <?php
         /** @var GameListItem $game */
         foreach ($games as $gameIndex => $game) {
-            $gameLink = $game->getRelativeUrl($utility, $playerName);
+            $gamePath = $game->getPath($playerName);
             $cardClass = $game->getCardBackgroundClass();
             $iconPath = $game->getIconPath();
             $platforms = $game->getPlatforms();
@@ -291,7 +291,7 @@ require_once("header.php");
                             <div class="card">
                                 <div class="d-flex justify-content-center align-items-center"
                                     style="min-height: 11.5rem;">
-                                    <a href="/game/<?= $gameLink; ?>">
+                                    <a href="<?= $gamePath; ?>">
                                         <img <?= GameCardImageLoading::forIndex($gameIndex)->value; ?>
                                             class="card-img object-fit-scale" style="height: 11.5rem;"
                                             src="/img/title/<?= Html::escape($iconPath); ?>"
@@ -317,7 +317,7 @@ require_once("header.php");
                         <!-- name -->
                         <div class="text-center">
                             <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                                href="/game/<?= $gameLink; ?>">
+                                href="<?= $gamePath; ?>">
                                 <?= Html::escape($game->getName()); ?>
                             </a>
                         </div>

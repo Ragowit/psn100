@@ -31,7 +31,7 @@ final class PlayerQueueMessageBuilder
     {
         $this->parts[] = [
             'type' => PlayerQueueMessagePartType::Link->value,
-            'href' => PlayerUrlBuilder::playerPath($playerName),
+            'href' => RouteName::Player->getPath($playerName),
             'label' => $playerName,
         ];
 

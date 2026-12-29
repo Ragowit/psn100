@@ -15,7 +15,6 @@ final readonly class PlayerHeaderViewModel
     public function __construct(
         private array $player,
         private PlayerSummary $playerSummary,
-        private Utility $utility
     ) {
     }
 
@@ -30,7 +29,7 @@ final readonly class PlayerHeaderViewModel
 
     public function getCountryName(): string
     {
-        return $this->utility->getCountryName($this->player['country'] ?? null);
+        return PlayerCountryCode::getName($this->player['country'] ?? null);
     }
 
     public function getTotalTrophies(): int

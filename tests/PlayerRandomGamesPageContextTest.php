@@ -11,14 +11,12 @@ use PSN100\PlayerRandomGamesService;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummary;
 use PSN100\PlayerSummaryService;
-use PSN100\Utility;
 
 final class PlayerRandomGamesPageContextTest extends TestCase
 {
     public function testContextAggregatesDependencies(): void
     {
         $filter = PlayerRandomGamesFilter::fromArray(['ps5' => 'true']);
-        $utility = new Utility();
         $randomGame = PlayerRandomGame::fromArray([
             'id' => 123,
             'np_communication_id' => 'NPWR12345_00',
@@ -33,7 +31,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
             'bronze' => 4,
             'rarity_points' => 500,
             'progress' => '50',
-        ], $utility);
+        ]);
         $randomGames = [$randomGame];
 
         $playerSummary = new PlayerSummary(10, 4, 75.0, 12);

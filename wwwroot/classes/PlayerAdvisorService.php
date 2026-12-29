@@ -16,10 +16,8 @@ final readonly class PlayerAdvisorService
      */
     private const int COMPLETED_PROGRESS = 100;
 
-    public function __construct(
-        private PDO $database,
-        private Utility $utility,
-    ) {
+    public function __construct(private PDO $database)
+    {
     }
 
     /**
@@ -131,7 +129,7 @@ final readonly class PlayerAdvisorService
                 continue;
             }
 
-            $trophies[] = PlayerAdvisableTrophy::fromArray($trophyData, $this->utility);
+            $trophies[] = PlayerAdvisableTrophy::fromArray($trophyData);
         }
 
         return $trophies;

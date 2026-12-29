@@ -44,8 +44,8 @@ require_once('header.php');
                         <tbody>
                             <?php
                             foreach ($trophyListPage->getTrophies() as $trophy) {
-                                $gameUrl = $trophy->getGameUrl($utility);
-                                $trophyUrl = $trophy->getTrophyUrl($utility);
+                                $gameUrl = $trophy->getGamePath();
+                                $trophyUrl = $trophy->getTrophyPath();
                                 ?>
                                 <tr>
                                     <td scope="row" class="text-center align-middle">

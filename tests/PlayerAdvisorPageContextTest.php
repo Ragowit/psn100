@@ -12,7 +12,6 @@ use PSN100\PlayerStatus;
 use PSN100\PlayerStatusNotice;
 use PSN100\PlayerSummary;
 use PSN100\TrophyRarityFormatter;
-use PSN100\Utility;
 
 final class PlayerAdvisorPageContextTest extends TestCase
 {
@@ -127,22 +126,17 @@ final class PlayerAdvisorPageContextTest extends TestCase
 
     private function createAdvisableTrophy(): PlayerAdvisableTrophy
     {
-        $utility = new Utility();
-
-        return PlayerAdvisableTrophy::fromArray(
-            [
-                'trophy_id' => 42,
-                'trophy_type' => 'gold',
-                'trophy_name' => 'Advisable Trophy',
-                'trophy_detail' => 'Complete the refactor.',
-                'trophy_icon' => 'icon.png',
-                'rarity_percent' => 12.5,
-                'game_id' => 7,
-                'game_name' => 'Sample Game',
-                'game_icon' => 'game.png',
-                'platform' => 'PS5',
-            ],
-            $utility
-        );
+        return PlayerAdvisableTrophy::fromArray([
+            'trophy_id' => 42,
+            'trophy_type' => 'gold',
+            'trophy_name' => 'Advisable Trophy',
+            'trophy_detail' => 'Complete the refactor.',
+            'trophy_icon' => 'icon.png',
+            'rarity_percent' => 12.5,
+            'game_id' => 7,
+            'game_name' => 'Sample Game',
+            'game_icon' => 'game.png',
+            'platform' => 'PS5',
+        ]);
     }
 }

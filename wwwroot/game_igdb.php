@@ -13,6 +13,7 @@ use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionRequest;
 use PSN100\Igdb\IgdbSubmissionService;
 use PSN100\IpRateLimitService;
+use PSN100\RouteName;
 
 if (!isset($gameId)) {
     header('Location: /game/', true, 303);
@@ -29,7 +30,7 @@ if ($game === null) {
 
 $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
 $gameHeaderData = $gameHeaderService->buildHeaderData($game);
-$gameSlug = $game->getId() . '-' . $utility->slugify($game->getName());
+$gameSlug = $game->getSlug();
 
 $igdbSubmissionService = new IgdbSubmissionService(
     new IgdbLinkRepository($database),
@@ -56,7 +57,9 @@ require_once 'header.php';
     <div class="p-3">
         <div class="row">
             <div class="col-12 text-center">
-                <a class="btn btn-outline-primary" href="/game/<?= Html::escape($gameSlug); ?>">Back to the game</a>
+                <a class="btn btn-outline-primary" href="<?=
+                    Html::escape(RouteName::Game->getPath($gameSlug));
+                ?>">Back to the game</a>
             </div>
         </div>
     </div>

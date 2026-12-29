@@ -149,19 +149,14 @@ final readonly class TrophyDetails
         return $this->status->isUnobtainable();
     }
 
-    public function getGameSlug(Utility $utility): string
+    public function getPath(): string
     {
-        return $this->gameId . '-' . $utility->slugify($this->gameName);
+        return RouteName::Trophy->getPath(Slug::create($this->id, $this->name));
     }
 
-    public function getTrophySlug(Utility $utility): string
+    public function getGamePath(?string $playerOnlineId = null): string
     {
-        return $this->id . '-' . $utility->slugify($this->name);
-    }
-
-    public function getGameLink(Utility $utility, ?string $playerOnlineId = null): string
-    {
-        return PlayerUrlBuilder::gamePath($this->getGameSlug($utility), $playerOnlineId);
+        return RouteName::Game->getPath(Slug::create($this->gameId, $this->gameName), $playerOnlineId);
     }
 
     private function usesPlayStation5Assets(): bool

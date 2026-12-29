@@ -13,7 +13,6 @@ use PSN100\RouteName;
 
 $pageContext = GameRecentPlayersPageContext::fromGlobals(
     $database,
-    $utility,
     isset($gameId) ? (int) $gameId : null,
     isset($player) ? (string) $player : null,
     $_GET ?? []
@@ -29,8 +28,7 @@ $gameHeaderData = $pageContext->getGameHeaderData();
 $filter = $pageContext->getFilter();
 $countryFilterOptions = CountryFilterOptions::fromCountryCodes(
     (new CountryFilterRepository($database))->findCountryCodes(),
-    $filter->getCountry(),
-    $utility
+    $filter->getCountry()
 );
 $view = $filter->getView();
 $recentPlayers = $pageContext->getRecentPlayers();
@@ -96,7 +94,8 @@ require_once("header.php");
                             <?php
                             foreach ($recentPlayers as $index => $recentPlayer) {
                                 $rank = $index + 1;
-                                $countryName = Html::escape($recentPlayer->getCountryName($utility));
+                                $playerUrl = RouteName::Game->getPath($gameSlug, $recentPlayer->getOnlineId());
+                                $countryName = Html::escape($recentPlayer->getCountryName());
                                 $paramsAvatar = $recentPlayer->getAvatarQueryParameters($filter);
                                 $paramsCountry = $recentPlayer->getCountryQueryParameters($filter);
                                 ?>
@@ -117,9 +116,9 @@ require_once("header.php");
                                             <div>
                                                 <a class="link-underline link-underline-opacity-0
                                                     link-underline-opacity-100-hover"
-                                                    href="/game/<?= $gameSlug; ?>/<?=
-                                                        rawurlencode($recentPlayer->getOnlineId());
-                                                    ?>"><?= Html::escape($recentPlayer->getOnlineId()); ?></a>
+                                                    href="<?= $playerUrl; ?>"><?=
+                                                        Html::escape($recentPlayer->getOnlineId());
+                                                    ?></a>
                                                 <?php if ($recentPlayer->hasHiddenTrophies()) { ?>
                                                     <span style='color: #9d9d9d; font-weight: bold;'>(H)</span>
                                                 <?php } ?>

@@ -25,7 +25,6 @@ final readonly class PlayerAdvisorPageContext
     #[\NoDiscard]
     public static function fromGlobals(
         PDO $database,
-        Utility $utility,
         array $playerData,
         int $accountId,
         array $queryParameters
@@ -36,7 +35,7 @@ final readonly class PlayerAdvisorPageContext
         $playerAccountIdValue = self::extractPlayerAccountId($playerData);
 
         $playerAdvisorPage = new PlayerAdvisorPage(
-            new PlayerAdvisorService($database, $utility),
+            new PlayerAdvisorService($database),
             $filter,
             $accountId,
             $playerStatus

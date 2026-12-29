@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Game\GameTrophyRow;
-use PSN100\Utility;
 
 final class GameTrophyRowTest extends TestCase
 {
@@ -21,7 +20,7 @@ final class GameTrophyRowTest extends TestCase
             'status' => 0,
         ];
 
-        return GameTrophyRow::fromArray($data + $defaults, new Utility(), $usesPlayStation5Assets);
+        return GameTrophyRow::fromArray($data + $defaults, $usesPlayStation5Assets);
     }
 
     public function testGetIconPathUsesPlatformSpecificPlaceholder(): void
@@ -107,8 +106,8 @@ final class GameTrophyRowTest extends TestCase
     {
         $row = $this->createRow(['id' => 42, 'name' => 'Example Trophy']);
 
-        $this->assertSame('/trophy/42-example-trophy', $row->getTrophyLink());
-        $this->assertSame('/trophy/42-example-trophy/Player_Name', $row->getTrophyLink('Player_Name'));
-        $this->assertSame('/trophy/42-example-trophy/Player%2FName', $row->getTrophyLink('Player/Name'));
+        $this->assertSame('/trophy/42-example-trophy', $row->getPath());
+        $this->assertSame('/trophy/42-example-trophy/Player_Name', $row->getPath('Player_Name'));
+        $this->assertSame('/trophy/42-example-trophy/Player%2FName', $row->getPath('Player/Name'));
     }
 }

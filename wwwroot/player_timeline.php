@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use PSN100\Html;
 use PSN100\PlayerPageAccessGuard;
+use PSN100\PlayerRouteView;
 use PSN100\PlayerStatusNotice;
 use PSN100\PlayerTimelineLayout;
 use PSN100\PlayerTimelinePageContext;
 use PSN100\PlayerTimelineView;
-use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
@@ -46,7 +46,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($player['online_id'])); ?>">Report
                     Player</a>
             </div>
 
@@ -188,22 +188,13 @@ require_once("header.php");
                                 echo "<ul class='timelinerow'>";
                                 foreach ($row as $item) {
                                     $entry = $item->getEntry();
-                                    $gameSlug = $entry->getGameId() . '-' . $utility->slugify($entry->getName());
-                                    $gamePath = PlayerUrlBuilder::gamePath(
-                                        $gameSlug,
-                                        $playerOnlineId !== '' ? $playerOnlineId : null
-                                    );
-                                    $groupId = $entry->getGroupId();
-                                    if ($groupId !== null) {
-                                        $gamePath .= '#' . rawurlencode($groupId);
-                                    }
-
                                     $firstTrophy = $entry->getFirstTrophyDate()->format('Y-m-d');
                                     $lastTrophy = $entry->getLastTrophyDate()->format('Y-m-d');
                                     $title = sprintf('%s (%s - %s)', $entry->getFullName(), $firstTrophy, $lastTrophy);
                                     $class = $entry->getStatus($today)->cssClass();
                                     $marginLeft = $item->getOffsetDays() * 5;
                                     $width = $item->getDurationDays() * 5;
+                                    $gamePath = $entry->getPath($playerOnlineId);
 
                                     echo "<li style='margin-left: " . $marginLeft . "px; width: " . $width . "px;'>";
                                     echo "<a class='" . Html::escape($class) . "' href='" . Html::escape($gamePath)

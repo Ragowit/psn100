@@ -26,35 +26,47 @@ final readonly class PlayerNavigation
         return [
             new PlayerNavigationLink(
                 'Games',
-                PlayerUrlBuilder::playerPath($this->onlineId),
+                RouteName::Player->getPath($this->onlineId),
                 $this->isActive(PlayerNavigationSection::GAMES)
             ),
             new PlayerNavigationLink(
                 'Timeline',
-                PlayerUrlBuilder::playerViewPath($this->onlineId, PlayerRouteView::Timeline),
+                PlayerRouteView::Timeline->getPath($this->onlineId),
                 $this->isActive(PlayerNavigationSection::TIMELINE)
             ),
             new PlayerNavigationLink(
                 'Log',
-                PlayerUrlBuilder::playerViewPath($this->onlineId, PlayerRouteView::Log),
+                PlayerRouteView::Log->getPath($this->onlineId),
                 $this->isActive(PlayerNavigationSection::LOG)
             ),
             new PlayerNavigationLink(
                 'Trophy Advisor',
-                PlayerUrlBuilder::playerViewPath($this->onlineId, PlayerRouteView::Advisor),
+                PlayerRouteView::Advisor->getPath($this->onlineId),
                 $this->isActive(PlayerNavigationSection::TROPHY_ADVISOR)
             ),
             new PlayerNavigationLink(
                 'Game Advisor',
-                PlayerUrlBuilder::gameAdvisorPath($this->onlineId),
+                $this->getGameAdvisorPath(),
                 $this->isActive(PlayerNavigationSection::GAME_ADVISOR)
             ),
             new PlayerNavigationLink(
                 'Random Games',
-                PlayerUrlBuilder::playerViewPath($this->onlineId, PlayerRouteView::Random),
+                PlayerRouteView::Random->getPath($this->onlineId),
                 $this->isActive(PlayerNavigationSection::RANDOM)
             ),
         ];
+    }
+
+    /**
+     * The games that most players complete, without the ones that the player already has.
+     */
+    private function getGameAdvisorPath(): string
+    {
+        return RouteName::Game->getPath() . '?' . http_build_query([
+            'sort' => GameListSort::Completion->value,
+            'filter' => 'true',
+            'player' => $this->onlineId,
+        ], encoding_type: PHP_QUERY_RFC3986);
     }
 
     private function isActive(PlayerNavigationSection $section): bool

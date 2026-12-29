@@ -18,4 +18,21 @@ enum RouteName: string
     case Player = 'player';
     case Privacy = 'privacy';
     case Trophy = 'trophy';
+
+    /**
+     * The address of a page, such as /game/123-game-name/PlayerName. A segment without a value is left out.
+     */
+    #[\NoDiscard]
+    public function getPath(?string ...$segments): string
+    {
+        $path = '/' . $this->value;
+
+        foreach ($segments as $segment) {
+            if ($segment !== null && $segment !== '') {
+                $path .= '/' . rawurlencode($segment);
+            }
+        }
+
+        return $path;
+    }
 }

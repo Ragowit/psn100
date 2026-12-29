@@ -117,11 +117,6 @@ final readonly class GameRecentPlayersPage
         return $this->gamePlayer;
     }
 
-    public function getGameSlug(Utility $utility): string
-    {
-        return $this->game->getId() . '-' . $utility->slugify($this->game->getName());
-    }
-
     public function getPageTitle(): string
     {
         return $this->game->getName() . ' Recent Players ~ PSN 100%';

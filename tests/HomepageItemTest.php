@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\Homepage\HomepageDlc;
 use PSN100\Homepage\HomepageNewGame;
-use PSN100\Utility;
 
 final class HomepageItemTest extends TestCase
 {
@@ -65,19 +64,17 @@ final class HomepageItemTest extends TestCase
         $this->assertSame(['PS4', 'PS5', 'PSVR2'], $item->getPlatforms());
     }
 
-    public function testGetRelativeUrlUsesSlugifiedName(): void
+    public function testThePathOfAGameHasItsName(): void
     {
         $item = $this->createHomepageNewGame([
             'id' => 987,
             'name' => 'Ratchet & Clank: Rift Apart',
         ]);
 
-        $utility = new Utility();
-
-        $this->assertSame('/game/987-ratchet-and-clank-rift-apart', $item->getRelativeUrl($utility));
+        $this->assertSame('/game/987-ratchet-and-clank-rift-apart', $item->getPath());
     }
 
-    public function testHomepageDlcRelativeUrlAppendsGroupAnchor(): void
+    public function testThePathOfADlcEndsWithItsGroup(): void
     {
         $dlc = HomepageDlc::fromArray([
             'id' => 42,
@@ -91,11 +88,6 @@ final class HomepageItemTest extends TestCase
             'bronze' => 3,
         ]);
 
-        $utility = new Utility();
-
-        $this->assertSame(
-            '/game/42-marvels-spiderman#dlc-pack-1',
-            $dlc->getRelativeUrl($utility)
-        );
+        $this->assertSame('/game/42-marvels-spiderman#dlc-pack-1', $dlc->getPath());
     }
 }

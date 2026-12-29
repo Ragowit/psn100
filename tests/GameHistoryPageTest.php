@@ -8,7 +8,6 @@ use PSN100\GameHeaderService;
 use PSN100\GameHistoryPage;
 use PSN100\GameHistoryService;
 use PSN100\GameService;
-use PSN100\Utility;
 
 final class GameHistoryPageTest extends TestCase
 {
@@ -107,7 +106,6 @@ final class GameHistoryPageTest extends TestCase
             $gameService,
             $historyService,
             $headerService,
-            new Utility(),
             42
         );
 

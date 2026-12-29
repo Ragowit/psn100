@@ -9,7 +9,6 @@ use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\GameHeaderService;
 use PSN100\GamePage;
 use PSN100\GameService;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -79,6 +78,6 @@ final class GamePageTest extends TestCase
             }
         };
 
-        return new GamePage($gameService, $headerService, new Utility(), 1, [], $onlineId);
+        return new GamePage($gameService, $headerService, 1, [], $onlineId);
     }
 }

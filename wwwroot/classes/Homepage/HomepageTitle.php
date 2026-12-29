@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Homepage;
 
 use PSN100\HistoryIconType;
-use PSN100\Utility;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 readonly class HomepageTitle extends HomepageItem
 {
@@ -24,15 +25,8 @@ readonly class HomepageTitle extends HomepageItem
         return $this->name;
     }
 
-    public function getSluggedId(Utility $utility): string
+    public function getPath(): string
     {
-        return $this->id . '-' . $utility->slugify($this->name);
-    }
-
-    public function getRelativeUrl(Utility $utility): string
-    {
-        $path = '/game/' . $this->getSluggedId($utility);
-
-        return \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        return RouteName::Game->getPath(Slug::create($this->id, $this->name));
     }
 }

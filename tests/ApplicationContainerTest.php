@@ -16,7 +16,6 @@ use PSN100\Routing\PlayerRouteHandler;
 use PSN100\Routing\TrophyRouteHandler;
 use PSN100\TemplateRenderer;
 use PSN100\TrophyRepository;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -33,8 +32,6 @@ final class ApplicationContainerTest extends TestCase
 {
     private ApplicationContainerTestDatabase $database;
 
-    private Utility $utility;
-
     private PaginationRenderer $paginationRenderer;
 
     private ApplicationContainer $container;
@@ -49,12 +46,10 @@ final class ApplicationContainerTest extends TestCase
         $this->originalServer = isset($_SERVER) ? $_SERVER : null;
 
         $this->database = new ApplicationContainerTestDatabase();
-        $this->utility = new Utility();
         $this->paginationRenderer = new PaginationRenderer();
 
         $this->container = new ApplicationContainer(
             $this->database,
-            $this->utility,
             $this->paginationRenderer
         );
     }
@@ -71,7 +66,6 @@ final class ApplicationContainerTest extends TestCase
     public function testGettersReturnInjectedDependencies(): void
     {
         $this->assertSame($this->database, $this->container->getDatabase());
-        $this->assertSame($this->utility, $this->container->getUtility());
         $this->assertSame($this->paginationRenderer, $this->container->getPaginationRenderer());
     }
 
@@ -115,9 +109,6 @@ final class ApplicationContainerTest extends TestCase
 
         $databaseProperty = new ReflectionProperty(TemplateRenderer::class, 'database');
         $this->assertSame($this->database, $databaseProperty->getValue($templateRenderer));
-
-        $utilityProperty = new ReflectionProperty(TemplateRenderer::class, 'utility');
-        $this->assertSame($this->utility, $utilityProperty->getValue($templateRenderer));
 
         $paginationRendererProperty = new ReflectionProperty(TemplateRenderer::class, 'paginationRenderer');
         $this->assertSame($this->paginationRenderer, $paginationRendererProperty->getValue($templateRenderer));

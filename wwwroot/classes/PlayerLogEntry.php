@@ -174,14 +174,14 @@ final readonly class PlayerLogEntry
         return 'trophy-earned-' . $this->trophyId;
     }
 
-    public function getGameSlug(Utility $utility): string
+    public function getGamePath(string $playerOnlineId): string
     {
-        return $this->gameId . '-' . $utility->slugify($this->gameName);
+        return RouteName::Game->getPath(Slug::create($this->gameId, $this->gameName), $playerOnlineId);
     }
 
-    public function getTrophySlug(Utility $utility): string
+    public function getTrophyPath(string $playerOnlineId): string
     {
-        return $this->trophyId . '-' . $utility->slugify($this->trophyName);
+        return RouteName::Trophy->getPath(Slug::create($this->trophyId, $this->trophyName), $playerOnlineId);
     }
 
     private static function toNullableInt(mixed $value): ?int

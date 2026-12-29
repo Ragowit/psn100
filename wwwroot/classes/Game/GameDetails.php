@@ -7,6 +7,7 @@ namespace PSN100\Game;
 use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
 use PSN100\GameStatusBadge;
+use PSN100\Slug;
 
 final readonly class GameDetails
 {
@@ -121,6 +122,11 @@ final readonly class GameDetails
     public function getName(): string
     {
         return $this->name;
+    }
+
+    public function getSlug(): string
+    {
+        return Slug::create($this->id, $this->name);
     }
 
     public function getNpCommunicationId(): string

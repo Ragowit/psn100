@@ -89,16 +89,9 @@ final readonly class GameListItem
         return 'bg-body-tertiary';
     }
 
-    public function getRelativeUrl(Utility $utility, ?string $playerName): string
+    public function getPath(?string $playerOnlineId): string
     {
-        $slug = $utility->slugify($this->name);
-        $url = $this->id . '-' . $slug;
-
-        if ($playerName !== null && $playerName !== '') {
-            $url .= '/' . $playerName;
-        }
-
-        return $url;
+        return RouteName::Game->getPath(Slug::create($this->id, $this->name), $playerOnlineId);
     }
 
     public function getIconPath(): string

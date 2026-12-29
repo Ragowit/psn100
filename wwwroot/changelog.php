@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PSN100\ChangelogPage;
 use PSN100\Html;
 
-$changelogPage = ChangelogPage::create($database, $utility, $_GET ?? []);
+$changelogPage = ChangelogPage::create($database, $_GET ?? []);
 $dateGroups = $changelogPage->getDateGroups();
 
 $title = $changelogPage->getTitle();

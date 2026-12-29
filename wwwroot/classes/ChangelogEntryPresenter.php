@@ -6,10 +6,8 @@ namespace PSN100;
 
 final readonly class ChangelogEntryPresenter
 {
-    public function __construct(
-        private ChangelogEntry $entry,
-        private Utility $utility
-    ) {
+    public function __construct(private ChangelogEntry $entry)
+    {
     }
 
     public function getDateLabel(): string
@@ -143,14 +141,11 @@ final readonly class ChangelogEntryPresenter
 
     private function buildGameLink(?int $id, ?string $name): string
     {
-        $idPart = $id !== null ? (string) $id : '';
-        $name = $name ?? '';
-        $path = '/game/' . $idPart . '-' . $this->utility->slugify($name);
-        $url = \Uri\Rfc3986\Uri::parse($path)?->toRawString() ?? $path;
+        $name ??= '';
 
         return sprintf(
             '<a href="%s">%s</a>',
-            Html::escape($url),
+            Html::escape(RouteName::Game->getPath(Slug::create((string) $id, $name))),
             Html::escape($name)
         );
     }

@@ -9,8 +9,8 @@ use PSN100\PlayerGamesPageContext;
 use PSN100\PlayerGamesSort;
 use PSN100\PlayerPageAccessGuard;
 use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\PlayerRouteView;
 use PSN100\PlayerStatusNotice;
-use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
@@ -55,7 +55,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($playerOnlineId)); ?>">Report Player</a>
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($playerOnlineId)); ?>">Report Player</a>
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
@@ -161,7 +161,7 @@ require_once("header.php");
                         <tbody>
                             <?php
                             if ($playerCheatGames !== []) {
-                                echo (new PlayerCheatGamesRenderer($utility))->render(
+                                echo (new PlayerCheatGamesRenderer())->render(
                                     $playerCheatGames,
                                     $playerOnlineId,
                                     4
@@ -199,13 +199,8 @@ require_once("header.php");
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             href="<?=
-                                                                Html::escape(PlayerUrlBuilder::gamePlayerPath(
-                                                                    $playerGame->getId() . '-' . $utility->slugify(
-                                                                        $playerGame->getName()
-                                                                    ),
-                                                                    $playerOnlineId
-                                                                ));
-                                                                    ?>">
+                                                                Html::escape($playerGame->getPath($playerOnlineId));
+                                                            ?>">
                                                             <?= Html::escape($playerGame->getName()); ?>
                                                         </a>
                                                     </span>

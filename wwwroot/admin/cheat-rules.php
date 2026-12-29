@@ -15,8 +15,8 @@ use PSN100\CheatDetection\CheatRuleRepository;
 use PSN100\CheatDetection\CheatRuleTrophyRepository;
 use PSN100\CheatDetection\CheatRuleType;
 use PSN100\Html;
-use PSN100\PlayerUrlBuilder;
 use PSN100\Psn100Logger;
+use PSN100\RouteName;
 
 require_once __DIR__ . '/bootstrap.php';
 
@@ -231,7 +231,7 @@ $renderRuleForm = static function (CheatRuleFormValues $values, ?CheatRule $edit
                     <p><?= count($previewPlayers); ?> player(s) will be unflagged and queued for a rescan:</p>
                     <p>
                         <?php foreach ($previewPlayers as $player) : ?>
-                            <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>"><?=
+                            <a href="<?= Html::escape(RouteName::Player->getPath($player['online_id'])); ?>"><?=
                                 Html::escape($player['online_id']);
                             ?></a>
                         <?php endforeach; ?>

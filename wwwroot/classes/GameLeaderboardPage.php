@@ -111,9 +111,4 @@ final readonly class GameLeaderboardPage
     {
         return $this->game->getName() . ' Leaderboard ~ PSN 100%';
     }
-
-    public function getGameSlug(Utility $utility): string
-    {
-        return $this->game->getId() . '-' . $utility->slugify($this->game->getName());
-    }
 }

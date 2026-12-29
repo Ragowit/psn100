@@ -8,6 +8,7 @@ use PSN100\Admin\PlayerReportAdminService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\HttpMethod;
+use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -49,7 +50,7 @@ $errorMessage = $pageResult->getErrorMessage();
             <?php } ?>
             <?php foreach ($reportedPlayers as $reportedPlayer) { ?>
                 <div class="mb-3">
-                    <a href="/player/<?= Html::escape($reportedPlayer->getOnlineId()); ?>">
+                    <a href="<?= Html::escape(RouteName::Player->getPath($reportedPlayer->getOnlineId())); ?>">
                         <?= Html::escape($reportedPlayer->getOnlineId()); ?>
                     </a>
                     <div class="mt-2">

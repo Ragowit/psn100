@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PSN100\Homepage;
 
 use PSN100\HistoryIconType;
-use PSN100\Utility;
 
 final readonly class HomepageDlc extends HomepageTitle
 {
@@ -68,13 +67,8 @@ final readonly class HomepageDlc extends HomepageTitle
     }
 
     #[\Override]
-    public function getRelativeUrl(Utility $utility): string
+    public function getPath(): string
     {
-        $path = parent::getRelativeUrl($utility);
-
-        return \Uri\Rfc3986\Uri::parse($path)
-            ?->withFragment($this->groupId)
-            ->toRawString()
-            ?? $path . '#' . $this->groupId;
+        return parent::getPath() . '#' . rawurlencode($this->groupId);
     }
 }

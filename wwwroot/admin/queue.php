@@ -10,6 +10,7 @@ use PSN100\Admin\PlayerQueueAdminService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\PlayerQueueService;
+use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -104,7 +105,7 @@ $ipLimit = PlayerQueueService::MAX_QUEUE_SUBMISSIONS_PER_IP;
                                     <td class="text-nowrap"><?= Html::escape((string) $entry->getPosition()); ?></td>
                                     <td class="text-nowrap">
                                         <?php if ($entry->isKnownPlayer()) { ?>
-                                            <a href="<?= Html::escape('/player/' . rawurlencode($onlineId)); ?>"><?=
+                                            <a href="<?= Html::escape(RouteName::Player->getPath($onlineId)); ?>"><?=
                                                 Html::escape($onlineId);
                                             ?></a>
                                         <?php } else { ?>

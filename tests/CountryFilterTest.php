@@ -6,7 +6,6 @@ use PSN100\CountryFilterOption;
 use PSN100\CountryFilterOptions;
 use PSN100\CountryFilterRenderer;
 use PSN100\CountryFilterRepository;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -14,7 +13,7 @@ final class CountryFilterTest extends TestCase
 {
     public function testOptionsAreSortedByNameWithUnknownLast(): void
     {
-        $options = CountryFilterOptions::fromCountryCodes(['zz', 'se', 'US', 'de', 'se'], null, new Utility());
+        $options = CountryFilterOptions::fromCountryCodes(['zz', 'se', 'US', 'de', 'se'], null);
 
         $codes = array_map(static fn (CountryFilterOption $option): string => $option->getCode(), $options->getOptions());
         $names = array_map(static fn (CountryFilterOption $option): string => $option->getName(), $options->getOptions());
@@ -26,7 +25,7 @@ final class CountryFilterTest extends TestCase
 
     public function testSelectedCountryIsMarkedAndAddedWhenMissing(): void
     {
-        $options = CountryFilterOptions::fromCountryCodes(['se', 'us'], 'NO', new Utility());
+        $options = CountryFilterOptions::fromCountryCodes(['se', 'us'], 'NO');
 
         $selected = array_values(array_filter(
             $options->getOptions(),
@@ -41,7 +40,7 @@ final class CountryFilterTest extends TestCase
 
     public function testInvalidCodesAreIgnored(): void
     {
-        $options = CountryFilterOptions::fromCountryCodes(['se', 'swe', '<b>', ''], '"><x', new Utility());
+        $options = CountryFilterOptions::fromCountryCodes(['se', 'swe', '<b>', ''], '"><x');
 
         $this->assertCount(1, $options->getOptions());
         $this->assertSame('se', $options->getOptions()[0]->getCode());
@@ -50,7 +49,7 @@ final class CountryFilterTest extends TestCase
 
     public function testRendererMarksSelectionAndKeepsOtherFilters(): void
     {
-        $options = CountryFilterOptions::fromCountryCodes(['se', 'us'], 'se', new Utility());
+        $options = CountryFilterOptions::fromCountryCodes(['se', 'us'], 'se');
 
         $html = (new CountryFilterRenderer())->render(
             $options,
@@ -69,7 +68,7 @@ final class CountryFilterTest extends TestCase
 
     public function testRendererSelectsAllCountriesWithoutSelection(): void
     {
-        $options = CountryFilterOptions::fromCountryCodes(['se'], null, new Utility());
+        $options = CountryFilterOptions::fromCountryCodes(['se'], null);
 
         $html = (new CountryFilterRenderer())->render($options);
 

@@ -5,11 +5,12 @@ declare(strict_types=1);
 use PSN100\AboutPageContext;
 use PSN100\AboutPageService;
 use PSN100\Html;
+use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/init.php';
 
-$aboutPageService = new AboutPageService($database, $utility);
+$aboutPageService = new AboutPageService($database);
 $aboutPageContext = AboutPageContext::create($aboutPageService);
 
 $scanSummary = $aboutPageContext->getScanSummary();
@@ -123,7 +124,7 @@ require_once("header.php");
                                         $rankDeltaColor = $player->getRankDeltaColor();
                                         $progress = $player->getProgress();
                                         $level = $player->getLevel();
-                                        $encodedOnlineId = rawurlencode($onlineId);
+                                        $playerPath = Html::escape(RouteName::Player->getPath($onlineId));
                                         $escapedOnlineId = Html::escape($onlineId);
                                         $escapedAvatarUrl = Html::escape($player->getAvatarUrl());
                                         $lastUpdateElementId = 'lastUpdate' . preg_replace(
@@ -171,7 +172,7 @@ require_once("header.php");
                                                     <div>
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
-                                                            href="/player/<?= $encodedOnlineId; ?>">
+                                                            href="<?= $playerPath; ?>">
                                                             <img src="/img/avatar/<?= $escapedAvatarUrl; ?>" alt=""
                                                                 height="50" width="50" />
                                                         </a>
@@ -181,7 +182,7 @@ require_once("header.php");
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             style="white-space: nowrap;"
-                                                            href="/player/<?= $encodedOnlineId; ?>"><?=
+                                                            href="<?= $playerPath; ?>"><?=
                                                                 $escapedOnlineId;
                                                             ?></a>
                                                     </div>

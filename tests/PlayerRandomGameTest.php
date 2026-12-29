@@ -3,19 +3,11 @@
 declare(strict_types=1);
 
 use PSN100\PlayerRandomGame;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
 final class PlayerRandomGameTest extends TestCase
 {
-    private Utility $utility;
-
-    protected function setUp(): void
-    {
-        $this->utility = new Utility();
-    }
-
     public function testFromArrayNormalizesTypesAndDefaults(): void
     {
         $game = PlayerRandomGame::fromArray([
@@ -24,7 +16,7 @@ final class PlayerRandomGameTest extends TestCase
             'owners' => '15',
             'gold' => '2',
             'progress' => 0,
-        ], $this->utility);
+        ]);
 
         $this->assertSame(7, $game->getId());
         $this->assertSame('Example Game', $game->getName());
@@ -35,7 +27,7 @@ final class PlayerRandomGameTest extends TestCase
         $gameWithoutProgress = PlayerRandomGame::fromArray([
             'id' => 9,
             'name' => 'Another Game',
-        ], $this->utility);
+        ]);
 
         $this->assertSame(null, $gameWithoutProgress->getProgress());
     }
@@ -46,7 +38,7 @@ final class PlayerRandomGameTest extends TestCase
             'id' => 42,
             'name' => 'Example Game',
             'platform' => 'PS4, PS5 , , PSVITA ,,PSVR2,',
-        ], $this->utility);
+        ]);
 
         $this->assertSame(
             ['PS4', 'PS5', 'PSVITA', 'PSVR2'],
@@ -60,14 +52,14 @@ final class PlayerRandomGameTest extends TestCase
             'id' => 42,
             'name' => 'Example Game',
             'platform' => '',
-        ], $this->utility);
+        ]);
 
         $this->assertSame([], $game->getPlatforms());
 
         $gameWithoutPlatformKey = PlayerRandomGame::fromArray([
             'id' => 42,
             'name' => 'Example Game',
-        ], $this->utility);
+        ]);
 
         $this->assertSame([], $gameWithoutPlatformKey->getPlatforms());
     }
@@ -79,7 +71,7 @@ final class PlayerRandomGameTest extends TestCase
             'name' => 'Game',
             'icon_url' => '.png',
             'platform' => 'PS5, PS4',
-        ], $this->utility);
+        ]);
 
         $this->assertSame('../missing-ps5-game-and-trophy.png', $gamePs5->getIconUrl());
 
@@ -88,7 +80,7 @@ final class PlayerRandomGameTest extends TestCase
             'name' => 'Game',
             'icon_url' => '.png',
             'platform' => 'PSVR2',
-        ], $this->utility);
+        ]);
 
         $this->assertSame('../missing-ps5-game-and-trophy.png', $gamePsvr2->getIconUrl());
 
@@ -97,7 +89,7 @@ final class PlayerRandomGameTest extends TestCase
             'name' => 'Game',
             'icon_url' => '.png',
             'platform' => 'PS4',
-        ], $this->utility);
+        ]);
 
         $this->assertSame('../missing-ps4-game.png', $gamePs4->getIconUrl());
 
@@ -106,26 +98,18 @@ final class PlayerRandomGameTest extends TestCase
             'name' => 'Game',
             'icon_url' => 'https://example.com/icon.png',
             'platform' => 'PS5',
-        ], $this->utility);
+        ]);
 
         $this->assertSame('https://example.com/icon.png', $gameWithIcon->getIconUrl());
     }
 
-    public function testGetGameLinkIncludesSlugifiedNameAndUrlEncodedPlayerId(): void
+    public function testThePathHasTheGameAndThePlayer(): void
     {
         $game = PlayerRandomGame::fromArray([
             'id' => 321,
             'name' => 'Ratchet & Clank: Rift Apart',
-        ], $this->utility);
+        ]);
 
-        $this->assertSame(
-            '321-ratchet-and-clank-rift-apart/Player%20One',
-            $game->getGameLink('Player One')
-        );
-
-        $this->assertSame(
-            '321-ratchet-and-clank-rift-apart',
-            $game->getGameLink('')
-        );
+        $this->assertSame('/game/321-ratchet-and-clank-rift-apart/Player%20One', $game->getPath('Player One'));
     }
 }

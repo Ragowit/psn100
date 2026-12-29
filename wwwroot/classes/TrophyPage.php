@@ -26,7 +26,6 @@ final readonly class TrophyPage
     #[\NoDiscard]
     public static function create(
         TrophyService $trophyService,
-        Utility $utility,
         TrophyRarityFormatter $rarityFormatter,
         int $trophyId,
         ?string $player
@@ -41,7 +40,7 @@ final readonly class TrophyPage
             ->withTitle($trophyName . ' Trophy')
             ->withDescription(Html::escape($trophy->getDetail()))
             ->withImage('/img/trophy/' . $trophy->getIconFileName())
-            ->withUrl('/trophy/' . $trophy->getTrophySlug($utility));
+            ->withUrl($trophy->getPath());
 
         $pageTitle = $trophyName . ' Trophy ~ PSN 100%';
         $metaRarity = $rarityFormatter->formatMeta($trophy->getRarityPercent(), $trophy->getStatus());

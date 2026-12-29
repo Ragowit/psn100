@@ -7,14 +7,13 @@ use PSN100\PlayerAdvisorPageContext;
 use PSN100\PlayerAdvisorSort;
 use PSN100\PlayerPageAccessGuard;
 use PSN100\PlayerPlatformFilterRenderer;
-use PSN100\PlayerUrlBuilder;
+use PSN100\PlayerRouteView;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
 
 $playerAdvisorPageContext = PlayerAdvisorPageContext::fromGlobals(
     $database,
-    $utility,
     $player,
     (int) $accountId,
     $_GET ?? []
@@ -47,7 +46,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($playerOnlineId)); ?>">Report Player</a>
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($playerOnlineId)); ?>">Report Player</a>
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
@@ -104,13 +103,13 @@ require_once("header.php");
                                 <?php
                             } else {
                                 foreach ($advisableTrophies as $trophy) {
-                                    $gameLink = $trophy->getGameLink($playerOnlineId);
-                                    $trophyLink = $trophy->getTrophyLink($playerOnlineId);
+                                    $gamePath = $trophy->getGamePath($playerOnlineId);
+                                    $trophyPath = $trophy->getTrophyPath($playerOnlineId);
                                     $progressLabel = $trophy->getProgressTargetLabel();
                                     ?>
                                     <tr>
                                         <td scope="row" class="text-center align-middle">
-                                            <a href="/game/<?= Html::escape($gameLink); ?>">
+                                            <a href="<?= Html::escape($gamePath); ?>">
                                                 <?php $gameName = Html::escape($trophy->getGameName()); ?>
                                                 <img src="/img/title/<?= Html::escape($trophy->getGameIconUrl()); ?>"
                                                     alt="<?= $gameName; ?>" title="<?= $gameName; ?>"
@@ -120,7 +119,7 @@ require_once("header.php");
                                         <td class="align-middle">
                                             <div class="hstack gap-3">
                                                 <div class="d-flex align-items-center justify-content-center">
-                                                    <a href="/trophy/<?= Html::escape($trophyLink); ?>">
+                                                    <a href="<?= Html::escape($trophyPath); ?>">
                                                         <?php $trophyName = Html::escape($trophy->getTrophyName()); ?>
                                                         <img src="/img/trophy/<?=
                                                             Html::escape($trophy->getTrophyIconUrl());
@@ -135,7 +134,7 @@ require_once("header.php");
                                                         <span>
                                                             <a class="link-underline link-underline-opacity-0
                                                                 link-underline-opacity-100-hover"
-                                                                href="/trophy/<?= Html::escape($trophyLink); ?>">
+                                                                href="<?= Html::escape($trophyPath); ?>">
                                                                 <b><?= $trophyName; ?></b>
                                                             </a>
                                                         </span>

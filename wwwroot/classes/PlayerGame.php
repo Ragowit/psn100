@@ -80,6 +80,11 @@ final readonly class PlayerGame
         return $this->name;
     }
 
+    public function getPath(string $playerOnlineId): string
+    {
+        return RouteName::Game->getPath(Slug::create($this->id, $this->name), $playerOnlineId);
+    }
+
     public function getIconFileName(): string
     {
         if ($this->iconUrl === '.png') {

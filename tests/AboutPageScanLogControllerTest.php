@@ -10,7 +10,6 @@ use PSN100\AboutPageScanSummary;
 use PSN100\IpRateLimitService;
 use PSN100\JsonResponseEmitter;
 use PSN100\PlayerStatus;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -76,11 +75,9 @@ final class AboutPageScanLogControllerTest extends TestCase
 {
     public function testHandleRespondsWithSerializedPlayersAndSummary(): void
     {
-        $utility = new Utility();
-
         $players = [
-            new AboutPagePlayer($utility, 'Ragowit', 'se', 'avatar1.png', '2024-01-01 00:00:00', 999, '50', 0, PlayerStatus::NORMAL, 10, 10, 1),
-            new AboutPagePlayer($utility, 'Hunter', 'us', 'avatar2.png', '2024-01-02 12:00:00', 123, '25', 1, PlayerStatus::NORMAL, 5, 10, 2),
+            new AboutPagePlayer('Ragowit', 'se', 'avatar1.png', '2024-01-01 00:00:00', 999, '50', 0, PlayerStatus::NORMAL, 10, 10, 1),
+            new AboutPagePlayer('Hunter', 'us', 'avatar2.png', '2024-01-02 12:00:00', 123, '25', 1, PlayerStatus::NORMAL, 5, 10, 2),
         ];
         $summary = new AboutPageScanSummary(25, 7);
         $service = new FakeAboutPageService($summary, $players);
@@ -111,9 +108,8 @@ final class AboutPageScanLogControllerTest extends TestCase
 
     public function testHandleRespectsLimitQueryParameter(): void
     {
-        $utility = new Utility();
         $players = [
-            new AboutPagePlayer($utility, 'SoloPlayer', 'gb', 'avatar3.png', '2024-01-03 08:30:00', 75, '90', 0, PlayerStatus::NORMAL, 1, 1, 5),
+            new AboutPagePlayer('SoloPlayer', 'gb', 'avatar3.png', '2024-01-03 08:30:00', 75, '90', 0, PlayerStatus::NORMAL, 1, 1, 5),
         ];
         $summary = new AboutPageScanSummary(3, 1);
         $service = new FakeAboutPageService($summary, $players);
@@ -143,9 +139,8 @@ final class AboutPageScanLogControllerTest extends TestCase
             SQL
         );
 
-        $utility = new Utility();
         $players = [
-            new AboutPagePlayer($utility, 'SoloPlayer', 'gb', 'avatar3.png', '2024-01-03 08:30:00', 75, '90', 0, PlayerStatus::NORMAL, 1, 1, 5),
+            new AboutPagePlayer('SoloPlayer', 'gb', 'avatar3.png', '2024-01-03 08:30:00', 75, '90', 0, PlayerStatus::NORMAL, 1, 1, 5),
         ];
         $summary = new AboutPageScanSummary(3, 1);
         $service = new FakeAboutPageService($summary, $players);

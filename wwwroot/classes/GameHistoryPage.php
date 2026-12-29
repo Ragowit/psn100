@@ -54,7 +54,6 @@ final class GameHistoryPage
         private readonly GameService $gameService,
         private readonly GameHistoryService $historyService,
         private readonly GameHeaderService $gameHeaderService,
-        private readonly Utility $utility,
         int $gameId,
         ?GameHistoryChangeFilter $historyChangeFilter = null
     ) {
@@ -119,16 +118,11 @@ final class GameHistoryPage
             ->withTitle($this->game->getName() . ' Trophy Data History')
             ->withDescription('Version history and trophy data changes for ' . $this->game->getName())
             ->withImage('/img/title/' . $this->game->getIconUrl())
-            ->withUrl('/game-history/' . $this->game->getId() . '-' . $this->getGameSlug());
+            ->withUrl(RouteName::GameHistory->getPath($this->game->getSlug()));
     }
 
     public function getPageTitle(): string
     {
         return $this->game->getName() . ' Trophy Data History ~ PSN 100%';
-    }
-
-    public function getGameSlug(): string
-    {
-        return $this->utility->slugify($this->game->getName());
     }
 }

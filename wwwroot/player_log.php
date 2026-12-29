@@ -8,8 +8,8 @@ use PSN100\PlayerLogService;
 use PSN100\PlayerLogSort;
 use PSN100\PlayerPageAccessGuard;
 use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\PlayerRouteView;
 use PSN100\PlayerStatusNotice;
-use PSN100\PlayerUrlBuilder;
 
 $playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
 $accountId = $playerPageAccessGuard->requireAccountId();
@@ -53,7 +53,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerUrlBuilder::playerReportPath($player['online_id'])); ?>">Report
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($player['online_id'])); ?>">Report
                     Player</a>
             </div>
 
@@ -112,10 +112,8 @@ require_once("header.php");
                             } elseif ($pageContext->shouldDisplayLog()) {
                                 foreach ($trophiesLog as $trophy) {
                                     $rowClassAttribute = $trophy->requiresWarning() ? ' class="table-warning"' : '';
-                                    $gameSlug = $trophy->getGameSlug($utility);
-                                    $trophySlug = $trophy->getTrophySlug($utility);
-                                    $gameUrl = PlayerUrlBuilder::gamePlayerPath($gameSlug, $player['online_id']);
-                                    $trophyUrl = '/trophy/' . $trophySlug . '/' . rawurlencode($player['online_id']);
+                                    $gameUrl = $trophy->getGamePath($player['online_id']);
+                                    $trophyUrl = $trophy->getTrophyPath($player['online_id']);
                                     $badgeElementId = $trophy->getEarnedBadgeElementId();
                                     $progressDisplay = $trophy->getProgressDisplay();
                                     $rewardName = $trophy->getRewardName();

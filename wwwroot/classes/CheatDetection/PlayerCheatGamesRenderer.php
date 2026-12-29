@@ -5,19 +5,14 @@ declare(strict_types=1);
 namespace PSN100\CheatDetection;
 
 use PSN100\Html;
-use PSN100\PlayerUrlBuilder;
-use PSN100\Utility;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 /**
  * Renders the game table rows shown on a flagged player's profile.
  */
 final readonly class PlayerCheatGamesRenderer
 {
-    public function __construct(
-        private Utility $utility,
-    ) {
-    }
-
     /**
      * @param list<PlayerCheatGame> $games
      */
@@ -46,10 +41,7 @@ final readonly class PlayerCheatGamesRenderer
             return Html::escape($game->gameName);
         }
 
-        $path = PlayerUrlBuilder::gamePlayerPath(
-            $game->gameId . '-' . $this->utility->slugify($game->gameName),
-            $onlineId
-        );
+        $path = RouteName::Game->getPath(Slug::create($game->gameId, $game->gameName), $onlineId);
 
         return sprintf(
             '<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="%s">%s</a>',

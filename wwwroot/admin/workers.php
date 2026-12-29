@@ -12,6 +12,7 @@ use PSN100\Admin\WorkerService;
 use PSN100\Admin\WorkerSortField;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
+use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -121,7 +122,7 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                 $scanStart = $worker->getScanStart();
                                 $scanning = $worker->getScanning();
                                 $scanningDisplay = Html::escape($scanning);
-                                $scanningLink = $scanning !== '' ? '/player/' . rawurlencode($scanning) : null;
+                                $scanningLink = $scanning !== '' ? RouteName::Player->getPath($scanning) : null;
                                 $scanProgress = $worker->getScanProgress();
                                 ?>
                                 <tr>

@@ -6,7 +6,6 @@ use PSN100\Paginator;
 use PSN100\PlayerAdvisableTrophy;
 use PSN100\PlayerAdvisorFilter;
 use PSN100\PlayerAdvisorService;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -49,7 +48,7 @@ final class PlayerAdvisorServiceMysqlTest extends TestCase
             SQL
         );
 
-        $service = new PlayerAdvisorService($database, new Utility());
+        $service = new PlayerAdvisorService($database);
         $filter = PlayerAdvisorFilter::fromArray([]);
         $trophies = $service->getAdvisableTrophies(self::ACCOUNT_ID, $filter, new Paginator(1, 50, 50));
 

@@ -21,7 +21,6 @@ final readonly class PlayerRandomGamesPageContext
     #[\NoDiscard]
     public static function fromGlobals(
         PDO $database,
-        Utility $utility,
         array $playerData,
         int $accountId,
         array $queryParameters
@@ -29,7 +28,7 @@ final readonly class PlayerRandomGamesPageContext
         $filter = PlayerRandomGamesFilter::fromArray($queryParameters);
         $playerStatus = self::extractPlayerStatus($playerData);
 
-        $randomGamesService = new PlayerRandomGamesService($database, $utility);
+        $randomGamesService = new PlayerRandomGamesService($database);
         $summaryService = new PlayerSummaryService($database);
 
         $playerRandomGamesPage = new PlayerRandomGamesPage(

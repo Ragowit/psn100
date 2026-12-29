@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\Game\GameTrophyRow;
 use PSN100\GameTrophyFilter;
-use PSN100\Utility;
 
 final class GameTrophyFilterTest extends TestCase
 {
@@ -82,7 +81,6 @@ final class GameTrophyFilterTest extends TestCase
     {
         $filter = GameTrophyFilter::fromQueryParameters(['unearned' => true], true);
 
-        $utility = new Utility();
         $pendingTrophy = GameTrophyRow::fromArray(
             [
                 'id' => 1,
@@ -94,7 +92,6 @@ final class GameTrophyFilterTest extends TestCase
                 'rarity_percent' => 10,
                 'status' => 0,
             ],
-            $utility,
             false
         );
 
@@ -110,7 +107,6 @@ final class GameTrophyFilterTest extends TestCase
                 'status' => 0,
                 'earned' => 1,
             ],
-            $utility,
             false
         );
 

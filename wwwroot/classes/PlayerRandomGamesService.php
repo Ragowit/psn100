@@ -20,7 +20,6 @@ readonly class PlayerRandomGamesService
 
     public function __construct(
         private PDO $database,
-        private Utility $utility,
         ?Randomizer $randomizer = null,
     ) {
         $this->randomizer = $randomizer ?? new Randomizer();
@@ -45,10 +44,7 @@ readonly class PlayerRandomGamesService
 
         $rows = $this->fetchSampledGames($accountId, $filter, $sampledIds);
 
-        return array_map(
-            fn(array $gameData): PlayerRandomGame => PlayerRandomGame::fromArray($gameData, $this->utility),
-            $rows
-        );
+        return array_map(PlayerRandomGame::fromArray(...), $rows);
     }
 
     private function buildSelectableQuery(PlayerRandomGamesFilter $filter): string

@@ -51,7 +51,7 @@ require_once("header.php");
                         <div class="row">
                             <?php
                             foreach ($newGames as $game) {
-                                $gameUrl = $game->getRelativeUrl($utility);
+                                $gameUrl = $game->getPath();
                                 ?>
                                 <div class="col-12 col-md-6 col-lg-4 col-xl-3 text-center mb-2">
                                     <div class="vstack gap-1">
@@ -115,7 +115,7 @@ require_once("header.php");
                         <div class="row">
                             <?php
                             foreach ($newDlcs as $dlc) {
-                                $dlcUrl = $dlc->getRelativeUrl($utility);
+                                $dlcUrl = $dlc->getPath();
                                 ?>
                                 <div class="col-12 col-md-6 col-lg-4 col-xl-3 text-center mb-2">
                                     <!-- image, platforms and status -->
@@ -214,7 +214,7 @@ require_once("header.php");
                 </form>
                 <?php
                 foreach ($popularGames as $game) {
-                    $gameUrl = $game->getRelativeUrl($utility);
+                    $gameUrl = $game->getPath();
                     ?>
                     <div class="row mb-3">
                         <!-- image -->

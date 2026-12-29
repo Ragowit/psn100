@@ -46,7 +46,6 @@ final class GamePage
     public function __construct(
         private readonly GameService $gameService,
         private readonly GameHeaderService $gameHeaderService,
-        private readonly Utility $utility,
         int $gameId,
         array $queryParameters = [],
         ?string $playerOnlineId = null
@@ -175,11 +174,7 @@ final class GamePage
         $usesPlayStation5Assets = $this->usesPlayStation5Assets();
 
         return array_map(
-            fn (array $trophy): GameTrophyRow => GameTrophyRow::fromArray(
-                $trophy,
-                $this->utility,
-                $usesPlayStation5Assets
-            ),
+            static fn (array $trophy): GameTrophyRow => GameTrophyRow::fromArray($trophy, $usesPlayStation5Assets),
             $this->getTrophies($groupId)
         );
     }
@@ -196,17 +191,12 @@ final class GamePage
                 . $this->game->getPlatinum() . ' Platinum'
             )
             ->withImage('/img/title/' . $this->game->getIconUrl())
-            ->withUrl('/game/' . $this->game->getId() . '-' . $this->getGameSlug());
+            ->withUrl(RouteName::Game->getPath($this->game->getSlug()));
     }
 
     public function getPageTitle(): string
     {
         return $this->game->getName() . ' Trophies ~ PSN 100%';
-    }
-
-    public function getGameSlug(): string
-    {
-        return $this->utility->slugify($this->game->getName());
     }
 
     private function usesPlayStation5Assets(): bool

@@ -25,7 +25,6 @@ final readonly class PlayerAdvisableTrophy
         private string $gameIcon,
         private array $platforms,
         private ?float $progress,
-        private Utility $utility,
     ) {
     }
 
@@ -33,7 +32,7 @@ final readonly class PlayerAdvisableTrophy
      * @param array<string, mixed> $data
      */
     #[\NoDiscard]
-    public static function fromArray(array $data, Utility $utility): self
+    public static function fromArray(array $data): self
     {
         return new self(
             (int) ($data['trophy_id'] ?? 0),
@@ -50,8 +49,7 @@ final readonly class PlayerAdvisableTrophy
             (string) ($data['game_name'] ?? ''),
             (string) ($data['game_icon'] ?? ''),
             CommaSeparatedValues::parseTrimmed((string) ($data['platform'] ?? '')),
-            isset($data['progress']) ? (float) $data['progress'] : null,
-            $utility
+            isset($data['progress']) ? (float) $data['progress'] : null
         );
     }
 
@@ -147,26 +145,14 @@ final readonly class PlayerAdvisableTrophy
         return $this->gameIcon;
     }
 
-    public function getGameLink(string $playerOnlineId): string
+    public function getGamePath(string $playerOnlineId): string
     {
-        $slug = $this->gameId . '-' . $this->utility->slugify($this->gameName);
-
-        if ($playerOnlineId === '') {
-            return $slug;
-        }
-
-        return $slug . '/' . rawurlencode($playerOnlineId);
+        return RouteName::Game->getPath(Slug::create($this->gameId, $this->gameName), $playerOnlineId);
     }
 
-    public function getTrophyLink(string $playerOnlineId): string
+    public function getTrophyPath(string $playerOnlineId): string
     {
-        $slug = $this->trophyId . '-' . $this->utility->slugify($this->trophyName);
-
-        if ($playerOnlineId === '') {
-            return $slug;
-        }
-
-        return $slug . '/' . rawurlencode($playerOnlineId);
+        return RouteName::Trophy->getPath(Slug::create($this->trophyId, $this->trophyName), $playerOnlineId);
     }
 
     /**

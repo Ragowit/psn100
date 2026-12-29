@@ -7,7 +7,6 @@ use PSN100\AboutPageDataProviderInterface;
 use PSN100\AboutPagePlayer;
 use PSN100\AboutPageScanSummary;
 use PSN100\PlayerStatus;
-use PSN100\Utility;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -81,12 +80,10 @@ final class AboutPageContextTest extends TestCase
      */
     private function createPlayers(array $names): array
     {
-        $utility = new Utility();
         $players = [];
 
         foreach ($names as $name) {
             $players[] = new AboutPagePlayer(
-                $utility,
                 $name,
                 'SE',
                 'avatar.png',

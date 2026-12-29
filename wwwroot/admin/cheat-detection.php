@@ -6,21 +6,22 @@ use PSN100\BootstrapAssets;
 use PSN100\CheatDetection\CheatDetectionDryRunService;
 use PSN100\CheatDetection\CheatFinding;
 use PSN100\Html;
-use PSN100\PlayerUrlBuilder;
+use PSN100\RouteName;
+use PSN100\Slug;
 
 require_once __DIR__ . '/bootstrap.php';
 
 $dryRunService = new CheatDetectionDryRunService($database);
 $report = $dryRunService->createReport();
 
-$gameLink = static function (CheatFinding $finding) use ($utility): ?string {
+$gameLink = static function (CheatFinding $finding): ?string {
     if ($finding->gameId === null) {
         return null;
     }
 
-    $slug = $finding->gameId . '-' . $utility->slugify($finding->gameName);
+    $slug = Slug::create($finding->gameId, $finding->gameName);
 
-    return PlayerUrlBuilder::gamePlayerPath($slug, $finding->onlineId) . '?sort=date';
+    return RouteName::Game->getPath($slug, $finding->onlineId) . '?sort=date';
 };
 
 $sections = [
@@ -79,7 +80,7 @@ $sections = [
                                         <td>
                                             <?php if ($index === 0) : ?>
                                                 <a href="<?=
-                                                    Html::escape(PlayerUrlBuilder::playerPath($result->onlineId));
+                                                    Html::escape(RouteName::Player->getPath($result->onlineId));
                                                 ?>">
                                                     <?= Html::escape($result->onlineId); ?>
                                                 </a>
@@ -111,7 +112,7 @@ $sections = [
                 <summary class="h5">Flagged without any matching rule
                     (<?= count($report->flaggedWithoutFinding); ?>)</summary>
                 <?php foreach ($report->flaggedWithoutFinding as $player) : ?>
-                    <a href="<?= Html::escape(PlayerUrlBuilder::playerPath($player['online_id'])); ?>">
+                    <a href="<?= Html::escape(RouteName::Player->getPath($player['online_id'])); ?>">
                         <?= Html::escape($player['online_id']); ?>
                     </a>
                     (<?= $player['account_id']; ?>)<br>

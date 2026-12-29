@@ -8,6 +8,8 @@ use PSN100\Html;
 use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbMatchResult;
+use PSN100\RouteName;
+use PSN100\Slug;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
@@ -225,7 +227,7 @@ $retryDays = (new DateTimeImmutable('@0'))->add(new DateInterval(IgdbAutoMatcher
                         <?php foreach ($attempts as $attempt) { ?>
                             <?php
                             [$resultLabel, $badgeClass] = $resultLabels[$attempt->result->value];
-                            $gamePath = '/game/' . $attempt->gameId . '-' . $utility->slugify($attempt->gameName);
+                            $gamePath = RouteName::Game->getPath(Slug::create($attempt->gameId, $attempt->gameName));
                             ?>
                             <tr>
                                 <td class="text-nowrap small"><?= $renderTime($attempt->attemptedAt); ?></td>

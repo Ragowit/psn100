@@ -7,7 +7,7 @@ use PSN100\Leaderboard\Leaderboard;
 use PSN100\Leaderboard\LeaderboardTrophies;
 use PSN100\PlayerHeaderViewModel;
 
-$playerHeaderViewModel = new PlayerHeaderViewModel($player, $playerSummary, $utility);
+$playerHeaderViewModel = new PlayerHeaderViewModel($player, $playerSummary);
 $alerts = $playerHeaderViewModel->getAlerts();
 ?>
 

@@ -23,5 +23,4 @@ $applicationBootstrapper = ApplicationBootstrapper::bootstrap();
 $applicationContainer = $applicationBootstrapper->getApplicationContainer();
 
 $database = $applicationBootstrapper->getDatabase();
-$utility = $applicationBootstrapper->getUtility();
 $paginationRenderer = $applicationBootstrapper->getPaginationRenderer();
