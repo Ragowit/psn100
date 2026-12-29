@@ -131,10 +131,12 @@ final class PlayerGamesServiceTest extends TestCase
         $this->addGame('NPWR001', ['default' => ['bronze', 'bronze', 'silver']], points: [[1, 100], [20, 200], [300, 5]]);
         $this->addGame('NPWR002', ['default' => ['bronze', 'gold']], points: [[50, 7], [500, 70]]);
         $this->addGame('NPWR003', ['default' => ['bronze']], points: [[1000, 1000]]);
-        $this->play('NPWR001', ['bronze' => 2], [0, 1], notEarned: [2]);
-        $this->play('NPWR002', ['bronze' => 1], [0]);
+        $this->addGame('NPWR004', ['default' => ['bronze', 'silver']], points: [[10, 1], [20, 399]]);
+        $this->play('NPWR001', ['bronze' => 2, 'progress' => 50], [0, 1], notEarned: [2]);
+        $this->play('NPWR002', ['bronze' => 1, 'progress' => 14], [0]);
         $this->play('NPWR003', []);
-        $this->play('NPWR003', ['bronze' => 1], [0], accountId: self::OTHER_PLAYER);
+        $this->play('NPWR003', ['bronze' => 1, 'progress' => 100], [0], accountId: self::OTHER_PLAYER);
+        $this->play('NPWR004', ['bronze' => 1, 'silver' => 1, 'progress' => 100], [0, 1]);
 
         foreach (PlayerGamesSort::cases() as $sort) {
             if ($sort === PlayerGamesSort::Search) {
@@ -148,18 +150,18 @@ final class PlayerGamesServiceTest extends TestCase
             ksort($points);
 
             $this->assertSame(
-                ['NPWR001' => [21, 300], 'NPWR002' => [50, 7], 'NPWR003' => [0, 0]],
+                ['NPWR001' => [21, 300], 'NPWR002' => [50, 7], 'NPWR003' => [0, 0], 'NPWR004' => [30, 400]],
                 $points,
                 "Sorted by {$sort->value}."
             );
         }
 
         $this->assertSame(
-            ['NPWR002', 'NPWR001', 'NPWR003'],
+            ['NPWR002', 'NPWR004', 'NPWR001', 'NPWR003'],
             $this->names($this->getGames(['sort' => PlayerGamesSort::Rarity->value]))
         );
         $this->assertSame(
-            ['NPWR001', 'NPWR002', 'NPWR003'],
+            ['NPWR004', 'NPWR001', 'NPWR002', 'NPWR003'],
             $this->names($this->getGames(['sort' => PlayerGamesSort::Difficulty->value]))
         );
     }
@@ -243,7 +245,12 @@ final class PlayerGamesServiceTest extends TestCase
             'name' => $npCommunicationId,
             'platform' => $platform,
         ]);
-        $this->insert('trophy_title_meta', ['np_communication_id' => $npCommunicationId, 'status' => $status]);
+        $this->insert('trophy_title_meta', [
+            'np_communication_id' => $npCommunicationId,
+            'status' => $status,
+            'rarity_points' => array_sum(array_column($points, 0)),
+            'in_game_rarity_points' => array_sum(array_column($points, 1)),
+        ]);
         $number = 0;
 
         foreach ($groups as $groupId => $types) {

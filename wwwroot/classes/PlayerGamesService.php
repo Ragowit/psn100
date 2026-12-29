@@ -75,12 +75,10 @@ final readonly class PlayerGamesService
             FROM trophy_title_player ttp
                 JOIN trophy_title tt USING (np_communication_id)
                 JOIN trophy_title_meta ttm USING (np_communication_id)
-                %s
             WHERE %s
             %s
             LIMIT :offset, :limit',
             implode(', ', $columns),
-            $this->buildRarityPointsJoin($filter),
             $this->buildWhereClause($filter),
             $this->buildOrderByClause($filter)
         );
@@ -146,26 +144,26 @@ final readonly class PlayerGamesService
     }
 
     /**
-     * Only to sort by the points of all the player's games. The shown points come from
-     * fetchRarityPoints(), which reads just the trophies of one page of games.
+     * The same points, to sort all the player's games by. A completed game is worth all its points, so
+     * only the trophies of the other games are read. The largest players have completed thousands.
+     *
+     * @param 'rarity_point'|'in_game_rarity_point' $point column of trophy_meta
      */
-    private function buildRarityPointsJoin(PlayerGamesFilter $filter): string
+    private function buildPointsExpression(string $point): string
     {
-        if (!in_array($filter->getSort(), [PlayerGamesSort::Rarity, PlayerGamesSort::Difficulty], true)) {
-            return '';
-        }
-
-        return 'LEFT JOIN (
-                    SELECT
-                        t.np_communication_id,
-                        SUM(tm.rarity_point) AS rarity_points,
-                        SUM(tm.in_game_rarity_point) AS in_game_rarity_points
-                    FROM trophy_earned te
-                        JOIN trophy t ON t.id = te.trophy_id
-                        JOIN trophy_meta tm ON tm.trophy_id = te.trophy_id
-                    WHERE te.account_id = :account_id AND te.earned = 1
-                    GROUP BY t.np_communication_id
-                ) points ON points.np_communication_id = ttp.np_communication_id';
+        return "CASE
+                WHEN ttp.progress = 100 THEN ttm.{$point}s
+                ELSE COALESCE((
+                    SELECT /*+ JOIN_ORDER(t, te, tm) JOIN_INDEX(te idx_te_account_trophy) */
+                        SUM(tm.{$point})
+                    FROM trophy t
+                        JOIN trophy_earned te ON te.trophy_id = t.id
+                            AND te.account_id = ttp.account_id
+                            AND te.earned = 1
+                        JOIN trophy_meta tm ON tm.trophy_id = t.id
+                    WHERE t.np_communication_id = ttp.np_communication_id
+                ), 0)
+            END";
     }
 
     /**
@@ -247,10 +245,11 @@ final readonly class PlayerGamesService
     {
         return match ($filter->getSort()) {
             PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, `name`',
-            PlayerGamesSort::Difficulty => 'ORDER BY COALESCE(points.in_game_rarity_points, 0) DESC, `name`',
+            PlayerGamesSort::Difficulty =>
+                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, `name`",
             PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, `name`',
             PlayerGamesSort::Name => 'ORDER BY `name`',
-            PlayerGamesSort::Rarity => 'ORDER BY COALESCE(points.rarity_points, 0) DESC, `name`',
+            PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, `name`",
             PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
             default => 'ORDER BY last_updated_date DESC',
         };
