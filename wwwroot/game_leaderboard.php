@@ -36,7 +36,7 @@ $paginator = $pageContext->getPaginator();
 $rows = $pageContext->getRows();
 $accountId = $pageContext->getPlayerAccountId();
 $gamePlayer = $accountId !== null
-    ? (new GamePlayerProgressService($database))->getGamePlayer($game->getNpCommunicationId(), $accountId)
+    ? (new GamePlayerProgressService($database))->getGamePlayer($game->npCommunicationId, $accountId)
     : null;
 $gameSlug = $pageContext->getGameSlug();
 

@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
+use PSN100\GameListItem;
 use PSN100\PlayerPlatformFilterOption;
-use PSN100\PlayerRandomGame;
 use PSN100\PlayerRandomGamesFilter;
 use PSN100\PlayerRandomGamesPage;
 use PSN100\PlayerRandomGamesPageContext;
@@ -17,22 +18,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
     public function testContextAggregatesDependencies(): void
     {
         $filter = PlayerRandomGamesFilter::fromArray(['ps5' => 'true']);
-        $randomGame = PlayerRandomGame::fromArray([
-            'id' => 123,
-            'np_communication_id' => 'NPWR12345_00',
-            'name' => 'Random Game',
-            'icon_url' => 'random.png',
-            'platform' => 'PS5',
-            'owners' => 1000,
-            'difficulty' => '12.5',
-            'platinum' => 1,
-            'gold' => 2,
-            'silver' => 3,
-            'bronze' => 4,
-            'rarity_points' => 500,
-            'progress' => '50',
-        ]);
-        $randomGames = [$randomGame];
+        $randomGames = [new GameListItem(new Game(123, 'Random Game', platform: 'PS5'))];
 
         $playerSummary = new PlayerSummary(10, 4, 75.0, 12);
         $page = $this->createPage($filter, $randomGames, $playerSummary, PlayerStatus::NORMAL, 99);
@@ -101,7 +87,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
     }
 
     /**
-     * @param PlayerRandomGame[] $randomGames
+     * @param list<GameListItem> $randomGames
      */
     private function createPage(
         PlayerRandomGamesFilter $filter,
@@ -111,7 +97,7 @@ final class PlayerRandomGamesPageContextTest extends TestCase
         int $accountId
     ): PlayerRandomGamesPage {
         $randomGamesService = new readonly class ($randomGames) extends PlayerRandomGamesService {
-            /** @var PlayerRandomGame[] */
+            /** @var list<GameListItem> */
             private array $randomGames;
 
             public function __construct(array $randomGames)

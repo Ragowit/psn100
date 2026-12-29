@@ -34,7 +34,7 @@ final class GameRecentPlayersServiceTest extends TestCase
             'np_communication_id' => self::NP_COMMUNICATION_ID,
             'parent_np_communication_id' => null,
             'platform' => 'PS5',
-            'icon_url' => 'https://example.com/icon.png',
+            'icon_url' => 'icon.png',
             'set_version' => '01.00',
             'region' => 'US',
             'message' => 'Play responsibly',
@@ -53,14 +53,14 @@ final class GameRecentPlayersServiceTest extends TestCase
 
         $game = $this->service->getGame(1);
 
-        $this->assertSame(1, $game?->getId());
-        $this->assertSame('Example Game', $game?->getName());
-        $this->assertSame(self::NP_COMMUNICATION_ID, $game?->getNpCommunicationId());
-        $this->assertSame('PS5', $game?->getPlatform());
-        $this->assertSame('https://example.com/icon.png', $game?->getIconUrl());
-        $this->assertSame('Hard', $game?->getDifficulty());
-        $this->assertSame(123, $game?->getRarityPoints());
-        $this->assertTrue($game?->hasMessage() ?? false);
+        $this->assertSame(1, $game?->id);
+        $this->assertSame('Example Game', $game?->name);
+        $this->assertSame(self::NP_COMMUNICATION_ID, $game?->npCommunicationId);
+        $this->assertSame('PS5', $game?->platform);
+        $this->assertSame('/img/title/icon.png', $game?->getIconPath());
+        $this->assertSame('Hard', $game?->difficulty);
+        $this->assertSame(123, $game?->rarityPoints);
+        $this->assertSame('Play responsibly', $game?->message);
     }
 
     public function testGetGameReturnsNullWhenRecordMissing(): void
@@ -103,11 +103,8 @@ final class GameRecentPlayersServiceTest extends TestCase
 
         $player = $this->service->getGamePlayer(self::NP_COMMUNICATION_ID, '88888888888888888888');
 
-        $this->assertSame(self::NP_COMMUNICATION_ID, $player?->getNpCommunicationId());
-        $this->assertSame('88888888888888888888', $player?->getAccountId());
-        $this->assertSame(5, $player?->getBronzeCount());
-        $this->assertSame(2, $player?->getPlatinumCount());
-        $this->assertSame(87, $player?->getProgress());
+        $this->assertSame([5, 4, 3, 2], array_values((array) $player?->trophies));
+        $this->assertSame(87, $player?->percent);
     }
 
     public function testGetRecentPlayersRespectsLimitAndOrdersByLastUpdatedDate(): void

@@ -42,6 +42,7 @@ final class IgdbGameListFilterTest extends TestCase
                 np_communication_id TEXT PRIMARY KEY,
                 parent_np_communication_id TEXT NULL,
                 status INTEGER NOT NULL DEFAULT 0,
+                region TEXT NULL,
                 owners INTEGER NOT NULL DEFAULT 0,
                 difficulty INTEGER NOT NULL DEFAULT 0,
                 rarity_points INTEGER NOT NULL DEFAULT 0,
@@ -129,8 +130,8 @@ final class IgdbGameListFilterTest extends TestCase
 
         $games = new GameListService($this->database, new SearchQueryHelper())
             ->getGames(GameListFilter::fromArray(['sort' => 'release']), new Paginator(1, 10, 10));
-        $this->assertSame('2022-01-01', $games[0]->getFirstReleaseDate());
-        $this->assertSame(null, $games[3]->getFirstReleaseDate());
+        $this->assertSame('2022-01-01', $games[0]->firstReleaseDate);
+        $this->assertSame(null, $games[3]->firstReleaseDate);
     }
 
     public function testMergedListSortsByEarliestDateAmongItsChildrensGames(): void
@@ -146,7 +147,7 @@ final class IgdbGameListFilterTest extends TestCase
         );
         $games = new GameListService($this->database, new SearchQueryHelper())
             ->getGames(GameListFilter::fromArray(['sort' => 'release-oldest']), new Paginator(1, 10, 10));
-        $this->assertSame('2010-06-01', $games[0]->getFirstReleaseDate());
+        $this->assertSame('2010-06-01', $games[0]->firstReleaseDate);
     }
 
     public function testSameDayListsAreOrderedByPlatform(): void
@@ -203,7 +204,7 @@ final class IgdbGameListFilterTest extends TestCase
         $games = new GameListService($this->database, new SearchQueryHelper())
             ->getGames(GameListFilter::fromArray($query), new Paginator(1, 10, 10));
 
-        return array_values(array_map(static fn($game): string => $game->getName(), $games));
+        return array_values(array_map(static fn ($game): string => $game->game->name, $games));
     }
 
     private function addEntity(IgdbEntityType $type, int $id, string $name): void

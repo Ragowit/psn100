@@ -7,7 +7,6 @@ namespace PSN100;
 use PDO;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GamePlayerProgress;
 use PSN100\Igdb\IgdbGameInfoService;
 use RuntimeException;
 
@@ -134,7 +133,7 @@ final readonly class GameRecentPlayersPageContext
         return $this->getPage()->getPlayerAccountId();
     }
 
-    public function getGamePlayer(): ?GamePlayerProgress
+    public function getGamePlayer(): ?TrophyProgress
     {
         return $this->getPage()->getGamePlayer();
     }

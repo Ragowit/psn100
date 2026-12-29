@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use PSN100\Homepage\HomepageDlc;
-use PSN100\Homepage\HomepageNewGame;
-use PSN100\Homepage\HomepagePopularGame;
 use PSN100\HomepageContentService;
+use PSN100\HomepagePopularGame;
 use PSN100\HomepagePopularGamesFilter;
 
 final class HomepageContentServiceTest extends TestCase
@@ -62,10 +60,12 @@ final class HomepageContentServiceTest extends TestCase
                 np_communication_id TEXT,
                 icon_url TEXT,
                 name TEXT,
+                detail TEXT DEFAULT '',
                 group_id TEXT,
                 bronze INTEGER,
                 silver INTEGER,
-                gold INTEGER
+                gold INTEGER,
+                platinum INTEGER DEFAULT 0
             )
             SQL
         );
@@ -93,14 +93,10 @@ final class HomepageContentServiceTest extends TestCase
         $games = $this->service->getNewGames(2);
 
         $this->assertCount(2, $games);
-        foreach ($games as $game) {
-            $this->assertTrue($game instanceof HomepageNewGame, 'Expected HomepageNewGame instances.');
-        }
-
-        $this->assertSame('Latest Game', $games[0]->getName());
-        $this->assertSame(0, $games[0]->getPlatinum());
-        $this->assertSame('First Game', $games[1]->getName());
-        $this->assertSame(1, $games[1]->getPlatinum());
+        $this->assertSame('Latest Game', $games[0]->game->name);
+        $this->assertSame(0, $games[0]->trophies->platinum);
+        $this->assertSame('First Game', $games[1]->game->name);
+        $this->assertSame(1, $games[1]->trophies->platinum);
     }
 
     public function testGetNewDlcsReturnsRecentGroupsForVisibleTitles(): void
@@ -129,16 +125,11 @@ final class HomepageContentServiceTest extends TestCase
         $dlcs = $this->service->getNewDlcs(5);
 
         $this->assertCount(1, $dlcs);
-        foreach ($dlcs as $dlcItem) {
-            $this->assertTrue($dlcItem instanceof HomepageDlc, 'Expected HomepageDlc instances.');
-        }
-
         $dlc = $dlcs[0];
-        $this->assertSame('DLC One', $dlc->getGroupName());
-        $this->assertSame('dlc-one', $dlc->getGroupId());
-        $this->assertSame(1, $dlc->getGold());
-        $this->assertSame(2, $dlc->getSilver());
-        $this->assertSame(3, $dlc->getBronze());
+        $this->assertSame('Visible Game', $dlc->game->name);
+        $this->assertSame('DLC One', $dlc->name);
+        $this->assertSame('/game/1-visible-game#dlc-one', $dlc->getPath());
+        $this->assertSame([3, 2, 1, 0], array_values((array) $dlc->trophies));
     }
 
     public function testGetPopularGamesOrdersByRecentPlayersAndLimitsResults(): void
@@ -158,17 +149,13 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR500', 0, 1500)"
         );
 
-        $popularGames = $this->service->getPopularGames(2);
+        $popularGames = $this->service->getPopularGames(HomepagePopularGamesFilter::fromArray([]), 2);
 
         $this->assertCount(2, $popularGames);
-        foreach ($popularGames as $popularGame) {
-            $this->assertTrue($popularGame instanceof HomepagePopularGame, 'Expected HomepagePopularGame instances.');
-        }
-
-        $this->assertSame('Popular Game', $popularGames[0]->getName());
-        $this->assertSame(1500, $popularGames[0]->getRecentPlayers());
-        $this->assertSame('Moderate Game', $popularGames[1]->getName());
-        $this->assertSame(500, $popularGames[1]->getRecentPlayers());
+        $this->assertSame('Popular Game', $popularGames[0]->game->name);
+        $this->assertSame(1500, $popularGames[0]->recentPlayers);
+        $this->assertSame('Moderate Game', $popularGames[1]->game->name);
+        $this->assertSame(500, $popularGames[1]->recentPlayers);
     }
 
     public function testGetPopularGamesFiltersByPlatform(): void
@@ -189,10 +176,10 @@ final class HomepageContentServiceTest extends TestCase
         );
 
         $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'ps5']);
-        $popularGames = $this->service->getPopularGames(10, $filter);
+        $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertSame(['PS5 Game', 'Cross Gen'], array_map(
-            static fn(HomepagePopularGame $game): string => $game->getName(),
+            static fn (HomepagePopularGame $game): string => $game->game->name,
             $popularGames
         ));
     }
@@ -213,10 +200,10 @@ final class HomepageContentServiceTest extends TestCase
         );
 
         $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'psvr']);
-        $popularGames = $this->service->getPopularGames(10, $filter);
+        $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
-        $this->assertSame('PSVR Game', $popularGames[0]->getName());
+        $this->assertSame('PSVR Game', $popularGames[0]->game->name);
     }
 
     public function testGetPopularGamesExclusiveFilterReturnsSinglePlatformTitlesOnly(): void
@@ -235,10 +222,10 @@ final class HomepageContentServiceTest extends TestCase
         );
 
         $filter = HomepagePopularGamesFilter::fromArray(['exclusive' => 'true']);
-        $popularGames = $this->service->getPopularGames(10, $filter);
+        $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
-        $this->assertSame('PS5 Only', $popularGames[0]->getName());
+        $this->assertSame('PS5 Only', $popularGames[0]->game->name);
     }
 
     public function testGetPopularGamesExclusivePlatformFilterMatchesExactPlatform(): void
@@ -262,10 +249,10 @@ final class HomepageContentServiceTest extends TestCase
             'platform' => 'ps5',
             'exclusive' => 'true',
         ]);
-        $popularGames = $this->service->getPopularGames(10, $filter);
+        $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
-        $this->assertSame('PS5 Only', $popularGames[0]->getName());
+        $this->assertSame('PS5 Only', $popularGames[0]->game->name);
     }
 
     public function testGetPopularGamesFiltersByPcPlatform(): void
@@ -284,9 +271,9 @@ final class HomepageContentServiceTest extends TestCase
         );
 
         $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'pc']);
-        $popularGames = $this->service->getPopularGames(10, $filter);
+        $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
-        $this->assertSame('PC Game', $popularGames[0]->getName());
+        $this->assertSame('PC Game', $popularGames[0]->game->name);
     }
 }

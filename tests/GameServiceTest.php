@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\GameLeaderboardService;
 use PSN100\GameService;
 use PSN100\GameTrophySort;
+use PSN100\TrophyProgress;
 use PSN100\TrophyService;
 
 require_once __DIR__ . '/TestCase.php';
@@ -60,7 +60,7 @@ final class GameServiceTest extends TestCase
 
         $accountId = $service->getPlayerAccountId('LargeAccount');
         $this->assertSame('18446744073709551615', $accountId);
-        $this->assertSame(50, $service->getGamePlayer('NPWR00001_00', $accountId)?->getProgress());
+        $this->assertSame(50, $service->getGamePlayer('NPWR00001_00', $accountId)?->percent);
 
         $groupPlayers = $service->getTrophyGroupPlayers('NPWR00001_00', $accountId);
         $this->assertSame(
@@ -100,7 +100,7 @@ final class GameServiceTest extends TestCase
     }
 
     /**
-     * @param array<string, GameTrophyGroupPlayer> $groupPlayers
+     * @param array<string, TrophyProgress> $groupPlayers
      * @return array<string, list<int>>
      */
     private function summarizeGroupPlayers(array $groupPlayers): array
@@ -108,10 +108,10 @@ final class GameServiceTest extends TestCase
         ksort($groupPlayers);
 
         return array_map(
-            static fn (GameTrophyGroupPlayer $group): array => [
-                $group->getBronzeCount(),
-                $group->getGoldCount(),
-                $group->getProgress(),
+            static fn (TrophyProgress $group): array => [
+                $group->trophies->bronze,
+                $group->trophies->gold,
+                $group->percent,
             ],
             $groupPlayers
         );

@@ -9,7 +9,6 @@ use PSN100\AvatarSize;
 use PSN100\GameRegion;
 use PSN100\GameTrophySort;
 use PSN100\HistoryDiffTokenState;
-use PSN100\HistoryIconType;
 use PSN100\HttpMethod;
 use PSN100\JsonResponseStatus;
 use PSN100\NpServiceName;
@@ -90,12 +89,10 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(TrophyMetaStatus::Obtainable, TrophyMetaStatus::fromMixed('unknown'));
     }
 
-    public function testPlayerTimelineStatusAndHistoryIconType(): void
+    public function testPlayerTimelineStatus(): void
     {
         $this->assertSame('completed', PlayerTimelineStatus::Completed->cssClass());
         $this->assertSame('stalled', PlayerTimelineStatus::Stalled->value);
-        $this->assertSame('group', HistoryIconType::Group->value);
-        $this->assertSame('title', HistoryIconType::Title->display()['directory']);
 
         $completed = PlayerTimelineEntry::fromRow([
             'game_id' => 1,

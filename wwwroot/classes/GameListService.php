@@ -73,7 +73,7 @@ final readonly class GameListService
     }
 
     /**
-     * @return GameListItem[]
+     * @return list<GameListItem>
      */
     public function getGames(GameListFilter $filter, Paginator $paginator): array
     {
@@ -87,7 +87,7 @@ final readonly class GameListService
         /** @var list<array<string, mixed>> $games */
         $games = $statement->fetchAll(PDO::FETCH_ASSOC);
 
-        return array_map(GameListItem::fromArray(...), $games);
+        return array_map(GameListItem::fromRow(...), $games);
     }
 
     private function bindPlayer(PDOStatement $statement, GameListFilter $filter): void
@@ -172,23 +172,7 @@ final readonly class GameListService
 
     private function buildListQuery(GameListFilter $filter): string
     {
-        $columns = [
-            'tt.np_communication_id',
-            'tt.id',
-            'tt.name',
-            'ttm.status AS status',
-            'tt.icon_url',
-            'tt.platform',
-            'ttm.owners AS owners',
-            'ttm.difficulty AS difficulty',
-            'tt.platinum',
-            'tt.gold',
-            'tt.silver',
-            'tt.bronze',
-            'ttm.rarity_points AS rarity_points',
-            'ttm.in_game_rarity_points AS in_game_rarity_points',
-            'ttp.progress',
-        ];
+        $columns = [GameListItem::COLUMNS, 'ttp.progress'];
 
         if ($filter->isReleaseSort()) {
             $columns[] = IgdbMergedReleaseDate::sql('tt.np_communication_id') . ' AS first_release_date';
@@ -268,18 +252,18 @@ final readonly class GameListService
     private function buildOrderByClause(GameListFilter $filter): string
     {
         return match ($filter->getSort()) {
-            GameListSort::Completion => 'ORDER BY difficulty DESC, owners DESC, `name`',
-            GameListSort::Name => 'ORDER BY `name`, tt.id',
-            GameListSort::Owners => 'ORDER BY owners DESC, `name`',
-            GameListSort::Rarity => 'ORDER BY rarity_points DESC, owners DESC, `name`',
-            GameListSort::Difficulty => 'ORDER BY in_game_rarity_points DESC, owners DESC, `name`',
+            GameListSort::Completion => 'ORDER BY ttm.difficulty DESC, ttm.owners DESC, tt.name',
+            GameListSort::Name => 'ORDER BY tt.name, tt.id',
+            GameListSort::Owners => 'ORDER BY ttm.owners DESC, tt.name',
+            GameListSort::Rarity => 'ORDER BY ttm.rarity_points DESC, ttm.owners DESC, tt.name',
+            GameListSort::Difficulty => 'ORDER BY ttm.in_game_rarity_points DESC, ttm.owners DESC, tt.name',
             // Same day: by platform, PS3 to PSVR2 (oldest first) or PSVR2 to PS3 (newest first).
             GameListSort::ReleaseNewest => 'ORDER BY first_release_date IS NULL, first_release_date DESC, '
-                . PlatformSql::releaseOrderRank(latest: true) . ' DESC, `name`, tt.id',
+                . PlatformSql::releaseOrderRank(latest: true) . ' DESC, tt.name, tt.id',
             GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, '
-                . PlatformSql::releaseOrderRank() . ', `name`, tt.id',
-            GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, `name`, tt.id',
-            default => 'ORDER BY id DESC',
+                . PlatformSql::releaseOrderRank() . ', tt.name, tt.id',
+            GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
+            default => 'ORDER BY tt.id DESC',
         };
     }
 

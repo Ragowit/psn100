@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use PSN100\Game\GameTrophyGroupPlayer;
 use PSN100\Game\GameTrophyRow;
 use PSN100\GameTrophyFilter;
+use PSN100\TrophyCounts;
+use PSN100\TrophyProgress;
 
 final class GameTrophyFilterTest extends TestCase
 {
@@ -41,11 +42,9 @@ final class GameTrophyFilterTest extends TestCase
         $filter = GameTrophyFilter::fromQueryParameters(['unearned' => true], true);
 
         $this->assertTrue($filter->shouldDisplayGroup(null));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer()));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 50])));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => '75'])));
-        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 100])));
-        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => '100'])));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(0)));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(50)));
+        $this->assertFalse($filter->shouldDisplayGroup($this->createGroupPlayer(100)));
     }
 
     public function testShouldDisplayGroupAlwaysReturnsTrueWhenUnearnedFilterDisabled(): void
@@ -53,8 +52,8 @@ final class GameTrophyFilterTest extends TestCase
         $filter = GameTrophyFilter::fromQueryParameters([], false);
 
         $this->assertTrue($filter->shouldDisplayGroup(null));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 0])));
-        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(['progress' => 100])));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(0)));
+        $this->assertTrue($filter->shouldDisplayGroup($this->createGroupPlayer(100)));
     }
 
     public function testShouldDisplayTrophyRequiresUnearnedFlag(): void
@@ -121,16 +120,8 @@ final class GameTrophyFilterTest extends TestCase
         $this->assertFalse($filter->shouldShowUnearnedOnly());
     }
 
-    private function createGroupPlayer(array $overrides = []): GameTrophyGroupPlayer
+    private function createGroupPlayer(int $percent): TrophyProgress
     {
-        $defaults = [
-            'bronze' => 0,
-            'silver' => 0,
-            'gold' => 0,
-            'platinum' => 0,
-            'progress' => 0,
-        ];
-
-        return GameTrophyGroupPlayer::fromArray($overrides + $defaults);
+        return new TrophyProgress(new TrophyCounts(), $percent);
     }
 }

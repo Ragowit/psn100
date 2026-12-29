@@ -130,7 +130,7 @@ require_once("header.php");
                 <?php
                 $trophyGroups = $gamePage->getTrophyGroups();
                 foreach ($trophyGroups as $trophyGroup) {
-                    $trophyGroupId = $trophyGroup->getId();
+                    $trophyGroupId = $trophyGroup->id;
                     $trophyGroupPlayer = $gamePage->getTrophyGroupPlayer($trophyGroupId);
 
                     $previousTimeStamp = null;
@@ -147,117 +147,29 @@ require_once("header.php");
                                         <div class="hstack gap-3">
                                             <div>
                                                 <img class="card-img object-fit-cover" style="height: 7rem;"
-                                                    src="/img/group/<?= Html::escape($trophyGroup->getIconPath()); ?>"
-                                                    alt="<?= Html::escape($trophyGroup->getName()); ?>">
+                                                    src="<?= Html::escape($trophyGroup->getIconPath()); ?>"
+                                                    alt="<?= Html::escape($trophyGroup->name); ?>">
                                             </div>
-                                            
+
                                             <div>
-                                                <b><?= Html::escape($trophyGroup->getName()); ?></b><br>
-                                                <?= $trophyGroup->getDetail() |> Html::escape(...) |> nl2br(...); ?>
+                                                <b><?= Html::escape($trophyGroup->name); ?></b><br>
+                                                <?= $trophyGroup->detail |> Html::escape(...) |> nl2br(...); ?>
                                             </div>
 
                                             <div class="ms-auto">
                                                 <?php
-                                                if ($trophyGroupPlayer !== null) {
-                                                    $bronzeEarned = $trophyGroupPlayer->getBronzeCount();
-                                                    $silverEarned = $trophyGroupPlayer->getSilverCount();
-                                                    $goldEarned = $trophyGroupPlayer->getGoldCount();
-                                                    $platinumEarned = $trophyGroupPlayer->getPlatinumCount();
-                                                    $progress = $trophyGroupPlayer->getProgress();
-                                                    if ($trophyGroup->isDefaultGroup()) {
-                                                        ?>
-                                                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                                            <span class="trophy-platinum"><?= $platinumEarned; ?>/<?=
-                                                                $trophyGroup->getPlatinumCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-gold.svg" alt="Gold"
-                                                            height="18">
-                                                            <span class="trophy-gold"><?= $goldEarned; ?>/<?=
-                                                                $trophyGroup->getGoldCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-silver.svg" alt="Silver"
-                                                            height="18">
-                                                            <span class="trophy-silver"><?= $silverEarned; ?>/<?=
-                                                                $trophyGroup->getSilverCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze"
-                                                            height="18">
-                                                            <span class="trophy-bronze"><?= $bronzeEarned; ?>/<?=
-                                                                $trophyGroup->getBronzeCount();
-                                                            ?></span>
-                                                        <?php
-                                                    } else {
-                                                        ?>
-                                                        <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                                            <span class="trophy-gold"><?= $goldEarned; ?>/<?=
-                                                                $trophyGroup->getGoldCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-silver.svg" alt="Silver"
-                                                            height="18">
-                                                            <span class="trophy-silver"><?= $silverEarned; ?>/<?=
-                                                                $trophyGroup->getSilverCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze"
-                                                            height="18">
-                                                            <span class="trophy-bronze"><?= $bronzeEarned; ?>/<?=
-                                                                $trophyGroup->getBronzeCount();
-                                                            ?></span>
-                                                        <?php
-                                                    }
-                                                    ?>
-                                                    <div>
-                                                        <div class="progress mt-1" role="progressbar"
-                                                            aria-label="Player trophy progress"
-                                                            aria-valuenow="<?= $progress; ?>" aria-valuemin="0"
-                                                            aria-valuemax="100">
-                                                            <div class="progress-bar"
-                                                                style="width: <?= $progress; ?>%"><?=
-                                                                    $progress;
-                                                                ?>%</div>
-                                                        </div>
-                                                    </div>
-                                                    <?php
+                                                if ($trophyGroupPlayer === null) {
+                                                    echo $trophyGroup->trophies->render(
+                                                        withPlatinum: $trophyGroup->isBaseGame()
+                                                    );
                                                 } else {
-                                                    if ($trophyGroup->isDefaultGroup()) {
-                                                        ?>
-                                                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                                            <span class="trophy-platinum"><?=
-                                                                $trophyGroup->getPlatinumCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-gold.svg" alt="Gold"
-                                                            height="18">
-                                                            <span class="trophy-gold"><?=
-                                                                $trophyGroup->getGoldCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-silver.svg" alt="Silver"
-                                                            height="18">
-                                                            <span class="trophy-silver"><?=
-                                                                $trophyGroup->getSilverCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze"
-                                                            height="18">
-                                                            <span class="trophy-bronze"><?=
-                                                                $trophyGroup->getBronzeCount();
-                                                            ?></span>
-                                                        <?php
-                                                    } else {
-                                                        ?>
-                                                        <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                                            <span class="trophy-gold"><?=
-                                                                $trophyGroup->getGoldCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-silver.svg" alt="Silver"
-                                                            height="18">
-                                                            <span class="trophy-silver"><?=
-                                                                $trophyGroup->getSilverCount();
-                                                            ?></span>
-                                                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze"
-                                                            height="18">
-                                                            <span class="trophy-bronze"><?=
-                                                                $trophyGroup->getBronzeCount();
-                                                            ?></span>
-                                                        <?php
-                                                    }
+                                                    echo $trophyGroupPlayer->trophies->render(
+                                                        $trophyGroup->trophies,
+                                                        $trophyGroup->isBaseGame()
+                                                    );
+                                                    ?>
+                                                    <div class="mt-1"><?= $trophyGroupPlayer->renderBar(); ?></div>
+                                                    <?php
                                                 }
                                                 ?>
                                             </div>

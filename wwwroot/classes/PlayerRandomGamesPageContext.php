@@ -121,7 +121,7 @@ final readonly class PlayerRandomGamesPageContext
     }
 
     /**
-     * @return PlayerRandomGame[]
+     * @return list<GameListItem>
      */
     public function getRandomGames(): array
     {

@@ -2,291 +2,145 @@
 
 declare(strict_types=1);
 
-use PSN100\CommaSeparatedValues;
+use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GamePlayerProgress;
-use PSN100\GameAvailabilityStatus;
 use PSN100\GameMessageSanitizer;
 use PSN100\Html;
 use PSN100\Igdb\IgdbGameListFilter;
-use PSN100\Platform;
 use PSN100\RouteName;
-use PSN100\Slug;
+use PSN100\TrophyProgress;
 
-/** @var GameDetails $game */
-/** @var GameHeaderData $gameHeaderData */
-/** @var GamePlayerProgress|null $gamePlayer */
+/**
+ * @var GameDetails $game
+ * @var GameHeaderData $gameHeaderData
+ * @var TrophyProgress|null $gamePlayer what the player has earned of the game
+ * @var string|null $player whose trophies the pages show
+ */
 
+$playerOnlineId = $player ?? null;
+$playerProgress = $gamePlayer ?? null;
+$renderGameLink = static fn (Game $other): string => sprintf(
+    '<a href="%s">%s</a>',
+    Html::escape($other->getPath($playerOnlineId)),
+    Html::escape($other->name)
+);
+
+// Each alert is [its kind, its text as HTML].
+$alerts = [];
+
+if ($gameHeaderData->parentGame !== null) {
+    $alerts[] = ['warning', "This game has been merged into {$renderGameLink($gameHeaderData->parentGame)}. Earned"
+        . ' trophies in this entry will not be accounted for on any leaderboard.'];
+}
+
+if ($gameHeaderData->unobtainableTrophyCount > 0) {
+    $alerts[] = ['warning', "This game has {$gameHeaderData->unobtainableTrophyCount} unobtainable "
+        . ($gameHeaderData->unobtainableTrophyCount === 1 ? 'trophy' : 'trophies') . '.'];
+}
+
+if ($gameHeaderData->psnpPlusNote !== null) {
+    $alerts[] = ['info', "<strong>PSNP+ note:</strong> {$gameHeaderData->psnpPlusNote}"];
+}
+
+$statusWarning = $game->status->warningMessage();
+if ($statusWarning !== null) {
+    $statusWarning = Html::escape($statusWarning);
+
+    if ($gameHeaderData->replacements !== []) {
+        $replacementLinks = array_map($renderGameLink, $gameHeaderData->replacements);
+        $lastLink = array_pop($replacementLinks);
+        $statusWarning .= ' Please play ' . match (count($replacementLinks)) {
+            0 => $lastLink,
+            1 => "{$replacementLinks[0]} and {$lastLink}",
+            default => implode(', ', $replacementLinks) . ", and {$lastLink}",
+        } . ' instead.';
+    }
+
+    $alerts[] = ['warning', $statusWarning];
+}
+
+if ($game->message !== '') {
+    $alerts[] = ['warning', GameMessageSanitizer::sanitize($game->message)];
+}
+
+// The other games that belong to this one, by the text on the button.
+$relatedGames = array_filter([
+    'Stacks' => $gameHeaderData->stacks,
+    'Replaces' => $gameHeaderData->replacedGames,
+]);
 ?>
 <div class="row">
-    <?php
-    if ($gameHeaderData->hasMergedParent()) {
-        $parentGame = $gameHeaderData->getParentGame();
-        if ($parentGame !== null) {
-            $parentPath = RouteName::Game->getPath(
-                Slug::create($parentGame->getId(), $parentGame->getName()),
-                $player ?? null
-            );
-            ?>
-            <div class="col-12">
-                <div class="alert alert-warning" role="alert">
-                    This game has been merged into
-                        <a href="<?= Html::escape($parentPath); ?>"><?=
-                            Html::escape($parentGame->getName());
-                        ?></a>. Earned
-                        trophies in this entry will not be accounted for on any leaderboard.
-                </div>
-            </div>
-            <?php
-        }
-    }
-
-    if ($gameHeaderData->hasUnobtainableTrophies()) {
-        $unobtainableTrophies = $gameHeaderData->getUnobtainableTrophyCount();
-        ?>
+    <?php foreach ($alerts as [$alertKind, $alertText]) { ?>
         <div class="col-12">
-            <div class="alert alert-warning" role="alert">
-                This game has <?= $unobtainableTrophies; ?> unobtainable
-                    <?= ($unobtainableTrophies === 1) ? 'trophy' : 'trophies'; ?>.
-            </div>
+            <div class="alert alert-<?= $alertKind; ?>" role="alert"><?= $alertText; ?></div>
         </div>
-        <?php
-    }
-
-    if ($gameHeaderData->hasPsnpPlusNote()) {
-        ?>
-        <div class="col-12">
-            <div class="alert alert-info" role="alert">
-                <strong>PSNP+ note:</strong> <?= $gameHeaderData->getPsnpPlusNote(); ?>
-            </div>
-        </div>
-        <?php
-    }
-
-    $status = $game->getStatus();
-
-    $replacementText = null;
-    if ($gameHeaderData->hasObsoleteReplacements()) {
-        $replacementLinks = [];
-        foreach ($gameHeaderData->getObsoleteReplacements() as $replacement) {
-            $replacementPath = RouteName::Game->getPath(
-                Slug::create($replacement->getId(), $replacement->getName()),
-                $player ?? null
-            );
-            $replacementLinks[] = sprintf(
-                '<a href="%s">%s</a>',
-                Html::escape($replacementPath),
-                Html::escape($replacement->getName())
-            );
-        }
-
-        if (count($replacementLinks) === 2) {
-            $replacementText = implode(' and ', $replacementLinks);
-        } elseif (count($replacementLinks) > 2) {
-            $lastLink = array_last($replacementLinks);
-            $replacementText = implode(', ', array_slice($replacementLinks, 0, -1)) . ', and ' . $lastLink;
-        } else {
-            $replacementText = array_first($replacementLinks);
-        }
-    }
-
-    if ($status === GameAvailabilityStatus::DELISTED_AND_OBSOLETE) {
-        ?>
-        <div class="col-12">
-            <div class="alert alert-warning" role="alert">
-                This game is delisted &amp; obsolete, no trophies will be accounted for on any leaderboard.
-                <?php
-                if ($replacementText !== null) {
-                    ?>
-                    Please play <?= $replacementText; ?> instead.
-                    <?php
-                }
-                ?>
-            </div>
-        </div>
-        <?php
-    } elseif ($status === GameAvailabilityStatus::DELISTED) {
-        ?>
-        <div class="col-12">
-            <div class="alert alert-warning" role="alert">
-                This game is delisted, no trophies will be accounted for on any leaderboard.
-            </div>
-        </div>
-        <?php
-    } elseif ($gameHeaderData->hasObsoleteReplacements()) {
-        ?>
-        <div class="col-12">
-            <div class="alert alert-warning" role="alert">
-                This game is obsolete, no trophies will be accounted for on any leaderboard. Please play
-                    <?= $replacementText; ?> instead.
-            </div>
-        </div>
-        <?php
-    }
-
-    if ($game->hasMessage()) {
-        ?>
-        <div class="col-12">
-            <div class="alert alert-warning" role="alert">
-                <?= GameMessageSanitizer::sanitize($game->getMessage()); ?>
-            </div>
-        </div>
-        <?php
-    }
-    ?>
+    <?php } ?>
 </div>
 
 <div class="bg-body-tertiary p-3 rounded mb-3">
     <div class="row">
         <div class="col-12 col-lg-2">
-            <?php
-            $gameIconUrl = $game->getIconUrl();
-            $gamePlatform = $game->getPlatform();
-            $iconPath = ($gameIconUrl === '.png')
-                ? (Platform::usesPlayStation5Assets($gamePlatform)
-                    ? '../missing-ps5-game-and-trophy.png'
-                    : '../missing-ps4-game.png')
-                : $gameIconUrl;
-            ?>
             <img class="card-img object-fit-scale" style="height: 11.5rem;"
-                src="/img/title/<?= Html::escape($iconPath); ?>" alt="<?= Html::escape($game->getName()); ?>">
+                src="<?= Html::escape($game->getIconPath()); ?>" alt="<?= Html::escape($game->name); ?>">
         </div>
 
         <div class="col-12 col-lg-6">
             <div class="vstack gap-3">
                 <div class="hstack">
                     <div>
-                        <h1><?= Html::escape($game->getName()); ?></h1>
+                        <h1><?= Html::escape($game->name); ?></h1>
                     </div>
 
-                    <?php
-                    if ($gameHeaderData->hasStacks() || $gameHeaderData->hasReplacedTitles()) {
-                        ?>
+                    <?php if ($relatedGames !== []) { ?>
                         <div class="hstack gap-2 ms-auto align-self-start">
-                        <?php
-                        if ($gameHeaderData->hasStacks()) {
-                            $stacks = $gameHeaderData->getStacks();
-                            ?>
-                            <!-- Stacks -->
-                            <div class="dropdown">
-                            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                                aria-expanded="false">
-                                Stacks (<?= count($stacks); ?>)
-                            </button>
-                            <ul class="dropdown-menu">
-                                <?php
-                                foreach ($stacks as $stack) {
-                                    $stackPath = RouteName::Game->getPath(
-                                        Slug::create($stack->getId(), $stack->getName()),
-                                        $player ?? null
-                                    );
-                                    $region = $stack->getRegion();
-                                    ?>
-                                    <li class="dropdown-item">
-                                        <a class="dropdown-item" href="<?= Html::escape($stackPath); ?>">
-                                            <?= Html::escape($stack->getName()); ?>
-                                            <span class="badge rounded-pill
-                                                text-bg-primary"><?= Html::escape($stack->getPlatform()); ?></span>
-                                            <?php
-                                            if ($region !== null) {
-                                                ?>
-                                                <span class="badge rounded-pill
-                                                    text-bg-primary"><?= Html::escape($region); ?></span>
-                                                <?php
-                                            }
-                                            ?>
-                                        </a>
-                                    </li>
-                                    <?php
-                                }
-                                ?>
-                            </ul>
-                            </div>
-                            <?php
-                        }
-
-                        if ($gameHeaderData->hasReplacedTitles()) {
-                            $replacedTitles = $gameHeaderData->getReplacedTitles();
-                            ?>
-                            <!-- Replaced games -->
-                            <div class="dropdown">
-                                <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                                    aria-expanded="false">
-                                    Replaces (<?= count($replacedTitles); ?>)
-                                </button>
-                                <ul class="dropdown-menu">
-                                    <?php
-                                    foreach ($replacedTitles as $replacedTitle) {
-                                        $replacedPath = RouteName::Game->getPath(
-                                            Slug::create($replacedTitle->getId(), $replacedTitle->getName()),
-                                            $player ?? null
-                                        );
-                                        $region = $replacedTitle->getRegion();
-                                        ?>
-                                        <li>
-                                            <a class="dropdown-item" href="<?= Html::escape($replacedPath); ?>">
-                                                <?= Html::escape($replacedTitle->getName()); ?>
-                                                <span class="badge rounded-pill
-                                                    text-bg-primary"><?=
-                                                        Html::escape($replacedTitle->getPlatform());
+                            <?php foreach ($relatedGames as $relation => $games) { ?>
+                                <div class="dropdown">
+                                    <button class="btn btn-primary dropdown-toggle" type="button"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                        <?= $relation; ?> (<?= count($games); ?>)
+                                    </button>
+                                    <ul class="dropdown-menu">
+                                        <?php foreach ($games as $relatedGame) { ?>
+                                            <li>
+                                                <a class="dropdown-item"
+                                                    href="<?= Html::escape($relatedGame->getPath($playerOnlineId)); ?>">
+                                                    <?= Html::escape($relatedGame->name); ?>
+                                                    <span class="badge rounded-pill text-bg-primary"><?=
+                                                        Html::escape($relatedGame->platform);
                                                     ?></span>
-                                                <?php
-                                                if ($region !== null) {
-                                                    ?>
-                                                    <span class="badge rounded-pill
-                                                        text-bg-primary"><?= Html::escape($region); ?></span>
-                                                    <?php
-                                                }
-                                                ?>
-                                            </a>
-                                        </li>
-                                        <?php
-                                    }
-                                    ?>
-                                </ul>
-                            </div>
-                            <?php
-                        }
-                        ?>
+                                                    <?php if ($relatedGame->region !== null) { ?>
+                                                        <span class="badge rounded-pill text-bg-primary"><?=
+                                                            Html::escape($relatedGame->region);
+                                                        ?></span>
+                                                    <?php } ?>
+                                                </a>
+                                            </li>
+                                        <?php } ?>
+                                    </ul>
+                                </div>
+                            <?php } ?>
                         </div>
-                        <?php
-                    }
-                    ?>
+                    <?php } ?>
+                </div>
+
+                <div><?= $game->renderPlatforms(); ?></div>
+
+                <div>
+                    Version: <?= Html::escape($game->setVersion); ?>
+                    <?php if ($game->region !== null) { ?>
+                        <span class="badge rounded-pill text-bg-primary"><?= Html::escape($game->region); ?></span>
+                    <?php } ?>
                 </div>
 
                 <div>
-                    <?php
-                    foreach (CommaSeparatedValues::parseTrimmed($gamePlatform) as $platform) {
-                        echo '<span class="badge rounded-pill text-bg-primary p-2 me-1">' . Html::escape($platform)
-                            . '</span> ';
-                    }
-                    ?>
-                </div>
-
-                <div>
-                    <?php
-                    $region = $game->getRegion();
-                    ?>
-                    Version: <?= Html::escape($game->getSetVersion()); ?>
-                    <?= (
-                        $region === null ? '' : " <span class=\"badge rounded-pill text-bg-primary\">"
-                            . Html::escape($region) . '</span>'
-                    ) ?>
-                </div>
-
-                <div>
-                    <?php
-                    if (isset($player)) {
-                        ?>
+                    <?php if ($playerOnlineId !== null) { ?>
                         <small>Viewing as <a class="link-underline link-underline-opacity-0
                             link-underline-opacity-100-hover"
-                            href="<?= Html::escape(RouteName::Player->getPath($player)); ?>"><?=
-                                Html::escape($player);
+                            href="<?= Html::escape(RouteName::Player->getPath($playerOnlineId)); ?>"><?=
+                                Html::escape($playerOnlineId);
                             ?></a></small>
-                        <?php
-                    }
-                    ?>
+                    <?php } ?>
                 </div>
             </div>
         </div>
@@ -294,99 +148,35 @@ use PSN100\Slug;
         <div class="col-12 col-lg-4">
             <div class="vstack gap-3 bg-dark-subtle rounded p-3 h-100">
                 <div class="text-center">
-                    <?php
-                    if (isset($gamePlayer) && $gamePlayer instanceof GamePlayerProgress) {
-                        ?>
-                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                            <span class="trophy-platinum"><?= $gamePlayer->getPlatinumCount(); ?>/<?=
-                                $game->getPlatinum();
-                            ?></span>
-                            &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                            <span class="trophy-gold"><?= $gamePlayer->getGoldCount(); ?>/<?=
-                                $game->getGold();
-                            ?></span>
-                            &bull; <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                            <span class="trophy-silver"><?= $gamePlayer->getSilverCount(); ?>/<?=
-                                $game->getSilver();
-                            ?></span>
-                            &bull; <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                            <span class="trophy-bronze"><?= $gamePlayer->getBronzeCount(); ?>/<?=
-                                $game->getBronze();
-                            ?></span>
-                        <?php
-                    } else {
-                        ?>
-                        <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                            <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
-                            <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                            <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
-                            <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                            <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
-                            <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                            <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
-                        <?php
-                    }
-                    ?>
+                    <?= $playerProgress === null
+                        ? $game->trophies->render()
+                        : $playerProgress->trophies->render($game->trophies); ?>
                 </div>
 
-                <?php
-                if (isset($gamePlayer) && $gamePlayer instanceof GamePlayerProgress) {
-                    ?>
+                <?php if ($playerProgress !== null) { ?>
                     <div>
-                        <div class="progress" role="progressbar" aria-label="Player trophy progress"
-                            aria-valuenow="<?= $gamePlayer->getProgress(); ?>" aria-valuemin="0" aria-valuemax="100">
-                            <div class="progress-bar"
-                                style="width: <?= $gamePlayer->getProgress(); ?>%"><?=
-                                    $gamePlayer->getProgress();
-                                ?>%</div>
-                        </div>
+                        <?= $playerProgress->renderBar(); ?>
 
-                        <?php
-                        if (
-                            isset($gamePlayer)
-                            && $gamePlayer instanceof GamePlayerProgress
-                            && $gamePlayer->isCompleted()
-                        ) {
-                            ?>
+                        <?php if ($playerProgress->isCompleted()) { ?>
                             <div class="text-center mt-2">
-                                <span class='badge rounded-pill text-bg-success'
-                                    title='Player has completed this game to 100%!'>Completed!</span>
+                                <span class="badge rounded-pill text-bg-success"
+                                    title="Player has completed this game to 100%!">Completed!</span>
                             </div>
-                            <?php
-                        }
-                        ?>
+                        <?php } ?>
                     </div>
-                    <?php
-                }
-                ?>
+                <?php } ?>
 
                 <div class="text-center">
-                    <?= number_format($game->getOwnersCompleted()); ?> of
-                        <?= number_format($game->getOwners()); ?> players (<?= $game->getDifficulty(); ?>%) have 100%
+                    <?= number_format($game->ownersCompleted); ?> of
+                        <?= number_format($game->owners); ?> players (<?= $game->difficulty; ?>%) have 100%
                         this game.
                 </div>
 
                 <div class="text-center">
-                    <?php
-                    $details = [];
-
-                    if ($game->shouldShowRarityPoints()) {
-                        $details[] = number_format($game->getRarityPoints()) . ' Rarity Points';
-                        $details[] = number_format($game->getInGameRarityPoints()) . ' Difficulty Points';
-                    } else {
-                        $statusBadge = $game->getStatusBadge();
-                        if ($statusBadge !== null) {
-                            $details[] = sprintf(
-                                "<span class='%s' title='%s'>%s</span>",
-                                $statusBadge->getCssClass(),
-                                $statusBadge->getTooltip(),
-                                $statusBadge->getLabel()
-                            );
-                        }
-                    }
-
-                    echo implode('<br>', $details);
-                    ?>
+                    <?= $game->isCounted()
+                        ? number_format($game->rarityPoints) . ' Rarity Points<br>'
+                            . number_format($game->inGameRarityPoints) . ' Difficulty Points'
+                        : $game->renderStatus(); ?>
                 </div>
             </div>
         </div>
@@ -394,7 +184,7 @@ use PSN100\Slug;
 </div>
 
 <?php
-$igdbGameInfo = $gameHeaderData->getIgdbGameInfo();
+$igdbGameInfo = $gameHeaderData->igdbGameInfo;
 $igdbPagePath = RouteName::GameIgdb->getPath($game->getSlug());
 if ($igdbGameInfo !== null) {
     // Each row is [label, value as HTML]. Values are escaped here.

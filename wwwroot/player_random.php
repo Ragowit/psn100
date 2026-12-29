@@ -22,6 +22,7 @@ $context = PlayerRandomGamesPageContext::fromGlobals(
 $playerRandomGamesFilter = $context->getFilter();
 $playerSummary = $context->getPlayerSummary();
 $randomGames = $context->getRandomGames();
+$playerOnlineId = (string) $player['online_id'];
 $playerNavigation = $context->getPlayerNavigation();
 $platformFilterOptions = $context->getPlatformFilterOptions();
 $platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
@@ -29,7 +30,7 @@ $playerStatusNotice = null;
 
 if ($context->shouldShowFlaggedMessage()) {
     $playerStatusNotice = PlayerStatusNotice::flagged(
-        (string) $player['online_id'],
+        $playerOnlineId,
         isset($player['account_id']) ? (string) $player['account_id'] : null
     );
 } elseif ($context->shouldShowPrivateMessage()) {
@@ -49,7 +50,7 @@ require_once("header.php");
         <div class="row">
             <div class="col-12 col-lg-3">
                 <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerRouteView::Report->getPath($player['online_id'])); ?>">Report
+                    href="<?= Html::escape(PlayerRouteView::Report->getPath($playerOnlineId)); ?>">Report
                     Player</a>
             </div>
 
@@ -72,79 +73,14 @@ require_once("header.php");
             </div>
             <?php
         } elseif ($context->shouldShowRandomGames()) {
-            foreach ($randomGames as $game) {
-                $gamePath = $game->getPath($player['online_id']);
+            foreach ($randomGames as $index => $item) {
                 ?>
                 <div class="col-md-6 col-xl-3">
                     <div class="bg-body-tertiary p-3 rounded mb-3 text-center vstack gap-1">
-                        <div class="vstack gap-1">
-                            <!-- image, platforms -->
-                            <div>
-                                <div class="card">
-                                    <div class="d-flex justify-content-center align-items-center"
-                                        style="min-height: 11.5rem;">
-                                        <a href="<?= Html::escape($gamePath); ?>">
-                                            <img class="card-img object-fit-scale" style="height: 11.5rem;"
-                                                src="/img/title/<?= Html::escape($game->getIconUrl()); ?>"
-                                                alt="<?= Html::escape($game->getName()); ?>">
-                                            <div class="card-img-overlay d-flex align-items-end p-2">
-                                                <?php
-                                                foreach ($game->getPlatforms() as $platform) {
-                                                    echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">"
-                                                        . Html::escape($platform) . "</span> ";
-                                                }
-                                                ?>
-                                            </div>
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
+                        <?php require __DIR__ . '/game_card.php'; ?>
 
-                            <!-- owners & cr -->
-                            <div>
-                                <?= number_format($game->getOwners()); ?> <?=
-                                    ($game->getOwners() > 1 ? 'owners' : 'owner');
-                                ?> (<?= $game->getDifficulty(); ?>%)
-                            </div>
-
-                            <!-- name -->
-                            <div class="text-center">
-                                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                                    href="<?= Html::escape($gamePath); ?>">
-                                    <?= Html::escape($game->getName()); ?>
-                                </a>
-                            </div>
-
-                            <div>
-                                <hr class="m-0">
-                            </div>
-
-                            <!-- trophies -->
-                            <div>
-                                <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                    <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
-                                    <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                    <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
-                                    <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                                    <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
-                                    <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                                    <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
-                            </div>
-
-                            <!-- rarity (meta) points -->
-                            <div>
-                                <?php
-                                echo number_format($game->getRarityPoints()) . " Rarity Points";
-                                ?>
-                            </div>
-
-                            <!-- rarity (in-game) points -->
-                            <div>
-                                <?php
-                                echo number_format($game->getInGameRarityPoints()) . " Difficulty Points";
-                                ?>
-                            </div>
-                        </div>
+                        <div><?= number_format($item->rarityPoints); ?> Rarity Points</div>
+                        <div><?= number_format($item->inGameRarityPoints); ?> Difficulty Points</div>
                     </div>
                 </div>
                 <?php

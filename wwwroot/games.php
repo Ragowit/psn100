@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\GameCardImageLoading;
 use PSN100\GameListFilter;
-use PSN100\GameListItem;
 use PSN100\GameListPage;
 use PSN100\GameListService;
 use PSN100\GameListSort;
@@ -27,7 +25,7 @@ $gameListPage = new GameListPage($gameListService, $filter);
 
 $filter = $gameListPage->getFilter();
 $games = $gameListPage->getGames();
-$playerName = $filter->getPlayer();
+$playerOnlineId = $filter->getPlayer();
 $platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
     $filter->isPlatformSelected(...)
 );
@@ -271,101 +269,39 @@ require_once("header.php");
 
     <div class="row">
         <?php
-        /** @var GameListItem $game */
-        foreach ($games as $gameIndex => $game) {
-            $gamePath = $game->getPath($playerName);
-            $cardClass = $game->getCardBackgroundClass();
-            $iconPath = $game->getIconPath();
-            $platforms = $game->getPlatforms();
-            $owners = $game->getOwners();
-            $rarityPoints = $game->getRarityPoints();
-            $inGameRarityPoints = $game->getInGameRarityPoints();
-            $difficulty = $game->getDifficulty();
-            $statusBadge = $game->getStatusBadge();
+        foreach ($games as $index => $item) {
+            $cardClass = match (true) {
+                $item->isCompleted => 'bg-success-subtle',
+                $item->game->status->isUnavailable() => 'bg-warning-subtle',
+                default => 'bg-body-tertiary',
+            };
             ?>
             <div class="col-md-6 col-xl-3">
                 <div class="<?= $cardClass; ?> p-3 rounded mb-3 text-center vstack gap-1">
-                    <div class="vstack gap-1">
-                        <!-- image, platforms and status -->
-                        <div>
-                            <div class="card">
-                                <div class="d-flex justify-content-center align-items-center"
-                                    style="min-height: 11.5rem;">
-                                    <a href="<?= $gamePath; ?>">
-                                        <img <?= GameCardImageLoading::forIndex($gameIndex)->value; ?>
-                                            class="card-img object-fit-scale" style="height: 11.5rem;"
-                                            src="/img/title/<?= Html::escape($iconPath); ?>"
-                                            alt="<?= Html::escape($game->getName()); ?>">
-                                        <div class="card-img-overlay d-flex align-items-end p-2">
-                                            <?php
-                                            foreach ($platforms as $platform) {
-                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1\">"
-                                                    . Html::escape($platform) . "</span> ";
-                                            }
-                                            ?>
-                                        </div>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
+                    <?php require __DIR__ . '/game_card.php'; ?>
 
-                        <!-- owners & cr -->
-                        <div>
-                            <?= number_format($owners); ?> <?= $game->getOwnersLabel(); ?> (<?= $difficulty; ?>%)
-                        </div>
+                    <!-- release date / points / status -->
+                    <div>
+                        <?php
+                        if ($filter->isReleaseSort()) {
+                            echo $item->firstReleaseDate === null
+                                ? 'Release date unknown'
+                                : sprintf('Released <time datetime="%1$s">%1$s</time>', $item->firstReleaseDate);
+                        } elseif (!$item->game->isCounted()) {
+                            echo $item->game->renderStatus();
+                        } elseif ($filter->isSort(GameListSort::Rarity)) {
+                            echo number_format($item->rarityPoints) . ' Rarity Points';
+                        } elseif ($filter->isSort(GameListSort::Difficulty)) {
+                            echo number_format($item->inGameRarityPoints) . ' Difficulty Points';
+                        }
 
-                        <!-- name -->
-                        <div class="text-center">
-                            <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                                href="<?= $gamePath; ?>">
-                                <?= Html::escape($game->getName()); ?>
-                            </a>
-                        </div>
-
-                        <div>
-                            <hr class="m-0">
-                        </div>
-
-                        <!-- trophies -->
-                        <div>
-                            <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                <span class="trophy-platinum"><?= $game->getPlatinum(); ?></span> &bull;
-                                <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                <span class="trophy-gold"><?= $game->getGold(); ?></span> &bull;
-                                <img src="/img/trophy-silver.svg" alt="Silver" height="18">
-                                <span class="trophy-silver"><?= $game->getSilver(); ?></span> &bull;
-                                <img src="/img/trophy-bronze.svg" alt="Bronze" height="18">
-                                <span class="trophy-bronze"><?= $game->getBronze(); ?></span>
-                        </div>
-
-                        <!-- rarity points / status -->
-                        <div>
-                            <?php
-                            if ($filter->isReleaseSort()) {
-                                $releaseDate = $game->getFirstReleaseDate();
-                                echo $releaseDate === null
-                                    ? 'Release date unknown'
-                                    : 'Released <time datetime="' . $releaseDate . '">' . $releaseDate . '</time>';
-                                echo ' ';
-                            } elseif ($game->shouldShowRarityPoints() && $filter->isSort(GameListSort::Rarity)) {
-                                echo number_format($rarityPoints) . ' Rarity Points';
-                            } elseif ($game->shouldShowRarityPoints() && $filter->isSort(GameListSort::Difficulty)) {
-                                echo number_format($inGameRarityPoints) . ' Difficulty Points';
-                            } elseif ($statusBadge !== null) {
-                                ?>
-                                <span class="<?= $statusBadge->getCssClass(); ?>"
-                                    title="<?= $statusBadge->getTooltip(); ?>"><?= $statusBadge->getLabel(); ?></span>
-                                <?php
-                            }
-
-                            if ($game->isCompleted()) {
-                                ?>
-                                <span class="badge rounded-pill text-bg-success"
-                                    title="Player have completed this game to 100%!">Completed!</span>
-                                <?php
-                            }
+                        if ($item->isCompleted) {
                             ?>
-                        </div>
+                            <span class="badge rounded-pill text-bg-success"
+                                title="Player has completed this game to 100%!">Completed!</span>
+                            <?php
+                        }
+                        ?>
                     </div>
                 </div>
             </div>

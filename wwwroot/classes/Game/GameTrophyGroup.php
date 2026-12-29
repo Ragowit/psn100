@@ -4,90 +4,61 @@ declare(strict_types=1);
 
 namespace PSN100\Game;
 
+use PSN100\Image\PsnImageType;
+use PSN100\TrophyCounts;
 use PSN100\TrophyGroupId;
 
+/**
+ * The base game, or a DLC, of a game.
+ */
 final readonly class GameTrophyGroup
 {
     /**
-     * @param array<string, mixed> $data
+     * What fromRow() reads, from trophy_group tg.
      */
-    #[\NoDiscard]
-    public static function fromArray(array $data, bool $usesPlayStation5Assets): self
-    {
-        return new self(
-            (string) ($data['group_id'] ?? ''),
-            (string) ($data['name'] ?? ''),
-            (string) ($data['detail'] ?? ''),
-            (string) ($data['icon_url'] ?? ''),
-            (int) ($data['bronze'] ?? 0),
-            (int) ($data['silver'] ?? 0),
-            (int) ($data['gold'] ?? 0),
-            (int) ($data['platinum'] ?? 0),
-            $usesPlayStation5Assets,
-        );
-    }
+    public const string COLUMNS = 'tg.group_id, tg.name AS group_name, tg.detail AS group_detail,'
+        . ' tg.icon_url AS group_icon_url, tg.bronze, tg.silver, tg.gold, tg.platinum';
 
-    private function __construct(
-        private string $id,
-        private string $name,
-        private string $detail,
-        private string $iconUrl,
-        private int $bronzeCount,
-        private int $silverCount,
-        private int $goldCount,
-        private int $platinumCount,
-        private bool $usesPlayStation5Assets,
+    public function __construct(
+        public Game $game,
+        public string $id,
+        public string $name,
+        public string $detail = '',
+        public string $iconUrl = PsnImageType::NO_FILE,
+        public TrophyCounts $trophies = new TrophyCounts(),
     ) {
     }
 
-    public function getId(): string
+    /**
+     * @param array<string, mixed> $row
+     */
+    #[\NoDiscard]
+    public static function fromRow(array $row, Game $game): self
     {
-        return $this->id;
+        return new self(
+            $game,
+            (string) $row['group_id'],
+            (string) $row['group_name'],
+            (string) $row['group_detail'],
+            (string) $row['group_icon_url'],
+            TrophyCounts::fromRow($row),
+        );
     }
 
-    public function getName(): string
+    #[\NoDiscard]
+    public function getPath(): string
     {
-        return $this->name;
+        return $this->game->getPath() . '#' . rawurlencode($this->id);
     }
 
-    public function getDetail(): string
-    {
-        return $this->detail;
-    }
-
+    #[\NoDiscard]
     public function getIconPath(): string
     {
-        if ($this->iconUrl === '.png') {
-            return $this->usesPlayStation5Assets
-                ? '../missing-ps5-game-and-trophy.png'
-                : '../missing-ps4-game.png';
-        }
-
-        return $this->iconUrl;
+        return PsnImageType::Group->getPath($this->iconUrl, $this->game->platform);
     }
 
-    public function isDefaultGroup(): bool
+    public function isBaseGame(): bool
     {
         return $this->id === TrophyGroupId::Default->value;
-    }
-
-    public function getBronzeCount(): int
-    {
-        return $this->bronzeCount;
-    }
-
-    public function getSilverCount(): int
-    {
-        return $this->silverCount;
-    }
-
-    public function getGoldCount(): int
-    {
-        return $this->goldCount;
-    }
-
-    public function getPlatinumCount(): int
-    {
-        return $this->platinumCount;
     }
 }

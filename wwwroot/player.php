@@ -176,130 +176,72 @@ require_once("header.php");
                                 <?php
                             } else {
                                 foreach ($playerGames as $playerGame) {
-                                    $rowClass = $playerGame->getRowClass();
-                                    $rowTitle = $playerGame->getRowTitle();
-                                    $rowAttributes = '';
-                                    if ($rowClass !== null) {
-                                        $rowAttributes .= ' class="' . $rowClass . '"';
-                                    }
-                                    if ($rowTitle !== null) {
-                                        $rowAttributes .= ' title="' . $rowTitle . '"';
-                                    }
+                                    $game = $playerGame->game;
+                                    $isCompleted = $playerGame->progress->isCompleted();
+                                    $warning = $game->status->warningMessage();
+                                    $rowAttributes = match (true) {
+                                        $warning !== null => sprintf(
+                                            ' class="table-warning" title="%s"',
+                                            Html::escape($warning)
+                                        ),
+                                        $isCompleted => ' class="table-success"',
+                                        default => '',
+                                    };
                                     ?>
                                     <tr<?= $rowAttributes; ?>>
                                         <td scope="row">
                                             <div class="hstack gap-3">
-                                                <img src="/img/title/<?=
-                                                    Html::escape($playerGame->getIconFileName());
-                                                ?>"
-                                                    alt="<?= Html::escape($playerGame->getName()); ?>" width="100" />
+                                                <img src="<?= Html::escape($game->getIconPath()); ?>"
+                                                    alt="<?= Html::escape($game->name); ?>" width="100" />
 
                                                 <div class="vstack">
                                                     <span>
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             href="<?=
-                                                                Html::escape($playerGame->getPath($playerOnlineId));
-                                                            ?>">
-                                                            <?= Html::escape($playerGame->getName()); ?>
-                                                        </a>
+                                                                Html::escape($game->getPath($playerOnlineId));
+                                                            ?>"><?= Html::escape($game->name); ?></a>
                                                     </span>
 
                                                     <span
                                                         class="js-localized-date"
                                                         data-timestamp="<?=
-                                                            Html::escape($playerGame->getLastUpdatedDate());
+                                                            Html::escape($playerGame->lastUpdatedDate);
                                                         ?>"
                                                     ></span>
 
                                                     <?php
-                                                    $completionLabel = $playerGame->getCompletionDurationLabel();
-                                                    if ($completionLabel !== null) {
-                                                        echo '<br>' . $completionLabel;
+                                                    if ($playerGame->completionLabel !== null) {
+                                                        echo '<br>' . $playerGame->completionLabel;
                                                     }
                                                     ?>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="align-middle text-center">
-                                            <?php
-                                            foreach ($playerGame->getPlatforms() as $platform) {
-                                                echo "<span class=\"badge rounded-pill text-bg-primary p-2 me-1 mb-1\">"
-                                                    . Html::escape($platform) . "</span> ";
-                                            }
-                                            ?>
-                                        </td>
+                                        <td class="align-middle text-center"><?=
+                                            $game->renderPlatforms('me-1 mb-1');
+                                        ?></td>
                                         <td class="align-middle text-center" style="white-space: nowrap; width: 10rem;">
                                             <div class="vstack gap-1">
-                                                <div>
-                                                    <img src="/img/trophy-platinum.svg" alt="Platinum" height="18">
-                                                        <span class="trophy-platinum"><?=
-                                                            $playerGame->getPlatinum();
-                                                        ?></span>
-                                                        &bull; <img src="/img/trophy-gold.svg" alt="Gold" height="18">
-                                                        <span class="trophy-gold"><?= $playerGame->getGold(); ?></span>
-                                                        &bull; <img src="/img/trophy-silver.svg" alt="Silver"
-                                                        height="18">
-                                                        <span class="trophy-silver"><?=
-                                                            $playerGame->getSilver();
-                                                        ?></span>
-                                                        &bull; <img src="/img/trophy-bronze.svg" alt="Bronze"
-                                                        height="18">
-                                                        <span class="trophy-bronze"><?=
-                                                            $playerGame->getBronze();
-                                                        ?></span>
-                                                </div>
-
-                                                <div>
-                                                    <?php
-                                                    $progressBarClasses = 'progress-bar';
-                                                    if (!$playerGame->isActive()) {
-                                                        $progressBarClasses .= ' bg-warning';
-                                                    } elseif ($playerGame->isCompleted()) {
-                                                        $progressBarClasses .= ' bg-success';
-                                                    }
-                                                    ?>
-                                                    <div class="progress" role="progressbar"
-                                                        aria-label="Player game progress"
-                                                        aria-valuenow="<?= $playerGame->getProgress(); ?>"
-                                                        aria-valuemin="0" aria-valuemax="100">
-                                                        <div class="<?= $progressBarClasses; ?>"
-                                                            style="width: <?= $playerGame->getProgress(); ?>%">
-                                                            <?= $playerGame->getProgress(); ?>%
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                <div><?= $playerGame->progress->trophies->render(); ?></div>
+                                                <?= $playerGame->progress->renderBar(match (true) {
+                                                    !$game->isCounted() => 'bg-warning',
+                                                    $isCompleted => 'bg-success',
+                                                    default => '',
+                                                }); ?>
                                             </div>
                                         </td>
                                         <td class="align-middle text-center">
                                             <?php
-                                            if ($playerGame->shouldShowRarityPoints()) {
-                                                echo number_format($playerGame->getTrophyPoints());
-                                                if (!$playerGame->isCompleted()) {
-                                                    echo '/' . number_format($playerGame->getMaxTrophyPoints());
+                                            if ($game->isCounted()) {
+                                                foreach ($playerGame->getPoints() as $label => [$points, $maxPoints]) {
+                                                    echo '<div>' . number_format($points)
+                                                        . ($isCompleted ? '' : '/' . number_format($maxPoints))
+                                                        . ' <span class="text-body-secondary small">'
+                                                        . $label . '</span></div>';
                                                 }
-                                                echo ' <span class="text-body-secondary small">Trophy</span>';
-
-                                                echo '<div>'
-                                                    . number_format($playerGame->getRarityPoints());
-                                                if (!$playerGame->isCompleted()) {
-                                                    echo '/' . number_format($playerGame->getMaxRarityPoints());
-                                                }
-                                                echo ' <span class="text-body-secondary small">Rarity</span></div>';
-
-                                                echo '<div>'
-                                                    . number_format($playerGame->getInGameRarityPoints());
-                                                if (!$playerGame->isCompleted()) {
-                                                    echo '/' . number_format($playerGame->getMaxInGameRarityPoints());
-                                                }
-                                                echo ' <span class="text-body-secondary small">Difficulty</span></div>';
                                             } else {
-                                                $statusBadge = $playerGame->getStatusBadge();
-                                                if ($statusBadge !== null) {
-                                                    echo '<span class="' . $statusBadge->getCssClass() . '" title="'
-                                                        . $statusBadge->getTooltip() . '">'
-                                                        . $statusBadge->getLabel() . '</span>';
-                                                }
+                                                echo $game->renderStatus();
                                             }
                                             ?>
                                         </td>

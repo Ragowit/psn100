@@ -46,15 +46,15 @@ final readonly class GameLeaderboardPage
             $playerAccountId = $leaderboardService->getPlayerAccountId($player);
 
             if ($playerAccountId === null) {
-                $gameIdValue = $game->getId();
-                $gameName = $game->getName();
+                $gameIdValue = $game->id;
+                $gameName = $game->name;
 
                 throw new GameLeaderboardPlayerNotFoundException($gameIdValue, $gameName);
             }
         }
 
         $filter = GameLeaderboardFilter::fromArray($queryParameters);
-        $npCommunicationId = $game->getNpCommunicationId();
+        $npCommunicationId = $game->npCommunicationId;
         $paginator = new Paginator(
             $filter->getPage(),
             $leaderboardService->getLeaderboardPlayerCount($npCommunicationId, $filter),
@@ -109,6 +109,6 @@ final readonly class GameLeaderboardPage
 
     public function getPageTitle(): string
     {
-        return $this->game->getName() . ' Leaderboard ~ PSN 100%';
+        return $this->game->name . ' Leaderboard ~ PSN 100%';
     }
 }

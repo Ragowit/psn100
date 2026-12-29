@@ -51,29 +51,7 @@ final class GameHistoryPageTest extends TestCase
         $database->exec("INSERT INTO trophy_history (title_history_id, group_id, order_id, name, detail, icon_url, progress_target_value) VALUES (4, 'default', 1, 'First Trophy', 'Earn it', 'trophy-a.png', NULL)");
         $database->exec("INSERT INTO trophy_history (title_history_id, group_id, order_id, name, detail, icon_url, progress_target_value) VALUES (4, '001', 5, 'Challenger', 'Reach level 5', '.png', 100)");
 
-        $game = GameDetails::fromArray([
-            'id' => 42,
-            'name' => 'Example Game',
-            'np_communication_id' => 'NPWR12345_00',
-            'detail' => 'Detail',
-            'icon_url' => 'icon.png',
-            'platform' => 'PS5',
-            'bronze' => 10,
-            'silver' => 5,
-            'gold' => 2,
-            'platinum' => 1,
-            'set_version' => '01.00',
-            'message' => null,
-            'status' => 0,
-            'recent_players' => 0,
-            'owners_completed' => 0,
-            'owners' => 0,
-            'difficulty' => '0',
-            'psnprofiles_id' => null,
-            'parent_np_communication_id' => null,
-            'region' => null,
-            'rarity_points' => 0,
-        ]);
+        $game = new GameDetails(42, 'Example Game', 'NPWR12345_00', platform: 'PS5');
 
         $gameService = new readonly class ($game) extends GameService {
             private GameDetails $game;
@@ -98,7 +76,7 @@ final class GameHistoryPageTest extends TestCase
 
             public function buildHeaderData(GameDetails $game): GameHeaderData
             {
-                return new GameHeaderData(null, [], 0, [], null);
+                return new GameHeaderData();
             }
         };
 

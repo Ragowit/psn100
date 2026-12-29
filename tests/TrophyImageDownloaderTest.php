@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\PsnImageType;
 use PSN100\ImageHashCalculator;
 use PSN100\TrophyImageDirectories;
 use PSN100\TrophyImageDownloader;
@@ -88,7 +89,7 @@ final class TrophyImageDownloaderTest extends TestCase
             'title icon',
         );
 
-        $this->assertSame(TrophyImageDownloader::PLACEHOLDER_FILENAME, $filename);
+        $this->assertSame(PsnImageType::NO_FILE, $filename);
         $this->assertSame(
             ['Unable to download title icon from "https://example.test/title.png".'],
             $messages
@@ -110,10 +111,10 @@ final class TrophyImageDownloaderTest extends TestCase
             'https://example.test/title.png',
             $this->tempDirectory,
             'title icon',
-            TrophyImageDownloader::PLACEHOLDER_FILENAME,
+            PsnImageType::NO_FILE,
         );
 
-        $this->assertSame(TrophyImageDownloader::PLACEHOLDER_FILENAME, $filename);
+        $this->assertSame(PsnImageType::NO_FILE, $filename);
         $this->assertSame([], $messages);
     }
 

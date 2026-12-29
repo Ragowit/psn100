@@ -5,12 +5,9 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
+use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
-use PSN100\Game\GameHeaderParent;
-use PSN100\Game\GameHeaderStack;
-use PSN100\Game\GameObsoleteReplacement;
-use PSN100\Game\GameReplacedTitle;
 use PSN100\Igdb\IgdbGameInfoService;
 use RuntimeException;
 
@@ -26,112 +23,100 @@ readonly class GameHeaderService
     #[\NoDiscard]
     public function buildHeaderData(GameDetails $game): GameHeaderData
     {
-        $status = $game->getStatus();
-        $npCommunicationId = $game->getNpCommunicationId();
-        $parentNpCommunicationId = $game->getParentNpCommunicationId();
-
-        $parentGame = null;
-        if (
-            $status === GameAvailabilityStatus::MERGED
-            && $parentNpCommunicationId !== null
-            && $parentNpCommunicationId !== ''
-        ) {
-            $parentGame = $this->fetchParentGame($parentNpCommunicationId);
-        }
-
-        $stacks = [];
-        if ($npCommunicationId !== '' && MergeNpCommunicationId::matches($npCommunicationId)) {
-            $stacks = $this->fetchStacks($npCommunicationId);
-        }
-
-        $unobtainableTrophyCount = 0;
-        if ($npCommunicationId !== '') {
-            $unobtainableTrophyCount = $this->countUnobtainableTrophies($npCommunicationId);
-        }
-
-        $obsoleteReplacements = [];
-        if ($game->hasObsoleteReplacements()) {
-            $obsoleteReplacements = $this->fetchObsoleteReplacements($game->getObsoleteGameIds());
-        }
-
-        $psnpPlusNote = $this->findPsnpPlusNote($game);
-
-        $replacedTitles = $this->fetchReplacedTitles($game->getId());
-
-        $igdbGameInfo = null;
-        if ($this->igdbGameInfoService !== null && $npCommunicationId !== '') {
-            $igdbGameInfo = $this->igdbGameInfoService->findForTrophyTitle(
-                $npCommunicationId,
-                $parentNpCommunicationId,
-                $game->getPlatform()
-            );
-        }
-
         return new GameHeaderData(
-            $parentGame,
-            $stacks,
-            $unobtainableTrophyCount,
-            $obsoleteReplacements,
-            $psnpPlusNote,
-            $replacedTitles,
-            $igdbGameInfo
+            parentGame: $game->status === GameAvailabilityStatus::MERGED && $game->parentNpCommunicationId !== null
+                ? $this->findParentGame($game->parentNpCommunicationId)
+                : null,
+            stacks: MergeNpCommunicationId::matches($game->npCommunicationId)
+                ? $this->fetchStacks($game->npCommunicationId)
+                : [],
+            replacements: $this->fetchReplacements($game->obsoleteGameIds),
+            replacedGames: $this->fetchReplacedGames($game->id),
+            unobtainableTrophyCount: $this->countUnobtainableTrophies($game->npCommunicationId),
+            psnpPlusNote: $this->findPsnpPlusNote($game),
+            igdbGameInfo: $this->igdbGameInfoService?->findForTrophyTitle(
+                $game->npCommunicationId,
+                $game->parentNpCommunicationId,
+                $game->platform
+            ),
         );
     }
 
-    private function fetchParentGame(string $npCommunicationId): ?GameHeaderParent
+    private function findParentGame(string $npCommunicationId): ?Game
     {
-        $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                id,
-                `name`
-            FROM
-                trophy_title
-            WHERE
-                np_communication_id = :np_communication_id
-            SQL
-        );
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-
-        $row = $query->fetch(PDO::FETCH_ASSOC);
-
-        if (!is_array($row)) {
-            return null;
-        }
-
-        return GameHeaderParent::fromArray($row);
+        return array_first($this->fetchGames('tt.np_communication_id = ?', [$npCommunicationId]));
     }
 
     /**
-     * @return GameHeaderStack[]
+     * @return list<Game>
      */
     private function fetchStacks(string $npCommunicationId): array
     {
+        return $this->fetchGames('ttm.parent_np_communication_id = ?', [$npCommunicationId]);
+    }
+
+    /**
+     * @return list<Game>
+     */
+    private function fetchReplacedGames(int $gameId): array
+    {
+        return $this->fetchGames(
+            $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
+                ? "INSTR(',' || REPLACE(ttm.obsolete_ids, ' ', '') || ',', ',' || ? || ',') > 0"
+                : 'CAST(? AS UNSIGNED) MEMBER OF (ttm.obsolete_ids_json)',
+            [$gameId]
+        );
+    }
+
+    /**
+     * @param list<int> $gameIds
+     * @return list<Game> in the order of the ids
+     */
+    private function fetchReplacements(array $gameIds): array
+    {
+        if ($gameIds === []) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($gameIds), '?'));
+        $games = $this->fetchGames("tt.id IN ({$placeholders})", $gameIds);
+        usort($games, static fn (Game $first, Game $second): int => array_search($first->id, $gameIds, true)
+            <=> array_search($second->id, $gameIds, true));
+
+        return $games;
+    }
+
+    /**
+     * @param list<int|string> $parameters
+     * @return list<Game>
+     */
+    private function fetchGames(string $condition, array $parameters): array
+    {
+        $columns = Game::COLUMNS;
         $query = $this->database->prepare(
-            <<<'SQL'
+            <<<SQL
             SELECT
-                tt.id,
-                tt.`name`,
-                tt.platform,
-                ttm.region
+                {$columns}
             FROM
                 trophy_title tt
                 JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
             WHERE
-                ttm.parent_np_communication_id = :parent_np_communication_id
+                {$condition}
             ORDER BY
-                tt.`name`,
+                tt.name,
                 tt.platform,
-                ttm.region
+                ttm.region,
+                tt.id
             SQL
         );
-        $query->bindValue(':parent_np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+
+        foreach ($parameters as $index => $parameter) {
+            $query->bindValue($index + 1, $parameter, is_int($parameter) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+
         $query->execute();
 
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(GameHeaderStack::fromArray(...), $rows);
+        return array_map(Game::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 
     private function countUnobtainableTrophies(string $npCommunicationId): int
@@ -156,88 +141,9 @@ readonly class GameHeaderService
         return (int) $query->fetchColumn();
     }
 
-    /**
-     * @param int[] $ids
-     * @return GameObsoleteReplacement[]
-     */
-    private function fetchObsoleteReplacements(array $ids): array
-    {
-        if ($ids === []) {
-            return [];
-        }
-
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        $query = $this->database->prepare(
-            sprintf(
-                'SELECT id, `name` FROM trophy_title WHERE id IN (%s)',
-                $placeholders
-            )
-        );
-
-        foreach ($ids as $index => $id) {
-            $query->bindValue($index + 1, $id, PDO::PARAM_INT);
-        }
-
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        $replacementsById = [];
-        foreach ($rows as $row) {
-            $replacement = GameObsoleteReplacement::fromArray($row);
-            $replacementsById[$replacement->getId()] = $replacement;
-        }
-
-        $ordered = [];
-        foreach ($ids as $id) {
-            if (isset($replacementsById[$id])) {
-                $ordered[] = $replacementsById[$id];
-            }
-        }
-
-        return $ordered;
-    }
-
-    /**
-     * @return GameReplacedTitle[]
-     */
-    private function fetchReplacedTitles(int $gameId): array
-    {
-        $obsoleteIdCondition = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
-            ? "INSTR(',' || REPLACE(ttm.obsolete_ids, ' ', '') || ',', ',' || :game_id || ',') > 0"
-            : 'CAST(:game_id AS UNSIGNED) MEMBER OF (ttm.obsolete_ids_json)';
-
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                tt.id,
-                tt.`name`,
-                tt.platform,
-                ttm.region
-            FROM
-                trophy_title tt
-                JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-            WHERE
-                {$obsoleteIdCondition}
-            ORDER BY
-                tt.`name`,
-                tt.platform,
-                ttm.region,
-                tt.id
-            SQL
-        );
-
-        $query->bindValue(':game_id', $gameId, PDO::PARAM_INT);
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(GameReplacedTitle::fromArray(...), $rows);
-    }
-
     private function findPsnpPlusNote(GameDetails $game): ?string
     {
-        $psnprofilesId = $game->getPsnprofilesId();
+        $psnprofilesId = $game->psnprofilesId;
         if ($psnprofilesId !== null) {
             $note = $this->getPsnpPlusNote($psnprofilesId);
             if ($note !== null) {
@@ -245,9 +151,8 @@ readonly class GameHeaderService
             }
         }
 
-        $parentNpCommunicationId = $game->getParentNpCommunicationId();
-        if ($parentNpCommunicationId !== null && $parentNpCommunicationId !== '') {
-            $parentPsnprofilesId = $this->findPsnprofilesId($parentNpCommunicationId);
+        if ($game->parentNpCommunicationId !== null) {
+            $parentPsnprofilesId = $this->findPsnprofilesId($game->parentNpCommunicationId);
             if ($parentPsnprofilesId !== null && $parentPsnprofilesId !== $psnprofilesId) {
                 $note = $this->getPsnpPlusNote($parentPsnprofilesId);
                 if ($note !== null) {
@@ -256,9 +161,8 @@ readonly class GameHeaderService
             }
         }
 
-        $npCommunicationId = $game->getNpCommunicationId();
-        if ($npCommunicationId !== '' && MergeNpCommunicationId::matches($npCommunicationId)) {
-            $childPsnprofilesIds = $this->findChildPsnprofilesIds($npCommunicationId);
+        if (MergeNpCommunicationId::matches($game->npCommunicationId)) {
+            $childPsnprofilesIds = $this->findChildPsnprofilesIds($game->npCommunicationId);
             foreach ($childPsnprofilesIds as $childPsnprofilesId) {
                 $note = $this->getPsnpPlusNote($childPsnprofilesId);
                 if ($note !== null) {

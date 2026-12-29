@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PSN100\Game\GameDetails;
+use PSN100\Image\PsnImageType;
 
 /**
  * Utility responsible for rendering the visual diff blocks that appear on the
@@ -76,7 +77,7 @@ final readonly class GameHistoryRenderer
     public function renderIconDiff(
         ?array $diff,
         GameDetails $game,
-        HistoryIconType $type,
+        PsnImageType $type,
         ?string $name,
         bool $hidePrevious = false
     ): string {
@@ -84,40 +85,29 @@ final readonly class GameHistoryRenderer
             return '';
         }
 
-        $previous = $this->formatIcon(
-            is_string($diff['previous'] ?? null) ? $diff['previous'] : null,
-            $game,
-            $type,
-            $name,
-            HistoryIconState::Previous
+        return $this->renderDiffBlocks(
+            $this->renderIcon(
+                is_string($diff['previous'] ?? null) ? $diff['previous'] : null,
+                $game,
+                $type,
+                $name,
+                'border border-2 border-danger rounded'
+            ),
+            $this->renderIcon(
+                is_string($diff['current'] ?? null) ? $diff['current'] : null,
+                $game,
+                $type,
+                $name,
+                'border border-2 border-success rounded'
+            ),
+            $hidePrevious
         );
-        $current = $this->formatIcon(
-            is_string($diff['current'] ?? null) ? $diff['current'] : null,
-            $game,
-            $type,
-            $name,
-            HistoryIconState::Current
-        );
-
-        return $this->renderDiffBlocks($previous, $current, $hidePrevious);
     }
 
     #[\NoDiscard]
-    public function renderSingleIcon(?string $iconUrl, GameDetails $game, HistoryIconType $type, ?string $name): string
+    public function renderSingleIcon(?string $iconUrl, GameDetails $game, PsnImageType $type, ?string $name): string
     {
-        $resolvedPath = $this->resolveIconPath($iconUrl, $game, $type);
-
-        if ($resolvedPath === null) {
-            return '<div class="text-center"><span class="history-diff__empty">&mdash;</span></div>';
-        }
-
-        ['objectFit' => $objectFit, 'directory' => $directory, 'height' => $height] = $type->display();
-
-        return '<div class="text-center">'
-            . '<img class="' . $objectFit . ' rounded" style="height: ' . $height . 'rem;"'
-            . ' src="/img/' . $directory . '/' . Html::escape($resolvedPath) . '"'
-            . ' alt="' . Html::escape($name ?? '') . '">'
-            . '</div>';
+        return $this->renderIcon($iconUrl, $game, $type, $name, 'rounded');
     }
 
     private function renderDiffBlocks(string $previousHtml, string $currentHtml, bool $hidePrevious = false): string
@@ -325,45 +315,24 @@ final readonly class GameHistoryRenderer
         return $html;
     }
 
-    private function resolveIconPath(?string $iconUrl, GameDetails $game, HistoryIconType $type): ?string
-    {
-        if ($iconUrl === null || $iconUrl === '') {
-            return null;
-        }
-
-        if ($iconUrl === '.png') {
-            $hasPs5Assets = Platform::usesPlayStation5Assets($game->getPlatform());
-
-            if ($type->usesGameMissingAsset()) {
-                return $hasPs5Assets ? '../missing-ps5-game-and-trophy.png' : '../missing-ps4-game.png';
-            }
-
-            return $hasPs5Assets ? '../missing-ps5-game-and-trophy.png' : '../missing-ps4-trophy.png';
-        }
-
-        return $iconUrl;
-    }
-
-    private function formatIcon(
+    private function renderIcon(
         ?string $iconUrl,
         GameDetails $game,
-        HistoryIconType $type,
+        PsnImageType $type,
         ?string $name,
-        HistoryIconState $state
+        string $cssClass
     ): string {
-        $resolvedPath = $this->resolveIconPath($iconUrl, $game, $type);
-
-        if ($resolvedPath === null) {
+        if ($iconUrl === null || $iconUrl === '') {
             return '<div class="text-center"><span class="history-diff__empty">&mdash;</span></div>';
         }
 
-        $borderClass = $state->borderClass();
-        ['objectFit' => $objectFit, 'directory' => $directory, 'height' => $height] = $type->display();
-
-        return '<div class="text-center">'
-            . '<img class="' . $objectFit . ' border border-2 ' . $borderClass . ' rounded"'
-            . ' style="height: ' . $height . 'rem;" src="/img/' . $directory . '/' . Html::escape($resolvedPath)
-            . '" alt="' . Html::escape($name ?? '') . '">'
-            . '</div>';
+        return sprintf(
+            '<div class="text-center"><img class="%s %s" style="height: %s;" src="%s" alt="%s"></div>',
+            $type === PsnImageType::Group ? 'object-fit-cover' : 'object-fit-scale',
+            $cssClass,
+            $type === PsnImageType::Title ? '5.5rem' : '3.5rem',
+            Html::escape($type->getPath($iconUrl, $game->platform)),
+            Html::escape($name ?? '')
+        );
     }
 }

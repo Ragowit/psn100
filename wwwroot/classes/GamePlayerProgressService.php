@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
-use PSN100\Game\GamePlayerProgress;
 
 final readonly class GamePlayerProgressService
 {
@@ -51,7 +50,7 @@ final readonly class GamePlayerProgressService
         return (string) $accountId;
     }
 
-    public function getGamePlayer(string $npCommunicationId, string $accountId): ?GamePlayerProgress
+    public function getGamePlayer(string $npCommunicationId, string $accountId): ?TrophyProgress
     {
         // Cast the parameter in MySQL to keep comparisons exact for BIGINT UNSIGNED.
         $accountIdParameter = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
@@ -60,8 +59,6 @@ final readonly class GamePlayerProgressService
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                np_communication_id,
-                account_id,
                 bronze,
                 silver,
                 gold,
@@ -86,6 +83,6 @@ final readonly class GamePlayerProgressService
             return null;
         }
 
-        return GamePlayerProgress::fromArray($gamePlayer);
+        return TrophyProgress::fromRow($gamePlayer);
     }
 }
