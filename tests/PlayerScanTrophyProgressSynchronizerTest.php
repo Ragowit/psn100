@@ -6,8 +6,11 @@ use PSN100\Cron\PlayerEarnedTrophyPersister;
 use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnNotFoundException;
+use PSN100\PlayStation\UserTrophy;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
+use PSN100\TrophyMergeMethod;
+use PSN100\TrophyMergeService;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -38,10 +41,10 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze'], '001' => ['bronze', 'bronze', 'bronze']]);
 
         $this->synchronize($this->fixture->database, [
-            new PlayerScanTrophyProgressSynchronizerTestTrophy(0, true, '', '2024-06-15T10:30:00Z'),
-            new PlayerScanTrophyProgressSynchronizerTestTrophy(1, false, '5', ''),
-            new PlayerScanTrophyProgressSynchronizerTestTrophy(3, false, '0', ''),
-            new PlayerScanTrophyProgressSynchronizerTestTrophy(9, false, '', ''),
+            new UserTrophy(0, true, '', '2024-06-15T10:30:00Z'),
+            new UserTrophy(1, false, '5', ''),
+            new UserTrophy(3, false, '0', ''),
+            new UserTrophy(9, false, '', ''),
         ]);
 
         $this->assertSame(
@@ -73,7 +76,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
         $this->fixture->earn(self::MERGED_TITLE, self::LARGE_ACCOUNT_ID, [1 => '2023-01-01 00:00:00']);
 
         $this->synchronize($this->fixture->database, [
-            new PlayerScanTrophyProgressSynchronizerTestTrophy(0, true, '', '2024-06-15T10:30:00Z'),
+            new UserTrophy(0, true, '', '2024-06-15T10:30:00Z'),
         ]);
 
         $this->assertSame(
@@ -82,19 +85,34 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
         );
     }
 
-    public function testEarnedTrophyThatIsNotInTheCatalogIsAnError(): void
+    public function testMergeDuringTheScanGivesThePlayerTheMergedTitleAsWell(): void
     {
-        try {
-            $this->synchronize($this->createEmptyCatalog(), [
-                new PlayerScanTrophyProgressSynchronizerTestTrophy(9, true, '', '2024-06-15T10:30:00Z'),
-            ]);
-        } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('NPWR12345_00/9 does not exist', $exception->getMessage());
+        foreach (['INSERT INTO trophy_earned', 'INSERT INTO trophy_title_player'] as $statement) {
+            $this->setUp();
+            if ($this->fixture === null) {
+                return;
+            }
 
-            return;
+            $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze']]);
+            $this->fixture->addTitle(self::MERGED_TITLE, ['default' => ['bronze', 'bronze']]);
+            $merge = new TrophyMergeService($this->fixture->database);
+            $scan = MysqlTestDatabase::openSecondConnection(
+                PlayerScanTrophyProgressSynchronizerTestInterruptedPdo::class
+            );
+            $scan->interruptBefore($statement, fn (): string => $merge->mergeGames(
+                (int) $this->fixture?->fetchValue('SELECT MIN(id) FROM trophy_title'),
+                (int) $this->fixture?->fetchValue('SELECT MAX(id) FROM trophy_title'),
+                TrophyMergeMethod::Order
+            ));
+
+            $this->synchronize($scan, [new UserTrophy(0, true, '', '2024-06-15T10:30:00Z')]);
+
+            $this->assertSame(
+                [1, 0, 0, 0, 50, '2024-06-16 08:00:00', '2024-06-15 10:30:00', '2024-06-15 10:30:00'],
+                $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::LARGE_ACCOUNT_ID),
+                "A merge right before {$statement}."
+            );
         }
-
-        $this->fail('Expected an exception.');
     }
 
     public function testRetryNotFoundReturnsResultAfterTransientNotFound(): void
@@ -103,7 +121,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
 
         $attempts = 0;
         $result = $retryMethod->invoke(
-            $this->createSynchronizer($this->createEmptyCatalog()),
+            $this->createSynchronizer(new PDO('sqlite::memory:')),
             function () use (&$attempts): string {
                 $attempts++;
 
@@ -121,7 +139,7 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
     }
 
     /**
-     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophy> $trophies
+     * @param list<UserTrophy> $trophies
      */
     private function synchronize(PDO $database, array $trophies): void
     {
@@ -135,20 +153,42 @@ final class PlayerScanTrophyProgressSynchronizerTest extends TestCase
     private function createSynchronizer(PDO $database): PlayerScanTrophyProgressSynchronizer
     {
         return new PlayerScanTrophyProgressSynchronizer(
-            $database,
             new TrophyCalculator($database),
             new Psn100Logger($database),
             new PlayerEarnedTrophyPersister($database),
         );
     }
+}
 
-    private function createEmptyCatalog(): PDO
+/**
+ * Lets something else happen right before a statement, as if it came from another connection.
+ */
+final class PlayerScanTrophyProgressSynchronizerTestInterruptedPdo extends PDO
+{
+    private string $statement = '';
+
+    private ?Closure $interruption = null;
+
+    public function interruptBefore(string $statement, Closure $interruption): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy (np_communication_id TEXT, group_id TEXT, order_id INTEGER)');
+        $this->statement = $statement;
+        $this->interruption = $interruption;
+    }
 
-        return $database;
+    /**
+     * @param array<int, mixed> $options
+     */
+    #[\Override]
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        $interruption = $this->interruption;
+
+        if ($interruption !== null && str_contains($query, $this->statement)) {
+            $this->interruption = null;
+            $interruption();
+        }
+
+        return parent::prepare($query, $options);
     }
 }
 
@@ -167,7 +207,7 @@ final readonly class PlayerScanTrophyProgressSynchronizerTestUser
 final readonly class PlayerScanTrophyProgressSynchronizerTestTrophyTitle
 {
     /**
-     * @param list<PlayerScanTrophyProgressSynchronizerTestTrophy> $trophies
+     * @param list<UserTrophy> $trophies
      */
     public function __construct(private array $trophies)
     {
@@ -183,40 +223,9 @@ final readonly class PlayerScanTrophyProgressSynchronizerTestTrophyTitle
         return '2024-06-16T08:00:00Z';
     }
 
-    /** @return list<PlayerScanTrophyProgressSynchronizerTestTrophy> */
+    /** @return list<UserTrophy> */
     public function trophies(): array
     {
         return $this->trophies;
-    }
-}
-
-final readonly class PlayerScanTrophyProgressSynchronizerTestTrophy
-{
-    public function __construct(
-        private int $id,
-        private bool $earned,
-        private string $progress,
-        private string $earnedDateTime,
-    ) {
-    }
-
-    public function id(): int
-    {
-        return $this->id;
-    }
-
-    public function earned(): bool
-    {
-        return $this->earned;
-    }
-
-    public function progress(): string
-    {
-        return $this->progress;
-    }
-
-    public function earnedDateTime(): string
-    {
-        return $this->earnedDateTime;
     }
 }

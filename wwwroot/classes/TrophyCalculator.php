@@ -60,8 +60,9 @@ final readonly class TrophyCalculator
         }
 
         $players = [$accountId => $date->format('Y-m-d H:i:s')];
+        $parentNpCommunicationIds = $this->fetchMergeParents($npCommunicationId);
 
-        foreach ($this->fetchMergeParents($npCommunicationId) as $parentNpCommunicationId) {
+        foreach ($parentNpCommunicationIds as $parentNpCommunicationId) {
             $this->recalculateTitle($parentNpCommunicationId);
             $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
         }
@@ -71,6 +72,13 @@ final readonly class TrophyCalculator
         // Saved last and with exactly the date Sony gave, because that date tells the next scan that
         // the title is done. After an interruption the next scan starts over with this title.
         $this->savePlayers($npCommunicationId, $players, self::GIVEN_DATE);
+
+        // A merge that came in between has not seen the row that was just saved.
+        $newParents = array_diff($this->fetchMergeParents($npCommunicationId), $parentNpCommunicationIds);
+
+        foreach ($newParents as $parentNpCommunicationId) {
+            $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
+        }
     }
 
     /**
@@ -102,14 +110,27 @@ final readonly class TrophyCalculator
     }
 
     /**
-     * After trophies in a title have become obtainable or unobtainable: recalculates the title, and
-     * what the players who have earned any of them have earned of it.
+     * After a player has deleted one of the titles in a merged title: recalculates what they have earned
+     * of the merged title, with exactly the given date.
+     */
+    public function recalculatePlayer(string $npCommunicationId, string $accountId, string $lastUpdatedDate): void
+    {
+        $this->savePlayers($npCommunicationId, [$accountId => $lastUpdatedDate], self::GIVEN_DATE);
+    }
+
+    /**
+     * After trophies in a title have changed type, or become obtainable or unobtainable: recalculates the
+     * title, and what the players who have earned any of them have earned of it.
      *
-     * @param non-empty-list<int> $trophyIds
+     * @param list<int> $trophyIds
      */
     public function recalculateChangedTrophies(string $npCommunicationId, array $trophyIds): void
     {
         $this->recalculateTitle($npCommunicationId);
+
+        if ($trophyIds === []) {
+            return;
+        }
 
         $trophyIdPlaceholders = implode(', ', array_fill(0, count($trophyIds), '?'));
         $query = $this->database->prepare(

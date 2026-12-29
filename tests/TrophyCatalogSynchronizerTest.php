@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use PSN100\TrophyCalculator;
 use PSN100\TrophyCatalogSynchronizer;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class TrophyCatalogSynchronizerTest extends TestCase
 {
@@ -201,6 +204,110 @@ final class TrophyCatalogSynchronizerTest extends TestCase
             "SELECT name FROM trophy_title WHERE np_communication_id = 'NPWR00001_00'"
         );
         $this->assertSame('Console Archives: Cool Boarders', $query->fetchColumn());
+    }
+
+    public function testAnotherTrophyTypeRecalculatesTheTitleAndThePlayersWithTheTrophy(): void
+    {
+        $fixture = $this->createMysqlFixture();
+        if ($fixture === null) {
+            return;
+        }
+
+        $affectedRows = $this->upsertTrophyOfType($fixture->database, 'gold');
+
+        $this->assertSame(2, $affectedRows);
+        $this->assertSame('1,0,1,0', $fixture->fetchValue(
+            "SELECT CONCAT_WS(',', bronze, silver, gold, platinum) FROM trophy_title"
+        ));
+        $this->assertSame(
+            [0, 0, 1, 0, 85, '2024-01-01 12:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
+            $fixture->fetchTitlePlayer('NPWR00001_00', '7')
+        );
+        $this->assertSame(
+            [1, 0, 0, 0, 14, '2024-02-02 12:00:00', '2024-02-02 00:00:00', '2024-02-02 00:00:00'],
+            $fixture->fetchTitlePlayer('NPWR00001_00', '8')
+        );
+    }
+
+    public function testAnotherTrophyTypeIsNotSavedWithoutTheTotals(): void
+    {
+        $fixture = $this->createMysqlFixture();
+        if ($fixture === null) {
+            return;
+        }
+
+        $otherConnection = MysqlTestDatabase::openSecondConnection();
+        $otherConnection->beginTransaction();
+        $otherConnection->query('SELECT * FROM trophy_title_player WHERE account_id = 7 FOR UPDATE')->fetchAll();
+        $fixture->execute('SET SESSION innodb_lock_wait_timeout = 1');
+
+        $exception = null;
+        try {
+            $this->upsertTrophyOfType($fixture->database, 'gold');
+        } catch (PDOException $exception) {
+        }
+        $otherConnection->rollBack();
+
+        $this->assertTrue($exception !== null);
+        $this->assertSame('bronze', $fixture->fetchValue('SELECT type FROM trophy WHERE order_id = 0'));
+
+        $this->upsertTrophyOfType($fixture->database, 'gold');
+
+        $this->assertSame(85, $fixture->fetchTitlePlayer('NPWR00001_00', '7')[4] ?? null);
+    }
+
+    public function testNewAndUnchangedTrophiesDoNotRecalculateAnything(): void
+    {
+        $fixture = $this->createMysqlFixture();
+        if ($fixture === null) {
+            return;
+        }
+
+        $this->upsertTrophyOfType($fixture->database, 'bronze');
+        $this->assertSame(0, $this->upsertTrophyOfType($fixture->database, 'bronze'));
+        $this->assertSame(1, $this->upsertTrophyOfType($fixture->database, 'gold', 2));
+
+        $this->assertSame('2,0,0,0', $fixture->fetchValue(
+            "SELECT CONCAT_WS(',', bronze, silver, gold, platinum) FROM trophy_title"
+        ));
+    }
+
+    /**
+     * A title with two bronze trophies, earned by one player each.
+     */
+    private function createMysqlFixture(): ?MysqlTrophyFixture
+    {
+        $database = MysqlTestDatabase::connect();
+        if ($database === null) {
+            return null;
+        }
+
+        $fixture = new MysqlTrophyFixture($database);
+        $fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'bronze']]);
+        $fixture->earn('NPWR00001_00', '7', [0 => '2024-01-01 00:00:00']);
+        $fixture->earn('NPWR00001_00', '8', [1 => '2024-02-02 00:00:00']);
+        $calculator = new TrophyCalculator($database);
+        $calculator->recalculateScannedTitle('NPWR00001_00', '7', '2024-01-01T12:00:00Z');
+        $calculator->recalculateScannedTitle('NPWR00001_00', '8', '2024-02-02T12:00:00Z');
+
+        return $fixture;
+    }
+
+    private function upsertTrophyOfType(PDO $database, string $type, int $orderId = 0): int
+    {
+        return (new TrophyCatalogSynchronizer($database))->upsertTrophy(
+            'NPWR00001_00',
+            'default',
+            $orderId,
+            0,
+            $type,
+            'Name',
+            'Detail',
+            'icon.png',
+            null,
+            null,
+            null,
+        );
     }
 }
 

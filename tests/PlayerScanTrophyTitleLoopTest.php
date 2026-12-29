@@ -70,7 +70,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
                 ),
             ),
             new PlayerScanTrophyProgressSynchronizer(
-                $this->database,
                 $trophyCalculator,
                 $logger,
                 $earnedTrophyPersister,
@@ -386,11 +385,12 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             $this->database->exec("ALTER TABLE player ADD COLUMN {$column} INTEGER DEFAULT 0");
         }
         $this->database->exec('CREATE TABLE trophy_title (np_communication_id TEXT)');
-        $this->database->exec(
-            'CREATE TABLE trophy_title_meta (np_communication_id TEXT, parent_np_communication_id TEXT, status INTEGER)'
-        );
+        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER)');
         $this->database->exec('CREATE TABLE trophy (id INTEGER, np_communication_id TEXT)');
         $this->database->exec('CREATE TABLE trophy_earned (account_id TEXT, trophy_id INTEGER)');
+        $this->database->exec(
+            'CREATE TABLE trophy_merge (child_np_communication_id TEXT, parent_np_communication_id TEXT)'
+        );
         $this->database->exec(
             "INSERT INTO player (account_id, online_id) VALUES (2498580493801829235, 'ExampleUser')"
         );

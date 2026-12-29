@@ -3,226 +3,199 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerEarnedTrophyPersister;
+use PSN100\PlayStation\UserTrophy;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerEarnedTrophyPersisterTest extends TestCase
 {
-    public function testPersistEarnedTrophyUpsertsChildWithoutMergeParent(): void
+    private const string TITLE = 'NPWR00001_00';
+    private const string OTHER_TITLE = 'NPWR00002_00';
+    private const string MERGED_TITLE = 'MERGE_000001';
+    private const string ACCOUNT_ID = '9223372036854775808';
+
+    private ?MysqlTrophyFixture $fixture = null;
+
+    #[\Override]
+    protected function setUp(): void
     {
-        $pdo = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 501, 'parent_trophy_id' => null]);
-        $persister = new PlayerEarnedTrophyPersister($pdo);
+        $database = MysqlTestDatabase::connect();
 
-        $persister->persistEarnedTrophy(
-            'NPWR12345_00',
-            'default',
-            3,
-            '42',
-            true,
-            '',
-            '2024-06-15T10:30:00Z',
-        );
+        if ($database === null) {
+            return;
+        }
 
-        $this->assertSame(1, $pdo->upsertExecutions, 'Expected a single child trophy upsert.');
-        $this->assertSame(1, $pdo->lookupExecutions, 'Expected one trophy id lookup.');
-        $this->assertSame([
-            ':np_communication_id' => 'NPWR12345_00',
-            ':group_id' => 'default',
-            ':order_id' => 3,
-        ], $pdo->lookupParameters, 'Unexpected trophy lookup parameters.');
+        $this->fixture = new MysqlTrophyFixture($database);
+        $this->fixture->addPlayer(self::ACCOUNT_ID);
 
-        $this->assertTrue(
-            str_contains($pdo->upsertSql[0], 'IF(trophy_earned.earned = 0, new.earned_date, trophy_earned.earned_date)'),
-            'Child upsert should use child-specific earned_date merge rule.'
-        );
-        $this->assertTrue(
-            str_contains($pdo->upsertSql[0], 'IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)'),
-            'Child upsert must never allow earned to go from 1 to 0.'
-        );
-        $this->assertFalse(
-            str_contains($pdo->upsertSql[0], 'earned = new.earned'),
-            'Child upsert must not overwrite earned unconditionally.'
-        );
+        foreach ([self::TITLE, self::OTHER_TITLE, self::MERGED_TITLE] as $title) {
+            $this->fixture->addTitle($title, ['default' => ['gold', 'gold'], '001' => ['gold', 'gold']]);
+        }
 
-        $this->assertSame([
-            ':trophy_id' => 501,
-            ':account_id' => '42',
-            ':earned_date' => '2024-06-15 10:30:00',
-            ':progress' => null,
-            ':earned' => 1,
-        ], $pdo->upsertParameters[0], 'Unexpected child upsert parameters.');
+        $this->fixture->addMerge(self::TITLE, self::MERGED_TITLE);
+        $this->fixture->addMerge(self::OTHER_TITLE, self::MERGED_TITLE);
     }
 
-    public function testPersistEarnedTrophyPropagatesToMergeParent(): void
+    public function testSavesEarnedAndStartedTrophiesInTheTitleAndItsMergeParent(): void
     {
-        $pdo = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 501, 'parent_trophy_id' => '9001']);
-        $persister = new PlayerEarnedTrophyPersister($pdo);
+        if ($this->fixture === null) {
+            return;
+        }
 
-        $persister->persistEarnedTrophy(
-            'NPWR12345_00',
-            'default',
-            3,
-            '42',
-            false,
-            '55',
-            '',
+        $this->persist(
+            self::TITLE,
+            new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'),
+            new UserTrophy(1, false, '', ''),
+            new UserTrophy(2, false, '0', ''),
+            new UserTrophy(3, false, '55', ''),
         );
 
-        $this->assertSame(2, $pdo->upsertExecutions, 'Expected child and parent trophy upserts.');
-        $this->assertSame(1, $pdo->lookupExecutions, 'Child and parent ids should come from one lookup.');
-        // PlayerEarnedTrophyPersisterMysqlTest covers how the values are combined.
-        $this->assertStringContainsString('earned = GREATEST(trophy_earned.earned, new.earned)', $pdo->upsertSql[1]);
-        $this->assertStringContainsString('COALESCE(trophy_earned.earned_date, new.earned_date)', $pdo->upsertSql[1]);
-
-        $this->assertSame([
-            ':trophy_id' => 9001,
-            ':account_id' => '42',
-            ':earned_date' => null,
-            ':progress' => 55,
-            ':earned' => 0,
-        ], $pdo->upsertParameters[1], 'Unexpected parent upsert parameters.');
+        $expected = [0 => ['2020-01-01 10:00:00', null, 1], 3 => [null, 55, 0]];
+        $this->assertSame($expected, $this->fetchTrophies(self::TITLE));
+        $this->assertSame($expected, $this->fetchTrophies(self::MERGED_TITLE));
+        $this->assertSame([], $this->fetchTrophies(self::OTHER_TITLE));
+        $this->assertSame(
+            [self::ACCOUNT_ID, 1],
+            $this->fixture->execute(
+                'SELECT DISTINCT te.account_id, p.trophy_count_npwr
+                FROM trophy_earned te JOIN player p ON p.account_id = te.account_id'
+            )->fetch(PDO::FETCH_NUM)
+        );
     }
 
-    public function testPersistEarnedTrophyPreservesAccountIdsAbovePhpIntMax(): void
+    public function testStartedTrophyIsEarnedLater(): void
     {
-        $pdo = new PlayerEarnedTrophyPersisterRecordingPDO(['trophy_id' => 1, 'parent_trophy_id' => null]);
-        $persister = new PlayerEarnedTrophyPersister($pdo);
-        $largeAccountId = '9223372036854775808';
+        if ($this->fixture === null) {
+            return;
+        }
 
-        $persister->persistEarnedTrophy(
-            'NPWR12345_00',
-            'default',
-            1,
-            $largeAccountId,
-            true,
-            '',
-            '2024-06-15T10:30:00Z',
+        $this->persist(self::TITLE, new UserTrophy(0, false, '55', ''), new UserTrophy(1, false, '7', ''));
+        $this->persist(
+            self::TITLE,
+            new UserTrophy(0, true, '100', '2020-01-01T10:00:00Z'),
+            new UserTrophy(1, false, '8', '')
         );
 
-        $this->assertSame($largeAccountId, $pdo->upsertParameters[0][':account_id']);
+        $this->assertSame(
+            [0 => ['2020-01-01 10:00:00', 100, 1], 1 => [null, 8, 0]],
+            $this->fetchTrophies(self::TITLE)
+        );
+        $this->assertSame(1, $this->fixture->fetchValue('SELECT trophy_count_npwr FROM player'));
     }
 
-    public function testPersistEarnedTrophyThrowsWhenTrophyIsMissing(): void
+    public function testEarnedTrophyKeepsItsDateAndStaysEarned(): void
     {
-        $pdo = new PlayerEarnedTrophyPersisterRecordingPDO(null);
-        $persister = new PlayerEarnedTrophyPersister($pdo);
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->persist(
+            self::TITLE,
+            new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'),
+            new UserTrophy(1, true, '100', '2020-02-02T10:00:00Z')
+        );
+        $this->persist(
+            self::TITLE,
+            new UserTrophy(0, true, '', '2021-01-01T10:00:00Z'),
+            new UserTrophy(1, false, '100', '')
+        );
+
+        $this->assertSame(
+            [0 => ['2020-01-01 10:00:00', null, 1], 1 => ['2020-02-02 10:00:00', 100, 1]],
+            $this->fetchTrophies(self::TITLE)
+        );
+        $this->assertSame(2, $this->fixture->fetchValue('SELECT trophy_count_npwr FROM player'));
+    }
+
+    public function testSavesNothingWhenATrophyIsNotInTheCatalog(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
 
         try {
-            $persister->persistEarnedTrophy('NPWR12345_00', 'default', 9, '42', true, '', '');
-            $this->fail('Expected a missing trophy to throw.');
+            $this->persist(
+                self::TITLE,
+                new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'),
+                new UserTrophy(9, true, '', '2020-01-01T10:00:00Z')
+            );
         } catch (RuntimeException $exception) {
-            $this->assertTrue(str_contains($exception->getMessage(), 'NPWR12345_00/default/9'));
-        }
-
-        $this->assertSame(0, $pdo->upsertExecutions, 'Nothing should be written for a missing trophy.');
-    }
-
-    public function testPersistEarnedTrophyWritesToSqliteSchema(): void
-    {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('CREATE TABLE trophy (id INTEGER PRIMARY KEY, np_communication_id TEXT, group_id TEXT, order_id INTEGER)');
-        $pdo->exec(
-            'CREATE TABLE trophy_merge (child_np_communication_id TEXT, child_group_id TEXT, child_order_id INTEGER, '
-            . 'parent_np_communication_id TEXT, parent_group_id TEXT, parent_order_id INTEGER)'
-        );
-        $pdo->exec("INSERT INTO trophy VALUES (7, 'NPWR1_00', 'default', 0), (8, 'MERGE_000001', 'default', 4)");
-        $pdo->exec("INSERT INTO trophy_merge VALUES ('NPWR1_00', 'default', 0, 'MERGE_000001', 'default', 4)");
-
-        $lookup = (new ReflectionMethod(PlayerEarnedTrophyPersister::class, 'findTrophyIds'))
-            ->invoke(new PlayerEarnedTrophyPersister($pdo), 'NPWR1_00', 'default', 0);
-
-        $this->assertSame(['trophy_id' => 7, 'parent_trophy_id' => 8], $lookup);
-    }
-}
-
-/**
- * @phpstan-type TrophyIdRow array{trophy_id: int|string, parent_trophy_id: int|string|null}
- */
-final class PlayerEarnedTrophyPersisterRecordingPDO extends PDO
-{
-    /** @var list<string> */
-    public array $upsertSql = [];
-
-    /** @var list<array<string, scalar|null>> */
-    public array $upsertParameters = [];
-
-    public int $upsertExecutions = 0;
-
-    public int $lookupExecutions = 0;
-
-    /** @var array<string, scalar|null> */
-    public array $lookupParameters = [];
-
-    /**
-     * @param TrophyIdRow|null $trophyIds
-     */
-    public function __construct(private readonly ?array $trophyIds)
-    {
-    }
-
-    public function prepare(string $statement, array $options = []): PDOStatement
-    {
-        $trimmed = trim($statement);
-
-        if (str_contains($trimmed, 'INSERT INTO trophy_earned')) {
-            return new PlayerEarnedTrophyPersisterRecordingStatement($this, $trimmed, null);
-        }
-
-        if (str_contains($trimmed, 'FROM trophy t')) {
-            return new PlayerEarnedTrophyPersisterRecordingStatement($this, $trimmed, $this->trophyIds);
-        }
-
-        throw new RuntimeException('Unexpected SQL statement: ' . $trimmed);
-    }
-
-    /** @param array<string, scalar|null> $parameters */
-    public function record(string $sql, array $parameters): void
-    {
-        if (str_contains($sql, 'INSERT INTO trophy_earned')) {
-            $this->upsertSql[] = $sql;
-            $this->upsertParameters[] = $parameters;
-            $this->upsertExecutions++;
+            $this->assertStringContainsString('NPWR00001_00/9 does not exist', $exception->getMessage());
+            $this->assertSame([], $this->fetchTrophies(self::TITLE));
 
             return;
         }
 
-        $this->lookupParameters = $parameters;
-        $this->lookupExecutions++;
+        $this->fail('Expected an exception.');
     }
-}
 
-final class PlayerEarnedTrophyPersisterRecordingStatement extends PDOStatement
-{
-    /** @var array<string, scalar|null> */
-    private array $parameters = [];
+    public function testMergeParentKeepsItsDateWhenAnotherChildIsOnlyStarted(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->persist(self::TITLE, new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'));
+        $this->persist(self::OTHER_TITLE, new UserTrophy(0, false, '55', ''));
+
+        $this->assertSame([0 => ['2020-01-01 10:00:00', 55, 1]], $this->fetchTrophies(self::MERGED_TITLE));
+        $this->assertSame([0 => [null, 55, 0]], $this->fetchTrophies(self::OTHER_TITLE));
+    }
+
+    public function testMergeParentTakesItsDateWhenAStartedChildIsEarnedLater(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->persist(self::OTHER_TITLE, new UserTrophy(0, false, '55', ''));
+        $this->persist(self::TITLE, new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'));
+
+        $this->assertSame([0 => ['2020-01-01 10:00:00', 55, 1]], $this->fetchTrophies(self::MERGED_TITLE));
+    }
+
+    public function testMergeParentKeepsTheEarliestDateAndTheHighestProgress(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->persist(self::TITLE, new UserTrophy(0, true, '100', '2022-01-01T10:00:00Z'));
+        $this->persist(self::OTHER_TITLE, new UserTrophy(0, true, '80', '2021-01-01T10:00:00Z'));
+        $this->assertSame([0 => ['2021-01-01 10:00:00', 100, 1]], $this->fetchTrophies(self::MERGED_TITLE));
+
+        $this->persist(self::TITLE, new UserTrophy(0, true, '100', '2022-01-01T10:00:00Z'));
+        $this->assertSame([0 => ['2021-01-01 10:00:00', 100, 1]], $this->fetchTrophies(self::MERGED_TITLE));
+    }
+
+    public function testMergeParentKeepsItsDateWhenAnotherChildIsEarnedWithoutOne(): void
+    {
+        if ($this->fixture === null) {
+            return;
+        }
+
+        $this->persist(self::TITLE, new UserTrophy(0, true, '', '2020-01-01T10:00:00Z'));
+        $this->persist(self::OTHER_TITLE, new UserTrophy(0, true, '', ''));
+
+        $this->assertSame([0 => ['2020-01-01 10:00:00', null, 1]], $this->fetchTrophies(self::MERGED_TITLE));
+        $this->assertSame([0 => [null, null, 1]], $this->fetchTrophies(self::OTHER_TITLE));
+    }
+
+    private function persist(string $npCommunicationId, UserTrophy ...$trophies): void
+    {
+        if ($this->fixture !== null) {
+            (new PlayerEarnedTrophyPersister($this->fixture->database))
+                ->persistTrophies($npCommunicationId, self::ACCOUNT_ID, array_values($trophies));
+        }
+    }
 
     /**
-     * @param array<string, mixed>|null $row
+     * @return array<int, list<int|string|null>> date, progress and earned by order id
      */
-    public function __construct(
-        private readonly PlayerEarnedTrophyPersisterRecordingPDO $pdo,
-        private readonly string $sql,
-        private readonly ?array $row,
-    ) {
-    }
-
-    public function bindValue(int|string $param, mixed $value, int $type = PDO::PARAM_STR): bool
+    private function fetchTrophies(string $npCommunicationId): array
     {
-        $this->parameters[(string) $param] = $value;
-
-        return true;
-    }
-
-    public function execute(?array $params = null): bool
-    {
-        $this->pdo->record($this->sql, $this->parameters);
-
-        return true;
-    }
-
-    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
-    {
-        return $this->row ?? false;
+        return $this->fixture?->fetchTrophies($npCommunicationId, self::ACCOUNT_ID) ?? [];
     }
 }

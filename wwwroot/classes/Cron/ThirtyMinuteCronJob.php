@@ -125,7 +125,6 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             ),
         );
         $this->trophyProgressSynchronizer = $trophyProgressSynchronizer ?? new PlayerScanTrophyProgressSynchronizer(
-            $database,
             $trophyCalculator,
             $logger,
             $this->earnedTrophyPersister,
