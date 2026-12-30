@@ -2,16 +2,15 @@
 
 declare(strict_types=1);
 
-use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Catalog\TitleFetcher;
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
+use PSN100\Merge\AutomaticMerger;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnPayload;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
-use PSN100\TrophyMergeService;
 
 require_once __DIR__ . '/CatalogTestCase.php';
 
@@ -69,22 +68,19 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
     public function testAMergeThatFailsDoesNotStopTheScan(): void
     {
         $this->assertTrue($this->synchronize([$this->sony], [$this->sony]));
+        // The name of the merged game, which gets the third id after this one.
+        $gameId = $this->fixture->fetchValue('SELECT id FROM trophy_title');
+        $this->fixture->addTitle(sprintf('MERGE_%06d', $gameId + 3), []);
         $this->clearTraces();
         $other = new PsnTitleFixture('NPWR20000_00');
-        $mergeService = new class ($this->database) extends TrophyMergeService {
-            #[\Override]
-            public function cloneGameWithInfo(int $childGameId): array
-            {
-                throw new RuntimeException('No more ids.');
-            }
-        };
 
-        $this->assertTrue($this->synchronize([$other], [$other], mergeService: $mergeService));
+        $this->assertTrue($this->synchronize([$other], [$other]));
 
-        $this->assertSame(2, $this->fixture->fetchValue('SELECT COUNT(*) FROM trophy_title'));
-        $this->assertSame(
-            'Unable to merge the new title NPWR20000_00 with other versions of the game: No more ids.',
-            array_last($this->log())
+        $this->assertSame([], $this->mergedGames());
+        $this->assertCount(1, $this->rows("SELECT id FROM trophy_title WHERE np_communication_id = 'NPWR20000_00'"));
+        $this->assertStringContainsString(
+            'Unable to merge the new title NPWR20000_00 with other versions of the game: SQLSTATE[23000]',
+            (string) array_last($this->log())
         );
     }
 
@@ -143,7 +139,6 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
         array $answers,
         array $verificationAnswers,
         array $entry = [],
-        ?TrophyMergeService $mergeService = null,
     ): bool {
         $client = PsnTitleFixture::client(...$answers);
         $entry += ['npCommunicationId' => $verificationAnswers[0]->npCommunicationId, 'npServiceName' => 'trophy'];
@@ -152,10 +147,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
             $this->database,
             new TitleFetcher(static fn () => null),
             $this->createUpdater($this->database),
-            new AutomaticTrophyTitleMergeService(
-                $this->database,
-                $mergeService ?? new TrophyMergeService($this->database)
-            ),
+            new AutomaticMerger($this->database),
             new Psn100Logger($this->database),
         )->synchronizeCatalog(
             UserTrophyTitle::fromPayload($client, '1', new PsnPayload($entry, 'the list')),

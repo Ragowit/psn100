@@ -70,9 +70,10 @@ final readonly class MysqlTrophyFixture
     public function addMerge(string $childNpCommunicationId, string $parentNpCommunicationId): void
     {
         $this->execute(
-            'INSERT INTO trophy_merge
-            SELECT child.np_communication_id, child.group_id, child.order_id,
-                parent.np_communication_id, parent.group_id, parent.order_id
+            'INSERT INTO trophy_merge (
+                child_np_communication_id, child_order_id, parent_np_communication_id, parent_order_id
+            )
+            SELECT child.np_communication_id, child.order_id, parent.np_communication_id, parent.order_id
             FROM trophy child
             JOIN trophy parent ON parent.np_communication_id = ? AND parent.order_id = child.order_id
             WHERE child.np_communication_id = ?',

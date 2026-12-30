@@ -123,6 +123,8 @@ final readonly class TrophyCalculator
         }
 
         $trophyIdPlaceholders = implode(', ', array_fill(0, count($trophyIds), '?'));
+
+        // FOR SHARE includes players that were added after the transaction began.
         $query = $this->database->prepare(
             <<<SQL
             SELECT DISTINCT ttp.account_id, ttp.last_updated_date
@@ -130,6 +132,7 @@ final readonly class TrophyCalculator
             JOIN trophy_title_player ttp ON ttp.np_communication_id = ? AND ttp.account_id = te.account_id
             WHERE te.trophy_id IN ({$trophyIdPlaceholders})
                 AND te.earned = 1
+            FOR SHARE OF ttp
             SQL
         );
         $query->execute([$npCommunicationId, ...$trophyIds]);

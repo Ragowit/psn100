@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
+use PSN100\Merge\GameMerger;
+use PSN100\Merge\MergeMethod;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PlayStation\PsnPayload;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
-use PSN100\TrophyMergeMethod;
-use PSN100\TrophyMergeService;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/InterruptedPdo.php';
@@ -92,12 +92,12 @@ final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
             $this->setUp();
             $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze']]);
             $this->fixture->addTitle(self::MERGED_TITLE, ['default' => ['bronze', 'bronze']]);
-            $merge = new TrophyMergeService($this->database);
+            $merger = new GameMerger($this->database);
             $scan = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
-            $scan->interruptBefore($statement, fn (): string => $merge->mergeGames(
+            $scan->interruptBefore($statement, fn (): array => $merger->merge(
                 $this->fixture->fetchValue('SELECT MIN(id) FROM trophy_title'),
                 $this->fixture->fetchValue('SELECT MAX(id) FROM trophy_title'),
-                TrophyMergeMethod::Order
+                MergeMethod::Order
             ));
 
             $this->synchronize($scan, self::answer([self::EARNED_TROPHY]));

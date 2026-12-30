@@ -228,12 +228,6 @@ final class CatalogUpdaterTest extends CatalogTestCase
         );
 
         $this->assertSame(
-            [['default', 'default', 0], ['001', 'default', 1], ['001', '001', 2]],
-            $this->rows(
-                'SELECT child_group_id, parent_group_id, parent_order_id FROM trophy_merge ORDER BY child_order_id'
-            )
-        );
-        $this->assertSame(
             [1 => ['2020-01-01 10:00:00', null, 1]],
             $this->fixture->fetchTrophies(self::MERGED_NP, self::PLAYER)
         );

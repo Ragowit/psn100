@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Catalog\CatalogUpdater;
 use PSN100\Catalog\StoredTitle;
 use PSN100\Catalog\TitleFetcher;
 use PSN100\Catalog\UnusableTitleException;
+use PSN100\Merge\AutomaticMerger;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\UserTrophy;
@@ -29,7 +29,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
         private PDO $database,
         private TitleFetcher $titleFetcher,
         private CatalogUpdater $catalogUpdater,
-        private AutomaticTrophyTitleMergeService $mergeService,
+        private AutomaticMerger $merger,
         private Psn100Logger $logger,
     ) {
     }
@@ -87,7 +87,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
     private function mergeNewTitle(string $npCommunicationId): void
     {
         try {
-            $this->mergeService->handleNewTitle($npCommunicationId);
+            $this->merger->mergeNewTitle($npCommunicationId);
         } catch (Throwable $exception) {
             $this->logger->log(sprintf(
                 'Unable to merge the new title %s with other versions of the game: %s',

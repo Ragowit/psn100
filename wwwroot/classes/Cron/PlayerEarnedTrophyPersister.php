@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\Merge\MergedTrophyCopier;
 use PSN100\PlayStation\UserTrophy;
 use RuntimeException;
 
@@ -21,23 +22,6 @@ final readonly class PlayerEarnedTrophyPersister
         earned_date = IF(trophy_earned.earned = 0, new.earned_date, trophy_earned.earned_date),
         progress = new.progress,
         earned = IF(trophy_earned.earned = 1, trophy_earned.earned, new.earned)
-        SQL;
-
-    /**
-     * A merge parent combines its children: the earliest date, the highest progress, and earned if any
-     * child is. A value one child lacks must not erase it for the others, and LEAST() and GREATEST()
-     * return NULL when either side is NULL, hence the COALESCE() pairs.
-     */
-    private const string MERGE_PARENT_RULES = <<<'SQL'
-        earned_date = LEAST(
-            COALESCE(trophy_earned.earned_date, new.earned_date),
-            COALESCE(new.earned_date, trophy_earned.earned_date)
-        ),
-        progress = GREATEST(
-            COALESCE(trophy_earned.progress, new.progress),
-            COALESCE(new.progress, trophy_earned.progress)
-        ),
-        earned = GREATEST(trophy_earned.earned, new.earned)
         SQL;
 
     public function __construct(private PDO $database)
@@ -69,7 +53,7 @@ final readonly class PlayerEarnedTrophyPersister
         }
 
         if ($parentRows !== []) {
-            $this->saveRows($parentRows, self::MERGE_PARENT_RULES);
+            $this->saveRows($parentRows, MergedTrophyCopier::UPDATE_RULES);
         }
     }
 
@@ -128,7 +112,6 @@ final readonly class PlayerEarnedTrophyPersister
             FROM trophy_merge tm
             JOIN trophy child
                 ON child.np_communication_id = tm.child_np_communication_id
-                AND child.group_id = tm.child_group_id
                 AND child.order_id = tm.child_order_id
             JOIN trophy parent
                 ON parent.np_communication_id = tm.parent_np_communication_id

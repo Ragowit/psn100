@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Catalog\CatalogUpdater;
 use PSN100\Catalog\TitleFetcher;
 use PSN100\CheatDetection\CheatCheckRunner;
@@ -15,12 +14,12 @@ use PSN100\DatabaseConnectionLoss;
 use PSN100\DatabaseLockConflict;
 use PSN100\Image\ImageDirectory;
 use PSN100\Image\ImageDownloader;
+use PSN100\Merge\AutomaticMerger;
 use PSN100\PlayStation\CurlPsnHttpTransport;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\PsnHttpTransport;
 use PSN100\Psn100Logger;
-use PSN100\TrophyMergeService;
 use Throwable;
 
 /**
@@ -95,7 +94,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 $database,
                 new TitleFetcher($sleeper),
                 CatalogUpdater::fromDatabase($database, $this->logger->log(...), $imageDownloader, $images),
-                new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database)),
+                new AutomaticMerger($database, $sleeper),
                 $this->logger
             ),
             $sleeper

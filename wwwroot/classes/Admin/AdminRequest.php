@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PSN100\HttpMethod;
+use RuntimeException;
 
 final readonly class AdminRequest
 {
@@ -73,5 +74,15 @@ final readonly class AdminRequest
         }
 
         return $number;
+    }
+
+    /**
+     * @param string $label what the field is called on the page
+     * @throws RuntimeException with a message for the admin
+     */
+    public function requirePostId(string $key, string $label): int
+    {
+        return $this->getPostPositiveInt($key)
+            ?? throw new RuntimeException(sprintf('Fill in %s with a number.', $label));
     }
 }

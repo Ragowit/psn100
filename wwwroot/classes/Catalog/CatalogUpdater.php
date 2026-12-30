@@ -8,7 +8,7 @@ use PDO;
 use PDOException;
 use PSN100\ChangelogEntryType;
 use PSN100\ChangelogWriter;
-use PSN100\GameAvailabilityStatus;
+use PSN100\DatabaseTransaction;
 use PSN100\Image\ImageDirectory;
 use PSN100\Image\ImageDownloader;
 use PSN100\Image\PsnImageResolver;
@@ -18,8 +18,6 @@ use PSN100\PlayStation\PsnTrophyGroup;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
 use PSN100\TrophyHistoryRecorder;
-use PSN100\TrophyRarityName;
-use Throwable;
 
 /**
  * Brings the catalog up to date with a title from Sony: trophy_title, trophy_group and trophy, with the rows for
@@ -33,6 +31,8 @@ final readonly class CatalogUpdater
     /** MySQL's error code for a row that is there already. */
     private const int DUPLICATE_KEY = 1062;
 
+    private CatalogWriter $writer;
+
     private ChangelogWriter $changelog;
 
     private Psn100Logger $logger;
@@ -43,6 +43,7 @@ final readonly class CatalogUpdater
 
     public function __construct(private PDO $database, private CatalogUpdatePlanner $planner)
     {
+        $this->writer = new CatalogWriter($database);
         $this->changelog = new ChangelogWriter($database);
         $this->logger = new Psn100Logger($database);
         $this->trophyCalculator = new TrophyCalculator($database);
@@ -112,37 +113,32 @@ final readonly class CatalogUpdater
      */
     private function saveIfUnchanged(PsnTitle $title, CatalogUpdate $update): bool
     {
-        $this->database->beginTransaction();
-
-        try {
+        return DatabaseTransaction::run($this->database, function () use ($title, $update): bool {
             $titleId = $this->saveTitle($update);
 
             if ($titleId === null) {
-                $this->database->rollBack();
-
                 return false;
             }
 
-            $this->saveGroups($update);
-            $this->saveTrophies($update);
-            $this->record($titleId, $title, $update);
-            $this->rememberVerification($title, $update);
-            $this->database->commit();
-        } catch (Throwable $exception) {
-            if ($this->database->inTransaction()) {
-                $this->database->rollBack();
+            $this->writer->saveGroups($update);
+            $this->writer->saveTrophies($update);
+            $trophyIds = $update->findTrophyIdsOfAnotherType();
+
+            if ($trophyIds !== []) {
+                $this->trophyCalculator->recalculateChangedTrophies($title->npCommunicationId, $trophyIds);
             }
 
-            throw $exception;
-        }
+            $this->record($titleId, $title, $update);
+            $this->rememberVerification($title, $update);
 
-        return true;
+            return true;
+        });
     }
 
     /**
      * Also makes other workers that want to save the same title wait until this transaction is done.
      *
-     * @return int|null The title's id, or null when somebody else has changed the title.
+     * @return int|null The title's id, or null when somebody else has changed the title. Nothing is saved then.
      */
     private function saveTitle(CatalogUpdate $update): ?int
     {
@@ -150,10 +146,7 @@ final readonly class CatalogUpdater
 
         if ($stored->title === null) {
             try {
-                $titleId = $this->insertRow(
-                    'trophy_title',
-                    ['np_communication_id' => $stored->npCommunicationId, ...$update->title]
-                );
+                $titleId = $this->writer->insertTitle($update);
             } catch (PDOException $exception) {
                 return ($exception->errorInfo[1] ?? null) === self::DUPLICATE_KEY ? null : throw $exception;
             }
@@ -167,85 +160,14 @@ final readonly class CatalogUpdater
                 return null;
             }
 
-            $this->updateRow('trophy_title', ['id' => $titleId], $update->title);
+            $this->writer->updateTitle($update);
         }
 
         if (!isset($stored->title['status'])) {
-            $this->insertRow(
-                'trophy_title_meta',
-                ['np_communication_id' => $stored->npCommunicationId, 'message' => '']
-            );
+            $this->writer->insertTitleMeta($stored->npCommunicationId);
         }
 
         return $titleId;
-    }
-
-    private function saveGroups(CatalogUpdate $update): void
-    {
-        foreach ($update->groups as $groupId => $changes) {
-            $key = ['np_communication_id' => $update->stored->npCommunicationId, 'group_id' => (string) $groupId];
-
-            if (isset($update->stored->groups[$groupId])) {
-                $this->updateRow('trophy_group', $key, $changes);
-            } else {
-                $this->insertRow('trophy_group', [...$key, ...$changes]);
-            }
-        }
-    }
-
-    private function saveTrophies(CatalogUpdate $update): void
-    {
-        $trophyIdsWithoutMeta = [];
-        $trophyIdsOfAnotherType = [];
-
-        foreach ($update->stored->trophies as $trophy) {
-            if ($trophy['meta_id'] === null) {
-                $trophyIdsWithoutMeta[] = (int) $trophy['id'];
-            }
-        }
-
-        foreach ($update->trophies as $orderId => $changes) {
-            if ($update->isNewTrophy($orderId)) {
-                $trophyIdsWithoutMeta[] = $this->insertRow('trophy', [
-                    'np_communication_id' => $update->stored->npCommunicationId,
-                    'order_id' => $orderId,
-                    ...$changes,
-                ]);
-
-                continue;
-            }
-
-            $trophyId = (int) $update->stored->trophies[$orderId]['id'];
-            $this->updateRow('trophy', ['id' => $trophyId], $changes);
-
-            if (isset($changes['group_id'])) {
-                // The players' trophies are found through this row, and it has the group as well.
-                $this->updateRow(
-                    'trophy_merge',
-                    [
-                        'child_np_communication_id' => $update->stored->npCommunicationId,
-                        'child_order_id' => $orderId,
-                    ],
-                    ['child_group_id' => $changes['group_id']]
-                );
-            }
-
-            if (isset($changes['type'])) {
-                $trophyIdsOfAnotherType[] = $trophyId;
-            }
-        }
-
-        foreach ($trophyIdsWithoutMeta as $trophyId) {
-            $this->insertRow('trophy_meta', ['trophy_id' => $trophyId, 'rarity_name' => TrophyRarityName::None->value]);
-        }
-
-        if ($trophyIdsOfAnotherType !== []) {
-            // The players who have earned them get new totals.
-            $this->trophyCalculator->recalculateChangedTrophies(
-                $update->stored->npCommunicationId,
-                $trophyIdsOfAnotherType
-            );
-        }
     }
 
     /**
@@ -261,13 +183,12 @@ final readonly class CatalogUpdater
                 static fn (PsnTrophy $trophy): bool => $update->isNewTrophy($trophy->id)
             )
         );
-        $isMerged = ($update->stored->title['status'] ?? null) === GameAvailabilityStatus::MERGED->value;
 
         foreach ($groupsWithNewTrophies as $group) {
             // The page with the log makes links of the ids, see LogEntryFormatter.
             $this->logger->log(sprintf(
                 '%s for %s. %s, %s, %s',
-                $isMerged ? 'New trophies added' : 'SET VERSION',
+                $update->stored->isMerged() ? 'New trophies added' : 'SET VERSION',
                 $title->name,
                 $title->npCommunicationId,
                 $group->id,
@@ -307,44 +228,5 @@ final readonly class CatalogUpdater
         $query->bindValue(':is_complete', (int) ($title->isComplete && $update->hasAllPictures), PDO::PARAM_INT);
         $query->bindValue(':np_communication_id', $title->npCommunicationId, PDO::PARAM_STR);
         $query->execute();
-    }
-
-    /**
-     * @param array<string, int|string|null> $row
-     * @return int The id that the row got, in a table that numbers its rows.
-     */
-    private function insertRow(string $table, array $row): int
-    {
-        $query = $this->database->prepare("INSERT INTO {$table} SET " . self::assignments($row, ', '));
-        $query->execute(array_values($row));
-
-        return (int) $this->database->lastInsertId();
-    }
-
-    /**
-     * @param array<string, int|string> $key
-     * @param array<string, int|string|null> $changes
-     */
-    private function updateRow(string $table, array $key, array $changes): void
-    {
-        if ($changes === []) {
-            return;
-        }
-
-        $query = $this->database->prepare(
-            "UPDATE {$table} SET " . self::assignments($changes, ', ') . ' WHERE ' . self::assignments($key, ' AND ')
-        );
-        $query->execute([...array_values($changes), ...array_values($key)]);
-    }
-
-    /**
-     * @param array<string, int|string|null> $row by column, whose names only come from this namespace
-     */
-    private static function assignments(array $row, string $separator): string
-    {
-        return implode($separator, array_map(
-            static fn (string $column): string => $column . ' = ?',
-            array_keys($row)
-        ));
     }
 }

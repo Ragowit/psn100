@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Catalog;
 
 use PDO;
+use PSN100\GameAvailabilityStatus;
 use PSN100\PlayStation\UserTrophy;
 use PSN100\PlayStation\UserTrophyTitle;
 
@@ -53,13 +54,21 @@ final readonly class StoredTitle
                 $database,
                 $npCommunicationId,
                 'SELECT t.order_id, t.id, t.group_id, t.hidden, t.type, t.name, t.detail, t.icon_url,
-                    t.progress_target_value, t.reward_name, t.reward_image_url, tm.trophy_id AS meta_id
+                    t.progress_target_value, t.reward_name, t.reward_image_url, tm.trophy_id AS meta_id, tm.status
                 FROM trophy t
                 LEFT JOIN trophy_meta tm ON tm.trophy_id = t.id
                 WHERE t.np_communication_id = :np_communication_id
                 ORDER BY t.order_id'
             ),
         );
+    }
+
+    /**
+     * Whether the title is a version of a merged game.
+     */
+    public function isMerged(): bool
+    {
+        return ($this->title['status'] ?? null) === GameAvailabilityStatus::MERGED->value;
     }
 
     /**

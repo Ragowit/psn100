@@ -178,8 +178,8 @@ updating if a cron run gives up.
   `/js/player-queue-manager.js`; about-page scan log polling uses
   `/js/scan-log-renderer.js`; admin reported-player deletes use
   `/js/admin-report-delete.js`; admin log bulk actions use
-  `/js/admin-log-bulk-actions.js`; admin game merge UI uses `/js/admin-merge-form.js`;
-  admin game rescan UI uses `/js/admin-rescan-form.js`; admin player queue
+  `/js/admin-log-bulk-actions.js`; the admin pages for merging, copying and rescanning
+  games use `/js/admin-task-form.js`; admin player queue
   remove confirmations use `/js/admin-queue-actions.js`; the IGDB filter search on
   `/game` uses `/js/igdb-game-filter.js` (JSON from `igdb_filter_options.php`).
 - Player page templates (`player.php`, `player_header.php`, `player_menu.php`,
