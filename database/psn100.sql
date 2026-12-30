@@ -798,7 +798,6 @@ ALTER TABLE `trophy`
 --
 ALTER TABLE `trophy_earned`
   ADD PRIMARY KEY (`trophy_id`,`account_id`),
-  ADD KEY `idx_te_trophy_earned_date` (`trophy_id`,`earned`,`earned_date`),
   ADD KEY `idx_te_account_trophy` (`account_id`,`trophy_id`,`earned`,`earned_date`);
 
 --

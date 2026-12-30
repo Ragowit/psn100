@@ -21,11 +21,7 @@ use PSN100\TrophyService;
 $playerOnlineId = $trophyPlayer?->onlineId;
 $playerTrophy = $trophyPlayer === null ? new PlayerTrophy($trophy) : $trophyPlayer->trophy;
 $warning = $trophy->status->warningMessage();
-$trophyService = new TrophyService($database);
-$achieverLists = [
-    'First Achievers' => $trophyService->getFirstAchievers($trophy->id),
-    'Latest Achievers' => $trophyService->getLatestAchievers($trophy->id),
-];
+$achievers = new TrophyService($database)->getAchievers($trophy->id);
 
 $title = "{$trophy->name} Trophy ~ PSN 100%";
 $metaData = new PageMetaData(
@@ -103,7 +99,7 @@ require_once("header.php");
 
     <div class="bg-body-tertiary p-3 rounded mt-3">
         <div class="row">
-            <?php foreach ($achieverLists as $heading => $achievers) { ?>
+            <?php foreach (['first' => 'First Achievers', 'latest' => 'Latest Achievers'] as $list => $heading) { ?>
                 <div class="col-6">
                     <h4 class="text-center"><?= $heading; ?></h4>
 
@@ -119,7 +115,7 @@ require_once("header.php");
 
                             <tbody>
                                 <?php
-                                foreach ($achievers as $index => $achiever) {
+                                foreach ($achievers[$list] as $index => $achiever) {
                                     $listedPlayer = $achiever->player;
                                     $onlineId = Html::escape($listedPlayer->onlineId);
                                     $isShownPlayer = $listedPlayer->accountId === $trophyPlayer?->accountId;

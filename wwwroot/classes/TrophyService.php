@@ -11,120 +11,59 @@ use PDO;
  */
 final readonly class TrophyService
 {
-    private const int FIRST_ACHIEVER_LIMIT = 50;
+    private const int LIST_LENGTH = 50;
 
     public function __construct(private PDO $database)
     {
     }
 
     /**
-     * @return list<TrophyAchiever>
+     * The first and the latest players to earn a trophy. Those without a date come last in both lists.
+     *
+     * One read gives both lists. Most of the ranked players have a popular trophy, and it is to find them that takes
+     * time.
+     *
+     * @return array{first: list<TrophyAchiever>, latest: list<TrophyAchiever>}
      */
-    public function getFirstAchievers(int $trophyId): array
+    #[\NoDiscard]
+    public function getAchievers(int $trophyId): array
     {
-        $achievers = $this->fetchFirstAchieverRows($trophyId, true, self::FIRST_ACHIEVER_LIMIT);
-        $remaining = self::FIRST_ACHIEVER_LIMIT - count($achievers);
-
-        if ($remaining > 0) {
-            // Separate reads keep each query short. Exclude players
-            // already selected in case a trophy timestamp changes before the fallback.
-            $achievers = array_merge($achievers, $this->fetchFirstAchieverRows(
-                $trophyId,
-                false,
-                $remaining,
-                array_column($achievers, 'account_id')
-            ));
-        }
-
-        return array_map(TrophyAchiever::fromRow(...), $achievers);
-    }
-
-    /**
-     * @param list<int|string> $excludedAccountIds
-     * @return list<array<string, mixed>>
-     */
-    private function fetchFirstAchieverRows(
-        int $trophyId,
-        bool $withTimestamp,
-        int $limit,
-        array $excludedAccountIds = []
-    ): array {
-        $dateFilter = $withTimestamp ? 'IS NOT NULL' : 'IS NULL';
-        $orderClause = $withTimestamp ? 'ORDER BY te.earned_date ASC' : '';
         $columns = ListedPlayer::COLUMNS;
-
-        $accountBindings = [];
-        $accountExpressions = [];
-        foreach ($excludedAccountIds as $index => $accountId) {
-            $parameter = ':excluded_account_' . $index;
-            $accountBindings[$parameter] = (string) $accountId;
-            // Account IDs can exceed PHP_INT_MAX. Compare values using exact arithmetic.
-            $accountExpressions[] = "CAST($parameter AS DECIMAL(20, 0))";
-        }
-        $accountFilter = $accountExpressions === []
-            ? ''
-            : 'AND te.account_id NOT IN (' . implode(', ', $accountExpressions) . ')';
-
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                {$columns},
-                te.earned_date
-            FROM trophy_earned te FORCE INDEX (idx_te_trophy_earned_date)
-            STRAIGHT_JOIN player_ranking r ON r.account_id = te.account_id
-            STRAIGHT_JOIN player p ON p.account_id = te.account_id
-            WHERE te.trophy_id = :trophy_id
-                AND te.earned = 1
-                AND te.earned_date $dateFilter
-                AND r.ranking <= 10000
-                $accountFilter
-            $orderClause
-            LIMIT :limit
-            SQL
-        );
+        $length = self::LIST_LENGTH;
+        $query = $this->database->prepare(<<<SQL
+            SELECT {$columns}, achiever.earned_date, achiever.first_place, achiever.latest_place
+            FROM (
+                SELECT
+                    te.account_id,
+                    te.earned_date,
+                    ROW_NUMBER() OVER (ORDER BY te.earned_date IS NULL, te.earned_date, te.account_id) AS first_place,
+                    ROW_NUMBER() OVER (ORDER BY te.earned_date DESC, te.account_id DESC) AS latest_place
+                FROM player_ranking r
+                JOIN trophy_earned te
+                    ON te.trophy_id = :trophy_id AND te.account_id = r.account_id AND te.earned = 1
+                WHERE r.ranking <= 10000
+            ) achiever
+            JOIN player p ON p.account_id = achiever.account_id
+            WHERE achiever.first_place <= {$length} OR achiever.latest_place <= {$length}
+            SQL);
         $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
-        $query->bindValue(':limit', $limit, PDO::PARAM_INT);
-        foreach ($accountBindings as $parameter => $accountId) {
-            $query->bindValue($parameter, $accountId, PDO::PARAM_STR);
-        }
         $query->execute();
-
-        /** @var list<array<string, mixed>> $rows */
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
-        return $rows;
+        return [
+            'first' => self::toList($rows, 'first_place'),
+            'latest' => self::toList($rows, 'latest_place'),
+        ];
     }
 
     /**
+     * @param array<array<string, mixed>> $rows
      * @return list<TrophyAchiever>
      */
-    public function getLatestAchievers(int $trophyId): array
+    private static function toList(array $rows, string $placeColumn): array
     {
-        // Drive from the top 10,000 players: one primary key probe each, independent of how
-        // many players earned the trophy.
-        $columns = ListedPlayer::COLUMNS;
-        $query = $this->database->prepare(<<<SQL
-            SELECT
-                {$columns},
-                te.earned_date
-            FROM
-                player_ranking r
-                JOIN trophy_earned te
-                    ON te.trophy_id = :trophy_id
-                    AND te.account_id = r.account_id
-                    AND te.earned = 1
-                JOIN player p ON r.account_id = p.account_id
-            WHERE
-                r.ranking <= 10000
-            ORDER BY te.earned_date DESC
-            LIMIT 50
-        SQL);
-        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
-        $query->execute();
+        usort($rows, static fn (array $a, array $b): int => $a[$placeColumn] <=> $b[$placeColumn]);
 
-        /** @var list<array<string, mixed>> $achievers */
-        $achievers = $query->fetchAll(PDO::FETCH_ASSOC);
-
-        return array_map(TrophyAchiever::fromRow(...), $achievers);
+        return array_map(TrophyAchiever::fromRow(...), array_slice($rows, 0, self::LIST_LENGTH));
     }
 }
