@@ -211,6 +211,18 @@ final readonly class CatalogUpdater
             $trophyId = (int) $update->stored->trophies[$orderId]['id'];
             $this->updateRow('trophy', ['id' => $trophyId], $changes);
 
+            if (isset($changes['group_id'])) {
+                // The players' trophies are found through this row, and it has the group as well.
+                $this->updateRow(
+                    'trophy_merge',
+                    [
+                        'child_np_communication_id' => $update->stored->npCommunicationId,
+                        'child_order_id' => $orderId,
+                    ],
+                    ['child_group_id' => $changes['group_id']]
+                );
+            }
+
             if (isset($changes['type'])) {
                 $trophyIdsOfAnotherType[] = $trophyId;
             }

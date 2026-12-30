@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\Catalog\CatalogUpdater;
+use PSN100\Cron\PlayerEarnedTrophyPersister;
+use PSN100\PlayStation\UserTrophy;
 use PSN100\TrophyCalculator;
 
 require_once __DIR__ . '/CatalogTestCase.php';
@@ -10,6 +12,8 @@ require_once __DIR__ . '/CatalogTestCase.php';
 final class CatalogUpdaterTest extends CatalogTestCase
 {
     private const string NP = 'NPWR10000_00';
+
+    private const string MERGED_NP = 'MERGE_000001';
 
     private const string PLAYER = '1000000000000000001';
 
@@ -206,6 +210,33 @@ final class CatalogUpdaterTest extends CatalogTestCase
         $this->pictureServer->takeUrls();
         $this->assertTrue($this->updater->update($this->sony->read())->isEmpty());
         $this->assertSame([], $this->pictureServer->urls);
+    }
+
+    public function testATrophyThatMovesToAnotherGroupStaysMerged(): void
+    {
+        $this->save($this->sony);
+        $this->fixture->addTitle(self::MERGED_NP, ['default' => ['platinum', 'gold'], '001' => ['bronze']]);
+        $this->fixture->addMerge(self::NP, self::MERGED_NP);
+        $this->fixture->addPlayer(self::PLAYER);
+        $this->sony->trophies['trophies'][1]['trophyGroupId'] = '001';
+
+        $this->updater->update($this->sony->read());
+        new PlayerEarnedTrophyPersister($this->database)->persistTrophies(
+            self::NP,
+            self::PLAYER,
+            [new UserTrophy(1, true, '', '2020-01-01T10:00:00Z')]
+        );
+
+        $this->assertSame(
+            [['default', 'default', 0], ['001', 'default', 1], ['001', '001', 2]],
+            $this->rows(
+                'SELECT child_group_id, parent_group_id, parent_order_id FROM trophy_merge ORDER BY child_order_id'
+            )
+        );
+        $this->assertSame(
+            [1 => ['2020-01-01 10:00:00', null, 1]],
+            $this->fixture->fetchTrophies(self::MERGED_NP, self::PLAYER)
+        );
     }
 
     public function testANewVersionFetchesEveryPictureAgain(): void
