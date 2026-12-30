@@ -25,10 +25,12 @@ final class PsnClient
 
     private const \Closure DEFAULT_SLEEPER = sleep(...);
 
+    private const string LANGUAGE = 'en-US';
+
     /** The PlayStation app that the access token is issued to. Used for the login as well. */
     public const array HEADERS = [
         'User-Agent' => 'PlayStation/21090100 CFNetwork/1126 Darwin/19.5.0',
-        'Accept-Language' => 'en-US',
+        'Accept-Language' => self::LANGUAGE,
     ];
 
     /** Seconds to wait before the second and the third attempt. */
@@ -39,7 +41,7 @@ final class PsnClient
 
     private const int TITLES_PER_PAGE = 800;
 
-    /** A title lookup takes two requests, so both can be described afterwards. */
+    /** A title takes two requests, so both can be described afterwards. */
     private const int REMEMBERED_RESPONSES = 2;
 
     /** @var list<array{path: string, response: PsnHttpResponse}> */
@@ -105,6 +107,26 @@ final class PsnClient
             $hasNextPage = $titles !== [] && $nextOffset > $offset && $nextOffset < $totalItemCount;
             $offset = $nextOffset;
         } while ($hasNextPage);
+    }
+
+    /**
+     * A title with its groups. Its trophies are in titleTrophies(), see PsnTitle.
+     *
+     * @return array<array-key, mixed> Sony's answer.
+     */
+    public function titleGroups(string $npCommunicationId, string $npServiceName): array
+    {
+        return $this->getTitle($npCommunicationId, 'trophyGroups', $npServiceName);
+    }
+
+    /**
+     * Every trophy of a title, whatever group the trophies belong to.
+     *
+     * @return array<array-key, mixed> Sony's answer.
+     */
+    public function titleTrophies(string $npCommunicationId, string $npServiceName): array
+    {
+        return $this->getTitle($npCommunicationId, 'trophyGroups/all/trophies', $npServiceName);
     }
 
     /**
@@ -192,6 +214,17 @@ final class PsnClient
             static fn (array $recent): string => $recent['path'] . ': ' . $recent['response']->describeHeaders(),
             $this->recentResponses,
         ));
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function getTitle(string $npCommunicationId, string $path, string $npServiceName): array
+    {
+        return $this->get(
+            self::TROPHY_URL . 'npCommunicationIds/' . rawurlencode($npCommunicationId) . '/' . $path,
+            ['npLanguage' => self::LANGUAGE, 'npServiceName' => $npServiceName],
+        );
     }
 
     /**

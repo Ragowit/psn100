@@ -18,16 +18,12 @@ final readonly class PsnGameLookupRequestHandler
         if ($normalizedGameId !== '') {
             try {
                 $result = $lookupService->lookupByGameId($normalizedGameId);
-            } catch (PsnGameLookupException $exception) {
-                $errorMessage = $exception->getMessage();
             } catch (Throwable $exception) {
-                $message = trim($exception->getMessage());
+                $errorMessage = trim($exception->getMessage());
 
-                if ($message === '') {
-                    $message = 'An unexpected error occurred while looking up the game. Please try again later.';
+                if ($errorMessage === '') {
+                    $errorMessage = 'An unexpected error occurred while looking up the game. Please try again later.';
                 }
-
-                $errorMessage = $message;
             }
         }
 

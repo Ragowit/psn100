@@ -6,7 +6,6 @@ use PSN100\Image\PsnImageAnalyzer;
 use PSN100\Image\PsnImageComparison;
 use PSN100\Image\PsnImageEncoding;
 use PSN100\Image\PsnImageFingerprint;
-use PSN100\ImageHashCalculator;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/PsnImageTestArtwork.php';
@@ -125,13 +124,22 @@ final class PsnImageAnalyzerTest extends TestCase
 
     public function testFingerprintDescribesImage(): void
     {
+        $analyzer = new PsnImageAnalyzer();
         $contents = PsnImageTestArtwork::jpeg(PsnImageTestArtwork::icon(320, 176), 80);
-        $fingerprint = (new PsnImageAnalyzer())->fingerprint($contents);
+        $fingerprint = $analyzer->fingerprint($contents);
 
         $this->assertTrue($fingerprint !== null);
         $this->assertSame(PsnImageEncoding::Jpeg, $fingerprint->encoding);
         $this->assertSame(strlen($contents), $fingerprint->byteSize);
-        $this->assertSame((new ImageHashCalculator())->calculate($contents), $fingerprint->pixelMd5);
-        $this->assertSame(null, (new PsnImageAnalyzer())->fingerprint('garbage'));
+        // Only the pixels count, not how they are saved.
+        $this->assertSame(
+            $analyzer->fingerprint(PsnImageTestArtwork::png(imagecreatefromstring($contents)))?->pixelMd5,
+            $fingerprint->pixelMd5
+        );
+        $this->assertSame(null, $analyzer->fingerprint('garbage'));
+
+        // GD can't read what is left of this picture, but a browser shows the upper half.
+        $half = substr($contents, 0, 20);
+        $this->assertSame(md5($half), $analyzer->fingerprint($half)?->pixelMd5);
     }
 }

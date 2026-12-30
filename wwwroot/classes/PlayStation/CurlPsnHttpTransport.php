@@ -9,6 +9,9 @@ use InvalidArgumentException;
 
 /**
  * Sends requests over one cURL handle, which keeps the connection to Sony open between requests.
+ *
+ * Redirects are only followed when asked for. The API has none, and pictures are the only thing that is
+ * requested without an access token.
  */
 final class CurlPsnHttpTransport implements PsnHttpTransport
 {
@@ -22,6 +25,7 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
     public function __construct(
         private readonly int $connectTimeoutSeconds = self::CONNECT_TIMEOUT_SECONDS,
         private readonly int $timeoutSeconds = self::REQUEST_TIMEOUT_SECONDS,
+        private readonly int $maxRedirects = 0,
     ) {
     }
 
@@ -103,7 +107,10 @@ final class CurlPsnHttpTransport implements PsnHttpTransport
 
         curl_setopt_array($handle, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_FOLLOWLOCATION => $this->maxRedirects > 0,
+            CURLOPT_MAXREDIRS => $this->maxRedirects,
+            CURLOPT_PROTOCOLS_STR => 'http,https',
+            CURLOPT_REDIR_PROTOCOLS_STR => 'http,https',
             CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
             // Ask for a compressed answer. Trophy lists shrink to a fraction of their size.
             CURLOPT_ENCODING => '',

@@ -30,7 +30,14 @@ final readonly class PsnPayload
     {
         $value = $this->string($field);
 
-        return $value !== '' ? $value : throw $this->invalid($field);
+        return trim($value) !== '' ? $value : throw $this->invalid($field);
+    }
+
+    public function nullableString(string $field): ?string
+    {
+        $value = $this->string($field);
+
+        return $value !== '' ? $value : null;
     }
 
     /**
@@ -59,6 +66,14 @@ final readonly class PsnPayload
         $value = $this->data[$field] ?? null;
 
         return is_bool($value) ? $value : throw $this->invalid($field);
+    }
+
+    /**
+     * False when Sony has left out the field.
+     */
+    public function bool(string $field): bool
+    {
+        return ($this->data[$field] ?? false) === true;
     }
 
     public function requiredObject(string $field): self
@@ -97,7 +112,7 @@ final readonly class PsnPayload
 
     public function nullableInt(string $field): ?int
     {
-        return isset($this->data[$field]) ? $this->requiredInt($field) : null;
+        return $this->nullableString($field) === null ? null : $this->requiredInt($field);
     }
 
     private function invalid(string $field): PsnInvalidResponseException

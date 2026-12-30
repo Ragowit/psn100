@@ -10,10 +10,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Authenticates PlayStation API worker accounts and persists refreshed tokens.
- *
- * Centralizes login orchestration that was previously duplicated across
- * PsnGameLookupService, GameRescanService, and ThirtyMinuteCronJob.
+ * Logs in to Sony with the accounts of the scan workers, and saves the refresh tokens for the next time.
  */
 final readonly class PlayStationWorkerAuthenticator
 {
@@ -21,76 +18,39 @@ final readonly class PlayStationWorkerAuthenticator
         return new PsnLogin();
     };
 
-    private const \Closure DEFAULT_REFRESH_TOKEN_SAVER = static function (
-        int $workerId,
-        #[\SensitiveParameter] string $refreshToken,
-    ): void {
+    private const \Closure DEFAULT_SAVE_FAILURE_HANDLER = static function (int $workerId, string $message): void {
     };
 
-    private const \Closure DEFAULT_SLEEPER = sleep(...);
-
     /**
-     * @var \Closure(): iterable<Worker>
+     * @param \Closure(): iterable<Worker> $workerFetcher
+     * @param \Closure(int, string): mixed $refreshTokenSaver receives the worker's id and the new token
+     * @param \Closure(int, string): void $saveFailureHandler receives the worker's id and what went wrong
+     * @param \Closure(): PsnLogin $loginFactory
      */
-    private \Closure $workerFetcher;
-
-    /**
-     * @var \Closure(): PsnLogin
-     */
-    private \Closure $loginFactory;
-
-    /**
-     * @var \Closure(int, string): void
-     */
-    private \Closure $refreshTokenSaver;
-
-    /**
-     * @var \Closure(int): void
-     */
-    private \Closure $sleeper;
-
-    /**
-     * @var \Closure(int, string): void|null
-     */
-    private ?\Closure $refreshTokenPersistenceFailureHandler;
-
     public function __construct(
-        callable $workerFetcher,
-        ?callable $loginFactory = null,
-        ?callable $refreshTokenSaver = null,
-        ?callable $sleeper = null,
-        ?callable $refreshTokenPersistenceFailureHandler = null,
+        private \Closure $workerFetcher,
+        private \Closure $refreshTokenSaver,
+        private \Closure $saveFailureHandler = self::DEFAULT_SAVE_FAILURE_HANDLER,
+        private \Closure $loginFactory = self::DEFAULT_LOGIN_FACTORY,
     ) {
-        $this->workerFetcher = $workerFetcher(...);
-        $this->loginFactory = ($loginFactory ?? self::DEFAULT_LOGIN_FACTORY)(...);
-        $this->refreshTokenSaver = ($refreshTokenSaver ?? self::DEFAULT_REFRESH_TOKEN_SAVER)(...);
-        $this->sleeper = ($sleeper ?? self::DEFAULT_SLEEPER)(...);
-        $this->refreshTokenPersistenceFailureHandler = $refreshTokenPersistenceFailureHandler !== null
-            ? $refreshTokenPersistenceFailureHandler(...)
-            : null;
     }
 
+    /**
+     * @param \Closure(int, string): void $saveFailureHandler receives the worker's id and what went wrong
+     */
     #[\NoDiscard]
     public static function fromWorkerService(
         WorkerService $workerService,
-        ?callable $loginFactory = null,
-        ?callable $refreshTokenPersistenceFailureHandler = null,
+        \Closure $saveFailureHandler = self::DEFAULT_SAVE_FAILURE_HANDLER,
     ): self {
         return new self(
             static fn (): array => $workerService->fetchWorkers(),
-            $loginFactory,
-            static function (int $workerId, #[\SensitiveParameter] string $refreshToken) use ($workerService): void {
-                $workerService->updateWorkerRefreshToken($workerId, $refreshToken);
-            },
-            null,
-            $refreshTokenPersistenceFailureHandler,
+            $workerService->updateWorkerRefreshToken(...),
+            $saveFailureHandler,
         );
     }
 
-    /**
-     * @return PsnLogin The login of a worker.
-     */
-    public function authenticateWorker(Worker $worker): object
+    public function authenticateWorker(Worker $worker): PsnLogin
     {
         $refreshToken = $worker->getRefreshToken();
         $npsso = $worker->getNpsso();
@@ -101,90 +61,68 @@ final readonly class PlayStationWorkerAuthenticator
 
         $login = ($this->loginFactory)();
         $this->logIn($login, $refreshToken, $npsso);
-        $this->persistRefreshTokenBestEffort($worker->getId(), $login);
+        $this->saveRefreshToken($worker->getId(), $login);
 
         return $login;
     }
 
-    /**
-     * @return PsnLogin The login of a worker.
-     */
-    public function authenticateWithNextAvailableWorker(): object
+    public function authenticateWithNextAvailableWorker(): PsnLogin
     {
-        foreach (($this->workerFetcher)() as $worker) {
-            if (!$worker instanceof Worker) {
-                continue;
-            }
-
-            try {
-                return $this->authenticateWorker($worker);
-            } catch (Throwable) {
-                continue;
-            }
-        }
-
-        throw new RuntimeException('Unable to login to any worker accounts.');
+        return $this->logInWorkers()->current()
+            ?? throw new RuntimeException('Unable to login to any worker accounts.');
     }
 
-    /**
-     * @return PsnLogin The login of a worker other than the excluded worker.
-     */
-    public function authenticateWithDifferentWorker(int $excludedWorkerId): object
+    public function authenticateWithDifferentWorker(int $excludedWorkerId): PsnLogin
     {
-        foreach (($this->workerFetcher)() as $worker) {
-            if (!$worker instanceof Worker || $worker->getId() === $excludedWorkerId) {
-                continue;
-            }
-
-            try {
-                return $this->authenticateWorker($worker);
-            } catch (Throwable) {
-                continue;
-            }
-        }
-
-        throw new RuntimeException(sprintf(
+        return $this->logInWorkers($excludedWorkerId)->current() ?? throw new RuntimeException(sprintf(
             'Unable to login to a verification worker other than worker %d.',
             $excludedWorkerId,
         ));
     }
 
     /**
-     * @param callable(int, Throwable): void|null $onLoginFailure
-     * @return PsnLogin The login of a worker.
+     * For data that has to be the same whoever asks for it.
+     *
+     * @return array{PsnLogin, PsnLogin}
      */
-    public function authenticateWithRetry(
-        int $retryDelaySeconds = 300,
-        ?callable $onLoginFailure = null,
-    ): object {
-        $onLoginFailureClosure = $onLoginFailure !== null
-            ? $onLoginFailure(...)
-            : null;
+    public function authenticateTwoWorkers(): array
+    {
+        $logins = $this->logInWorkers();
+        $firstLogin = $logins->current();
+        $logins->next();
+        $secondLogin = $logins->current();
 
-        while (true) {
-            foreach (($this->workerFetcher)() as $worker) {
-                if (!$worker instanceof Worker) {
-                    continue;
-                }
-
-                try {
-                    return $this->authenticateWorker($worker);
-                } catch (Throwable $exception) {
-                    if ($onLoginFailureClosure !== null) {
-                        $onLoginFailureClosure($worker->getId(), $exception);
-                    }
-                }
-            }
-
-            ($this->sleeper)($retryDelaySeconds);
+        if ($firstLogin === null || $secondLogin === null) {
+            throw new RuntimeException('Unable to login to two worker accounts.');
         }
+
+        return [$firstLogin, $secondLogin];
     }
 
     /**
-     * @param PsnLogin $login
+     * Logs in to one worker after the other, as they are asked for. Those that can't log in are left out.
+     *
+     * @return \Generator<int, PsnLogin>
      */
+    private function logInWorkers(?int $excludedWorkerId = null): \Generator
+    {
+        foreach (($this->workerFetcher)() as $worker) {
+            if ($worker->getId() === $excludedWorkerId) {
+                continue;
+            }
+
+            try {
+                $login = $this->authenticateWorker($worker);
+            } catch (Throwable) {
+                continue;
+            }
+
+            yield $login;
+        }
+    }
+
     private function logIn(
-        object $login,
+        PsnLogin $login,
         #[\SensitiveParameter] string $refreshToken,
         #[\SensitiveParameter] string $npsso,
     ): void {
@@ -211,20 +149,20 @@ final readonly class PlayStationWorkerAuthenticator
     }
 
     /**
-     * @param PsnLogin $login
+     * The login works without it, so a failure must not stop anything.
      */
-    private function persistRefreshTokenBestEffort(int $workerId, object $login): void
+    private function saveRefreshToken(int $workerId, PsnLogin $login): void
     {
-        try {
-            $refreshToken = $login->refreshToken();
+        $refreshToken = $login->refreshToken();
 
-            if ($refreshToken !== '') {
-                ($this->refreshTokenSaver)($workerId, $refreshToken);
-            }
+        if ($refreshToken === '') {
+            return;
+        }
+
+        try {
+            ($this->refreshTokenSaver)($workerId, $refreshToken);
         } catch (Throwable $exception) {
-            if ($this->refreshTokenPersistenceFailureHandler !== null) {
-                ($this->refreshTokenPersistenceFailureHandler)($workerId, $exception->getMessage());
-            }
+            ($this->saveFailureHandler)($workerId, $exception->getMessage());
         }
     }
 }

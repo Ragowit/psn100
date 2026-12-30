@@ -4,26 +4,19 @@ declare(strict_types=1);
 
 namespace PSN100\PlayStation;
 
-use PSN100\NpServiceName;
-
 /**
- * An entry in a player's trophy list.
+ * An entry in a player's trophy list. PsnTitle has everything about the title itself.
  */
 final readonly class UserTrophyTitle
 {
-    /**
-     * @param list<string> $platforms
-     */
     public function __construct(
         private PsnClient $client,
         private string $accountId,
         private string $npCommunicationId,
         private string $npServiceName,
         private string $name,
-        private string $detail,
         private string $iconUrl,
         private string $setVersion,
-        private array $platforms,
         private string $lastUpdatedDateTime,
         private ?PsnHttpResponse $response = null,
     ) {
@@ -40,18 +33,14 @@ final readonly class UserTrophyTitle
         PsnPayload $title,
         ?PsnHttpResponse $response = null,
     ): self {
-        $platforms = $title->string('trophyTitlePlatform');
-
         return new self(
             $client,
             $accountId,
             $title->requiredString('npCommunicationId'),
             $title->requiredString('npServiceName'),
             $title->string('trophyTitleName'),
-            $title->string('trophyTitleDetail'),
             $title->string('trophyTitleIconUrl'),
             $title->string('trophySetVersion'),
-            $platforms === '' ? [] : explode(',', $platforms),
             $title->string('lastUpdatedDateTime'),
             $response,
         );
@@ -62,17 +51,17 @@ final readonly class UserTrophyTitle
         return $this->npCommunicationId;
     }
 
+    /**
+     * Which of Sony's services has the title, see NpServiceName.
+     */
+    public function npServiceName(): string
+    {
+        return $this->npServiceName;
+    }
+
     public function name(): string
     {
         return $this->name;
-    }
-
-    /**
-     * PS5 titles have no detail.
-     */
-    public function detail(): string
-    {
-        return $this->npServiceName === NpServiceName::Trophy2->value ? '' : $this->detail;
     }
 
     public function iconUrl(): string
@@ -83,14 +72,6 @@ final readonly class UserTrophyTitle
     public function trophySetVersion(): string
     {
         return $this->setVersion;
-    }
-
-    /**
-     * @return list<string> Sony's own labels, e.g. PSVITA and PSPC.
-     */
-    public function platforms(): array
-    {
-        return $this->platforms;
     }
 
     public function lastUpdatedDateTime(): string

@@ -16,6 +16,9 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
 
     private AutomaticTrophyTitleMergeService $service;
 
+    /** @var list<int> */
+    private array $sleptSeconds = [];
+
     protected function setUp(): void
     {
         $this->database = new PDO('sqlite::memory:');
@@ -24,7 +27,14 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
         $this->createTables();
 
         $this->mergeService = new RecordingTrophyMergeService($this->database);
-        $this->service = new AutomaticTrophyTitleMergeService($this->database, $this->mergeService);
+        $this->sleptSeconds = [];
+        $this->service = new AutomaticTrophyTitleMergeService(
+            $this->database,
+            $this->mergeService,
+            sleeper: function (int $seconds): void {
+                $this->sleptSeconds[] = $seconds;
+            }
+        );
     }
 
     public function testMergesIntoExistingCloneAndCopiesPs5Data(): void
@@ -309,6 +319,86 @@ final class AutomaticTrophyTitleMergeServiceTest extends TestCase
         $this->assertSame([], $this->mergeService->copiedGames);
     }
 
+    public function testSeesTrophiesThatHaveChangedSinceTheLastNewTitle(): void
+    {
+        $this->insertTitle(1, 'NP_NEW', 'Example Game', 'PS4');
+        $this->insertTitle(2, 'MERGE_000001', 'Example Game', 'PS4');
+        $this->insertTrophies('NP_NEW', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $this->insertTrophies('MERGE_000001', 'default', [[0, 'Trophy A', 'Old detail']]);
+        $this->service->handleNewTitle('NP_NEW');
+        $this->assertSame([], $this->mergeService->mergedGames);
+
+        $this->database->exec("UPDATE trophy SET detail = 'Detail A'");
+        $this->service->handleNewTitle('NP_NEW');
+
+        $this->assertSame([[1, 2, TrophyMergeMethod::Order]], $this->mergeService->mergedGames);
+    }
+
+    public function testTriesEveryStepAgainWhenAnotherTransactionIsInTheWay(): void
+    {
+        $this->insertTitle(1, 'NP_NEW', 'Example Game', 'PS5');
+        $this->insertTitle(2, 'MERGE_000001', 'Example Game', 'PS4');
+        $this->insertTrophies('NP_NEW', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $this->insertTrophies('MERGE_000001', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $deadlock = self::createDatabaseError(1213);
+        $lockWaitTimeout = self::createDatabaseError(1205);
+        $this->mergeService->failures = [$deadlock, $lockWaitTimeout, null, $deadlock, null];
+
+        $this->service->handleNewTitle('NP_NEW');
+
+        $this->assertSame([['NP_NEW', 'MERGE_000001']], $this->mergeService->copiedGames);
+        $this->assertSame([[1, 2, TrophyMergeMethod::Order]], $this->mergeService->mergedGames);
+        $this->assertSame([5, 5, 5], $this->sleptSeconds);
+    }
+
+    public function testClonesTheGameAgainWhenAnotherTransactionIsInTheWay(): void
+    {
+        $this->insertTitle(1, 'NP_NEW', 'Example Game', 'PS5');
+        $this->insertTitle(2, 'NP_OLD', 'Example Game', 'PS4');
+        $this->insertTrophies('NP_NEW', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $this->insertTrophies('NP_OLD', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $this->mergeService->cloneInfoQueue = [
+            ['clone_game_id' => 3, 'clone_np_communication_id' => 'MERGE_000003'],
+        ];
+        $this->mergeService->failures = [self::createDatabaseError(1213)];
+
+        $this->service->handleNewTitle('NP_NEW');
+
+        $this->assertSame([1], $this->mergeService->clonedGames);
+        $this->assertSame(
+            [[1, 3, TrophyMergeMethod::Order], [2, 3, TrophyMergeMethod::Order]],
+            $this->mergeService->mergedGames
+        );
+        $this->assertSame([5], $this->sleptSeconds);
+    }
+
+    public function testOtherDatabaseErrorsStopTheMerge(): void
+    {
+        $this->insertTitle(1, 'NP_NEW', 'Example Game', 'PS4');
+        $this->insertTitle(2, 'MERGE_000001', 'Example Game', 'PS4');
+        $this->insertTrophies('NP_NEW', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $this->insertTrophies('MERGE_000001', 'default', [[0, 'Trophy A', 'Detail A']]);
+        $duplicateKey = self::createDatabaseError(1062);
+        $this->mergeService->failures = [$duplicateKey];
+
+        try {
+            $this->service->handleNewTitle('NP_NEW');
+            $this->fail('Expected the error to stop the merge.');
+        } catch (PDOException $exception) {
+            $this->assertSame($duplicateKey, $exception);
+        }
+
+        $this->assertSame([], $this->sleptSeconds);
+    }
+
+    private static function createDatabaseError(int $code): PDOException
+    {
+        $exception = new PDOException('Error ' . $code);
+        $exception->errorInfo = ['HY000', $code, 'Error ' . $code];
+
+        return $exception;
+    }
+
     private function createTables(): void
     {
         $this->database->exec(
@@ -408,6 +498,9 @@ final class RecordingTrophyMergeService extends TrophyMergeService
     /** @var list<array{clone_game_id:int, clone_np_communication_id:string}> */
     public array $cloneInfoQueue = [];
 
+    /** @var list<PDOException|null> What the next calls fail with, in order. */
+    public array $failures = [];
+
     public function __construct(PDO $database)
     {
         parent::__construct($database);
@@ -415,11 +508,13 @@ final class RecordingTrophyMergeService extends TrophyMergeService
 
     public function copyGameData(string $sourceNpCommunicationId, string $targetNpCommunicationId): void
     {
+        $this->failWhenPlanned();
         $this->copiedGames[] = [$sourceNpCommunicationId, $targetNpCommunicationId];
     }
 
     public function mergeGames(int $childGameId, int $parentGameId, TrophyMergeMethod|string $method, ?TrophyMergeProgressListener $progressListener = null): string
     {
+        $this->failWhenPlanned();
         $this->mergedGames[] = [$childGameId, $parentGameId, TrophyMergeMethod::fromMixed($method)];
 
         return 'The games have been merged.';
@@ -427,6 +522,7 @@ final class RecordingTrophyMergeService extends TrophyMergeService
 
     public function cloneGameWithInfo(int $childGameId): array
     {
+        $this->failWhenPlanned();
         $this->clonedGames[] = $childGameId;
 
         if (empty($this->cloneInfoQueue)) {
@@ -434,5 +530,14 @@ final class RecordingTrophyMergeService extends TrophyMergeService
         }
 
         return array_shift($this->cloneInfoQueue);
+    }
+
+    private function failWhenPlanned(): void
+    {
+        $failure = array_shift($this->failures);
+
+        if ($failure !== null) {
+            throw $failure;
+        }
     }
 }

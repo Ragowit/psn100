@@ -19,5 +19,10 @@ final class TrophyIconUrlTest extends TestCase
         $this->assertSame('NPWR20004_00', TrophyIconUrl::findOtherOwner($ps5, 'NPWR40855_00'));
         $this->assertSame(null, TrophyIconUrl::findOtherOwner('https://example.test/icon.png', 'NPWR40855_00'));
         $this->assertSame(null, TrophyIconUrl::findOtherOwner('', 'NPWR40855_00'));
+
+        // It is only certain for PS3, PS4 and PS Vita titles that an icon is not shared.
+        $this->assertSame('NPWR13822_00', TrophyIconUrl::findOtherTrophySet($ps4, 'NPWR40855_00'));
+        $this->assertSame(null, TrophyIconUrl::findOtherTrophySet($ps4, 'npwr13822_00'));
+        $this->assertSame(null, TrophyIconUrl::findOtherTrophySet($ps5, 'NPWR40855_00'));
     }
 }

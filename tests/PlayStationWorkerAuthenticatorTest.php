@@ -5,287 +5,196 @@ declare(strict_types=1);
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\Worker;
 use PSN100\PlayStation\PsnConnectionException;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnLogin;
 use PSN100\PlayStation\PsnLoginRejectedException;
 
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/TestCase.php';
 
 final class PlayStationWorkerAuthenticatorTest extends TestCase
 {
-    public function testAuthenticateWorkerUsesRefreshToken(): void
+    /** @var list<Worker> */
+    private array $workers = [];
+
+    /** @var array<int, string> the saved refresh tokens by worker */
+    private array $savedTokens = [];
+
+    /** @var list<string> */
+    private array $saveFailures = [];
+
+    private FakePsnHttpTransport $transport;
+
+    protected function setUp(): void
     {
-        $worker = new Worker(1, 'stored-refresh-token', 'stored-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $clients = [];
-
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static function () use (&$clients): object {
-                $client = new WorkerAuthStubClient();
-                $clients[] = $client;
-
-                return $client;
-            },
-        );
-
-        $authenticator->authenticateWorker($worker);
-
-        $this->assertSame(['refresh:stored-refresh-token'], $clients[0]->loginMethods);
+        $this->workers = [];
+        $this->savedTokens = [];
+        $this->saveFailures = [];
     }
 
-    public function testAuthenticateWorkerFallsBackToNpssoWhenRefreshTokenFails(): void
+    public function testTheRefreshTokenIsUsedAndReplaced(): void
     {
-        $worker = new Worker(2, 'expired-refresh-token', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $clients = [];
+        $login = $this->authenticator([$this->tokens('access', 'next-refresh')])
+            ->authenticateWorker(self::worker(1, 'refresh', 'npsso'));
 
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static function () use (&$clients): object {
-                $client = new WorkerAuthStubClient(refreshFailure: new RuntimeException('Refresh token expired.'));
-                $clients[] = $client;
-
-                return $client;
-            },
-        );
-
-        $authenticator->authenticateWorker($worker);
-
-        $this->assertSame(['refresh:expired-refresh-token', 'npsso:valid-npsso'], $clients[0]->loginMethods);
+        $this->assertSame('access', $login->accessToken());
+        $this->assertSame('refresh', $this->transport->forms[0]['refresh_token']);
+        $this->assertSame([1 => 'next-refresh'], $this->savedTokens);
     }
 
-    public function testOutageDuringRefreshIsNotReportedAsRejectedNpsso(): void
+    public function testTheNpssoIsUsedWhenSonyDoesNotAcceptTheRefreshToken(): void
     {
-        $worker = new Worker(2, 'refresh-token', 'old-npsso', '', new DateTimeImmutable('2024-01-01'), null);
+        $refusal = FakePsnHttpTransport::json(['error' => 'invalid_grant'], 400);
+
+        $login = $this->authenticator([$refusal, $this->code(), $this->tokens('access', 'new-refresh')])
+            ->authenticateWorker(self::worker(1, 'old-refresh', 'npsso'));
+
+        $this->assertSame('access', $login->accessToken());
+        $this->assertSame('npsso=npsso', $this->transport->headers[1]['Cookie']);
+        $this->assertSame([1 => 'new-refresh'], $this->savedTokens);
+    }
+
+    public function testAnOutageIsNotReportedAsARejectedNpsso(): void
+    {
         $outage = new PsnConnectionException('Could not resolve host');
-        $refusal = new RuntimeException('Refresh token expired.');
-        $rejection = new PsnLoginRejectedException('Sony did not accept the NPSSO.');
+        $refusal = FakePsnHttpTransport::json(['error' => 'invalid_grant'], 400);
+        $rejection = new PsnHttpResponse(302, [], '');
 
-        foreach ([[$outage, $outage], [$refusal, $rejection]] as [$refreshFailure, $expected]) {
-            $authenticator = new PlayStationWorkerAuthenticator(
-                static fn (): array => [$worker],
-                static fn (): object => new WorkerAuthStubClient($refreshFailure, $rejection),
-            );
-
-            try {
-                $authenticator->authenticateWorker($worker);
-                $this->fail('Expected the login to fail.');
-            } catch (RuntimeException $exception) {
-                $this->assertSame($expected, $exception);
-            }
-        }
+        $this->assertLoginFails($outage::class, [$outage, $rejection]);
+        $this->assertLoginFails(PsnLoginRejectedException::class, [$refusal, $rejection]);
     }
 
-    public function testAuthenticateWorkerThrowsWhenNoCredentialsConfigured(): void
+    public function testAWorkerNeedsCredentials(): void
     {
-        $worker = new Worker(3, '', '', '', new DateTimeImmutable('2024-01-01'), null);
-
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static fn (): object => new WorkerAuthStubClient(),
-        );
-
         try {
-            $authenticator->authenticateWorker($worker);
-            $this->fail('Expected RuntimeException when worker has no credentials.');
+            $this->authenticator([])->authenticateWorker(self::worker(1));
+            $this->fail('Expected the login to fail.');
         } catch (RuntimeException $exception) {
             $this->assertSame('Worker has no credentials configured.', $exception->getMessage());
         }
     }
 
-    public function testAuthenticateWorkerPersistsRefreshTokenBestEffort(): void
+    public function testATokenThatCanNotBeSavedDoesNotStopTheLogin(): void
     {
-        $worker = new Worker(4, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $savedTokens = [];
-
         $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static fn (): object => new WorkerAuthStubClient(
-                refreshTokenToReturn: 'new-refresh-token',
-            ),
-            static function (int $workerId, string $refreshToken) use (&$savedTokens): void {
-                $savedTokens[] = ['workerId' => $workerId, 'refreshToken' => $refreshToken];
+            static fn (): array => [],
+            static fn () => throw new RuntimeException('Database unavailable.'),
+            function (int $workerId, string $message): void {
+                $this->saveFailures[] = "{$workerId}: {$message}";
             },
+            fn (): PsnLogin => new PsnLogin(new FakePsnHttpTransport([$this->tokens('access', 'next')])),
         );
 
-        $authenticator->authenticateWorker($worker);
-
-        $this->assertSame([['workerId' => 4, 'refreshToken' => 'new-refresh-token']], $savedTokens);
+        $this->assertSame('access', $authenticator->authenticateWorker(self::worker(5, 'refresh'))->accessToken());
+        $this->assertSame(['5: Database unavailable.'], $this->saveFailures);
     }
 
-    public function testAuthenticateWorkerDoesNotFailWhenRefreshTokenPersistenceFails(): void
+    public function testTheFirstWorkerThatCanLogInIsUsed(): void
     {
-        $worker = new Worker(5, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $failureMessages = [];
+        $this->workers = [self::worker(1), self::worker(2, 'refresh-2'), self::worker(3, 'refresh-3')];
+        $authenticator = $this->authenticator([$this->tokens('second')]);
 
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static fn (): object => new WorkerAuthStubClient(refreshTokenToReturn: 'issued-token'),
-            static function (): void {
-                throw new RuntimeException('Database unavailable.');
-            },
-            null,
-            static function (int $workerId, string $message) use (&$failureMessages): void {
-                $failureMessages[] = ['workerId' => $workerId, 'message' => $message];
-            },
-        );
-
-        $authenticator->authenticateWorker($worker);
-
-        $this->assertSame(1, count($failureMessages));
-        $this->assertSame(5, $failureMessages[0]['workerId']);
-        $this->assertSame('Database unavailable.', $failureMessages[0]['message']);
+        $this->assertSame('second', $authenticator->authenticateWithNextAvailableWorker()->accessToken());
+        // Nobody asked for the third one.
+        $this->assertCount(1, $this->transport->urls);
     }
 
-    public function testAuthenticateWithNextAvailableWorkerTriesWorkersInOrder(): void
+    public function testTheVerificationWorkerIsAnotherOne(): void
     {
-        $firstWorker = new Worker(10, '', '', '', new DateTimeImmutable('2024-01-01'), null);
-        $secondWorker = new Worker(11, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $clients = [];
+        $this->workers = [self::worker(20, 'refresh-20'), self::worker(21, 'refresh-21')];
 
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$firstWorker, $secondWorker],
-            static function () use (&$clients): object {
-                $client = new WorkerAuthStubClient();
-                $clients[] = $client;
+        $login = $this->authenticator([$this->tokens('other')])->authenticateWithDifferentWorker(20);
 
-                return $client;
-            },
-        );
-
-        $authenticator->authenticateWithNextAvailableWorker();
-
-        $this->assertSame(['npsso:valid-npsso'], $clients[0]->loginMethods);
+        $this->assertSame('other', $login->accessToken());
+        $this->assertSame('refresh-21', $this->transport->forms[0]['refresh_token']);
     }
 
-    public function testAuthenticateWithNextAvailableWorkerThrowsWhenAllWorkersFail(): void
+    public function testTwoDifferentWorkersLogIn(): void
     {
-        $worker = new Worker(12, '', '', '', new DateTimeImmutable('2024-01-01'), null);
+        $this->workers = [self::worker(1, 'refresh-1'), self::worker(2), self::worker(3, 'refresh-3')];
 
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static fn (): object => new WorkerAuthStubClient(),
+        $logins = $this->authenticator([$this->tokens('first'), $this->tokens('third')])->authenticateTwoWorkers();
+
+        $this->assertSame(
+            ['first', 'third'],
+            array_map(static fn (PsnLogin $login): string => $login->accessToken(), $logins)
         );
+    }
 
+    public function testItIsReportedWhenTooFewWorkersCanLogIn(): void
+    {
+        $this->workers = [self::worker(1), self::worker(2, 'refresh')];
+        $attempts = [
+            'Unable to login to two worker accounts.'
+                => static fn (PlayStationWorkerAuthenticator $authenticator) => $authenticator->authenticateTwoWorkers(),
+            'Unable to login to a verification worker other than worker 2.'
+                => static fn (PlayStationWorkerAuthenticator $authenticator)
+                    => $authenticator->authenticateWithDifferentWorker(2),
+        ];
+
+        foreach ($attempts as $message => $attempt) {
+            $this->assertFailure($message, fn () => $attempt($this->authenticator([$this->tokens('access')])));
+        }
+
+        $this->workers = [];
+        $this->assertFailure(
+            'Unable to login to any worker accounts.',
+            fn () => $this->authenticator([])->authenticateWithNextAvailableWorker()
+        );
+    }
+
+    /**
+     * @param class-string<Throwable> $expected
+     * @param list<PsnHttpResponse|PsnConnectionException> $answers
+     */
+    private function assertLoginFails(string $expected, array $answers): void
+    {
         try {
-            $authenticator->authenticateWithNextAvailableWorker();
-            $this->fail('Expected RuntimeException when all workers fail.');
+            $this->authenticator($answers)->authenticateWorker(self::worker(1, 'refresh', 'old-npsso'));
+            $this->fail('Expected the login to fail.');
         } catch (RuntimeException $exception) {
-            $this->assertSame('Unable to login to any worker accounts.', $exception->getMessage());
+            $this->assertSame($expected, $exception::class);
         }
     }
 
-    public function testAuthenticateWithDifferentWorkerSkipsExcludedWorker(): void
+    private function assertFailure(string $message, Closure $attempt): void
     {
-        $excludedWorker = new Worker(20, '', 'excluded', '', new DateTimeImmutable('2024-01-01'), null);
-        $verificationWorker = new Worker(21, '', 'verification', '', new DateTimeImmutable('2024-01-01'), null);
-        $clients = [];
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$excludedWorker, $verificationWorker],
-            static function () use (&$clients): object {
-                $client = new WorkerAuthStubClient();
-                $clients[] = $client;
-
-                return $client;
-            },
-        );
-
-        $authenticator->authenticateWithDifferentWorker(20);
-
-        $this->assertSame(1, count($clients));
-        $this->assertSame(['npsso:verification'], $clients[0]->loginMethods);
-    }
-
-    public function testAuthenticateWithRetrySleepsBetweenAttempts(): void
-    {
-        $worker = new Worker(13, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $sleepDurations = [];
-        $attempts = 0;
-
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$worker],
-            static function () use (&$attempts): object {
-                $attempts++;
-
-                return new WorkerAuthStubClient(
-                    shouldFailUntilAttempt: $attempts < 2 ? 1 : 0,
-                );
-            },
-            null,
-            static function (int $seconds) use (&$sleepDurations): void {
-                $sleepDurations[] = $seconds;
-            },
-        );
-
-        $authenticator->authenticateWithRetry(42);
-
-        $this->assertSame([42], $sleepDurations);
-        $this->assertSame(2, $attempts);
-    }
-
-    public function testAuthenticateWithRetryInvokesFailureHandler(): void
-    {
-        $failingWorker = new Worker(14, '', '', '', new DateTimeImmutable('2024-01-01'), null);
-        $workingWorker = new Worker(15, '', 'valid-npsso', '', new DateTimeImmutable('2024-01-01'), null);
-        $failureEvents = [];
-
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [$failingWorker, $workingWorker],
-            static fn (): object => new WorkerAuthStubClient(),
-        );
-
-        $authenticator->authenticateWithRetry(
-            7,
-            static function (int $workerId, Throwable $exception) use (&$failureEvents): void {
-                $failureEvents[] = ['workerId' => $workerId, 'message' => $exception->getMessage()];
-            },
-        );
-
-        $this->assertSame(1, count($failureEvents));
-        $this->assertSame(14, $failureEvents[0]['workerId']);
-        $this->assertSame('Worker has no credentials configured.', $failureEvents[0]['message']);
-    }
-}
-
-final class WorkerAuthStubClient
-{
-    /** @var list<string> */
-    public array $loginMethods = [];
-
-    public function __construct(
-        private readonly ?Throwable $refreshFailure = null,
-        private readonly ?Throwable $npssoFailure = null,
-        private readonly string $refreshTokenToReturn = '',
-        private readonly int $shouldFailUntilAttempt = 0,
-    ) {
-    }
-
-    public function loginWithRefreshToken(string $refreshToken): void
-    {
-        $this->recordLogin('refresh', $refreshToken);
-
-        if ($this->refreshFailure !== null) {
-            throw $this->refreshFailure;
+        try {
+            $attempt();
+            $this->fail('Expected a failure: ' . $message);
+        } catch (RuntimeException $exception) {
+            $this->assertSame($message, $exception->getMessage());
         }
     }
 
-    public function loginWithNpsso(string $npsso): void
+    /**
+     * @param list<PsnHttpResponse|PsnConnectionException> $answers what Sony answers all workers, in order
+     */
+    private function authenticator(array $answers): PlayStationWorkerAuthenticator
     {
-        $this->recordLogin('npsso', $npsso);
+        $this->transport = new FakePsnHttpTransport($answers);
 
-        if ($this->npssoFailure !== null) {
-            throw $this->npssoFailure;
-        }
+        return new PlayStationWorkerAuthenticator(
+            fn (): array => $this->workers,
+            function (int $workerId, string $refreshToken): void {
+                $this->savedTokens[$workerId] = $refreshToken;
+            },
+            loginFactory: fn (): PsnLogin => new PsnLogin($this->transport),
+        );
     }
 
-    public function refreshToken(): string
+    private function tokens(string $accessToken, string $refreshToken = ''): PsnHttpResponse
     {
-        return $this->refreshTokenToReturn;
+        return FakePsnHttpTransport::json(['access_token' => $accessToken, 'refresh_token' => $refreshToken]);
     }
 
-    private function recordLogin(string $method, string $value): void
+    private function code(): PsnHttpResponse
     {
-        if ($this->shouldFailUntilAttempt > 0) {
-            throw new RuntimeException('Temporary login failure.');
-        }
+        return new PsnHttpResponse(302, ['location' => 'com.scee.psxandroid.scecompcall://redirect?code=v3.abc'], '');
+    }
 
-        $this->loginMethods[] = $method . ':' . $value;
+    private static function worker(int $id, string $refreshToken = '', string $npsso = ''): Worker
+    {
+        return new Worker($id, $refreshToken, $npsso, '', new DateTimeImmutable('2024-01-01'), null);
     }
 }

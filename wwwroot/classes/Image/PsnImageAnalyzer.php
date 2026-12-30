@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\Image;
 
-use PSN100\GdImageProcessor;
-use PSN100\ImageHashCalculator;
-use PSN100\ImageProcessorInterface;
+use GdImage;
 
 /**
  * Fingerprints PSN artwork and decides whether two files show the same picture.
@@ -24,25 +22,22 @@ final readonly class PsnImageAnalyzer
 
     private const int GD_ALPHA_MAX = 127;
 
-    public function __construct(
-        private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
-        private ImageHashCalculator $hashCalculator = new ImageHashCalculator(),
-    ) {
-    }
-
     /**
-     * @return PsnImageFingerprint|null Null when the contents are not a decodable image.
+     * @return PsnImageFingerprint|null Null when the contents are not a picture.
      */
     public function fingerprint(string $contents): ?PsnImageFingerprint
     {
+        $encoding = PsnImageEncoding::detect($contents);
         $image = $this->decode($contents);
-        $pixelMd5 = $image === null ? null : $this->hashCalculator->calculateFromImage($image);
 
-        if ($pixelMd5 === null) {
+        if ($image === null && $encoding === PsnImageEncoding::Other) {
             return null;
         }
 
-        return new PsnImageFingerprint(PsnImageEncoding::detect($contents), $pixelMd5, strlen($contents));
+        // A browser may be able to show a picture that GD can't read. Then the file has to do for the pixels.
+        $hash = $image === null ? md5($contents) : self::hashPixels($image);
+
+        return new PsnImageFingerprint($encoding, $hash, strlen($contents));
     }
 
     public function isSameImage(string $first, string $second): bool
@@ -224,24 +219,44 @@ final readonly class PsnImageAnalyzer
         return $max;
     }
 
-    private function decode(string $contents): ?\GdImage
+    private function decode(string $contents): ?GdImage
     {
-        if ($contents === '' || !$this->imageProcessor->isSupported()) {
-            return null;
-        }
+        $image = GdDecoder::decode($contents);
 
-        $image = $this->imageProcessor->createImageFromString($contents);
         if ($image === null) {
             return null;
         }
 
-        if (!imageistruecolor($image)) {
-            (void) @imagepalettetotruecolor($image);
-        }
-
-        imagealphablending($image, false);
-        imagesavealpha($image, true);
+        imagepalettetotruecolor($image);
 
         return $image;
+    }
+
+    /**
+     * MD5 of the pixels as red, green, blue and opacity with one byte each, row by row. File names are made of
+     * it, so it has to stay the same.
+     */
+    private static function hashPixels(GdImage $image): string
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $opacities = array_map(
+            static fn (int $alpha): int => (int) round((self::GD_ALPHA_MAX - $alpha) * 255 / self::GD_ALPHA_MAX),
+            range(0, self::GD_ALPHA_MAX),
+        );
+        $hash = hash_init('md5');
+
+        for ($y = 0; $y < $height; $y++) {
+            $pixels = [];
+
+            for ($x = 0; $x < $width; $x++) {
+                $colour = (int) imagecolorat($image, $x, $y);
+                $pixels[] = ($colour & 0xFFFFFF) << 8 | $opacities[$colour >> 24];
+            }
+
+            hash_update($hash, pack('N*', ...$pixels));
+        }
+
+        return hash_final($hash);
     }
 }

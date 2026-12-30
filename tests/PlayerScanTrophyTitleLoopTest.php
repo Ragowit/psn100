@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\AutomaticTrophyTitleMergeService;
+use PSN100\Catalog\CatalogUpdater;
+use PSN100\Catalog\TitleFetcher;
 use PSN100\Cron\PlayerEarnedTrophyPersister;
-use PSN100\Cron\PlayerScanCatalogSideEffects;
 use PSN100\Cron\PlayerScanCompletionService;
 use PSN100\Cron\PlayerScanStaleGameDeletionService;
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
@@ -15,7 +16,6 @@ use PSN100\Cron\PlayerScanTrophyTitleRefresher;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
-use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeService;
 
 require_once __DIR__ . '/TestCase.php';
@@ -48,11 +48,6 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
         $titleMetadataHelper = new PlayerScanTitleMetadataHelper();
         $workerScanCoordinator = new WorkerScanCoordinator($this->database);
         $trophyCalculator = new TrophyCalculator($this->database);
-        $historyRecorder = new TrophyHistoryRecorder($this->database, $logger);
-        $automaticTrophyTitleMergeService = new AutomaticTrophyTitleMergeService(
-            $this->database,
-            new TrophyMergeService($this->database)
-        );
         $earnedTrophyPersister = new PlayerEarnedTrophyPersister($this->database, $titleMetadataHelper);
 
         $this->trophyTitleLoop = new PlayerScanTrophyTitleLoop(
@@ -61,13 +56,10 @@ final class PlayerScanTrophyTitleLoopTest extends TestCase
             $workerScanCoordinator,
             $titleMetadataHelper,
             new PlayerScanTitleCatalogSynchronizer(
-                $this->database,
+                new TitleFetcher(),
+                CatalogUpdater::fromDatabase($this->database, $logger->log(...)),
+                new AutomaticTrophyTitleMergeService($this->database, new TrophyMergeService($this->database)),
                 $logger,
-                catalogSideEffects: new PlayerScanCatalogSideEffects(
-                    $this->database,
-                    $historyRecorder,
-                    $automaticTrophyTitleMergeService,
-                ),
             ),
             new PlayerScanTrophyProgressSynchronizer(
                 $trophyCalculator,

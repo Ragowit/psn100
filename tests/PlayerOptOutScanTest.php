@@ -6,9 +6,11 @@ use PSN100\Cron\PlayerAvatarSynchronizer;
 use PSN100\Cron\PlayerScanProfileSynchronizer;
 use PSN100\Cron\PlayerScanProfileSyncResult;
 use PSN100\Cron\WorkerScanCoordinator;
-use PSN100\ImageHashCalculator;
+use PSN100\Image\ImageDownloader;
 use PSN100\PlayerStatus;
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnHttpResponse;
+use PSN100\PlayStation\PsnHttpTransport;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/FakePsnHttpTransport.php';
@@ -222,22 +224,32 @@ final class PlayerOptOutScanTest extends TestCase
                 'avatars' => [['size' => 'xl', 'url' => 'https://example.test/avatar.png']],
             ]),
         ]));
-        $avatarSynchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            remoteFileFetcher: static function () use ($whileFetchingAvatar): null {
-                if ($whileFetchingAvatar !== null) {
-                    $whileFetchingAvatar();
+        $pictureServer = new readonly class ($whileFetchingAvatar) implements PsnHttpTransport {
+            public function __construct(private ?Closure $whileFetchingAvatar)
+            {
+            }
+
+            #[\Override]
+            public function get(string $url, array $headers): PsnHttpResponse
+            {
+                if ($this->whileFetchingAvatar !== null) {
+                    ($this->whileFetchingAvatar)();
                 }
 
-                return null;
-            },
-        );
+                return new PsnHttpResponse(404, [], '');
+            }
+
+            #[\Override]
+            public function post(string $url, array $headers, array $form): PsnHttpResponse
+            {
+                throw new LogicException('Nothing is posted to get an avatar.');
+            }
+        };
 
         $synchronizer = new PlayerScanProfileSynchronizer(
             $this->database,
             new WorkerScanCoordinator($this->database),
-            $avatarSynchronizer,
+            new PlayerAvatarSynchronizer($this->database, new ImageDownloader($pictureServer)),
             sleeper: function (int $seconds): void {
                 $this->sleptSeconds[] = $seconds;
             },

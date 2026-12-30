@@ -5,23 +5,35 @@ declare(strict_types=1);
 namespace PSN100;
 
 use PDO;
-use PSN100\Cron\PlayerScanNewTitleMergeHandler;
+use PDOException;
 
-final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeHandler
+/**
+ * Merges a new title with the other versions of the same game, when they have the same trophies.
+ */
+final class AutomaticTrophyTitleMergeService
 {
+    private const int RETRY_DELAY_SECONDS = 5;
+
+    private const \Closure DEFAULT_SLEEPER = sleep(...);
+
     /** @var array<string, list<array{group_id:string, order_id:int, name:string, detail:string}>> */
     private array $trophyCache = [];
 
+    /**
+     * @param \Closure(int): mixed $sleeper
+     */
     public function __construct(
         private readonly PDO $database,
         private readonly TrophyMergeService $trophyMergeService,
         private readonly TrophySetComparator $trophySetComparator = new TrophySetComparator(),
+        private readonly \Closure $sleeper = self::DEFAULT_SLEEPER,
     ) {
     }
 
-    #[\Override]
     public function handleNewTitle(string $npCommunicationId): void
     {
+        // A worker runs for days, and the trophies can have changed since the last new title.
+        $this->trophyCache = [];
         $newTitle = $this->getTitleByNpCommunicationId($npCommunicationId);
 
         if ($newTitle === null) {
@@ -58,10 +70,10 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
             }
 
             if ($this->shouldCopyPlatforms($cloneCandidate['platforms'], $newTitle['platforms'])) {
-                $this->trophyMergeService->copyGameData(
+                $this->retryLockConflicts(fn () => $this->trophyMergeService->copyGameData(
                     $newTitle['np_communication_id'],
                     $cloneCandidate['np_communication_id']
-                );
+                ));
 
                 $this->clearTrophyCache(
                     $newTitle['np_communication_id'],
@@ -116,7 +128,9 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
             return;
         }
 
-        $cloneInfo = $this->trophyMergeService->cloneGameWithInfo($gameToClone['id']);
+        $cloneInfo = $this->retryLockConflicts(
+            fn (): array => $this->trophyMergeService->cloneGameWithInfo($gameToClone['id'])
+        );
         $parentGameId = (int) $cloneInfo['clone_game_id'];
 
         foreach ($gamesToMerge as $game) {
@@ -384,7 +398,9 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
         string $childNpCommunicationId,
         string $parentNpCommunicationId
     ): void {
-        $message = $this->trophyMergeService->mergeGames($childGameId, $parentGameId, $mergeMethod);
+        $message = $this->retryLockConflicts(
+            fn (): string => $this->trophyMergeService->mergeGames($childGameId, $parentGameId, $mergeMethod)
+        );
 
         if ($message !== 'The games have been merged.') {
             error_log(
@@ -395,6 +411,29 @@ final class AutomaticTrophyTitleMergeService implements PlayerScanNewTitleMergeH
                     $message
                 )
             );
+        }
+    }
+
+    /**
+     * Every step is a transaction of its own. A title is only new once, so nobody would come back to a step that
+     * another transaction was in the way of.
+     *
+     * @template T
+     * @param \Closure(): T $step
+     * @return T
+     */
+    private function retryLockConflicts(\Closure $step): mixed
+    {
+        while (true) {
+            try {
+                return $step();
+            } catch (PDOException $exception) {
+                if (!DatabaseLockConflict::matches($exception)) {
+                    throw $exception;
+                }
+
+                ($this->sleeper)(self::RETRY_DELAY_SECONDS);
+            }
         }
     }
 

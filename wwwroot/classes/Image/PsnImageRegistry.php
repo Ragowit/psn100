@@ -110,7 +110,7 @@ final readonly class PsnImageRegistry
     /**
      * Runs $operation while holding a cross-process lock for one canonical file, so the
      * read-compare-replace of the best variant cannot interleave between scan workers
-     * and admin rescans. Uses MySQL named locks; other drivers (tests) run unlocked.
+     * and admin rescans.
      *
      * @template T
      * @param \Closure(): T $operation
@@ -118,10 +118,6 @@ final readonly class PsnImageRegistry
      */
     public function withFileLock(PsnImageType $type, string $filename, \Closure $operation): mixed
     {
-        if ($this->database->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
-            return $operation();
-        }
-
         // Named locks are limited to 64 characters; the hash keeps names short and unique.
         $lockName = 'psn100_image_' . md5($type->value . '/' . $filename);
         $acquire = $this->database->prepare('SELECT GET_LOCK(:name, :timeout)');

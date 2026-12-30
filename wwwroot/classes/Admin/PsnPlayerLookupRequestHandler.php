@@ -21,16 +21,12 @@ final readonly class PsnPlayerLookupRequestHandler
             try {
                 $result = $lookupService->lookup($normalizedOnlineId);
                 [$decodedNpId, $npCountry] = self::extractNpIdMetadata($result);
-            } catch (PsnPlayerLookupException $exception) {
-                $errorMessage = $exception->getMessage();
             } catch (Throwable $exception) {
-                $message = trim($exception->getMessage());
+                $errorMessage = trim($exception->getMessage());
 
-                if ($message === '') {
-                    $message = 'An unexpected error occurred while looking up the player. Please try again later.';
+                if ($errorMessage === '') {
+                    $errorMessage = 'An unexpected error occurred while looking up the player. Please try again later.';
                 }
-
-                $errorMessage = $message;
             }
         }
 
