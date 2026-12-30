@@ -6,6 +6,7 @@ use PSN100\Html;
 use PSN100\IpAddressResolver;
 use PSN100\IpSubmissionLockUnavailableException;
 use PSN100\PlayerQueueService;
+use PSN100\PlayerRepository;
 
 require_once __DIR__ . '/../init.php';
 
@@ -25,6 +26,9 @@ $queuePlayer = static function (string $onlineId) use ($database): void {
         // The overlay is shown anyway, and the next refresh tries again.
     }
 };
+
+// A private profile hides its numbers and games here too.
+$isVisible = PlayerRepository::IS_VISIBLE_SQL;
 
 $trophyId = $parameter('trophy');
 $playerName = $parameter('player');
@@ -62,16 +66,17 @@ if ($trophyId !== null && ctype_digit($trophyId)) {
     }
 } elseif ($playerName !== null) {
     $query = $database->prepare(
-        <<<'SQL'
+        <<<SQL
         SELECT
-            bronze,
-            silver,
-            gold,
-            platinum
+            p.bronze,
+            p.silver,
+            p.gold,
+            p.platinum
         FROM
-            player
+            player p
         WHERE
-            online_id = :online_id
+            p.online_id = :online_id
+            AND {$isVisible}
         SQL
     );
     $query->bindValue(':online_id', $playerName, PDO::PARAM_STR);
@@ -86,7 +91,7 @@ if ($trophyId !== null && ctype_digit($trophyId)) {
     $gameOffset = ctype_digit($position) ? max(1, (int) $position) - 1 : 0;
 
     $query = $database->prepare(
-        <<<'SQL'
+        <<<SQL
         SELECT
             p.bronze AS player_bronze,
             p.silver AS player_silver,
@@ -115,6 +120,7 @@ if ($trophyId !== null && ctype_digit($trophyId)) {
                 ON ttm.np_communication_id = ttp.np_communication_id
         WHERE
             p.online_id = :online_id
+            AND {$isVisible}
             AND ttm.status <> 2
         ORDER BY
             ttp.last_updated_date DESC,
