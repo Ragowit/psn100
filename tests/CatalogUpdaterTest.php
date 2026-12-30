@@ -224,7 +224,7 @@ final class CatalogUpdaterTest extends CatalogTestCase
         new PlayerEarnedTrophyPersister($this->database)->persistTrophies(
             self::NP,
             self::PLAYER,
-            [new UserTrophy(1, true, '', '2020-01-01T10:00:00Z')]
+            [new UserTrophy(1, true, '', '2020-01-01 10:00:00')]
         );
 
         $this->assertSame(

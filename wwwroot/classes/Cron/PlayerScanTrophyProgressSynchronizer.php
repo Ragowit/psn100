@@ -4,82 +4,68 @@ declare(strict_types=1);
 
 namespace PSN100\Cron;
 
+use PDO;
 use PSN100\PlayStation\PsnNotFoundException;
-use PSN100\PlayStation\TrophyUser;
+use PSN100\PlayStation\UserTrophy;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
 
 /**
- * Fetches earned trophy progress for one title during player scans and recalculates the totals
- * of the title and any merge parents.
- *
- * Encapsulates per-title trophy progress synchronization that was previously embedded in
- * ThirtyMinuteCronJob.
+ * Saves what a player has earned of a title, and the totals of the title and of the merged titles it is a part of.
  */
 final readonly class PlayerScanTrophyProgressSynchronizer
 {
-    public function __construct(
-        private TrophyCalculator $trophyCalculator,
-        private Psn100Logger $logger,
-        private PlayerEarnedTrophyPersister $earnedTrophyPersister,
-    ) {
-    }
+    /** Seconds to wait before each new attempt. */
+    private const array RETRY_DELAYS = [2, 4, 8, 16];
+
+    private PlayerEarnedTrophyPersister $earnedTrophyPersister;
+    private TrophyCalculator $trophyCalculator;
 
     /**
-     * @param TrophyUser $user
-     * @param UserTrophyTitle $trophyTitle
+     * @param \Closure(int): mixed $sleeper
      */
-    public function synchronizeTrophyProgress(
-        object $user,
-        object $trophyTitle,
-        string $npCommunicationId,
-    ): void {
-        $trophies = $this->retryNotFound(
-            fn (): array => $trophyTitle->trophies(),
-            sprintf('Fetching trophies for %s (%s)', $trophyTitle->name(), $npCommunicationId)
-        );
-        $accountId = (string) $user->accountId();
-
-        $this->earnedTrophyPersister->persistTrophies($npCommunicationId, $accountId, $trophies);
-        $this->trophyCalculator->recalculateScannedTitle(
-            $npCommunicationId,
-            $accountId,
-            $trophyTitle->lastUpdatedDateTime(),
-        );
-    }
-
-    /**
-     * @template T
-     * @param \Closure():T $operation
-     * @return T
-     */
-    private function retryNotFound(\Closure $operation, string $description): mixed
+    public function __construct(PDO $database, private Psn100Logger $logger, private \Closure $sleeper)
     {
-        $attempt = 0;
-        $delay = 2;
-        $maxAttempts = 5;
+        $this->earnedTrophyPersister = new PlayerEarnedTrophyPersister($database);
+        $this->trophyCalculator = new TrophyCalculator($database);
+    }
 
-        while (true) {
+    public function synchronizeTrophyProgress(string $accountId, UserTrophyTitle $title, string $lastUpdatedDate): void
+    {
+        $trophies = $this->fetchTrophies($title);
+
+        $this->earnedTrophyPersister->persistTrophies($title->npCommunicationId(), $accountId, $trophies);
+        $this->trophyCalculator->recalculateScannedTitle($title->npCommunicationId(), $accountId, $lastUpdatedDate);
+    }
+
+    /**
+     * Sony sometimes answers 404 for a title that is in the player's list.
+     *
+     * @return list<UserTrophy>
+     */
+    private function fetchTrophies(UserTrophyTitle $title): array
+    {
+        foreach (self::RETRY_DELAYS as $delay) {
             try {
-                return $operation();
-            } catch (PsnNotFoundException $exception) {
-                $attempt++;
-
-                if ($attempt >= $maxAttempts) {
-                    $this->logger->log(sprintf(
-                        '%s failed with %s after %d attempts. Aborting retries.',
-                        $description,
-                        $exception->getMessage(),
-                        $attempt
-                    ));
-
-                    throw $exception;
-                }
-
-                sleep($delay);
-                $delay = min($delay * 2, 60);
+                return $title->trophies();
+            } catch (PsnNotFoundException) {
+                ($this->sleeper)($delay);
             }
+        }
+
+        try {
+            return $title->trophies();
+        } catch (PsnNotFoundException $exception) {
+            $this->logger->log(sprintf(
+                'Fetching trophies for %s (%s) failed with %s after %d attempts.',
+                $title->name(),
+                $title->npCommunicationId(),
+                $exception->getMessage(),
+                count(self::RETRY_DELAYS) + 1
+            ));
+
+            throw $exception;
         }
     }
 }

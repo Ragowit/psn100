@@ -2,264 +2,130 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerScanTitleMetadataHelper;
 use PSN100\Cron\PlayerScanTrophyTitleRefresher;
-use PSN100\Cron\WorkerScanCoordinator;
+use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/FakePsnHttpTransport.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class PlayerScanTrophyTitleRefresherTest extends TestCase
+final class PlayerScanTrophyTitleRefresherTest extends MysqlTestCase
 {
-    private PDO $database;
-    private PlayerScanTrophyTitleRefresher $refresher;
+    private const string GAME = 'NPWR40855_00';
+    private const string OTHER_GAME = 'NPWR13822_00';
+    private const string DATE = '2024-06-15T10:30:00Z';
 
+    private FakePsnHttpTransport $sony;
+
+    /** @var list<int> */
+    private array $waits = [];
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec('CREATE TABLE log (message TEXT NOT NULL)');
-
-        $logger = new Psn100Logger($this->database);
-        $this->refresher = new PlayerScanTrophyTitleRefresher(
-            $logger,
-            new PlayerScanTitleMetadataHelper(),
-            new WorkerScanCoordinator($this->database),
-            static function (int $seconds): void {
-            },
-        );
+        parent::setUp();
+        $this->waits = [];
     }
 
-    public function testEnsureValidTrophyTitleLastUpdatedDateReturnsTitleWhenDateIsValid(): void
+    public function testAnEntryThatLooksRightIsUsedAsItIs(): void
     {
-        $title = new PlayerScanTrophyTitleRefresherTestTrophyTitle('NPWR12345_00', '2024-06-15T10:30:00Z', 'Example Game');
-        $user = new PlayerScanTrophyTitleRefresherTestUser([]);
+        $title = $this->refresh([self::entry()]);
 
-        $result = $this->refresher->ensureValidTrophyTitleLastUpdatedDate(
-            $user,
-            $title,
-            'ExampleUser'
-        );
-
-        $this->assertSame($title, $result);
-        $this->assertSame(0, $user->getFetchCount());
+        $this->assertSame('2024-06-15 10:30:00', $title->lastUpdatedDate());
+        $this->assertSame([[], 1, []], [$this->waits, count($this->sony->urls), $this->log()]);
     }
 
-    public function testEnsureValidTrophyTitleLastUpdatedDateRefetchesSonyDataWhenDateIsInvalid(): void
+    public function testAnEntryWithoutADateIsAskedForAgain(): void
     {
-        $invalidTitle = new PlayerScanTrophyTitleRefresherTestTrophyTitle('NPWR12345_00', 'not-a-valid-date', 'Example Game');
-        $user = new PlayerScanTrophyTitleRefresherTestUser([
-            [new PlayerScanTrophyTitleRefresherTestTrophyTitle('NPWR12345_00', '2024-06-15T10:30:00Z', 'Example Game')],
-        ]);
+        foreach (['', 'not a date'] as $date) {
+            $title = $this->refresh([self::entry(date: $date)], [self::entry()]);
 
-        $result = $this->refresher->ensureValidTrophyTitleLastUpdatedDate(
-            $user,
-            $invalidTitle,
-            'ExampleUser'
+            $this->assertSame('2024-06-15 10:30:00', $title->lastUpdatedDate());
+        }
+
+        // It is up to the scan what to do when the date is still missing.
+        $this->assertSame(null, $this->refresh([self::entry(date: '')], [self::entry(date: '')])->lastUpdatedDate());
+        $this->assertSame([[2, 2, 2], []], [$this->waits, $this->log()]);
+    }
+
+    public function testAnEntryWithTheDataOfAnotherGameIsAskedForAgain(): void
+    {
+        $title = $this->refresh(
+            [self::entry(iconOwner: self::OTHER_GAME, date: '2020-01-01T00:00:00Z')],
+            [self::entry()]
         );
 
-        $this->assertSame('2024-06-15T10:30:00Z', $result->lastUpdatedDateTime());
-        $this->assertSame(1, $user->getFetchCount());
-    }
-
-    public function testEnsureValidTrophyTitleLastUpdatedDateReturnsNullWhenRefetchStillInvalid(): void
-    {
-        $invalidTitle = new PlayerScanTrophyTitleRefresherTestTrophyTitle('NPWR12345_00', 'not-a-valid-date', 'Example Game');
-        $user = new PlayerScanTrophyTitleRefresherTestUser([
-            [new PlayerScanTrophyTitleRefresherTestTrophyTitle('NPWR12345_00', 'still-not-valid', 'Example Game')],
-        ]);
-
-        $result = $this->refresher->ensureValidTrophyTitleLastUpdatedDate(
-            $user,
-            $invalidTitle,
-            'ExampleUser'
-        );
-
-        $this->assertSame(null, $result);
-        $this->assertSame(1, $user->getFetchCount());
-
-        $logMessage = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1')->fetchColumn();
-        $this->assertStringContainsString('invalid last updated date', (string) $logMessage);
-    }
-
-    public function testEnsureTrophyTitleIconReturnsTitleWhenIconIsPresent(): void
-    {
-        $title = new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-            'NPWR12345_00',
-            '2024-06-15T10:30:00Z',
-            'Example Game',
-            'https://example.com/icon.png'
-        );
-        $user = new PlayerScanTrophyTitleRefresherTestUser([]);
-
-        $result = $this->refresher->ensureTrophyTitleIcon($user, $title, 'ExampleUser');
-
-        $this->assertSame($title, $result);
-        $this->assertSame(0, $user->getFetchCount());
-    }
-
-    public function testEnsureTrophyTitleIconRefetchesSonyDataWhenIconIsMissing(): void
-    {
-        $missingIconTitle = new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-            'NPWR12345_00',
-            '2024-06-15T10:30:00Z',
-            'Example Game',
-            ''
-        );
-        $user = new PlayerScanTrophyTitleRefresherTestUser([
-            [new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-                'NPWR12345_00',
-                '2024-06-15T10:30:00Z',
-                'Example Game',
-                'https://example.com/icon.png'
-            )],
-        ]);
-
-        $result = $this->refresher->ensureTrophyTitleIcon($user, $missingIconTitle, 'ExampleUser');
-
-        $this->assertSame('https://example.com/icon.png', $result->iconUrl());
-        $this->assertSame(1, $user->getFetchCount());
-    }
-
-    public function testEnsureTrophyTitleIconReturnsNullWhenRefetchStillMissingIcon(): void
-    {
-        $missingIconTitle = new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-            'NPWR12345_00',
-            '2024-06-15T10:30:00Z',
-            'Example Game',
-            ''
-        );
-        $user = new PlayerScanTrophyTitleRefresherTestUser([
-            [new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-                'NPWR12345_00',
-                '2024-06-15T10:30:00Z',
-                'Example Game',
-                ''
-            )],
-        ]);
-
-        $result = $this->refresher->ensureTrophyTitleIcon($user, $missingIconTitle, 'ExampleUser');
-
-        $this->assertSame(null, $result);
-        $this->assertSame(1, $user->getFetchCount());
-
-        $logMessage = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1')->fetchColumn();
-        $this->assertStringContainsString('missing an icon', (string) $logMessage);
-    }
-
-    public function testOwnTitleDataIsNotFetchedAgain(): void
-    {
-        $title = self::titleWithIconOf('NPWR40855_00');
-        $user = new PlayerScanTrophyTitleRefresherTestUser([]);
-
-        $this->assertSame($title, $this->refresher->ensureOwnTitleData($user, $title, 'ExampleUser'));
-        $this->assertSame(0, $user->getFetchCount());
-    }
-
-    public function testDataFromAnotherTitleIsFetchedAgain(): void
-    {
-        $user = new PlayerScanTrophyTitleRefresherTestUser([[self::titleWithIconOf('NPWR40855_00')]]);
-        $title = $this->refresher->ensureOwnTitleData($user, self::titleWithIconOf('NPWR13822_00'), 'ExampleUser');
-
-        $this->assertStringContainsString('NPWR40855_00', $title->iconUrl());
-        $this->assertSame(1, $user->getFetchCount());
-
+        $this->assertStringContainsString(self::GAME, $title->iconUrl());
+        $this->assertSame('2024-06-15 10:30:00', $title->lastUpdatedDate());
         // The right data is used, so there is nothing to act on.
-        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
+        $this->assertSame([[2], []], [$this->waits, $this->log()]);
     }
 
-    public function testLastingDataFromAnotherTitleDoesNotBlockTheScan(): void
+    public function testDataThatStaysWrongIsLoggedAndUsed(): void
     {
-        $wrongTitle = self::titleWithIconOf('NPWR13822_00');
-        $user = new PlayerScanTrophyTitleRefresherTestUser([[$wrongTitle]]);
+        $wrongEntry = self::entry(iconOwner: self::OTHER_GAME);
 
-        $this->assertSame($wrongTitle, $this->refresher->ensureOwnTitleData($user, $wrongTitle, 'ExampleUser'));
-        $this->assertSame(1, $user->getFetchCount());
+        $title = $this->refresh([$wrongEntry], [$wrongEntry]);
 
-        $message = (string) $this->database->query('SELECT message FROM log')->fetchColumn();
-        $this->assertStringContainsString('data from NPWR13822_00 in the entry for NPWR40855_00', $message);
-        $this->assertStringContainsString('returned the wrong data again', $message);
-    }
-
-    private static function titleWithIconOf(string $iconOwner): PlayerScanTrophyTitleRefresherTestTrophyTitle
-    {
-        return new PlayerScanTrophyTitleRefresherTestTrophyTitle(
-            'NPWR40855_00',
-            '2024-06-15T10:30:00Z',
-            'Sniper Elite: Resistance',
-            sprintf('https://image.api.playstation.com/trophy/np/%s_00E63FD8/ABC.PNG', $iconOwner),
+        $this->assertStringContainsString(self::OTHER_GAME, $title->iconUrl());
+        $this->assertCount(1, $this->log());
+        $this->assertStringContainsString(
+            'The trophy list of Hunter had data from NPWR13822_00 in the entry for NPWR40855_00. A new request '
+            . 'returned the wrong data again. Response headers: x-cache=HIT',
+            $this->log()[0]
         );
     }
-}
 
-final class PlayerScanTrophyTitleRefresherTestTrophyTitle
-{
-    public function __construct(
-        private readonly string $npCommunicationId,
-        private readonly string $lastUpdatedDateTime,
-        private readonly string $name = '',
-        private readonly string $iconUrl = 'https://example.com/default.png',
-    ) {
-    }
-
-    public function npCommunicationId(): string
+    public function testAnEntryThatIsGoneIsUsedAsItWas(): void
     {
-        return $this->npCommunicationId;
-    }
+        $title = $this->refresh([self::entry(date: '')], []);
 
-    public function lastUpdatedDateTime(): string
-    {
-        return $this->lastUpdatedDateTime;
+        $this->assertSame([self::GAME, null], [$title->npCommunicationId(), $title->lastUpdatedDate()]);
     }
-
-    public function name(): string
-    {
-        return $this->name;
-    }
-
-    public function iconUrl(): string
-    {
-        return $this->iconUrl;
-    }
-}
-
-final class PlayerScanTrophyTitleRefresherTestUser
-{
-    /** @var list<list<PlayerScanTrophyTitleRefresherTestTrophyTitle>> */
-    private array $fetchResults;
-    private int $fetchCount = 0;
 
     /**
-     * @param list<list<PlayerScanTrophyTitleRefresherTestTrophyTitle>> $fetchResults
+     * @param list<array<string, string>> $entries what the list has at first
+     * @param list<array<string, string>> $newEntries and what it has when it is asked for again
      */
-    public function __construct(array $fetchResults)
+    private function refresh(array $entries, array $newEntries = []): UserTrophyTitle
     {
-        $this->fetchResults = $fetchResults;
+        $this->sony = new FakePsnHttpTransport(array_map(
+            static fn (array $list): object => FakePsnHttpTransport::json(
+                ['trophyTitles' => $list, 'totalItemCount' => count($list)],
+                headers: ['x-cache' => 'HIT']
+            ),
+            [$entries, $newEntries]
+        ));
+        $user = new PsnClient('token', $this->sony)->user('7', 'Hunter');
+
+        return new PlayerScanTrophyTitleRefresher(
+            new Psn100Logger($this->database),
+            function (int $seconds): void {
+                $this->waits[] = $seconds;
+            }
+        )->refreshIfWrong($user, $user->trophyTitles()->current());
     }
 
-    public function trophyTitles(): PlayerScanTrophyTitleRefresherTestTrophyTitleCollection
+    /**
+     * @return array<string, string>
+     */
+    private static function entry(string $iconOwner = self::GAME, string $date = self::DATE): array
     {
-        $titles = $this->fetchResults[$this->fetchCount] ?? array_last($this->fetchResults) ?? [];
-        $this->fetchCount++;
-
-        return new PlayerScanTrophyTitleRefresherTestTrophyTitleCollection($titles);
+        return [
+            'npCommunicationId' => self::GAME,
+            'npServiceName' => 'trophy',
+            'trophyTitleName' => 'Sniper Elite: Resistance',
+            'trophyTitleIconUrl' => "https://image.api.playstation.com/trophy/np/{$iconOwner}_00E63FD8/ABC.PNG",
+            'lastUpdatedDateTime' => $date,
+        ];
     }
 
-    public function getFetchCount(): int
+    /**
+     * @return list<string>
+     */
+    private function log(): array
     {
-        return $this->fetchCount;
-    }
-}
-
-final class PlayerScanTrophyTitleRefresherTestTrophyTitleCollection implements IteratorAggregate
-{
-    /** @param list<PlayerScanTrophyTitleRefresherTestTrophyTitle> $titles */
-    public function __construct(private readonly array $titles)
-    {
-    }
-
-    public function getIterator(): Traversable
-    {
-        return new ArrayIterator($this->titles);
+        return $this->database->query('SELECT message FROM log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
     }
 }

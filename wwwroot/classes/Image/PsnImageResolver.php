@@ -37,9 +37,9 @@ final readonly class PsnImageResolver
     }
 
     #[\NoDiscard]
-    public static function fromDatabase(PDO $database): self
+    public static function fromDatabase(PDO $database, ImageDirectory $images = new ImageDirectory()): self
     {
-        return new self(new PsnImageRegistry($database));
+        return new self(new PsnImageRegistry($database), $images);
     }
 
     /**

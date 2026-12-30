@@ -19,6 +19,19 @@ final readonly class PlayerCheatFlagRepository
     ) {
     }
 
+    #[\NoDiscard]
+    public function isFlagged(string $accountId): bool
+    {
+        $statement = $this->database->prepare(
+            'SELECT 1 FROM player WHERE account_id = :account_id AND `status` = :flagged_status'
+        );
+        $statement->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $statement->bindValue(':flagged_status', PlayerStatus::FLAGGED->value, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchColumn() !== false;
+    }
+
     /**
      * Flags the player unless already flagged. Returns true when the status changed.
      */

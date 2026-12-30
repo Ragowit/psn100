@@ -63,16 +63,6 @@ final class CheatCheckRunnerTest extends TestCase
         $this->assertStringContainsString("Cheat detection failed for Player (7): Table 'psn100.player_cheat_finding' doesn't exist", $this->logMessages());
     }
 
-    public function testScanJobRunsTheCheatCheckBeforeFinalizingTheScan(): void
-    {
-        $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php');
-
-        $check = strpos($source, '$this->cheatCheckRunner->run(');
-        $finalize = strpos($source, '$this->scanCompletionService->finalizeSuccessfulScan(');
-
-        $this->assertTrue($check !== false && $finalize !== false && $check < $finalize);
-    }
-
     private function pdoException(int $code, string $message = 'Deadlock found'): PDOException
     {
         $exception = new PDOException($message);

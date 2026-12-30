@@ -51,9 +51,9 @@ final readonly class PsnHttpResponse
         try {
             $payload = json_decode($this->body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            // Not chained: PsnHttpExceptionClassifier would take the JSON error code for an HTTP status.
             throw new PsnInvalidResponseException(
                 'PlayStation API response is not valid JSON: ' . $exception->getMessage(),
+                previous: $exception,
             );
         }
 

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PSN100\PlayStation\PsnClient;
+use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\TrophyUser;
-use Throwable;
+use RuntimeException;
 
 /**
  * Asks PSN again for the player's game list before games missing from it are deleted here.
@@ -24,30 +25,31 @@ final readonly class PlayerScanMissingGameConfirmer
     /** The round read by the other worker. The scanning worker reads the last one, after the longest wait. */
     private const int VERIFICATION_ROUND = 2;
 
-    /** @param \Closure(int): mixed $sleeper */
-    public function __construct(private \Closure $sleeper)
+    /**
+     * @param \Closure(): PsnClient $verificationClient
+     * @param \Closure(int): mixed $sleeper
+     */
+    public function __construct(private \Closure $verificationClient, private \Closure $sleeper)
     {
     }
 
     /**
-     * @param TrophyUser $user
-     * @param callable(): PsnClient $verificationClientFactory
      * @param list<string> $missingGames
-     * @return list<string> The games that were missing from every answer.
-     * @throws Throwable When the scanning worker could not read the list. Nothing is confirmed then.
+     * @return list<string>|null The games that were missing from every answer. Null when one of the answers was an
+     *     empty list, which says nothing about them: the player had games a moment ago.
+     * @throws PsnException When the scanning worker could not read the list. Nothing is confirmed then.
      */
-    public function confirm(object $user, callable $verificationClientFactory, array $missingGames): array
+    public function confirm(TrophyUser $user, array $missingGames): ?array
     {
         for ($round = 1; $round <= self::ROUNDS && $missingGames !== []; $round++) {
             ($this->sleeper)(self::DELAY_SECONDS);
 
             $listedGames = $round === self::VERIFICATION_ROUND
-                ? $this->fetchGamesWithOtherWorker($user, $verificationClientFactory)
+                ? $this->fetchGamesWithOtherWorker($user)
                 : $this->fetchGames($user);
 
             if ($listedGames === []) {
-                // The player had games a moment ago, so an empty list says nothing about the missing ones.
-                return [];
+                return null;
             }
 
             $missingGames = array_values(array_diff($missingGames, $listedGames));
@@ -57,27 +59,22 @@ final readonly class PlayerScanMissingGameConfirmer
     }
 
     /**
-     * @param TrophyUser $user
-     * @param callable(): PsnClient $verificationClientFactory
      * @return list<string>
      */
-    private function fetchGamesWithOtherWorker(object $user, callable $verificationClientFactory): array
+    private function fetchGamesWithOtherWorker(TrophyUser $user): array
     {
         try {
-            $verificationClient = $verificationClientFactory();
-
-            return $this->fetchGames($verificationClient->user($user->accountId(), $user->onlineId()));
-        } catch (Throwable) {
+            return $this->fetchGames(($this->verificationClient)()->user($user->accountId(), $user->onlineId()));
+        } catch (RuntimeException) {
             // There may be no other worker, or the player may not share trophies with it.
             return $this->fetchGames($user);
         }
     }
 
     /**
-     * @param TrophyUser $user
      * @return list<string>
      */
-    private function fetchGames(object $user): array
+    private function fetchGames(TrophyUser $user): array
     {
         $games = [];
         foreach ($user->trophyTitles() as $trophyTitle) {

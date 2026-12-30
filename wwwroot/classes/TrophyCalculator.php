@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace PSN100;
 
 use Closure;
-use DateTimeImmutable;
-use InvalidArgumentException;
 use PDO;
 use PDOStatement;
 
@@ -49,17 +47,9 @@ final readonly class TrophyCalculator
     public function recalculateScannedTitle(
         string $npCommunicationId,
         string $accountId,
-        string $lastUpdatedDateTime,
+        string $lastUpdatedDate,
     ): void {
-        $date = DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s\Z', $lastUpdatedDateTime);
-
-        if ($date === false) {
-            throw new InvalidArgumentException(
-                sprintf('Invalid trophy title update date format: %s', $lastUpdatedDateTime)
-            );
-        }
-
-        $players = [$accountId => $date->format('Y-m-d H:i:s')];
+        $players = [$accountId => $lastUpdatedDate];
         $parentNpCommunicationIds = $this->fetchMergeParents($npCommunicationId);
 
         foreach ($parentNpCommunicationIds as $parentNpCommunicationId) {

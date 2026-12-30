@@ -108,6 +108,22 @@ final class PsnLoginTest extends TestCase
         }
     }
 
+    public function testALoginIsFreshDuringTheFirstHalfOfItsLife(): void
+    {
+        $lifetimes = [[3599, true], [2, true], [1, false], [0, false], [null, false]];
+
+        foreach ($lifetimes as [$lifetime, $isFresh]) {
+            $login = new PsnLogin(new FakePsnHttpTransport([
+                FakePsnHttpTransport::json(['expires_in' => $lifetime] + self::TOKENS),
+            ]));
+            $this->assertFalse($login->isFresh());
+
+            $login->loginWithRefreshToken('refresh');
+
+            $this->assertSame($isFresh, $login->isFresh(), var_export($lifetime, true));
+        }
+    }
+
     public function testAccessTokenNeedsALogin(): void
     {
         try {

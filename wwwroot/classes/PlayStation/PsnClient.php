@@ -10,7 +10,7 @@ use InvalidArgumentException;
 /**
  * Reads trophies and profiles from Sony, with the access token of a PsnLogin.
  *
- * Every failure is an exception: PsnApiException for an error status, PsnConnectionException
+ * Every failure is a PsnException: PsnApiException for an error status, PsnConnectionException
  * when no response arrived and PsnInvalidResponseException for an unusable one. Short outages
  * are retried here; anything longer is left to the caller's own waiting and retrying.
  */

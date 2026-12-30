@@ -19,10 +19,17 @@ final class FakePictureServer implements PsnHttpTransport
     /** @var array<string, string|null> what to answer instead, by address; null when there is no picture */
     public array $contents = [];
 
+    /** @var (Closure(): mixed)|null what else happens while a picture is downloaded */
+    public ?Closure $onRequest = null;
+
     #[\Override]
     public function get(string $url, array $headers): PsnHttpResponse
     {
         $this->urls[] = $url;
+        if ($this->onRequest !== null) {
+            ($this->onRequest)();
+        }
+
         $contents = array_key_exists($url, $this->contents) ? $this->contents[$url] : self::picture($url);
 
         return new PsnHttpResponse($contents === null ? 404 : 200, [], (string) $contents);

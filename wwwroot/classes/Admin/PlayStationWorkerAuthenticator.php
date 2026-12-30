@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\PsnLogin;
-use PSN100\PsnHttpExceptionClassifier;
 use RuntimeException;
 use Throwable;
 
@@ -37,16 +37,19 @@ final readonly class PlayStationWorkerAuthenticator
 
     /**
      * @param \Closure(int, string): void $saveFailureHandler receives the worker's id and what went wrong
+     * @param \Closure(): PsnLogin $loginFactory
      */
     #[\NoDiscard]
     public static function fromWorkerService(
         WorkerService $workerService,
         \Closure $saveFailureHandler = self::DEFAULT_SAVE_FAILURE_HANDLER,
+        \Closure $loginFactory = self::DEFAULT_LOGIN_FACTORY,
     ): self {
         return new self(
             static fn (): array => $workerService->fetchWorkers(),
             $workerService->updateWorkerRefreshToken(...),
             $saveFailureHandler,
+            $loginFactory,
         );
     }
 
@@ -68,13 +71,25 @@ final readonly class PlayStationWorkerAuthenticator
 
     public function authenticateWithNextAvailableWorker(): PsnLogin
     {
-        return $this->logInWorkers()->current()
+        return $this->logInWorkers(($this->workerFetcher)())->current()
             ?? throw new RuntimeException('Unable to login to any worker accounts.');
     }
 
+    /**
+     * Goes round from the next number. That way each account only has one other worker to serve, even when all of them
+     * ask, and a worker that Sony has told to wait only holds up one other.
+     */
     public function authenticateWithDifferentWorker(int $excludedWorkerId): PsnLogin
     {
-        return $this->logInWorkers($excludedWorkerId)->current() ?? throw new RuntimeException(sprintf(
+        $workers = array_filter(
+            [...($this->workerFetcher)()],
+            static fn (Worker $worker): bool => $worker->getId() !== $excludedWorkerId
+        );
+        usort($workers, static fn (Worker $left, Worker $right): int
+            => [$left->getId() < $excludedWorkerId, $left->getId()]
+                <=> [$right->getId() < $excludedWorkerId, $right->getId()]);
+
+        return $this->logInWorkers($workers)->current() ?? throw new RuntimeException(sprintf(
             'Unable to login to a verification worker other than worker %d.',
             $excludedWorkerId,
         ));
@@ -87,7 +102,7 @@ final readonly class PlayStationWorkerAuthenticator
      */
     public function authenticateTwoWorkers(): array
     {
-        $logins = $this->logInWorkers();
+        $logins = $this->logInWorkers(($this->workerFetcher)());
         $firstLogin = $logins->current();
         $logins->next();
         $secondLogin = $logins->current();
@@ -102,15 +117,12 @@ final readonly class PlayStationWorkerAuthenticator
     /**
      * Logs in to one worker after the other, as they are asked for. Those that can't log in are left out.
      *
+     * @param iterable<Worker> $workers
      * @return \Generator<int, PsnLogin>
      */
-    private function logInWorkers(?int $excludedWorkerId = null): \Generator
+    private function logInWorkers(iterable $workers): \Generator
     {
-        foreach (($this->workerFetcher)() as $worker) {
-            if ($worker->getId() === $excludedWorkerId) {
-                continue;
-            }
-
+        foreach ($workers as $worker) {
             try {
                 $login = $this->authenticateWorker($worker);
             } catch (Throwable) {
@@ -134,16 +146,16 @@ final readonly class PlayStationWorkerAuthenticator
 
         try {
             $login->loginWithRefreshToken($refreshToken);
-        } catch (Throwable $refreshFailure) {
+        } catch (PsnException $refreshFailure) {
             if ($npsso === '') {
                 throw $refreshFailure;
             }
 
             try {
                 $login->loginWithNpsso($npsso);
-            } catch (Throwable $npssoFailure) {
+            } catch (PsnException $npssoFailure) {
                 // An old NPSSO says nothing about the refresh token, which may work again in a minute.
-                throw PsnHttpExceptionClassifier::isTransient($refreshFailure) ? $refreshFailure : $npssoFailure;
+                throw $refreshFailure->isTransient() ? $refreshFailure : $npssoFailure;
             }
         }
     }

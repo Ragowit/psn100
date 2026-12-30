@@ -29,6 +29,11 @@ final readonly class TrophySummary
         );
     }
 
+    public function total(): int
+    {
+        return $this->bronze + $this->silver + $this->gold + $this->platinum;
+    }
+
     public function level(): int
     {
         return $this->level;

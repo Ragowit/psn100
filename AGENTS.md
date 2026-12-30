@@ -91,8 +91,11 @@ updating if a cron run gives up.
   fast" error handling unless explicitly asked. That pattern is deliberate, not a bug.
 - Examples: `HourlyCronJob`, `DailyCronJob`, and `WeeklyCronJob` use
   `executeWithRetry()`; `ThirtyMinuteCronJob` and `PlayerRankingUpdater` retry PSN/API
-  and database failures indefinitely; `PlayerScanTrophyProgressSynchronizer::retryNotFound()`
-  retries 404s from Sony's API.
+  and database failures indefinitely.
+- A scan that can't be finished now starts over (`RestartScanException`). Something odd from
+  Sony is only believed when it is the same the second time; `PlayerScanRetries` remembers
+  what the scan has started over for. A player whose data stays unusable is postponed for an
+  hour (`PlayerScanQueue::postpone()`), so the worker goes on with others.
 - Tests such as `WeeklyCronJobTest` and `PlayerRankingUpdaterTest` assert that
   `while (true)` remains and that there is no `maxAttempt` cap — keep those guarantees
   when touching cron code.
@@ -140,7 +143,9 @@ updating if a cron run gives up.
   tested against MySQL. Those tests get their database from `MysqlTestDatabase::connect()`,
   which creates a throwaway `psn100_it_*` database from `database/psn100.sql` and drops it
   when the run ends, so the user must be allowed to create databases. `MysqlTrophyFixture`
-  adds titles, players and earned trophies to it. The tests are skipped unless
+  adds titles, players and earned trophies to it. Extend `MysqlTestCase` for new tests. Whole
+  scans are tested with `ScanTestCase`, where `FakeSony` answers the requests with the players
+  and titles of the test and records what was asked for. The tests are skipped unless
   `PSN100_INTEGRATION_TEST_DB=1` and `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point
   at a MySQL 9.7 server; with the variable set, an unreachable server is an error. To run
   them locally:
@@ -217,6 +222,9 @@ updating if a cron run gives up.
   group; the group comes from the `trophy` table, where a trophy id is unique per title.
 - The client retries 429, 5xx, dropped connections and unusable answers twice, then throws.
   On 429 it waits until the time Sony gives: up to 30 seconds, or 15 minutes in the scanner.
-  Ask `PsnHttpExceptionClassifier::isTransient()` before treating a failure as an answer
-  about a player: only then may a player be marked private or missing. When it is also
-  `isUnusableAnswer()`, postpone the player instead of trying the same one forever.
+  Every failure is a `PsnException`. Ask its `isTransient()` before treating it as an answer
+  about a player: only when it is false may a player be marked private or missing. When it is
+  also `isUnusableAnswer()`, postpone the player instead of trying the same one forever.
+- Every request counts towards Sony's limit, also a login, so the scanner uses a login for
+  half an hour (`ScanWorkerClients`). The scan of a player who has not played costs three
+  requests: the profile, the trophy summary and the list of titles.

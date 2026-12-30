@@ -8,10 +8,8 @@ use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Catalog\CatalogUpdater;
 use PSN100\Catalog\TitleFetcher;
 use PSN100\Catalog\UnusableTitleException;
-use PSN100\PlayStation\PsnApiException;
 use PSN100\PlayStation\PsnClient;
-use PSN100\PlayStation\PsnConnectionException;
-use PSN100\PlayStation\PsnInvalidResponseException;
+use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 use Throwable;
@@ -51,7 +49,7 @@ final readonly class PlayerScanTitleCatalogSynchronizer
             $this->logger->log('Restarting a scan. ' . $exception->getMessage());
 
             return false;
-        } catch (PsnApiException | PsnConnectionException | PsnInvalidResponseException) {
+        } catch (PsnException) {
             // Happens every so often, and a line about each of them would only fill the log.
             return false;
         }

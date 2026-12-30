@@ -79,8 +79,8 @@ final class GameCopyServiceTest extends TestCase
         $this->fixture->earn(self::PARENT, '7', [0 => '2024-01-01 00:00:00', 1 => '2024-01-02 00:00:00']);
         $this->fixture->earn(self::PARENT, '8', [2 => '2024-02-02 00:00:00']);
         $calculator = new TrophyCalculator($this->fixture->database);
-        $calculator->recalculateScannedTitle(self::PARENT, '7', '2024-01-02T00:00:00Z');
-        $calculator->recalculateScannedTitle(self::PARENT, '8', '2024-02-02T00:00:00Z');
+        $calculator->recalculateScannedTitle(self::PARENT, '7', '2024-01-02 00:00:00');
+        $calculator->recalculateScannedTitle(self::PARENT, '8', '2024-02-02 00:00:00');
         $this->fixture->execute(
             "UPDATE trophy SET type = 'silver' WHERE id = ?",
             [$this->fixture->trophyId(self::CHILD, 0)]

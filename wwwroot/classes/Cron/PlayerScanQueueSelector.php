@@ -35,21 +35,23 @@ use PSN100\PlayerStatus;
  */
 final readonly class PlayerScanQueueSelector
 {
-    /**
-     * @param list<string>|null $tierSqls Per-tier selection statements, highest priority first.
-     */
-    public function __construct(
-        private PDO $database,
-        private ?array $tierSqls = null,
-    ) {
+    private const string NOW_VALUES = <<<'SQL'
+        SELECT
+            NOW() AS now,
+            NOW() - INTERVAL 1 HOUR AS cutoff_1h,
+            NOW() - INTERVAL 1 DAY AS cutoff_1d,
+            NOW() - INTERVAL 1 WEEK AS cutoff_1w,
+            NOW() - INTERVAL 1 MONTH AS cutoff_1m,
+            NOW() - INTERVAL 3 MONTH AS cutoff_3m
+        SQL;
+
+    public function __construct(private PDO $database)
+    {
     }
 
-    /**
-     * @return array<string, mixed>|false
-     */
-    public function selectNextCandidate(int $workerId): array|false
+    public function selectNextCandidate(int $workerId): ?PlayerToScan
     {
-        foreach ($this->tierSqls ?? self::mysqlTierSqls() as $sql) {
+        foreach (self::buildTierSqls() as $sql) {
             $query = $this->database->prepare($sql);
 
             $parameterCount = substr_count($sql, ':worker_id_');
@@ -58,67 +60,25 @@ final readonly class PlayerScanQueueSelector
             }
 
             $query->execute();
+            /** @var array{online_id: string, account_id: int|string|null}|false $player */
             $player = $query->fetch(PDO::FETCH_ASSOC);
             $query->closeCursor();
 
             if ($player !== false) {
-                return $player;
+                return new PlayerToScan(
+                    $player['online_id'],
+                    $player['account_id'] === null ? null : (string) $player['account_id']
+                );
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
-     * @return list<string>
+     * @return list<string> One statement for each tier, highest priority first.
      */
-    private static function mysqlTierSqls(): array
-    {
-        return self::buildTierSqls(<<<'SQL'
-            SELECT
-                NOW() AS now,
-                NOW() - INTERVAL 1 HOUR AS cutoff_1h,
-                NOW() - INTERVAL 1 DAY AS cutoff_1d,
-                NOW() - INTERVAL 1 WEEK AS cutoff_1w,
-                NOW() - INTERVAL 1 MONTH AS cutoff_1m,
-                NOW() - INTERVAL 3 MONTH AS cutoff_3m
-            SQL);
-    }
-
-    /**
-     * @internal Visible for tests that need deterministic cutoff values on SQLite.
-     *
-     * @return list<string>
-     */
-    public static function tierSqlsWithLiteralCutoffs(
-        string $now,
-        string $cutoff1Hour,
-        string $cutoff1Day,
-        string $cutoff1Week,
-        string $cutoff1Month,
-        string $cutoff3Months,
-    ): array {
-        return self::buildTierSqls(sprintf(
-            "SELECT
-                '%s' AS now,
-                '%s' AS cutoff_1h,
-                '%s' AS cutoff_1d,
-                '%s' AS cutoff_1w,
-                '%s' AS cutoff_1m,
-                '%s' AS cutoff_3m",
-            $now,
-            $cutoff1Hour,
-            $cutoff1Day,
-            $cutoff1Week,
-            $cutoff1Month,
-            $cutoff3Months,
-        ));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function buildTierSqls(string $nowValuesSelect): array
+    private static function buildTierSqls(): array
     {
         $unavailableStatus = PlayerStatus::UNAVAILABLE->value;
         $normalStatus = PlayerStatus::NORMAL->value;
@@ -176,7 +136,7 @@ final readonly class PlayerScanQueueSelector
                 self::outsideTopTenThousandBranch($newPlayerStatus),
             ],
             // Tier 7: private profiles and players tagged as cheaters, monthly. The latter are only
-            // checked for an opt-out and a private profile (FlaggedPlayerChecker).
+            // checked for an opt-out and a private profile (ThirtyMinuteCronJob::checkCheater).
             [
                 self::statusBranch($privateStatus, 'cutoff_1m'),
                 self::statusBranch($flaggedStatus, 'cutoff_1m'),
@@ -187,10 +147,7 @@ final readonly class PlayerScanQueueSelector
             [self::rankedPlayerBranch($normalStatus)],
         ];
 
-        return array_map(
-            static fn (array $branches): string => self::buildTierSql($nowValuesSelect, $branches),
-            $tiers,
-        );
+        return array_map(self::buildTierSql(...), $tiers);
     }
 
     /**
@@ -198,12 +155,9 @@ final readonly class PlayerScanQueueSelector
      * Each branch gets its own worker id parameter name because native
      * prepared statements cannot reuse a named placeholder.
      *
-     * Each branch is a derived table so ORDER BY ... LIMIT inside a UNION ALL
-     * member works on both MySQL and SQLite.
-     *
      * @param list<string> $branches
      */
-    private static function buildTierSql(string $nowValuesSelect, array $branches): string
+    private static function buildTierSql(array $branches): string
     {
         $parts = [];
 
@@ -215,12 +169,13 @@ final readonly class PlayerScanQueueSelector
             );
         }
 
+        $nowValues = self::NOW_VALUES;
         $union = implode("\n            UNION ALL\n            ", $parts);
 
         return <<<SQL
             WITH
                 now_values AS (
-                    {$nowValuesSelect}
+                    {$nowValues}
                 )
             SELECT
                 online_id,

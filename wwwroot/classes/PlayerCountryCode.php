@@ -34,15 +34,6 @@ enum PlayerCountryCode: string
     }
 
     /**
-     * Resolve a country value to a stored code, falling back to Unknown.
-     */
-    #[\NoDiscard]
-    public static function orUnknown(?string $value): string
-    {
-        return self::normalize($value) ?? self::Unknown->value;
-    }
-
-    /**
      * The English name of the country, or the code itself when it has none.
      */
     #[\NoDiscard]

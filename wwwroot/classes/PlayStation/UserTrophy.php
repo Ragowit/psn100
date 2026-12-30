@@ -13,7 +13,7 @@ final readonly class UserTrophy
         private int $id,
         private bool $earned,
         private string $progress,
-        private string $earnedDateTime,
+        private ?string $earnedDate,
     ) {
     }
 
@@ -24,7 +24,7 @@ final readonly class UserTrophy
             $trophy->requiredInt('trophyId'),
             $trophy->requiredBool('earned'),
             $trophy->string('progress'),
-            $trophy->string('earnedDateTime'),
+            PsnDate::toSql($trophy->string('earnedDateTime')),
         );
     }
 
@@ -47,10 +47,10 @@ final readonly class UserTrophy
     }
 
     /**
-     * Empty until the trophy is earned.
+     * @return string|null Null until the trophy is earned.
      */
-    public function earnedDateTime(): string
+    public function earnedDate(): ?string
     {
-        return $this->earnedDateTime;
+        return $this->earnedDate;
     }
 }

@@ -17,14 +17,14 @@ final readonly class UserTrophyTitle
         private string $name,
         private string $iconUrl,
         private string $setVersion,
-        private string $lastUpdatedDateTime,
+        private ?string $lastUpdatedDate,
         private ?PsnHttpResponse $response = null,
     ) {
     }
 
     /**
-     * Only the ids are required. The scanner has its own handling for a missing icon or date,
-     * and one incomplete entry must not make the whole list unreadable.
+     * Only the ids are required. The scanner has its own handling for a missing date, and one incomplete entry must
+     * not make the whole list unreadable.
      */
     #[\NoDiscard]
     public static function fromPayload(
@@ -41,7 +41,7 @@ final readonly class UserTrophyTitle
             $title->string('trophyTitleName'),
             $title->string('trophyTitleIconUrl'),
             $title->string('trophySetVersion'),
-            $title->string('lastUpdatedDateTime'),
+            PsnDate::toSql($title->string('lastUpdatedDateTime')),
             $response,
         );
     }
@@ -74,9 +74,12 @@ final readonly class UserTrophyTitle
         return $this->setVersion;
     }
 
-    public function lastUpdatedDateTime(): string
+    /**
+     * @return string|null When the player's trophies in the title last changed. Null when Sony's date can't be used.
+     */
+    public function lastUpdatedDate(): ?string
     {
-        return $this->lastUpdatedDateTime;
+        return $this->lastUpdatedDate;
     }
 
     /**

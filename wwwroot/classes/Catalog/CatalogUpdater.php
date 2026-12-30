@@ -9,6 +9,7 @@ use PDOException;
 use PSN100\ChangelogEntryType;
 use PSN100\ChangelogWriter;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Image\ImageDirectory;
 use PSN100\Image\ImageDownloader;
 use PSN100\Image\PsnImageResolver;
 use PSN100\PlayStation\PsnTitle;
@@ -56,8 +57,13 @@ final readonly class CatalogUpdater
         PDO $database,
         \Closure $logPictureProblem,
         ImageDownloader $imageDownloader = new ImageDownloader(),
+        ImageDirectory $images = new ImageDirectory(),
     ): self {
-        $pictures = new TitlePictures($imageDownloader, PsnImageResolver::fromDatabase($database), $logPictureProblem);
+        $pictures = new TitlePictures(
+            $imageDownloader,
+            PsnImageResolver::fromDatabase($database, $images),
+            $logPictureProblem
+        );
 
         return new self($database, new CatalogUpdatePlanner($pictures));
     }
