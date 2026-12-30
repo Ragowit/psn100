@@ -30,8 +30,8 @@ final readonly class TrophyService
     {
         $columns = ListedPlayer::COLUMNS;
         $length = self::LIST_LENGTH;
-        // MySQL expects the ranked players to take longer to look up than they do, and would often read everyone who has
-        // a common trophy instead.
+        // MySQL expects the ranked players to take longer to look up than they do, and would often read
+        // everyone who has a common trophy instead.
         $isCommon = RarityScale::Rarity->getName($trophy->rarityPercent) === TrophyRarityName::Common;
         $hint = $isCommon ? '/*+ JOIN_ORDER(r, te) */' : '';
         $query = $this->database->prepare(<<<SQL

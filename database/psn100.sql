@@ -357,9 +357,6 @@ CREATE TABLE `psn100_avatars` (
 CREATE TABLE `psn100_image` (
   `image_type` enum('title','group','trophy','reward') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `filename` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `width` smallint UNSIGNED NOT NULL,
-  `height` smallint UNSIGNED NOT NULL,
-  `dhash` char(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `encoding` enum('png','png8','webp','avif','jpeg','other') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `byte_size` int UNSIGNED NOT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -761,15 +758,13 @@ ALTER TABLE `psn100_avatars`
 -- Indexes for table `psn100_image`
 --
 ALTER TABLE `psn100_image`
-  ADD PRIMARY KEY (`image_type`,`filename`),
-  ADD KEY `idx_image_identity` (`image_type`,`width`,`height`,`dhash`);
+  ADD PRIMARY KEY (`image_type`,`filename`);
 
 --
 -- Indexes for table `psn100_image_variant`
 --
 ALTER TABLE `psn100_image_variant`
-  ADD PRIMARY KEY (`image_type`,`pixel_md5`),
-  ADD KEY `idx_image_variant_filename` (`image_type`,`filename`);
+  ADD PRIMARY KEY (`image_type`,`pixel_md5`);
 
 --
 -- Indexes for table `psn100_change`

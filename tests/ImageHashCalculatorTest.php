@@ -242,10 +242,4 @@ final class FakeImageProcessor implements ImageProcessorInterface
     {
         $this->trueColor = true;
     }
-
-    #[\Override]
-    public function getColorAt(\GdImage $image, int $x, int $y): int
-    {
-        return $y * max(1, $this->width) + $x;
-    }
 }

@@ -19,6 +19,4 @@ interface ImageProcessorInterface
     public function isTrueColor(\GdImage $image): bool;
 
     public function convertPaletteToTrueColor(\GdImage $image): void;
-
-    public function getColorAt(\GdImage $image, int $x, int $y): int;
 }
