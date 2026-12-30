@@ -46,8 +46,9 @@ final readonly class MergedGames
     }
 
     /**
-     * Keeps everybody else from merging or copying the same games until the transaction is done. This has to be the
-     * first thing in the transaction. What is read afterwards is then no older than the last merge.
+     * Keeps everybody else from merging or copying the same games until the transaction is done. The scans of their
+     * players wait with the totals of the parent. This has to be the first thing in the transaction. What is read
+     * afterwards is then no older than the last merge.
      *
      * @throws MergeException when the children can't be versions of the parent
      */

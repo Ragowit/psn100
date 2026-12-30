@@ -76,14 +76,13 @@ final class PlayerEarnedTrophyPersisterTest extends MysqlTestCase
         );
         $this->persist(
             self::TITLE,
-            new UserTrophy(0, true, '', '2021-01-01 10:00:00'),
+            new UserTrophy(0, true, '', '2019-01-01 10:00:00'),
             new UserTrophy(1, false, '100', null)
         );
 
-        $this->assertSame(
-            [0 => ['2020-01-01 10:00:00', null, 1], 1 => ['2020-02-02 10:00:00', 100, 1]],
-            $this->fetchTrophies(self::TITLE)
-        );
+        $expected = [0 => ['2020-01-01 10:00:00', null, 1], 1 => ['2020-02-02 10:00:00', 100, 1]];
+        $this->assertSame($expected, $this->fetchTrophies(self::TITLE));
+        $this->assertSame($expected, $this->fetchTrophies(self::MERGED_TITLE));
     }
 
     public function testSavesNothingWhenATrophyIsNotInTheCatalog(): void

@@ -190,7 +190,7 @@ final class GameCopierTest extends MergeTestCase
         $this->assertSame([0 => 'default Platinum', 1 => 'default First', 2 => 'default Second'], $this->trophies(self::MERGED));
     }
 
-    public function testAPlayerWhoWasAddedDuringTheCopyingIsNotForgotten(): void
+    public function testTrophiesThatWereSavedDuringTheCopyingAreNotForgotten(): void
     {
         $ps5 = $this->addGame(self::PS5, ['default' => ['First']]);
         $merged = $this->addGame(self::MERGED, ['default' => ['First']]);
@@ -206,10 +206,11 @@ final class GameCopierTest extends MergeTestCase
             $fixture = new MysqlTrophyFixture($scan);
             $fixture->earn(self::PS5, '7', [0 => '2024-01-01 00:00:00', 1 => '2024-01-02 00:00:00']);
             $fixture->earn(self::MERGED, '7', [0 => '2024-01-01 00:00:00']);
-            new PSN100\TrophyCalculator($scan)->recalculateScannedTitle(self::PS5, '7', '2024-01-02 00:00:00');
         });
 
         $this->copier->copy($ps5, $merged, progress: $progress);
+        // The scan had to wait with the totals.
+        new PSN100\TrophyCalculator($scan)->recalculateScannedTitle(self::PS5, '7', '2024-01-02 00:00:00');
 
         $this->assertSame(
             [2, 0, 0, 0, 100, '2024-01-02 00:00:00', '2024-01-01 00:00:00', '2024-01-02 00:00:00'],

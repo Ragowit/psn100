@@ -9,15 +9,20 @@ final class InterruptedPdo extends PDO
 {
     private string $statement = '';
 
+    private int $number = 0;
+
     private ?Closure $interruption = null;
 
     /**
+     * @param string $statement a part of its text
      * @param Closure(): mixed $interruption
+     * @param int $number which one of the statements with that text, counted from 1
      */
-    public function interruptBefore(string $statement, Closure $interruption): void
+    public function interruptBefore(string $statement, Closure $interruption, int $number = 1): void
     {
         $this->statement = $statement;
         $this->interruption = $interruption;
+        $this->number = $number;
     }
 
     /**
@@ -28,7 +33,7 @@ final class InterruptedPdo extends PDO
     {
         $interruption = $this->interruption;
 
-        if ($interruption !== null && str_contains($query, $this->statement)) {
+        if ($interruption !== null && str_contains($query, $this->statement) && --$this->number === 0) {
             $this->interruption = null;
             $interruption();
         }

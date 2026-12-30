@@ -49,26 +49,23 @@ final readonly class TrophyCalculator
         string $accountId,
         string $lastUpdatedDate,
     ): void {
-        $players = [$accountId => $lastUpdatedDate];
-        $parentNpCommunicationIds = $this->fetchMergeParents($npCommunicationId);
+        $parents = $this->fetchMergeParents($npCommunicationId);
 
-        foreach ($parentNpCommunicationIds as $parentNpCommunicationId) {
-            $this->recalculateTitle($parentNpCommunicationId);
-            $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
+        foreach ([...$parents, $npCommunicationId] as $title) {
+            $this->recalculateTitle($title);
         }
 
-        $this->recalculateTitle($npCommunicationId);
-
-        // Saved last and with exactly the date Sony gave, because that date tells the next scan that
-        // the title is done. After an interruption the next scan starts over with this title.
-        $this->savePlayers($npCommunicationId, $players, self::GIVEN_DATE);
+        // The title gets exactly the date Sony gave, because that date tells the next scan that the title is
+        // done. After an interruption the next scan starts over with this title.
+        $this->saveScannedPlayer(
+            [...array_fill_keys($parents, self::LATEST_DATE), $npCommunicationId => self::GIVEN_DATE],
+            $accountId,
+            $lastUpdatedDate
+        );
 
         // A merge that came in between has not seen the row that was just saved.
-        $newParents = array_diff($this->fetchMergeParents($npCommunicationId), $parentNpCommunicationIds);
-
-        foreach ($newParents as $parentNpCommunicationId) {
-            $this->savePlayers($parentNpCommunicationId, $players, self::LATEST_DATE);
-        }
+        $newParents = array_diff($this->fetchMergeParents($npCommunicationId), $parents);
+        $this->saveScannedPlayer(array_fill_keys($newParents, self::LATEST_DATE), $accountId, $lastUpdatedDate);
     }
 
     /**
@@ -105,7 +102,7 @@ final readonly class TrophyCalculator
      */
     public function recalculatePlayer(string $npCommunicationId, string $accountId, string $lastUpdatedDate): void
     {
-        $this->savePlayers($npCommunicationId, [$accountId => $lastUpdatedDate], self::GIVEN_DATE);
+        $this->saveScannedPlayer([$npCommunicationId => self::GIVEN_DATE], $accountId, $lastUpdatedDate);
     }
 
     /**
@@ -148,9 +145,11 @@ final readonly class TrophyCalculator
      */
     public function recalculateTitle(string $npCommunicationId): void
     {
+        // Read before the trophies are counted, so that a change in between can't be overwritten with older counts.
+        $savedCounts = $this->fetchTitleCounts($npCommunicationId);
         $counts = $this->recalculateGroups($npCommunicationId);
 
-        if ($counts->equals($this->fetchTitleCounts($npCommunicationId))) {
+        if ($counts->equals($savedCounts)) {
             return;
         }
 
@@ -281,6 +280,51 @@ final readonly class TrophyCalculator
     }
 
     /**
+     * Saves what one player has earned of titles that belong together, all or nothing.
+     *
+     * A merge begins with a lock on the merged title, see MergedGames::claim(). It has to wait until the player's
+     * trophies there are counted and the result is saved. Otherwise it could change them in between, and the old
+     * numbers would be saved last.
+     *
+     * @param array<string, string> $dates GIVEN_DATE or LATEST_DATE by title
+     */
+    private function saveScannedPlayer(array $dates, string $accountId, string $lastUpdatedDate): void
+    {
+        if ($dates === []) {
+            return;
+        }
+
+        DatabaseTransaction::run($this->database, function () use ($dates, $accountId, $lastUpdatedDate): void {
+            $this->waitForMerges(array_filter(array_keys($dates), MergeNpCommunicationId::matches(...)));
+
+            foreach ($dates as $npCommunicationId => $date) {
+                $this->savePlayers($npCommunicationId, [$accountId => $lastUpdatedDate], $date);
+            }
+        });
+    }
+
+    /**
+     * @param array<int, string> $mergedTitles
+     */
+    private function waitForMerges(array $mergedTitles): void
+    {
+        if ($mergedTitles === []) {
+            return;
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($mergedTitles), '?'));
+        $query = $this->database->prepare(
+            "SELECT np_communication_id
+            FROM trophy_title_meta
+            WHERE np_communication_id IN ({$placeholders})
+            ORDER BY np_communication_id
+            FOR SHARE"
+        );
+        $query->execute(array_values($mergedTitles));
+        $query->fetchAll();
+    }
+
+    /**
      * Counts what the given players have earned in a title. The first and last trophy dates also
      * include unobtainable trophies: the player did earn them.
      *
@@ -297,8 +341,7 @@ final readonly class TrophyCalculator
         $progress = TrophyTotalsSql::PROGRESS;
         $playersTable = self::PLAYERS_TABLE;
 
-        // FOR SHARE waits for a merge that is copying the player's trophies right now, and lets the
-        // merge itself see what the scans have saved since its transaction began.
+        // FOR SHARE lets a merge see what the scans have saved since its transaction began.
         $query = $this->database->prepare(
             <<<SQL
             SELECT

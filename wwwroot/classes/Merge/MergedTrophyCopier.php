@@ -17,7 +17,7 @@ final readonly class MergedTrophyCopier
      * highest progress, and earned if it is so in any version. A value that one of them lacks must not erase the
      * other's, and LEAST() and GREATEST() return NULL when either side is NULL, hence the COALESCE() pairs.
      */
-    public const string UPDATE_RULES = <<<'SQL'
+    private const string UPDATE_RULES = <<<'SQL'
         earned_date = LEAST(
             COALESCE(trophy_earned.earned_date, new.earned_date),
             COALESCE(new.earned_date, trophy_earned.earned_date)
@@ -75,6 +75,39 @@ final readonly class MergedTrophyCopier
                 $onProgress($completed, count($connections));
             }
         }
+    }
+
+    /**
+     * Adds what one player has in the child, after a scan. Does nothing when the child is not merged.
+     *
+     * The connections are looked up in the same statement. A merge that wants to change them has to wait for it, or
+     * the other way round. The scan would otherwise be able to give back what the merge has just taken away.
+     */
+    public function copyPlayerTrophies(string $child, string $accountId): void
+    {
+        $rules = self::UPDATE_RULES;
+        $query = $this->database->prepare(
+            <<<SQL
+            INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+            SELECT new.trophy_id, new.account_id, new.earned_date, new.progress, new.earned
+            FROM (
+                SELECT parent.id AS trophy_id, te.account_id, te.earned_date, te.progress, te.earned
+                FROM trophy_merge tm
+                JOIN trophy child
+                    ON child.np_communication_id = tm.child_np_communication_id
+                    AND child.order_id = tm.child_order_id
+                JOIN trophy_earned te ON te.trophy_id = child.id AND te.account_id = :account_id
+                JOIN trophy parent
+                    ON parent.np_communication_id = tm.parent_np_communication_id
+                    AND parent.order_id = tm.parent_order_id
+                WHERE tm.child_np_communication_id = :child
+            ) AS new
+            ON DUPLICATE KEY UPDATE {$rules}
+            SQL
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->bindValue(':child', $child, PDO::PARAM_STR);
+        $query->execute();
     }
 
     /**

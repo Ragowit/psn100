@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanTrophyProgressSynchronizer;
-use PSN100\Merge\GameMerger;
-use PSN100\Merge\MergeMethod;
 use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnNotFoundException;
@@ -13,7 +11,6 @@ use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
-require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
 require_once __DIR__ . '/MysqlTrophyFixture.php';
 
@@ -84,30 +81,6 @@ final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
             [2, 0, 0, 0, 100, '2024-06-16 08:00:00', '2023-01-01 00:00:00', '2024-06-15 10:30:00'],
             $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::LARGE_ACCOUNT_ID)
         );
-    }
-
-    public function testMergeDuringTheScanGivesThePlayerTheMergedTitleAsWell(): void
-    {
-        foreach (['INSERT INTO trophy_earned', 'INSERT INTO trophy_title_player'] as $statement) {
-            $this->setUp();
-            $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze']]);
-            $this->fixture->addTitle(self::MERGED_TITLE, ['default' => ['bronze', 'bronze']]);
-            $merger = new GameMerger($this->database);
-            $scan = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
-            $scan->interruptBefore($statement, fn (): array => $merger->merge(
-                $this->fixture->fetchValue('SELECT MIN(id) FROM trophy_title'),
-                $this->fixture->fetchValue('SELECT MAX(id) FROM trophy_title'),
-                MergeMethod::Order
-            ));
-
-            $this->synchronize($scan, self::answer([self::EARNED_TROPHY]));
-
-            $this->assertSame(
-                [1, 0, 0, 0, 50, '2024-06-16 08:00:00', '2024-06-15 10:30:00', '2024-06-15 10:30:00'],
-                $this->fixture->fetchTitlePlayer(self::MERGED_TITLE, self::LARGE_ACCOUNT_ID),
-                "A merge right before {$statement}."
-            );
-        }
     }
 
     public function testATitleThatIsNotFoundIsAskedForAgain(): void
