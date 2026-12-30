@@ -21,7 +21,7 @@ use PSN100\TrophyService;
 $playerOnlineId = $trophyPlayer?->onlineId;
 $playerTrophy = $trophyPlayer === null ? new PlayerTrophy($trophy) : $trophyPlayer->trophy;
 $warning = $trophy->status->warningMessage();
-$achievers = new TrophyService($database)->getAchievers($trophy->id);
+$achievers = new TrophyService($database)->getAchievers($trophy);
 
 $title = "{$trophy->name} Trophy ~ PSN 100%";
 $metaData = new PageMetaData(
