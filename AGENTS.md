@@ -227,4 +227,6 @@ updating if a cron run gives up.
   also `isUnusableAnswer()`, postpone the player instead of trying the same one forever.
 - Every request counts towards Sony's limit, also a login, so the scanner uses a login for
   half an hour (`ScanWorkerClients`). The scan of a player who has not played costs three
-  requests: the profile, the trophy summary and the list of titles.
+  requests: the profile, the trophy summary and the list of titles. A title that the player
+  has played costs one more. It costs another four when it has not been compared with Sony
+  for a day (`trophy_title.verified_at`), or when the player's data tells of something new.

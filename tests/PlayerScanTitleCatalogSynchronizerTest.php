@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\AutomaticTrophyTitleMergeService;
 use PSN100\Catalog\TitleFetcher;
 use PSN100\Cron\PlayerScanTitleCatalogSynchronizer;
+use PSN100\PlayStation\PsnClient;
 use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnPayload;
@@ -102,6 +103,21 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
         $this->assertSame([], $this->pictureServer->urls);
     }
 
+    public function testDataThatCanNotBeTrustedDoesNotStopAScanThatNeedsNothingNew(): void
+    {
+        $this->save($this->sony);
+        $this->database->exec('UPDATE trophy_title SET verified_at = NULL');
+        $different = clone $this->sony;
+        $different->trophies['trophies'][0]['trophyName'] = 'From another game';
+        $answers = array_fill(0, 3, $this->sony);
+
+        $this->assertTrue($this->synchronize($answers, array_fill(0, 3, $different)));
+
+        $this->assertCount(1, $this->log());
+        $this->assertStringContainsString('Leaving a title as it is. Two workers got', $this->log()[0]);
+        $this->assertSame([['Trophy 0']], $this->rows('SELECT name FROM trophy WHERE order_id = 0'));
+    }
+
     public function testASonyThatDoesNotAnswerIsNotWorthALineInTheLog(): void
     {
         $failures = [
@@ -133,6 +149,7 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
         $entry += ['npCommunicationId' => $verificationAnswers[0]->npCommunicationId, 'npServiceName' => 'trophy'];
 
         return new PlayerScanTitleCatalogSynchronizer(
+            $this->database,
             new TitleFetcher(static fn () => null),
             $this->createUpdater($this->database),
             new AutomaticTrophyTitleMergeService(
@@ -142,8 +159,9 @@ final class PlayerScanTitleCatalogSynchronizerTest extends CatalogTestCase
             new Psn100Logger($this->database),
         )->synchronizeCatalog(
             UserTrophyTitle::fromPayload($client, '1', new PsnPayload($entry, 'the list')),
+            [],
             $client,
-            PsnTitleFixture::client(...$verificationAnswers)
+            static fn (): PsnClient => PsnTitleFixture::client(...$verificationAnswers)
         );
     }
 

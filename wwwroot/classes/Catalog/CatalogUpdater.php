@@ -99,7 +99,7 @@ final readonly class CatalogUpdater
             $stored = StoredTitle::load($this->database, $title->npCommunicationId);
             $update = $this->planner->plan($title, $stored, $isRescan, $onProgress);
 
-            if (($update->isEmpty() && $stored->hasAllMeta()) || $this->saveIfUnchanged($title, $update)) {
+            if ($this->saveIfUnchanged($title, $update)) {
                 return $update;
             }
 
@@ -126,6 +126,7 @@ final readonly class CatalogUpdater
             $this->saveGroups($update);
             $this->saveTrophies($update);
             $this->record($titleId, $title, $update);
+            $this->rememberVerification($title, $update);
             $this->database->commit();
         } catch (Throwable $exception) {
             if ($this->database->inTransaction()) {
@@ -285,6 +286,27 @@ final readonly class CatalogUpdater
         if ($groupsWithNewTrophies !== []) {
             $this->changelog->add(ChangelogEntryType::GAME_VERSION, $titleId);
         }
+    }
+
+    /**
+     * The scans leave the title alone for a while after this, see StoredTitle::isRecentlyVerified(). They have to come
+     * back at once when something is missing, also when nothing was missing a moment ago.
+     */
+    private function rememberVerification(PsnTitle $title, CatalogUpdate $update): void
+    {
+        if (version_compare($title->setVersion, (string) ($update->stored->title['set_version'] ?? ''), '<')) {
+            // An old answer tells nothing about the version that is here.
+            return;
+        }
+
+        $query = $this->database->prepare(
+            'UPDATE trophy_title
+            SET verified_at = IF(:is_complete, NOW(), NULL)
+            WHERE np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':is_complete', (int) ($title->isComplete && $update->hasAllPictures), PDO::PARAM_INT);
+        $query->bindValue(':np_communication_id', $title->npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
     }
 
     /**

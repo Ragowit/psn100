@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Catalog;
 
 use PDO;
+use PSN100\PlayStation\UserTrophy;
+use PSN100\PlayStation\UserTrophyTitle;
 
 /**
  * What the catalog has about a title: its own row, its groups and its trophies.
@@ -13,7 +15,7 @@ final readonly class StoredTitle
 {
     /**
      * @param array<string, int|string|null>|null $title null when the title is not in the catalog. The status is
-     *     null when the row in trophy_title_meta is missing.
+     *     null when the row in trophy_title_meta is missing. For is_recently_verified, see isRecentlyVerified().
      * @param array<array-key, array<string, int|string|null>> $groups by group id
      * @param array<int, array<string, int|string|null>> $trophies by order id
      */
@@ -34,7 +36,7 @@ final readonly class StoredTitle
                 $database,
                 $npCommunicationId,
                 'SELECT tt.np_communication_id, tt.id, tt.name, tt.detail, tt.icon_url, tt.platform, tt.set_version,
-                    ttm.status
+                    tt.verified_at > NOW() - INTERVAL 1 DAY AS is_recently_verified, ttm.status
                 FROM trophy_title tt
                 LEFT JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
                 WHERE tt.np_communication_id = :np_communication_id'
@@ -61,17 +63,36 @@ final readonly class StoredTitle
     }
 
     /**
-     * Whether the title and all its trophies have their rows for owners and rarity.
+     * Whether the title was the same as Sony's less than a day ago. Sony can change a title without a new version, so
+     * it has to be compared again after that.
      */
-    public function hasAllMeta(): bool
+    public function isRecentlyVerified(): bool
     {
-        return isset($this->title['status'])
-            && array_all($this->trophies, static fn (array $trophy): bool => $trophy['meta_id'] !== null);
+        return (bool) ($this->title['is_recently_verified'] ?? false);
     }
 
+    /**
+     * Whether everything that a player's data tells about the title is here.
+     *
+     * @param list<UserTrophy> $trophies the player's progress on every trophy in the title
+     */
+    public function covers(UserTrophyTitle $title, array $trophies): bool
+    {
+        return $this->title !== null
+            && version_compare($title->trophySetVersion(), (string) $this->title['set_version'], '<=')
+            && array_all($trophies, fn (UserTrophy $trophy): bool => isset($this->trophies[$trophy->id()]));
+    }
+
+    /**
+     * Whether both have the same data, no matter when it was verified.
+     */
     public function equals(self $other): bool
     {
-        return get_object_vars($this) === get_object_vars($other);
+        $verified = ['is_recently_verified' => true];
+
+        return array_diff_key($this->title ?? [], $verified) === array_diff_key($other->title ?? [], $verified)
+            && $this->groups === $other->groups
+            && $this->trophies === $other->trophies;
     }
 
     /**

@@ -530,7 +530,8 @@ CREATE TABLE `trophy_title` (
   `silver` smallint UNSIGNED NOT NULL DEFAULT '0',
   `gold` smallint UNSIGNED NOT NULL DEFAULT '0',
   `platinum` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `set_version` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL
+  `set_version` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `verified_at` datetime DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------

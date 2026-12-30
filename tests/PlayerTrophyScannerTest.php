@@ -33,12 +33,12 @@ final class PlayerTrophyScannerTest extends ScanTestCase
 
         $this->assertSame(
             [
+                '1 trophies 7 NPWR30000_00',
                 '1 title NPWR30000_00', '1 title trophies NPWR30000_00',
                 '2 title NPWR30000_00', '2 title trophies NPWR30000_00',
-                '1 trophies 7 NPWR30000_00',
+                '1 trophies 7 NPWR20000_00',
                 '1 title NPWR20000_00', '1 title trophies NPWR20000_00',
                 '2 title NPWR20000_00', '2 title trophies NPWR20000_00',
-                '1 trophies 7 NPWR20000_00',
             ],
             array_slice($this->sony->takeRequests(), 3)
         );
@@ -85,6 +85,64 @@ final class PlayerTrophyScannerTest extends ScanTestCase
             ['title' => 'Game NPWR20000_00', 'total' => 2, 'current' => 2, 'npCommunicationId' => 'NPWR20000_00'],
             json_decode($progress[1], true)
         );
+    }
+
+    public function testATitleIsOnlyComparedWithSonyOnceADay(): void
+    {
+        $this->setTime('2026-03-05 12:00:00');
+        $this->scanAndForget();
+        $this->sony->addPlayer('8', 'Friend')
+            ->play($this->sony->title(self::GAME), '2026-03-04T10:00:00Z', [1 => '2026-03-04T09:00:00Z']);
+
+        $this->scan('Friend');
+
+        $this->assertSame([], $this->takeTitleRequests());
+        $this->assertSame([0, 1], $this->player('bronze, gold', '8'));
+
+        foreach (['2026-03-06 11:59:59' => 0, '2026-03-06 12:00:00' => 4, '2026-03-06 12:00:01' => 0] as $time => $count) {
+            $this->setTime($time);
+            $this->play(self::GAME, str_replace(' ', 'T', $time) . 'Z');
+            $this->scan();
+
+            $this->assertCount($count, $this->takeTitleRequests(), $time);
+        }
+    }
+
+    public function testATitleWithSomethingNewIsComparedAtOnce(): void
+    {
+        $this->scanAndForget();
+        $title = $this->sony->title(self::GAME);
+
+        // The version is in the player's list.
+        $title->setVersion('01.01');
+        $this->play(self::GAME, '2026-03-04T10:00:00Z');
+        $this->scan();
+
+        $this->assertCount(4, $this->takeTitleRequests());
+        $this->assertSame([['01.01']], $this->rows('SELECT set_version FROM trophy_title'));
+
+        $newTrophy = count($title->trophies['trophies']);
+        $title->addGroup('001', ['silver']);
+        $this->play(self::GAME, '2026-03-05T10:00:00Z', [$newTrophy => '2026-03-05T10:00:00Z']);
+        $this->scan();
+
+        $this->assertCount(4, $this->takeTitleRequests());
+        $this->assertSame([1], $this->player('silver'));
+        $this->assertSame([], $this->queue());
+    }
+
+    public function testATitleThatCanNotBeComparedOnlyStopsThoseWithSomethingNew(): void
+    {
+        $this->scanAndForget();
+        $this->database->exec('UPDATE trophy_title SET verified_at = NULL');
+        $this->play(self::GAME, '2026-03-04T10:00:00Z', [1 => '2026-03-04T10:00:00Z']);
+        $this->sony->fail('2 title NPWR10000_00', new PsnHttpResponse(503, [], ''));
+
+        $this->scan();
+
+        $this->assertSame([[], []], [$this->queue(), $this->log()]);
+        $this->assertSame([1, 1], $this->player('bronze, gold'));
+        $this->assertSame([[null]], $this->rows('SELECT verified_at FROM trophy_title'));
     }
 
     public function testACatalogThatCanNotBeVerifiedStopsTheScan(): void
@@ -356,6 +414,17 @@ final class PlayerTrophyScannerTest extends ScanTestCase
     private function play(string $game, string $date, array $trophies = ['2026-03-01T09:00:00Z']): void
     {
         $this->player->play($this->sony->title($game), $date, $trophies);
+    }
+
+    /**
+     * @return list<string> the requests about titles, and not about the players' progress in them
+     */
+    private function takeTitleRequests(): array
+    {
+        return array_values(array_filter(
+            $this->sony->takeRequests(),
+            static fn (string $request): bool => str_contains($request, ' title ')
+        ));
     }
 
     /**

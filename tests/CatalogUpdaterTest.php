@@ -296,6 +296,37 @@ final class CatalogUpdaterTest extends CatalogTestCase
         );
     }
 
+    public function testATitleIsOnlyVerifiedWhenNothingIsMissing(): void
+    {
+        $isVerified = fn (): array => $this->rows('SELECT verified_at IS NOT NULL FROM trophy_title');
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'a new title');
+
+        // It was complete a moment ago, but the scans have to come back for what is missing now.
+        $this->sony->addGroup('002', ['silver']);
+        $url = $this->sony->iconUrl('trophy-3');
+        $this->pictureServer->contents[$url] = null;
+        $this->save($this->sony);
+        $this->assertSame([[0]], $isVerified(), 'without a picture');
+
+        unset($this->pictureServer->contents[$url]);
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'when the picture is there');
+
+        $incomplete = clone $this->sony;
+        $incomplete->addGroup('003', []);
+        $this->save($incomplete);
+        $this->assertSame([[0]], $isVerified(), 'with a group that has no trophies yet');
+
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'when an update has changed nothing');
+
+        $this->database->exec('UPDATE trophy_title SET verified_at = NULL');
+        $this->updater->refresh($this->sony->read(), static function (): void {
+        });
+        $this->assertSame([[1]], $isVerified(), 'after a rescan');
+    }
+
     public function testAnotherTrophyTypeGivesTheTitleAndItsPlayersNewTotals(): void
     {
         $this->save($this->sony);
@@ -351,14 +382,10 @@ final class CatalogUpdaterTest extends CatalogTestCase
     {
         $title = $this->sony->read();
         $other = $this->createUpdater(MysqlTestDatabase::openSecondConnection());
-        $otherIsDone = false;
 
-        $update = $this->updater->refresh($title, static function () use ($other, $title, &$otherIsDone): void {
-            if (!$otherIsDone) {
-                $otherIsDone = true;
-                self::assert($other->update($title)->isNewTitle());
-            }
-        });
+        $update = $this->updater->refresh($title, $this->once(
+            fn () => $this->assertTrue($other->update($title)->isNewTitle())
+        ));
 
         $this->assertFalse($update->isNewTitle());
         $this->assertTrue($update->isEmpty());
@@ -375,18 +402,52 @@ final class CatalogUpdaterTest extends CatalogTestCase
         $this->sony->addGroup('002', ['silver']);
         $newerTitle = $this->sony->read();
         $other = $this->createUpdater(MysqlTestDatabase::openSecondConnection());
-        $otherIsDone = false;
 
-        $update = $this->updater->refresh($title, static function () use ($other, $newerTitle, &$otherIsDone): void {
-            if (!$otherIsDone) {
-                $otherIsDone = true;
-                (void) $other->update($newerTitle);
-            }
-        });
+        $update = $this->updater->refresh($title, $this->once(static fn () => $other->update($newerTitle)));
 
         $this->assertTrue($update->isEmpty());
         $this->assertSame([['02.00']], $this->rows('SELECT set_version FROM trophy_title'));
         $this->assertSame([[1, 2, 3], [1, 3, 4]], $this->historyCounts());
+    }
+
+    public function testAnAnswerOnlyVerifiesWhatItCanTellAbout(): void
+    {
+        $verifiedAt = fn (): mixed => $this->fixture->fetchValue('SELECT verified_at FROM trophy_title');
+        $other = $this->createUpdater(MysqlTestDatabase::openSecondConnection());
+        $this->save($this->sony);
+        $title = $this->sony->read();
+
+        // A rescan takes a while. When it is done, there is a trophy without a picture that it knows nothing about.
+        $this->sony->addGroup('002', ['silver']);
+        $this->pictureServer->contents[$this->sony->iconUrl('trophy-3')] = null;
+        $this->updater->refresh($title, $this->once(fn () => $other->update($this->sony->read())));
+        $this->assertSame(null, $verifiedAt(), 'a trophy without a picture');
+
+        // The same with a group that has no trophies yet, which only the version tells of.
+        unset($this->pictureServer->contents[$this->sony->iconUrl('trophy-3')]);
+        $this->save($this->sony);
+        $title = $this->sony->read();
+        $this->sony->setVersion('02.00');
+        $this->sony->addGroup('003', []);
+        $this->updater->refresh($title, $this->once(fn () => $other->update($this->sony->read())));
+        $this->assertSame(null, $verifiedAt(), 'a group without trophies');
+
+        // An old answer doesn't make a newer title look verified later than it was either.
+        $this->database->exec("UPDATE trophy_title SET verified_at = '2026-01-01 00:00:00'");
+        $this->updater->update($title);
+        $this->assertSame('2026-01-01 00:00:00', $verifiedAt(), 'an old answer');
+    }
+
+    public function testARescanIsNotDoneAgainBecauseAScanHasVerifiedTheTitle(): void
+    {
+        $this->save($this->sony);
+        $this->database->exec('UPDATE trophy_title SET verified_at = NULL');
+        $title = $this->sony->read();
+        $other = $this->createUpdater(MysqlTestDatabase::openSecondConnection());
+
+        $this->updater->refresh($title, $this->once(static fn () => $other->update($title)));
+
+        $this->assertCount(6, $this->pictureServer->takeUrls());
     }
 
     public function testARescanFetchesEveryPictureAndTellsHowFarItHasCome(): void
@@ -474,8 +535,21 @@ final class CatalogUpdaterTest extends CatalogTestCase
         );
     }
 
-    private static function assert(bool $condition): void
+    /**
+     * What somebody else does while a rescan has just begun.
+     *
+     * @param \Closure(): mixed $work
+     * @return \Closure(): void for the progress of the rescan
+     */
+    private function once(\Closure $work): \Closure
     {
-        $condition || throw new AssertionError('The other worker should have saved the title first.');
+        $isDone = false;
+
+        return static function () use ($work, &$isDone): void {
+            if (!$isDone) {
+                $isDone = true;
+                $work();
+            }
+        };
     }
 }

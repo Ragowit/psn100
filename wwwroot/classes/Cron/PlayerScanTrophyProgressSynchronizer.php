@@ -12,7 +12,8 @@ use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
 
 /**
- * Saves what a player has earned of a title, and the totals of the title and of the merged titles it is a part of.
+ * Fetches what a player has earned of a title, and saves it with the totals of the title and of the merged titles it
+ * is a part of.
  */
 final readonly class PlayerScanTrophyProgressSynchronizer
 {
@@ -31,20 +32,12 @@ final readonly class PlayerScanTrophyProgressSynchronizer
         $this->trophyCalculator = new TrophyCalculator($database);
     }
 
-    public function synchronizeTrophyProgress(string $accountId, UserTrophyTitle $title, string $lastUpdatedDate): void
-    {
-        $trophies = $this->fetchTrophies($title);
-
-        $this->earnedTrophyPersister->persistTrophies($title->npCommunicationId(), $accountId, $trophies);
-        $this->trophyCalculator->recalculateScannedTitle($title->npCommunicationId(), $accountId, $lastUpdatedDate);
-    }
-
     /**
      * Sony sometimes answers 404 for a title that is in the player's list.
      *
      * @return list<UserTrophy>
      */
-    private function fetchTrophies(UserTrophyTitle $title): array
+    public function fetchTrophies(UserTrophyTitle $title): array
     {
         foreach (self::RETRY_DELAYS as $delay) {
             try {
@@ -67,5 +60,18 @@ final readonly class PlayerScanTrophyProgressSynchronizer
 
             throw $exception;
         }
+    }
+
+    /**
+     * @param list<UserTrophy> $trophies
+     */
+    public function saveTrophies(
+        string $npCommunicationId,
+        string $accountId,
+        array $trophies,
+        string $lastUpdatedDate,
+    ): void {
+        $this->earnedTrophyPersister->persistTrophies($npCommunicationId, $accountId, $trophies);
+        $this->trophyCalculator->recalculateScannedTitle($npCommunicationId, $accountId, $lastUpdatedDate);
     }
 }
