@@ -6,7 +6,6 @@ namespace PSN100;
 
 use InvalidArgumentException;
 use PDO;
-use RuntimeException;
 
 /**
  * Clones a trophy title into a new MERGE_* title, including catalog rows and history.
@@ -32,74 +31,17 @@ final readonly class TrophyTitleCloneService
             throw new InvalidArgumentException("Can't clone an already cloned game.");
         }
 
-        $analyze = $this->database->prepare('ANALYZE TABLE `trophy_title`');
-        $analyze->execute();
-
-        $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT auto_increment
-            FROM   information_schema.tables
-            WHERE  table_name = 'trophy_title'
-SQL
-        );
-        $query->execute();
-
-        $gameId = $query->fetchColumn();
-
-        if ($gameId === false) {
-            throw new RuntimeException('Unable to determine next trophy title identifier.');
-        }
-
-        $gameId = (int) $gameId;
-
-        $cloneNpCommunicationId = MergeNpCommunicationId::forGameId($gameId);
-
-        $cloneGameId = null;
+        $cloneGameId = 0;
+        $cloneNpCommunicationId = '';
 
         $this->transactionRunner->execute(function () use (
-            $cloneNpCommunicationId,
             $childGameId,
             $childNpCommunicationId,
-            &$cloneGameId
+            &$cloneGameId,
+            &$cloneNpCommunicationId
         ): void {
-            $query = $this->database->prepare(
-                <<<'SQL'
-                INSERT INTO trophy_title
-                            (np_communication_id,
-                             name,
-                             detail,
-                             icon_url,
-                             platform,
-                             bronze,
-                             silver,
-                             gold,
-                             platinum,
-                             set_version)
-                SELECT :np_communication_id,
-                       name,
-                       detail,
-                       icon_url,
-                       platform,
-                       bronze,
-                       silver,
-                       gold,
-                       platinum,
-                       set_version
-                FROM   trophy_title
-                WHERE  id = :id
-SQL
-            );
-            $query->bindValue(':np_communication_id', $cloneNpCommunicationId, PDO::PARAM_STR);
-            $query->bindValue(':id', $childGameId, PDO::PARAM_INT);
-            $query->execute();
-
-            $insertedGameId = $this->database->lastInsertId();
-
-            if ($insertedGameId === false) {
-                throw new RuntimeException('Unable to determine cloned trophy title identifier.');
-            }
-
-            $cloneGameId = (int) $insertedGameId;
+            $cloneGameId = $this->cloneTitle($childGameId);
+            $cloneNpCommunicationId = MergeNpCommunicationId::forGameId($cloneGameId);
 
             $mergedStatus = GameAvailabilityStatus::MERGED->value;
             $normalStatus = GameAvailabilityStatus::NORMAL->value;
@@ -250,16 +192,59 @@ SQL
             $this->cloneGameHistory($childGameId, $cloneGameId);
         });
 
-        if ($cloneGameId === null) {
-            throw new RuntimeException('Unable to determine cloned trophy title identifier.');
-        }
-
         $this->logClone($childGameId, $cloneGameId);
 
         return [
             'clone_game_id' => $cloneGameId,
             'clone_np_communication_id' => $cloneNpCommunicationId,
         ];
+    }
+
+    /**
+     * The clone is named after its id, and MySQL only gives it one when the row is inserted.
+     */
+    private function cloneTitle(int $gameId): int
+    {
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO trophy_title
+                        (np_communication_id,
+                         name,
+                         detail,
+                         icon_url,
+                         platform,
+                         bronze,
+                         silver,
+                         gold,
+                         platinum,
+                         set_version)
+            SELECT :temporary_np_communication_id,
+                   name,
+                   detail,
+                   icon_url,
+                   platform,
+                   bronze,
+                   silver,
+                   gold,
+                   platinum,
+                   set_version
+            FROM   trophy_title
+            WHERE  id = :id
+SQL
+        );
+        $query->bindValue(':temporary_np_communication_id', bin2hex(random_bytes(6)), PDO::PARAM_STR);
+        $query->bindValue(':id', $gameId, PDO::PARAM_INT);
+        $query->execute();
+        $cloneGameId = (int) $this->database->lastInsertId();
+
+        $query = $this->database->prepare(
+            'UPDATE trophy_title SET np_communication_id = :np_communication_id WHERE id = :id'
+        );
+        $query->bindValue(':np_communication_id', MergeNpCommunicationId::forGameId($cloneGameId), PDO::PARAM_STR);
+        $query->bindValue(':id', $cloneGameId, PDO::PARAM_INT);
+        $query->execute();
+
+        return $cloneGameId;
     }
 
     private function getGameNpCommunicationId(int $gameId): string

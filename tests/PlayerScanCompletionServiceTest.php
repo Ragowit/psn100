@@ -167,7 +167,9 @@ final class PlayerScanCompletionServiceTest extends TestCase
             return;
         }
 
-        $this->fixture->execute("INSERT INTO player_queue (online_id) VALUES ('CurrentPsnName'), ('SomeoneElse')");
+        $this->fixture->execute(
+            "INSERT INTO player_queue (online_id, ip_address) VALUES ('CurrentPsnName', ''), ('SomeoneElse', '')"
+        );
         $this->setPlayer(['last_updated_date' => null]);
 
         $this->service()->finalizeSuccessfulScan(self::PLAYER, 'CurrentPsnName');
