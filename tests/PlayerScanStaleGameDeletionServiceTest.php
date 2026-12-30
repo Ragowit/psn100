@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanStaleGameDeletionService;
+use PSN100\Merge\MergedTrophyCopier;
 use PSN100\TrophyCalculator;
-use PSN100\TrophyMergeEarnedCopier;
 
 require_once __DIR__ . '/MysqlTestCase.php';
 require_once __DIR__ . '/MysqlTrophyFixture.php';
@@ -157,7 +157,7 @@ final class PlayerScanStaleGameDeletionServiceTest extends MysqlTestCase
     private function play(string $game, string $accountId, array $earnedDates, string $lastUpdatedDate): void
     {
         $this->fixture->earn($game, $accountId, $earnedDates);
-        new TrophyMergeEarnedCopier($this->database)->copyMergedTrophies($game);
+        new MergedTrophyCopier($this->database)->copy($game, self::MERGED_GAME, range(0, 3));
         new TrophyCalculator($this->database)->recalculateScannedTitle($game, $accountId, $lastUpdatedDate);
     }
 }

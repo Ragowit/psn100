@@ -7,7 +7,6 @@ namespace PSN100\Admin;
 use LogicException;
 use PDO;
 use PSN100\CsrfTokenManager;
-use PSN100\Html;
 use PSN100\HttpMethod;
 use PSN100\SessionManager;
 
@@ -51,12 +50,6 @@ final readonly class AdminBootstrap
     public static function renderCsrfField(): void
     {
         echo CsrfTokenManager::hiddenField('admin');
-    }
-
-    public static function renderCsrfMetaTag(): void
-    {
-        $token = self::getCsrfToken() |> Html::escape(...);
-        echo '<meta name="csrf-token" content="' . $token . '">';
     }
 
     private static function requireDatabase(): PDO

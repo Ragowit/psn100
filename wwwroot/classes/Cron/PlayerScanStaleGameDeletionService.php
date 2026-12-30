@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\Merge\MergedTrophyCopier;
 use PSN100\TrophyCalculator;
-use PSN100\TrophyMergeEarnedCopier;
 
 /**
  * Deletes what a player has of games that are no longer in their list at Sony.
  */
 final readonly class PlayerScanStaleGameDeletionService
 {
-    private TrophyMergeEarnedCopier $earnedCopier;
+    private MergedTrophyCopier $trophyCopier;
     private TrophyCalculator $trophyCalculator;
 
     public function __construct(private PDO $database)
     {
-        $this->earnedCopier = new TrophyMergeEarnedCopier($database);
+        $this->trophyCopier = new MergedTrophyCopier($database);
         $this->trophyCalculator = new TrophyCalculator($database);
     }
 
@@ -74,7 +74,7 @@ final readonly class PlayerScanStaleGameDeletionService
             return;
         }
 
-        $this->earnedCopier->replacePlayerTrophies($mergedGame, $accountId);
+        $this->trophyCopier->replacePlayerTrophies($mergedGame, $accountId);
         $this->trophyCalculator->recalculatePlayer($mergedGame, $accountId, $lastUpdatedDate);
     }
 

@@ -15,13 +15,17 @@ final readonly class ChangelogWriter
     {
     }
 
-    public function add(ChangelogEntryType $type, int $gameId): void
+    /**
+     * @param int|null $otherGameId the merged game, when a version is merged, cloned or copied into one
+     */
+    public function add(ChangelogEntryType $type, int $gameId, ?int $otherGameId = null): void
     {
         $query = $this->database->prepare(
-            'INSERT INTO psn100_change (change_type, param_1) VALUES (:change_type, :game_id)'
+            'INSERT INTO psn100_change (change_type, param_1, param_2) VALUES (:change_type, :game_id, :other_game_id)'
         );
         $query->bindValue(':change_type', $type->value, PDO::PARAM_STR);
         $query->bindValue(':game_id', $gameId, PDO::PARAM_INT);
+        $query->bindValue(':other_game_id', $otherGameId, $otherGameId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
         $query->execute();
     }
 }

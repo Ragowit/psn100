@@ -489,10 +489,8 @@ CREATE TABLE `trophy_history` (
 --
 CREATE TABLE `trophy_merge` (
   `child_np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `child_group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `child_order_id` smallint UNSIGNED NOT NULL,
   `parent_np_communication_id` varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `parent_group_id` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `parent_order_id` smallint UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -820,9 +818,8 @@ ALTER TABLE `trophy_history`
 -- Indexes for table `trophy_merge`
 --
 ALTER TABLE `trophy_merge`
-  ADD PRIMARY KEY (`child_np_communication_id`,`child_group_id`,`child_order_id`,`parent_np_communication_id`,`parent_group_id`,`parent_order_id`) USING BTREE,
-  ADD UNIQUE KEY `u_child_trophy` (`child_np_communication_id`,`child_group_id`,`child_order_id`),
-  ADD KEY `idx_tm_parent` (`parent_np_communication_id`,`parent_group_id`,`child_np_communication_id`,`child_group_id`);
+  ADD PRIMARY KEY (`child_np_communication_id`,`child_order_id`),
+  ADD KEY `idx_tm_parent` (`parent_np_communication_id`,`parent_order_id`);
 
 --
 -- Indexes for table `trophy_meta`

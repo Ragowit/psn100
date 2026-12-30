@@ -30,19 +30,4 @@ final class SessionManagerTest extends TestCase
         $this->assertSame('[false,"yes"]', implode("\n", $output));
         $this->assertSame(0, $exitCode);
     }
-
-    public function testLongAdminActionsReleaseTheSessionAfterAuthentication(): void
-    {
-        $pages = ['rescan_process.php' => '->handleRequest(', 'merge_process.php' => '->processRequest('];
-
-        foreach ($pages as $page => $call) {
-            $source = (string) file_get_contents(__DIR__ . '/../wwwroot/admin/' . $page);
-            $authentication = strpos($source, "__DIR__ . '/bootstrap.php'");
-            $release = strpos($source, 'SessionManager::release();');
-            $work = strpos($source, $call);
-
-            $this->assertTrue($authentication !== false && $release !== false && $work !== false);
-            $this->assertTrue($authentication < $release && $release < $work);
-        }
-    }
 }

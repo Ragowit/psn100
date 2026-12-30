@@ -100,6 +100,16 @@ final readonly class CatalogUpdate
     }
 
     /**
+     * @return list<int> The ids of the trophies that are of another type now, so that their players get new totals.
+     */
+    public function findTrophyIdsOfAnotherType(): array
+    {
+        $changes = array_filter($this->trophies, static fn (array $changes): bool => isset($changes['type']));
+
+        return array_map(intval(...), array_column(array_intersect_key($this->stored->trophies, $changes), 'id'));
+    }
+
+    /**
      * Whether the title's history would show a difference.
      */
     public function changesHistory(): bool
@@ -128,22 +138,31 @@ final readonly class CatalogUpdate
         }
 
         foreach ($this->trophies as $orderId => $trophy) {
-            $stored = $this->stored->trophies[$orderId] ?? null;
-            $groupId = (string) ($trophy['group_id'] ?? $stored['group_id'] ?? '');
             array_push($changes, ...self::describeRow(
-                sprintf(
-                    'Trophy "%s" (#%d) in group "%s" (%s)',
-                    $trophy['name'] ?? $stored['name'] ?? '',
-                    $orderId,
-                    $this->groupName($groupId),
-                    $groupId
-                ),
+                $this->describeTrophy($orderId),
                 $trophy,
-                $stored
+                $this->stored->trophies[$orderId] ?? null
             ));
         }
 
         return $changes;
+    }
+
+    /**
+     * Which trophy it is, for a person to read.
+     */
+    public function describeTrophy(int $orderId): string
+    {
+        $trophy = [...$this->stored->trophies[$orderId] ?? [], ...$this->trophies[$orderId] ?? []];
+        $groupId = (string) $trophy['group_id'];
+
+        return sprintf(
+            'Trophy "%s" (#%d) in group "%s" (%s)',
+            $trophy['name'],
+            $orderId,
+            $this->groupName($groupId),
+            $groupId
+        );
     }
 
     private function groupName(int|string $groupId): string
