@@ -299,14 +299,22 @@ final class CatalogUpdaterTest extends CatalogTestCase
     public function testATitleIsOnlyVerifiedWhenNothingIsMissing(): void
     {
         $isVerified = fn (): array => $this->rows('SELECT verified_at IS NOT NULL FROM trophy_title');
-        $url = $this->sony->iconUrl('trophy-1');
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'a new title');
+
+        // It was complete a moment ago, but the scans have to come back for what is missing now.
+        $this->sony->addGroup('002', ['silver']);
+        $url = $this->sony->iconUrl('trophy-3');
         $this->pictureServer->contents[$url] = null;
         $this->save($this->sony);
         $this->assertSame([[0]], $isVerified(), 'without a picture');
 
         unset($this->pictureServer->contents[$url]);
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'when the picture is there');
+
         $incomplete = clone $this->sony;
-        $incomplete->addGroup('002', []);
+        $incomplete->addGroup('003', []);
         $this->save($incomplete);
         $this->assertSame([[0]], $isVerified(), 'with a group that has no trophies yet');
 

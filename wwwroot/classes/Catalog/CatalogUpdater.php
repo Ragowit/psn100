@@ -296,17 +296,16 @@ final readonly class CatalogUpdater
 
     /**
      * The scans leave the title alone for a while after this, see StoredTitle::isRecentlyVerified(). They have to come
-     * back at once when something is missing.
+     * back at once when something is missing, also when nothing was missing a moment ago.
      */
     private function rememberVerification(PsnTitle $title, CatalogUpdate $update): void
     {
-        if (!$title->isComplete || !$update->hasAllPictures) {
-            return;
-        }
-
         $query = $this->database->prepare(
-            'UPDATE trophy_title SET verified_at = NOW() WHERE np_communication_id = :np_communication_id'
+            'UPDATE trophy_title
+            SET verified_at = IF(:is_complete, NOW(), NULL)
+            WHERE np_communication_id = :np_communication_id'
         );
+        $query->bindValue(':is_complete', (int) ($title->isComplete && $update->hasAllPictures), PDO::PARAM_INT);
         $query->bindValue(':np_communication_id', $title->npCommunicationId, PDO::PARAM_STR);
         $query->execute();
     }
