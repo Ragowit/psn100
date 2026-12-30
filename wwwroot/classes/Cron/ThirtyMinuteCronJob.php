@@ -6,13 +6,15 @@ namespace PSN100\Cron;
 
 use Exception;
 use PDO;
-use PDOException;
 use PSN100\Admin\PlayStationWorkerAuthenticator;
 use PSN100\Admin\WorkerService;
 use PSN100\AutomaticTrophyTitleMergeService;
+use PSN100\Catalog\CatalogUpdater;
+use PSN100\Catalog\TitleFetcher;
 use PSN100\CheatDetection\CheatCheckRunner;
 use PSN100\CheatDetection\CheatFlagService;
-use PSN100\ImageHashCalculator;
+use PSN100\DatabaseLockConflict;
+use PSN100\Image\ImageDownloader;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayStation\CurlPsnHttpTransport;
 use PSN100\PlayStation\PsnClient;
@@ -22,9 +24,7 @@ use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PlayStation\PsnUnauthorizedException;
 use PSN100\Psn100Logger;
 use PSN100\TrophyCalculator;
-use PSN100\TrophyHistoryRecorder;
 use PSN100\TrophyMergeService;
-use Throwable;
 use TypeError;
 
 final readonly class ThirtyMinuteCronJob implements CronJobInterface
@@ -35,143 +35,81 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     /** Shorter waits are not worth a message on the worker page. */
     private const int REPORTED_WAIT_SECONDS = 10;
 
-    private readonly AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService;
+    private WorkerScanCoordinator $workerScanCoordinator;
+    private PlayStationWorkerAuthenticator $workerAuthenticator;
+    private CronWorkerLoginSession $workerLoginSession;
+    private PlayerScanQueueSelector $playerScanQueueSelector;
+    private PlayerScanTitleMetadataHelper $titleMetadataHelper;
+    private PlayerScanProfileSynchronizer $profileSynchronizer;
+    private PlayerScanCompletionService $scanCompletionService;
+    private PlayerScanPrivacyService $privacyService;
+    private FlaggedPlayerChecker $flaggedPlayerChecker;
+    private PlayerScanTrophyTitleLoop $trophyTitleLoop;
+    private CheatCheckRunner $cheatCheckRunner;
+    private CodeChangeWatcher $codeChangeWatcher;
 
-    private readonly ImageHashCalculator $imageHashCalculator;
-    private readonly WorkerScanCoordinator $workerScanCoordinator;
-    private readonly CronWorkerLoginSession $workerLoginSession;
-    private readonly PlayerScanQueueSelector $playerScanQueueSelector;
-    private readonly PlayStationWorkerAuthenticator $workerAuthenticator;
-    private readonly PlayerScanTitleMetadataHelper $titleMetadataHelper;
-    private readonly PlayerScanProfileSynchronizer $profileSynchronizer;
-    private readonly PlayerScanCompletionService $scanCompletionService;
-    private readonly PlayerEarnedTrophyPersister $earnedTrophyPersister;
-    private readonly PlayerScanStaleGameDeletionService $staleGameDeletionService;
-    private readonly PlayerScanTitleCatalogSynchronizer $titleCatalogSynchronizer;
-    private readonly PlayerScanTrophyProgressSynchronizer $trophyProgressSynchronizer;
-    private readonly PlayerScanPrivacyService $privacyService;
-    private readonly PlayerScanTrophyTitleRefresher $trophyTitleRefresher;
-    private readonly PlayerScanTrophyTitleLoop $trophyTitleLoop;
-    private readonly FlaggedPlayerChecker $flaggedPlayerChecker;
-    private readonly CheatCheckRunner $cheatCheckRunner;
-    private readonly CodeChangeWatcher $codeChangeWatcher;
-    private readonly PsnHttpTransport $psnTransport;
+    /**
+     * Shared by all scans, so the connection stays open from one player to the next. The verification worker
+     * gets its own, so its answers do not come over the connection they are compared with.
+     */
+    private PsnHttpTransport $psnTransport;
 
-    public function __construct(
-        private PDO $database,
-        private TrophyCalculator $trophyCalculator,
-        private Psn100Logger $logger,
-        private TrophyHistoryRecorder $historyRecorder,
-        private int $workerId,
-        ?AutomaticTrophyTitleMergeService $automaticTrophyTitleMergeService = null,
-        ?ImageHashCalculator $imageHashCalculator = null,
-        ?WorkerScanCoordinator $workerScanCoordinator = null,
-        ?CronWorkerLoginSession $workerLoginSession = null,
-        ?PlayerScanQueueSelector $playerScanQueueSelector = null,
-        ?PlayStationWorkerAuthenticator $workerAuthenticator = null,
-        ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
-        ?PlayerScanProfileSynchronizer $profileSynchronizer = null,
-        ?PlayerScanCompletionService $scanCompletionService = null,
-        ?PlayerEarnedTrophyPersister $earnedTrophyPersister = null,
-        ?PlayerScanStaleGameDeletionService $staleGameDeletionService = null,
-        ?PlayerScanTitleCatalogSynchronizer $titleCatalogSynchronizer = null,
-        ?PlayerScanTrophyProgressSynchronizer $trophyProgressSynchronizer = null,
-        ?PlayerScanPrivacyService $privacyService = null,
-        ?PlayerScanTrophyTitleRefresher $trophyTitleRefresher = null,
-        ?PlayerScanTrophyTitleLoop $trophyTitleLoop = null,
-        ?CheatCheckRunner $cheatCheckRunner = null,
-        ?CodeChangeWatcher $codeChangeWatcher = null,
-        ?FlaggedPlayerChecker $flaggedPlayerChecker = null,
-        ?PsnHttpTransport $psnTransport = null,
-    ) {
-        $this->automaticTrophyTitleMergeService = $automaticTrophyTitleMergeService
-            ?? new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database));
-        $this->imageHashCalculator = $imageHashCalculator ?? new ImageHashCalculator();
-        $this->workerScanCoordinator = $workerScanCoordinator ?? new WorkerScanCoordinator($database);
-        $this->workerAuthenticator = $workerAuthenticator ?? PlayStationWorkerAuthenticator::fromWorkerService(
+    public function __construct(PDO $database, private int $workerId)
+    {
+        $logger = new Psn100Logger($database);
+        $imageDownloader = new ImageDownloader();
+
+        $this->workerScanCoordinator = new WorkerScanCoordinator($database);
+        $this->workerAuthenticator = PlayStationWorkerAuthenticator::fromWorkerService(
             new WorkerService($database),
-            null,
-            function (int $workerId, string $message) use ($logger): void {
+            static function (int $workerId, string $message) use ($logger): void {
                 $logger->log(sprintf('Failed to persist refresh token for worker %d: %s', $workerId, $message));
             },
         );
-        $this->workerLoginSession = $workerLoginSession ?? new CronWorkerLoginSession(
+        $this->workerLoginSession = new CronWorkerLoginSession(
             $database,
             $this->workerAuthenticator,
             $this->workerScanCoordinator,
             $logger,
         );
-        $this->playerScanQueueSelector = $playerScanQueueSelector ?? new PlayerScanQueueSelector($database);
-        $this->titleMetadataHelper = $titleMetadataHelper ?? new PlayerScanTitleMetadataHelper();
-        $this->profileSynchronizer = $profileSynchronizer ?? new PlayerScanProfileSynchronizer(
+        $this->playerScanQueueSelector = new PlayerScanQueueSelector($database);
+        $this->titleMetadataHelper = new PlayerScanTitleMetadataHelper();
+        $this->profileSynchronizer = new PlayerScanProfileSynchronizer(
             $database,
             $this->workerScanCoordinator,
-            new PlayerAvatarSynchronizer($database, $this->imageHashCalculator),
+            new PlayerAvatarSynchronizer($database, $imageDownloader),
         );
-        $this->scanCompletionService = $scanCompletionService ?? new PlayerScanCompletionService($database);
-        $this->earnedTrophyPersister = $earnedTrophyPersister ?? new PlayerEarnedTrophyPersister(
-            $database,
-            $this->titleMetadataHelper,
-        );
-        $this->staleGameDeletionService = $staleGameDeletionService
-            ?? new PlayerScanStaleGameDeletionService($database);
-        $this->titleCatalogSynchronizer = $titleCatalogSynchronizer ?? new PlayerScanTitleCatalogSynchronizer(
-            $database,
-            $logger,
-            catalogSideEffects: new PlayerScanCatalogSideEffects(
-                $database,
-                $historyRecorder,
-                $this->automaticTrophyTitleMergeService,
-            ),
-        );
-        $this->trophyProgressSynchronizer = $trophyProgressSynchronizer ?? new PlayerScanTrophyProgressSynchronizer(
-            $trophyCalculator,
-            $logger,
-            $this->earnedTrophyPersister,
-        );
-        $this->privacyService = $privacyService ?? new PlayerScanPrivacyService(
-            $database,
-            $this->workerScanCoordinator,
-        );
-        $this->flaggedPlayerChecker = $flaggedPlayerChecker ?? new FlaggedPlayerChecker(
+        $this->scanCompletionService = new PlayerScanCompletionService($database);
+        $this->privacyService = new PlayerScanPrivacyService($database, $this->workerScanCoordinator);
+        $this->flaggedPlayerChecker = new FlaggedPlayerChecker(
             $database,
             $this->workerScanCoordinator,
             $this->profileSynchronizer,
             $this->privacyService,
         );
-        $this->trophyTitleRefresher = $trophyTitleRefresher ?? new PlayerScanTrophyTitleRefresher(
-            $logger,
-            $this->titleMetadataHelper,
-            $this->workerScanCoordinator,
-        );
-        $this->trophyTitleLoop = $trophyTitleLoop ?? new PlayerScanTrophyTitleLoop(
+        $this->trophyTitleLoop = new PlayerScanTrophyTitleLoop(
             $database,
             $logger,
             $this->workerScanCoordinator,
             $this->titleMetadataHelper,
-            $this->titleCatalogSynchronizer,
-            $this->trophyProgressSynchronizer,
-            $this->staleGameDeletionService,
+            new PlayerScanTitleCatalogSynchronizer(
+                new TitleFetcher(),
+                CatalogUpdater::fromDatabase($database, $logger->log(...), $imageDownloader),
+                new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database)),
+                $logger,
+            ),
+            new PlayerScanTrophyProgressSynchronizer(
+                new TrophyCalculator($database),
+                $logger,
+                new PlayerEarnedTrophyPersister($database, $this->titleMetadataHelper),
+            ),
+            new PlayerScanStaleGameDeletionService($database),
             $this->scanCompletionService,
-            $this->trophyTitleRefresher,
+            new PlayerScanTrophyTitleRefresher($logger, $this->titleMetadataHelper, $this->workerScanCoordinator),
         );
-        $this->cheatCheckRunner = $cheatCheckRunner ?? CheatCheckRunner::forService(
-            new CheatFlagService($database, $logger),
-            $logger
-        );
-        $this->codeChangeWatcher = $codeChangeWatcher ?? CodeChangeWatcher::forApplicationCode();
-        // Shared by all scans, so the connection stays open from one player to the next. The verification
-        // worker gets its own, so its answers do not come over the connection they are compared with.
-        $this->psnTransport = $psnTransport ?? new CurlPsnHttpTransport();
-    }
-
-    /**
-     * Runs the cheat rules for a freshly scanned player. Transient database errors
-     * are retried; other errors are logged and must not fail the scan itself.
-     */
-    private function checkPlayerForCheating(int $accountId, string $onlineId): void
-    {
-        $this->cheatCheckRunner->run($accountId, $onlineId);
+        $this->cheatCheckRunner = CheatCheckRunner::forService(new CheatFlagService($database, $logger), $logger);
+        $this->codeChangeWatcher = CodeChangeWatcher::forApplicationCode();
+        $this->psnTransport = new CurlPsnHttpTransport();
     }
 
     #[\Override]
@@ -287,7 +225,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                     }
 
                     $this->scanCompletionService->updateRarityPointsForActivePlayer((string) $user->accountId());
-                    $this->checkPlayerForCheating((int) $user->accountId(), $onlineId);
+                    $this->cheatCheckRunner->run((int) $user->accountId(), $onlineId);
 
                     $this->scanCompletionService->finalizeSuccessfulScan(
                         (string) $user->accountId(),
@@ -323,8 +261,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
                 // A TypeError here means an answer that we did not expect.
                 // Lock wait timeouts and deadlocks usually clear quickly, so retry sooner
                 // than other errors.
-                $isQuickDbRetry = $this->isLockWaitTimeoutException($exception)
-                    || $this->isDeadlockException($exception);
+                $isQuickDbRetry = DatabaseLockConflict::matches($exception);
                 $waitSeconds = $isQuickDbRetry ? 5 : 60;
                 $waitDescription = $isQuickDbRetry ? '5 seconds' : '1 minute';
 
@@ -380,25 +317,5 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             },
             self::MAX_RATE_LIMIT_WAIT_SECONDS,
         );
-    }
-
-    private function isLockWaitTimeoutException(Throwable $exception): bool
-    {
-        if ($exception instanceof PDOException && (($exception->errorInfo[1] ?? null) === 1205)) {
-            return true;
-        }
-
-        return str_contains($exception->getMessage(), 'Lock wait timeout exceeded');
-    }
-
-    private function isDeadlockException(Throwable $exception): bool
-    {
-        if ($exception instanceof PDOException) {
-            if ($exception->getCode() === '40001' || (($exception->errorInfo[1] ?? null) === 1213)) {
-                return true;
-            }
-        }
-
-        return str_contains($exception->getMessage(), 'Deadlock found when trying to get lock');
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100\CheatDetection;
 
-use PDOException;
+use PSN100\DatabaseLockConflict;
 use PSN100\Psn100Logger;
 use Throwable;
 
@@ -16,9 +16,6 @@ use Throwable;
  */
 final readonly class CheatCheckRunner
 {
-    /** MySQL error codes that are safe to retry: lock wait timeout and deadlock. */
-    private const array TRANSIENT_ERROR_CODES = [1205, 1213];
-
     private const int MAX_DELAY_SECONDS = 60;
 
     private \Closure $sleeper;
@@ -50,7 +47,7 @@ final readonly class CheatCheckRunner
 
                 return;
             } catch (Throwable $exception) {
-                if (!self::isTransient($exception)) {
+                if (!DatabaseLockConflict::matches($exception)) {
                     $this->logger->log(sprintf(
                         'Cheat detection failed for %s (%d): %s',
                         $onlineId,
@@ -72,19 +69,5 @@ final readonly class CheatCheckRunner
                 $delaySeconds = min($delaySeconds * 2, self::MAX_DELAY_SECONDS);
             }
         }
-    }
-
-    private static function isTransient(Throwable $exception): bool
-    {
-        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
-            if (
-                $current instanceof PDOException
-                && in_array((int) ($current->errorInfo[1] ?? 0), self::TRANSIENT_ERROR_CODES, true)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

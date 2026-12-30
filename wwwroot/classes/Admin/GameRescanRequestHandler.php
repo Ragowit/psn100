@@ -4,13 +4,28 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PDO;
 use PSN100\ExecutionEnvironmentConfigurator;
 use PSN100\HttpMethod;
+use RuntimeException;
+use Throwable;
 
+/**
+ * Rescans a game and tells the page about it along the way, with one JSON object per line.
+ */
 final readonly class GameRescanRequestHandler
 {
     public function __construct(private GameRescanService $gameRescanService)
     {
+    }
+
+    #[\NoDiscard]
+    public static function fromDatabase(PDO $database): self
+    {
+        return new self(GameRescanService::fromDatabase(
+            $database,
+            static fn (string $message) => self::sendEvent(AdminStreamEventType::Log, ['message' => $message])
+        ));
     }
 
     /**
@@ -40,58 +55,31 @@ final readonly class GameRescanRequestHandler
         }
 
         $this->prepareStreamResponse();
-
-        $this->sendEvent([
-            'type' => AdminStreamEventType::Progress->value,
-            'progress' => 0,
-            'message' => 'Preparing rescan…',
-        ]);
+        $onProgress = static fn (int $percent, string $message) => self::sendEvent(
+            AdminStreamEventType::Progress,
+            ['progress' => $percent, 'message' => $message]
+        );
+        $onProgress(0, 'Preparing rescan…');
 
         try {
-            $logListener = function (string $message): void {
-                $this->sendEvent([
-                    'type' => AdminStreamEventType::Log->value,
-                    'message' => $message,
-                ]);
-            };
+            $changes = $this->gameRescanService->rescan($gameId, $onProgress);
+        } catch (RuntimeException $exception) {
+            self::sendError($exception->getMessage());
 
-            $progressListener = new CallableGameRescanProgressListener(function (int $percent, string $message): void {
-                $this->sendEvent([
-                    'type' => AdminStreamEventType::Progress->value,
-                    'progress' => $percent,
-                    'message' => $message,
-                ]);
-            });
+            return;
+        } catch (Throwable $exception) {
+            error_log((string) $exception);
+            self::sendError('An unexpected error occurred while rescanning the game.');
 
-            $result = $this->gameRescanService->rescan($gameId, $progressListener, $logListener);
-
-            $this->sendEvent([
-                'type' => AdminStreamEventType::Complete->value,
-                'success' => true,
-                'progress' => 100,
-                'message' => $result->getMessage(),
-                'differences' => $result->getDifferences(),
-            ]);
-        } catch (\RuntimeException $exception) {
-            http_response_code(200);
-
-            $this->sendEvent([
-                'type' => AdminStreamEventType::Error->value,
-                'success' => false,
-                'progress' => 100,
-                'error' => $exception->getMessage(),
-            ]);
-        } catch (\Throwable $exception) {
-            http_response_code(200);
-            error_log($exception->getMessage());
-
-            $this->sendEvent([
-                'type' => AdminStreamEventType::Error->value,
-                'success' => false,
-                'progress' => 100,
-                'error' => 'An unexpected error occurred while rescanning the game.',
-            ]);
+            return;
         }
+
+        self::sendEvent(AdminStreamEventType::Complete, [
+            'success' => true,
+            'progress' => 100,
+            'message' => sprintf('Game %d has been rescanned.', $gameId),
+            'differences' => $changes,
+        ]);
     }
 
     private function resolveGameId(mixed $rawGameId): ?int
@@ -109,12 +97,17 @@ final readonly class GameRescanRequestHandler
         return (int) $rawGameId;
     }
 
+    private static function sendError(string $message): void
+    {
+        self::sendEvent(AdminStreamEventType::Error, ['success' => false, 'progress' => 100, 'error' => $message]);
+    }
+
     /**
      * @param array<string, mixed> $payload
      */
-    private function sendEvent(array $payload): void
+    private static function sendEvent(AdminStreamEventType $type, array $payload): void
     {
-        echo json_encode($payload, JSON_UNESCAPED_UNICODE), "\n";
+        echo json_encode(['type' => $type, ...$payload], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), "\n";
 
         // Ensure enough data is flushed to the client for intermediaries that buffer
         // small chunks (for example, when using FastCGI). The extra whitespace is

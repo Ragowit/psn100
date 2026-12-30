@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace PSN100\Image;
 
 use PDO;
-use RuntimeException;
 
 /**
  * Stores downloaded PSN artwork under a stable filename.
@@ -31,102 +30,96 @@ use RuntimeException;
 final readonly class PsnImageResolver
 {
     public function __construct(
-        private PsnImageAnalyzer $analyzer,
         private PsnImageRegistry $registry,
+        private ImageDirectory $images = new ImageDirectory(),
+        private PsnImageAnalyzer $analyzer = new PsnImageAnalyzer(),
     ) {
     }
 
     #[\NoDiscard]
     public static function fromDatabase(PDO $database): self
     {
-        return new self(new PsnImageAnalyzer(), new PsnImageRegistry($database));
+        return new self(new PsnImageRegistry($database));
     }
 
     /**
-     * @return string|null The filename to reference, or null when the contents are not a
-     *                     decodable image (the caller then falls back to legacy naming).
-     *
-     * @throws RuntimeException When the file cannot be written.
+     * Whether a picture is in place. The placeholder never is.
+     */
+    public function hasFile(PsnImageType $type, string $filename): bool
+    {
+        return $filename !== '' && $this->images->contains(self::path($type, $filename));
+    }
+
+    /**
+     * @param string $url where the contents were downloaded from
+     * @return string|null The filename to reference, or null when the contents are not a picture.
+     * @throws ImageNotSavedException
      */
     public function store(
         PsnImageType $type,
-        string $directory,
-        string $extension,
+        string $url,
         string $contents,
         ?string $currentFilename = null,
     ): ?string {
+        $currentContents = $currentFilename === null ? null : $this->images->read(self::path($type, $currentFilename));
+
+        if ($currentFilename !== null && $currentContents === $contents) {
+            return $currentFilename;
+        }
+
         $fingerprint = $this->analyzer->fingerprint($contents);
+
         if ($fingerprint === null) {
             return null;
         }
 
+        $newFilename = $fingerprint->pixelMd5 . self::extensionOf($url);
         $knownFilename = $this->registry->findVariantFilename($type, $fingerprint->pixelMd5);
-        $current = $this->currentFile($directory, $currentFilename);
 
-        if ($current !== null) {
-            if ($knownFilename === $current || $fingerprint->pixelMd5 . $extension === $current) {
-                $this->keepBestVariant($type, $directory, $current, $fingerprint, $contents);
+        if ($currentFilename !== null && $currentContents !== null) {
+            if ($currentFilename === $knownFilename || $currentFilename === $newFilename) {
+                $this->keepBestVariant($type, $currentFilename, $fingerprint, $contents);
 
-                return $current;
+                return $currentFilename;
             }
 
-            $currentContents = @file_get_contents($directory . $current);
-            if ($currentContents !== false && $this->analyzer->isSameImage($contents, $currentContents)) {
+            if ($this->analyzer->isSameImage($contents, $currentContents)) {
                 $currentFingerprint = $this->analyzer->fingerprint($currentContents);
                 if ($currentFingerprint !== null) {
-                    $this->registry->registerImage($type, $current, $currentFingerprint);
-                    $this->registry->registerVariant($type, $currentFingerprint->pixelMd5, $current);
+                    $this->registry->registerImage($type, $currentFilename, $currentFingerprint);
+                    $this->registry->registerVariant($type, $currentFingerprint->pixelMd5, $currentFilename);
                 }
 
-                $this->registry->registerVariant($type, $fingerprint->pixelMd5, $current);
-                $this->keepBestVariant($type, $directory, $current, $fingerprint, $contents);
+                $this->registry->registerVariant($type, $fingerprint->pixelMd5, $currentFilename);
+                $this->keepBestVariant($type, $currentFilename, $fingerprint, $contents);
 
-                return $current;
+                return $currentFilename;
             }
         }
 
         if ($knownFilename !== null) {
-            $path = $directory . $knownFilename;
-            if (!is_file($path)) {
-                $this->writeAtomically($path, $contents);
-                $this->registry->updateStoredVariant($type, $knownFilename, $fingerprint);
+            if ($this->hasFile($type, $knownFilename)) {
+                $this->keepBestVariant($type, $knownFilename, $fingerprint, $contents);
             } else {
-                $this->keepBestVariant($type, $directory, $knownFilename, $fingerprint, $contents);
+                $this->images->write(self::path($type, $knownFilename), $contents);
+                $this->registry->updateStoredVariant($type, $knownFilename, $fingerprint);
             }
 
             return $knownFilename;
         }
 
-        $filename = $fingerprint->pixelMd5 . $extension;
-        $path = $directory . $filename;
-        if (!is_file($path)) {
-            $this->writeAtomically($path, $contents);
+        if (!$this->hasFile($type, $newFilename)) {
+            $this->images->write(self::path($type, $newFilename), $contents);
         }
 
-        $this->registry->registerImage($type, $filename, $fingerprint);
-        $this->registry->registerVariant($type, $fingerprint->pixelMd5, $filename);
+        $this->registry->registerImage($type, $newFilename, $fingerprint);
+        $this->registry->registerVariant($type, $fingerprint->pixelMd5, $newFilename);
 
-        return $filename;
-    }
-
-    private function currentFile(string $directory, ?string $currentFilename): ?string
-    {
-        if (
-            $currentFilename === null
-            || $currentFilename === ''
-            || $currentFilename === PsnImageType::NO_FILE
-            || basename($currentFilename) !== $currentFilename
-            || !is_file($directory . $currentFilename)
-        ) {
-            return null;
-        }
-
-        return $currentFilename;
+        return $newFilename;
     }
 
     private function keepBestVariant(
         PsnImageType $type,
-        string $directory,
         string $filename,
         PsnImageFingerprint $incoming,
         string $contents,
@@ -134,25 +127,23 @@ final readonly class PsnImageResolver
         $this->registry->withFileLock(
             $type,
             $filename,
-            function () use ($type, $directory, $filename, $incoming, $contents): void {
-                $this->replaceIfBetter($type, $directory, $filename, $incoming, $contents);
+            function () use ($type, $filename, $incoming, $contents): void {
+                $this->replaceIfBetter($type, $filename, $incoming, $contents);
             },
         );
     }
 
     private function replaceIfBetter(
         PsnImageType $type,
-        string $directory,
         string $filename,
         PsnImageFingerprint $incoming,
         string $contents,
     ): void {
-        $path = $directory . $filename;
         $stored = $this->registry->findImage($type, $filename);
 
         if ($stored === null) {
-            $storedContents = @file_get_contents($path);
-            $storedFingerprint = $storedContents === false ? null : $this->analyzer->fingerprint($storedContents);
+            $storedContents = $this->images->read(self::path($type, $filename));
+            $storedFingerprint = $storedContents === null ? null : $this->analyzer->fingerprint($storedContents);
             if ($storedFingerprint === null) {
                 return;
             }
@@ -165,22 +156,27 @@ final readonly class PsnImageResolver
             return;
         }
 
-        $this->writeAtomically($path, $contents);
+        $this->images->write(self::path($type, $filename), $contents);
         $this->registry->updateStoredVariant($type, $filename, $incoming);
     }
 
-    private function writeAtomically(string $path, string $contents): void
+    private static function path(PsnImageType $type, string $filename): string
     {
-        $temporaryPath = sprintf('%s.%s.tmp', $path, bin2hex(random_bytes(6)));
+        return $type->value . '/' . $filename;
+    }
 
-        if (@file_put_contents($temporaryPath, $contents) === false) {
-            throw new RuntimeException(sprintf('Unable to write "%s".', $temporaryPath));
-        }
+    /**
+     * The name of a file only says what Sony calls it: a .png can hold a JPEG picture. It is one of these three,
+     * so nothing else can end up in a public folder, and a filename always fits in its column.
+     */
+    private static function extensionOf(string $url): string
+    {
+        $path = \Uri\WhatWg\Url::parse($url)?->getPath() ?? '';
 
-        if (!@rename($temporaryPath, $path)) {
-            @unlink($temporaryPath);
-
-            throw new RuntimeException(sprintf('Unable to move "%s" into place.', $path));
-        }
+        return match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => '.jpg',
+            'gif' => '.gif',
+            default => '.png',
+        };
     }
 }

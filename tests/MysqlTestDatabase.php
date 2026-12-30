@@ -107,6 +107,9 @@ final class MysqlTestDatabase
         while ($statement->nextRowset()) {
             continue;
         }
+
+        // The file sets a mode for the import that accepts almost anything.
+        $connection->exec('SET SESSION sql_mode = DEFAULT');
     }
 
     private static function deleteAllRows(PDO $connection): void

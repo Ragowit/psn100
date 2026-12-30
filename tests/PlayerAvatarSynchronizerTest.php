@@ -3,231 +3,116 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerAvatarSynchronizer;
-use PSN100\ImageHashCalculator;
+use PSN100\Image\ImageDownloader;
+use PSN100\Image\ImageNotSavedException;
+use PSN100\Image\PerceptualHash;
 use PSN100\PlayStation\UserProfile;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/FakePictureServer.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/PsnImageTestArtwork.php';
+require_once __DIR__ . '/TemporaryImageDirectory.php';
 
-final class PlayerAvatarSynchronizerTest extends TestCase
+final class PlayerAvatarSynchronizerTest extends MysqlTestCase
 {
-    private PDO $database;
+    private const string LARGE = 'https://example.test/avatar-xl.PNG?w=440';
 
-    private string $avatarStorageDirectory;
+    private const string SMALL = 'https://example.test/avatar-s.jpg';
 
-    private string $avatarSourcePath;
+    private FakePictureServer $server;
 
+    private TemporaryImageDirectory $images;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            'CREATE TABLE psn100_avatars (
-                avatar_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                size TEXT NOT NULL,
-                avatar_url TEXT NOT NULL,
-                md5_hash TEXT,
-                extension TEXT NOT NULL
-            )'
-        );
-
-        $this->avatarStorageDirectory = sys_get_temp_dir() . '/psn100-avatar-test-' . bin2hex(random_bytes(4)) . '/';
-        mkdir($this->avatarStorageDirectory, 0777, true);
-
-        $this->avatarSourcePath = sys_get_temp_dir() . '/psn100-avatar-source-' . bin2hex(random_bytes(4)) . '.png';
-        file_put_contents(
-            $this->avatarSourcePath,
-            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true)
-        );
+        parent::setUp();
+        $this->server = new FakePictureServer();
+        $this->images = new TemporaryImageDirectory();
     }
 
-    public function testReturnsCachedFilenameWhenAvatarUrlAlreadyKnown(): void
+    #[\Override]
+    protected function tearDown(): void
     {
-        $avatarUrl = 'https://example.test/avatar-xl.png';
-        $query = $this->database->prepare(
-            'INSERT INTO psn100_avatars(size, avatar_url, md5_hash, extension)
-            VALUES(:size, :avatar_url, :md5_hash, :extension)'
-        );
-        $query->execute([
-            ':size' => 'xl',
-            ':avatar_url' => $avatarUrl,
-            ':md5_hash' => 'cachedhash',
-            ':extension' => 'png',
-        ]);
-
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
-
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => $avatarUrl,
-            'l' => 'https://example.test/avatar-l.png',
-            'm' => 'https://example.test/avatar-m.png',
-            's' => 'https://example.test/avatar-s.png',
-        ]));
-
-        $this->assertSame('cachedhash.png', $filename);
+        $this->images->delete();
     }
 
-    public function testDownloadsAvatarAndPersistsCatalogRow(): void
+    public function testTheLargestAvatarIsDownloadedOnce(): void
     {
-        $avatarUrl = 'file://' . $this->avatarSourcePath;
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
+        $avatars = ['s' => self::SMALL, 'xl' => self::LARGE];
+        $expected = PerceptualHash::calculate(FakePictureServer::picture(self::LARGE)) . '.png';
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => $avatarUrl,
-            'l' => 'file:///does-not-exist.png',
-            'm' => 'file:///does-not-exist.png',
-            's' => 'file:///does-not-exist.png',
-        ]));
+        $this->assertSame($expected, $this->synchronize($avatars));
+        $this->assertSame($expected, $this->synchronize($avatars));
 
-        $this->assertTrue($filename !== '');
-        $this->assertTrue(file_exists($this->avatarStorageDirectory . $filename));
-
-        $query = $this->database->prepare('SELECT size, avatar_url, extension FROM psn100_avatars');
-        $query->execute();
-        $row = $query->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertSame('xl', $row['size']);
-        $this->assertSame($avatarUrl, $row['avatar_url']);
-        $this->assertSame('png', $row['extension']);
-    }
-
-    public function testFallsBackToNextAvatarSizeWhenDownloadFails(): void
-    {
-        $largeAvatarUrl = 'file://' . $this->avatarSourcePath;
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
-
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => 'file:///does-not-exist-xl.png',
-            'l' => $largeAvatarUrl,
-            'm' => 'file:///does-not-exist-m.png',
-            's' => 'file:///does-not-exist-s.png',
-        ]));
-
-        $this->assertTrue($filename !== '');
-        $this->assertTrue(file_exists($this->avatarStorageDirectory . $filename));
-
-        $query = $this->database->prepare('SELECT size FROM psn100_avatars');
-        $query->execute();
-
-        $this->assertSame('l', $query->fetchColumn());
-    }
-
-    public function testReturnsEmptyStringWhenNoAvatarCanBeDownloaded(): void
-    {
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
-
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => 'file:///does-not-exist-xl.png',
-            'l' => 'file:///does-not-exist-l.png',
-            'm' => 'file:///does-not-exist-m.png',
-            's' => 'file:///does-not-exist-s.png',
-        ]));
-
-        $this->assertSame('', $filename);
-    }
-
-    public function testSkipsAvatarUrlsWithDisallowedExtensions(): void
-    {
-        $phpLookalikePath = $this->avatarSourcePath . '.php';
-        copy($this->avatarSourcePath, $phpLookalikePath);
-
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
-
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => 'file://' . $phpLookalikePath,
-            'l' => 'file://' . $this->avatarSourcePath,
-        ]));
-
-        unlink($phpLookalikePath);
-
-        $this->assertTrue(str_ends_with($filename, '.png'));
-        $this->assertSame([], glob($this->avatarStorageDirectory . '*.php'));
-    }
-
-    public function testFallsBackWhenFetcherReportsFailure(): void
-    {
-        $requestedUrls = [];
-        $imageContents = (string) file_get_contents($this->avatarSourcePath);
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-            static function (string $url) use (&$requestedUrls, $imageContents): ?string {
-                $requestedUrls[] = $url;
-
-                return str_contains($url, 'avatar-xl') ? null : $imageContents;
-            },
-        );
-
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            'xl' => 'https://example.test/avatar-xl.png',
-            'l' => 'https://example.test/avatar-l.png',
-        ]));
-
+        $this->assertSame([self::LARGE], $this->server->urls);
+        $this->assertSame(['avatar/' . $expected], $this->images->files());
         $this->assertSame(
-            ['https://example.test/avatar-xl.png', 'https://example.test/avatar-l.png'],
-            $requestedUrls
+            [['size' => 'xl', 'avatar_url' => self::LARGE, 'file' => $expected]],
+            $this->database->query(
+                "SELECT size, avatar_url, CONCAT(md5_hash, '.', extension) AS file FROM psn100_avatars"
+            )->fetchAll()
         );
-        $this->assertTrue($filename !== '');
-        $this->assertTrue(file_exists($this->avatarStorageDirectory . $filename));
     }
 
-    public function testIgnoresMissingAvatarSizes(): void
+    public function testTheNextSizeIsUsedWhenAnAvatarCanNotBeDownloaded(): void
     {
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory,
-        );
+        foreach ([null, '<html>Not a picture</html>'] as $contents) {
+            $this->server->contents[self::LARGE] = $contents;
 
-        $filename = $synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-            's' => 'file://' . $this->avatarSourcePath,
-        ]));
-
-        $this->assertTrue($filename !== '');
-    }
-
-    public function testThrowsWhenAvatarFileCannotBeWritten(): void
-    {
-        $synchronizer = new PlayerAvatarSynchronizer(
-            $this->database,
-            new ImageHashCalculator(),
-            $this->avatarStorageDirectory . 'missing-directory/',
-        );
-
-        try {
-            @$synchronizer->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: [
-                'xl' => 'file://' . $this->avatarSourcePath,
-            ]));
-            $this->fail('Expected a RuntimeException when the avatar cannot be written.');
-        } catch (RuntimeException $exception) {
-            $this->assertTrue(str_contains($exception->getMessage(), 'Unable to write avatar file'));
+            $this->assertTrue(str_ends_with($this->synchronize(['xl' => self::LARGE, 's' => self::SMALL]), '.jpg'));
+            $this->assertSame('', $this->synchronize(['xl' => self::LARGE]));
         }
 
-        $query = $this->database->query('SELECT COUNT(*) FROM psn100_avatars');
-        $this->assertSame(0, (int) $query->fetchColumn());
+        $this->assertSame('', $this->synchronize([]));
+    }
+
+    public function testTheSamePictureUnderAnotherAddressIsStoredOnce(): void
+    {
+        $avatar = PsnImageTestArtwork::icon(260, 260);
+        $this->server->contents[self::LARGE] = PsnImageTestArtwork::png($avatar);
+        $this->server->contents['https://example.test/copy.png'] = PsnImageTestArtwork::jpeg($avatar, 80);
+
+        $filename = $this->synchronize(['xl' => self::LARGE]);
+
+        $this->assertSame($filename, $this->synchronize(['xl' => 'https://example.test/copy.png']));
+        $this->assertSame(['avatar/' . $filename], $this->images->files());
+    }
+
+    public function testOnlyFilesWithTheExtensionOfAPictureAreSaved(): void
+    {
+        $this->assertSame('', $this->synchronize([
+            'xl' => 'https://example.test/avatar.php',
+            'l' => 'https://example.test/avatar',
+            'm' => 'https://example.test/avatar.svg',
+            's' => 'not an address',
+        ]));
+
+        $this->assertSame([], $this->server->urls);
+        $this->assertSame([], $this->images->files());
+    }
+
+    public function testAnAvatarThatCanNotBeSavedIsNotRemembered(): void
+    {
+        rmdir($this->images->path . 'avatar');
+
+        try {
+            $this->synchronize(['xl' => self::LARGE]);
+            $this->fail('Expected the failure to be reported.');
+        } catch (ImageNotSavedException) {
+            $this->assertSame(0, $this->database->query('SELECT COUNT(*) FROM psn100_avatars')->fetchColumn());
+        }
+    }
+
+    /**
+     * @param array<string, string> $avatarUrls
+     */
+    private function synchronize(array $avatarUrls): string
+    {
+        return new PlayerAvatarSynchronizer(
+            $this->database,
+            new ImageDownloader($this->server),
+            $this->images->open()
+        )->synchronizeFromPsnUser(new UserProfile('1', 'Player', avatarUrls: $avatarUrls));
     }
 }
-
-/**
- * @param array<string, string> $avatarUrls
- */

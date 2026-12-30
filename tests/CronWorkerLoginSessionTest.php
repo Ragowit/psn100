@@ -7,11 +7,10 @@ use PSN100\Cron\CronWorkerLoginSession;
 use PSN100\Cron\WorkerScanCoordinator;
 use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
-use PSN100\PlayStation\PsnInvalidResponseException;
-use PSN100\PlayStation\PsnLoginRejectedException;
-use PSN100\PlayStation\PsnUnauthorizedException;
+use PSN100\PlayStation\PsnLogin;
 use PSN100\Psn100Logger;
 
+require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/TestCase.php';
 
 final class CronWorkerLoginSessionTest extends TestCase
@@ -31,7 +30,7 @@ final class CronWorkerLoginSessionTest extends TestCase
         );
         $this->database->exec('CREATE TABLE log (message TEXT NOT NULL)');
         $this->database->exec(
-            "INSERT INTO setting (id, refresh_token, npsso, scanning, scan_progress) VALUES (1, '', 'npsso-token', 'queued-player', NULL)"
+            "INSERT INTO setting (id, refresh_token, npsso, scanning, scan_progress) VALUES (1, 'refresh-token', '', 'queued-player', NULL)"
         );
 
         $this->logger = new Psn100Logger($this->database);
@@ -39,76 +38,85 @@ final class CronWorkerLoginSessionTest extends TestCase
         $this->workerScanCoordinator = new WorkerScanCoordinator($this->database);
     }
 
-    public function testAuthenticateThrowsWhenWorkerDoesNotExist(): void
+    public function testAWorkerThatDoesNotExistIsReported(): void
     {
-        $loginSession = $this->createLoginSession(
-            new PlayStationWorkerAuthenticator(
-                static fn (): array => [],
-                static fn (): object => self::createAuthenticatedClientStub(),
-            ),
-        );
-
         try {
-            $loginSession->authenticate(999);
+            $this->loginSession([])->authenticate(999);
             $this->fail('Expected RuntimeException for unknown worker id.');
         } catch (RuntimeException $exception) {
             $this->assertSame('Worker 999 not found in setting table', $exception->getMessage());
         }
 
-        $statement = $this->database->query('SELECT message FROM log');
-        $message = $statement !== false ? $statement->fetchColumn() : false;
-        $this->assertSame('Worker 999 not found in setting table', $message !== false ? (string) $message : '');
+        $this->assertSame(['Worker 999 not found in setting table'], $this->fetchLog());
     }
 
-    public function testAuthenticateRetriesAfterUnusableAnswerThenSucceeds(): void
+    public function testAProblemAtSonyIsWaitedOutAndTheScanKept(): void
     {
-        $attempts = 0;
-        $authenticator = new PlayStationWorkerAuthenticator(
-            static fn (): array => [],
-            static function () use (&$attempts): object {
-                $attempts++;
+        $problems = [
+            new PsnConnectionException('cURL error 6: Could not resolve host'),
+            new PsnHttpResponse(503, [], ''),
+            FakePsnHttpTransport::json(['unexpected' => 'shape']),
+        ];
 
-                if ($attempts === 1) {
-                    throw new PsnInvalidResponseException('Unexpected API response shape');
-                }
+        foreach ($problems as $problem) {
+            $this->sleptSeconds = [];
+            $result = $this->loginSession([$problem, self::tokens()])->authenticate(1);
 
-                return self::createAuthenticatedClientStub();
-            },
-        );
+            $this->assertSame('access', $result['login']->accessToken());
+            $this->assertSame('1', (string) $result['worker']['id']);
+            $this->assertSame([60], $this->sleptSeconds);
+            $this->assertSame('queued-player', $this->fetchSetting(1)['scanning']);
+            $this->assertSame(
+                'Encountered a login problem. Waiting 1 minute before retrying.',
+                json_decode((string) $this->fetchSetting(1)['scan_progress'], true)['title']
+            );
+        }
 
-        $loginSession = $this->createLoginSession($authenticator);
-        $result = $loginSession->authenticate(1);
-
-        $this->assertSame(2, $attempts);
-        $this->assertSame([60], $this->sleptSeconds);
-        $this->assertTrue(is_object($result['login']));
-        $this->assertSame('1', (string) ($result['worker']['id'] ?? ''));
-
-        $setting = $this->fetchSetting(1);
-        $scanProgress = json_decode((string) $setting['scan_progress'], true);
-        $this->assertTrue(is_array($scanProgress));
-        $this->assertSame(
-            'Encountered a login problem. Waiting 1 minute before retrying.',
-            (string) ($scanProgress['title'] ?? '')
-        );
+        $this->assertSame([], $this->fetchLog());
     }
 
-    public function testAuthenticateReleasesWorkerAndWaitsAfterLoginException(): void
+    public function testAWorkerThatSonyDoesNotLetInGivesUpItsScan(): void
     {
-        $attempts = 0;
-        $loginSession = new CronWorkerLoginSession(
+        foreach ([400, 401] as $statusCode) {
+            $this->sleptSeconds = [];
+            $refusal = FakePsnHttpTransport::json(['error' => 'invalid_grant'], $statusCode);
+
+            $this->loginSession([$refusal, self::tokens()])->authenticate(1);
+
+            $this->assertSame([60 * 30], $this->sleptSeconds);
+        }
+
+        $this->assertSame('1', (string) $this->fetchSetting(1)['scanning']);
+        $this->assertSame(null, $this->fetchSetting(1)['scan_progress']);
+        $this->assertSame(["Can't login with worker 1", "Can't login with worker 1"], $this->fetchLog());
+    }
+
+    public function testAnNpssoThatSonyDoesNotAcceptIsNotTriedForAWhile(): void
+    {
+        $this->database->exec("UPDATE setting SET refresh_token = '', npsso = 'old-npsso'");
+
+        $this->loginSession([
+            new PsnHttpResponse(302, [], ''),
+            new PsnHttpResponse(302, ['location' => 'com.scee.psxandroid.scecompcall://redirect?code=v3.abc'], ''),
+            self::tokens(),
+        ])->authenticate(1);
+
+        $this->assertSame([60 * 30], $this->sleptSeconds);
+    }
+
+    /**
+     * @param list<PsnHttpResponse|PsnConnectionException> $answers what Sony answers, in order
+     */
+    private function loginSession(array $answers): CronWorkerLoginSession
+    {
+        $transport = new FakePsnHttpTransport($answers);
+
+        return new CronWorkerLoginSession(
             $this->database,
             new PlayStationWorkerAuthenticator(
                 static fn (): array => [],
-                static function () use (&$attempts): object {
-                    $attempts++;
-
-                    if ($attempts === 1) {
-                        throw new RuntimeException('login failed');
-                    }
-
-                    return self::createAuthenticatedClientStub();
-                },
+                static fn () => null,
+                loginFactory: static fn (): PsnLogin => new PsnLogin($transport),
             ),
             $this->workerScanCoordinator,
             $this->logger,
@@ -116,95 +124,19 @@ final class CronWorkerLoginSessionTest extends TestCase
                 $this->sleptSeconds[] = $seconds;
             },
         );
-
-        $result = $loginSession->authenticate(1);
-
-        $this->assertSame(2, $attempts);
-        $this->assertSame([60 * 30], $this->sleptSeconds);
-        $this->assertTrue(is_object($result['login']));
-
-        $setting = $this->fetchSetting(1);
-        $this->assertSame('1', (string) $setting['scanning']);
-        $this->assertSame(null, $setting['scan_progress']);
-
-        $statement = $this->database->query('SELECT message FROM log ORDER BY rowid DESC LIMIT 1');
-        $message = $statement !== false ? $statement->fetchColumn() : false;
-        $this->assertSame("Can't login with worker 1", $message !== false ? (string) $message : '');
     }
 
-    public function testAuthenticateRetriesSoonAfterNetworkFailure(): void
+    private static function tokens(): PsnHttpResponse
     {
-        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
-            new PsnConnectionException('cURL error 6: Could not resolve host')
-        ))->authenticate(1);
-
-        $this->assertSame([60], $this->sleptSeconds);
-        $this->assertSame('0', (string) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
+        return FakePsnHttpTransport::json(['access_token' => 'access', 'refresh_token' => 'next-refresh']);
     }
 
-    public function testAuthenticateWaitsLongAfterRejectedLogin(): void
+    /**
+     * @return list<string>
+     */
+    private function fetchLog(): array
     {
-        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
-            new PsnUnauthorizedException('Bad credentials', new PsnHttpResponse(401, [], ''))
-        ))->authenticate(1);
-
-        $this->assertSame([60 * 30], $this->sleptSeconds);
-    }
-
-    public function testAuthenticateWaitsLongAfterRejectedNpsso(): void
-    {
-        $this->createLoginSession($this->createAuthenticatorFailingOnceWith(
-            new PsnLoginRejectedException('Sony did not accept the NPSSO.')
-        ))->authenticate(1);
-
-        $this->assertSame([60 * 30], $this->sleptSeconds);
-    }
-
-    private function createAuthenticatorFailingOnceWith(Exception $failure): PlayStationWorkerAuthenticator
-    {
-        $attempts = 0;
-
-        return new PlayStationWorkerAuthenticator(
-            static fn (): array => [],
-            static function () use (&$attempts, $failure): object {
-                $attempts++;
-
-                if ($attempts === 1) {
-                    throw $failure;
-                }
-
-                return self::createAuthenticatedClientStub();
-            },
-        );
-    }
-
-    private function createLoginSession(PlayStationWorkerAuthenticator $authenticator): CronWorkerLoginSession
-    {
-        return new CronWorkerLoginSession(
-            $this->database,
-            $authenticator,
-            $this->workerScanCoordinator,
-            $this->logger,
-            function (int $seconds): void {
-                $this->sleptSeconds[] = $seconds;
-            },
-        );
-    }
-
-    private static function createAuthenticatedClientStub(): object
-    {
-        static $client = new class {
-            public function loginWithNpsso(string $npsso): void
-            {
-            }
-
-            public function refreshToken(): string
-            {
-                return '';
-            }
-        };
-
-        return $client;
+        return $this->database->query('SELECT message FROM log ORDER BY rowid')->fetchAll(PDO::FETCH_COLUMN);
     }
 
     /**

@@ -113,37 +113,4 @@ final class PlayerScanTitleMetadataHelperTest extends TestCase
 
         $this->assertFalse($result);
     }
-
-    public function testResolveSetVersionForUpdateKeepsCurrentWhenNewVersionIsLower(): void
-    {
-        $result = $this->helper->resolveSetVersionForUpdate('01.09', '01.10');
-
-        $this->assertSame('01.10', $result);
-    }
-
-    public function testResolveSetVersionForUpdateAllowsEqualOrHigherVersion(): void
-    {
-        $this->assertSame('01.10', $this->helper->resolveSetVersionForUpdate('01.10', '01.10'));
-        $this->assertSame('01.11', $this->helper->resolveSetVersionForUpdate('01.11', '01.10'));
-    }
-
-    public function testResolveSetVersionForUpdateUsesNewVersionWhenCurrentMissing(): void
-    {
-        $result = $this->helper->resolveSetVersionForUpdate('01.05', null);
-
-        $this->assertSame('01.05', $result);
-    }
-
-    public function testIsIncomingSetVersionOlderThanStoredReturnsTrueForLowerVersion(): void
-    {
-        $result = $this->helper->isIncomingSetVersionOlderThanStored('01.09', '01.10');
-
-        $this->assertTrue($result);
-    }
-
-    public function testIsIncomingSetVersionOlderThanStoredReturnsFalseForEqualOrHigherVersion(): void
-    {
-        $this->assertFalse($this->helper->isIncomingSetVersionOlderThanStored('01.10', '01.10'));
-        $this->assertFalse($this->helper->isIncomingSetVersionOlderThanStored('01.11', '01.10'));
-    }
 }

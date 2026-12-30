@@ -24,14 +24,6 @@ enum PsnImageType: string
     public const string NO_FILE = '.png';
 
     /**
-     * Derives the type from a storage directory such as "/home/psn100/public_html/img/trophy/".
-     */
-    public static function fromDirectory(string $directory): ?self
-    {
-        return self::tryFrom(basename(rtrim($directory, '/\\')));
-    }
-
-    /**
      * The address of a picture, or of a placeholder when there is none.
      *
      * @param string $platforms the game's platforms, which decide what the placeholder looks like

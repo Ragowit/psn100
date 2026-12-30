@@ -153,25 +153,18 @@ final class PsnClientTest extends TestCase
     {
         $title = $this->client([
             FakePsnHttpTransport::json([
-                'trophyTitles' => [
-                    [
-                        'npCommunicationId' => 'NPWR00001_00',
-                        'npServiceName' => 'trophy2',
-                        'trophyTitleDetail' => 'ignored for PS5',
-                        'trophyTitlePlatform' => 'PS5,PSPC',
-                    ],
-                ],
+                'trophyTitles' => [['npCommunicationId' => 'NPWR00001_00', 'npServiceName' => 'trophy2']],
                 'totalItemCount' => 1,
             ], headers: ['x-cache' => 'HIT', 'set-cookie' => 'private']),
         ])->user('42')->trophyTitles()->current();
 
-        $this->assertSame(['', '', '', ''], [
+        $this->assertSame(['trophy2', '', '', '', ''], [
+            $title->npServiceName(),
             $title->name(),
             $title->iconUrl(),
+            $title->trophySetVersion(),
             $title->lastUpdatedDateTime(),
-            $title->detail(),
         ]);
-        $this->assertSame(['PS5', 'PSPC'], $title->platforms());
         $this->assertSame('x-cache=HIT', $title->describeResponse());
     }
 
@@ -231,8 +224,8 @@ final class PsnClientTest extends TestCase
         $failures = [
             [PsnApiException::class, 429, new PsnHttpResponse(429, [], '')],
             [PsnApiException::class, 502, new PsnHttpResponse(502, [], '')],
-            [PsnConnectionException::class, null, new PsnConnectionException('Connection reset')],
-            [PsnInvalidResponseException::class, null, new PsnHttpResponse(200, [], '')],
+            [PsnConnectionException::class, 0, new PsnConnectionException('Connection reset')],
+            [PsnInvalidResponseException::class, 0, new PsnHttpResponse(200, [], '')],
         ];
 
         foreach ($failures as [$class, $statusCode, $failure]) {
@@ -240,7 +233,7 @@ final class PsnClientTest extends TestCase
             $exception = $this->assertThrows($class, static fn (): object => $client->trophySummary('42'));
 
             $this->assertCount(3, $this->transport->urls);
-            $this->assertSame($statusCode, PsnHttpExceptionClassifier::determineStatusCode($exception));
+            $this->assertSame($statusCode, $exception->getCode());
             $this->assertTrue(PsnHttpExceptionClassifier::isTransient($exception));
         }
     }
@@ -313,10 +306,6 @@ final class PsnClientTest extends TestCase
 
             $this->assertSame($statusCode, $exception->getCode());
             $this->assertSame($isTransient, PsnHttpExceptionClassifier::isTransient($exception));
-            $this->assertSame(
-                in_array($statusCode, [400, 403, 404], true),
-                PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName($exception),
-            );
             $this->assertFalse(str_contains($exception->getMessage(), 'secret-token'));
         }
     }

@@ -10,56 +10,6 @@ use PSN100\PsnHttpExceptionClassifier;
 
 final class PsnHttpExceptionClassifierTest extends TestCase
 {
-    public function testDetermineStatusCodeReadsStatusFromApiException(): void
-    {
-        $exception = PsnApiException::fromResponse('https://example.com/', new PsnHttpResponse(404, [], ''));
-
-        $this->assertSame(404, PsnHttpExceptionClassifier::determineStatusCode($exception));
-    }
-
-    public function testDetermineStatusCodeFallsBackToExceptionCode(): void
-    {
-        $exception = new RuntimeException('Forbidden', 403);
-
-        $this->assertSame(403, PsnHttpExceptionClassifier::determineStatusCode($exception));
-    }
-
-    public function testDetermineStatusCodeWalksPreviousExceptions(): void
-    {
-        $inner = new RuntimeException('Not found', 404);
-        $outer = new RuntimeException('Wrapped', 0, $inner);
-
-        $this->assertSame(404, PsnHttpExceptionClassifier::determineStatusCode($outer));
-    }
-
-    public function testShouldRetryWithDifferentServiceNameForClientErrors(): void
-    {
-        $this->assertTrue(
-            PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName(
-                new RuntimeException('Bad request', 400)
-            )
-        );
-        $this->assertTrue(
-            PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName(
-                new RuntimeException('Forbidden', 403)
-            )
-        );
-        $this->assertTrue(
-            PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName(
-                new RuntimeException('Not found', 404)
-            )
-        );
-    }
-
-    public function testShouldNotRetryWithDifferentServiceNameForOtherStatusCodes(): void
-    {
-        $this->assertFalse(
-            PsnHttpExceptionClassifier::shouldRetryWithDifferentServiceName(
-                new RuntimeException('Server error', 500)
-            )
-        );
-    }
-
     public function testTransientFailuresSayNothingAboutThePlayer(): void
     {
         $this->assertTrue(PsnHttpExceptionClassifier::isTransient(new PsnConnectionException('Timed out')));

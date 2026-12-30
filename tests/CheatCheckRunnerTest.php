@@ -67,7 +67,7 @@ final class CheatCheckRunnerTest extends TestCase
     {
         $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php');
 
-        $check = strpos($source, '$this->checkPlayerForCheating(');
+        $check = strpos($source, '$this->cheatCheckRunner->run(');
         $finalize = strpos($source, '$this->scanCompletionService->finalizeSuccessfulScan(');
 
         $this->assertTrue($check !== false && $finalize !== false && $check < $finalize);

@@ -7,7 +7,6 @@ namespace PSN100\Cron;
 use Exception;
 use PDO;
 use PSN100\CheatDetection\PlayerCheatFlagRepository;
-use PSN100\ImageHashCalculator;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerOptOutService;
 use PSN100\PlayerRepository;
@@ -49,10 +48,7 @@ final readonly class PlayerScanProfileSynchronizer
         ?PlayerOptOutService $optOutService = null,
         ?PlayerCheatFlagRepository $cheatFlagRepository = null,
     ) {
-        $this->avatarSynchronizer = $avatarSynchronizer ?? new PlayerAvatarSynchronizer(
-            $database,
-            new ImageHashCalculator(),
-        );
+        $this->avatarSynchronizer = $avatarSynchronizer ?? new PlayerAvatarSynchronizer($database);
         $this->countryResolver = $countryResolver ?? new PlayerCountryResolver($database);
         $this->privacyService = $privacyService ?? new PlayerScanPrivacyService(
             $database,

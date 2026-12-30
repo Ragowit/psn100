@@ -6,9 +6,6 @@ namespace PSN100\Cron;
 
 use InvalidArgumentException;
 use PDO;
-use PSN100\Psn100Logger;
-use PSN100\TrophyCalculator;
-use PSN100\TrophyHistoryRecorder;
 
 final readonly class ThirtyMinuteCronJobApplication
 {
@@ -42,12 +39,8 @@ final readonly class ThirtyMinuteCronJobApplication
             ));
         }
 
-        $this->entryPoint->runWithFactory(function (PDO $database) use ($workerId): CronJobInterface {
-            $trophyCalculator = new TrophyCalculator($database);
-            $logger = new Psn100Logger($database);
-            $historyRecorder = new TrophyHistoryRecorder($database, $logger);
-
-            return new ThirtyMinuteCronJob($database, $trophyCalculator, $logger, $historyRecorder, $workerId);
-        });
+        $this->entryPoint->runWithFactory(
+            static fn (PDO $database): CronJobInterface => new ThirtyMinuteCronJob($database, $workerId)
+        );
     }
 }

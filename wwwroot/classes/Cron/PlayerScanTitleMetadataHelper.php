@@ -8,11 +8,8 @@ use DateTimeImmutable;
 use Exception;
 
 /**
- * Pure helpers for Sony trophy title timestamps, set versions, and invalid-date retry
- * tracking used during player scans.
- *
- * Extracted from ThirtyMinuteCronJob so timestamp/set-version rules can be tested
- * without reflection on the cron orchestrator.
+ * Pure helpers for Sony's trophy title timestamps, and for keeping track of the titles that
+ * have been retried because of an invalid one.
  */
 final readonly class PlayerScanTitleMetadataHelper
 {
@@ -99,49 +96,5 @@ final readonly class PlayerScanTitleMetadataHelper
         } catch (Exception) {
             return null;
         }
-    }
-
-    public function isIncomingSetVersionOlderThanStored(string $newVersion, mixed $currentVersion): bool
-    {
-        $normalizedCurrentVersion = $this->normalizeSetVersion($currentVersion);
-
-        if ($normalizedCurrentVersion === null) {
-            return false;
-        }
-
-        return version_compare(trim($newVersion), $normalizedCurrentVersion, '<');
-    }
-
-    #[\NoDiscard]
-    public function resolveSetVersionForUpdate(string $newVersion, mixed $currentVersion): string
-    {
-        $trimmedNewVersion = trim($newVersion);
-        $normalizedCurrentVersion = $this->normalizeSetVersion($currentVersion);
-
-        if ($normalizedCurrentVersion === null) {
-            return $trimmedNewVersion;
-        }
-
-        if (version_compare($trimmedNewVersion, $normalizedCurrentVersion, '<')) {
-            return $normalizedCurrentVersion;
-        }
-
-        return $trimmedNewVersion;
-    }
-
-    #[\NoDiscard]
-    public function normalizeSetVersion(mixed $version): ?string
-    {
-        if (!is_string($version)) {
-            return null;
-        }
-
-        $trimmedVersion = trim($version);
-
-        if ($trimmedVersion === '') {
-            return null;
-        }
-
-        return $trimmedVersion;
     }
 }

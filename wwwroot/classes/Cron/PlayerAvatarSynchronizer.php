@@ -6,38 +6,37 @@ namespace PSN100\Cron;
 
 use PDO;
 use PSN100\AvatarSize;
-use PSN100\HttpResponseHeaders;
-use PSN100\ImageHashCalculator;
+use PSN100\Image\ImageDirectory;
+use PSN100\Image\ImageDownloader;
+use PSN100\Image\PerceptualHash;
 use PSN100\PlayStation\UserProfile;
-use RuntimeException;
 
 /**
- * Downloads PSN profile avatars, deduplicates them via perceptual hash, and caches
- * filenames in psn100_avatars.
- *
- * Encapsulates avatar filesystem and catalog logic that was previously embedded in
- * PlayerScanProfileSynchronizer.
+ * Downloads the avatars of the players. The same picture under several addresses is stored once, and
+ * psn100_avatars remembers which file belongs to which address.
  */
 final readonly class PlayerAvatarSynchronizer
 {
+    private const string FOLDER = 'avatar/';
+
     /**
      * Extensions that may be written to the public avatar directory.
      */
     private const array ALLOWED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
 
-    private const int DOWNLOAD_TIMEOUT_SECONDS = 30;
+    /** Two avatars that differ by no more than this are the same picture. */
+    private const int MAX_DISTANCE = 10;
 
-    /**
-     * @param (\Closure(string): ?string)|null $remoteFileFetcher Returns the body, or null on failure.
-     */
     public function __construct(
         private PDO $database,
-        private ImageHashCalculator $imageHashCalculator,
-        private string $avatarStorageDirectory = '/home/psn100/public_html/img/avatar/',
-        private ?\Closure $remoteFileFetcher = null,
+        private ImageDownloader $downloader = new ImageDownloader(),
+        private ImageDirectory $images = new ImageDirectory(),
     ) {
     }
 
+    /**
+     * @return string The avatar's file name, or an empty string when the player has none that can be downloaded.
+     */
     public function synchronizeFromPsnUser(UserProfile $user): string
     {
         $avatarUrls = $user->avatarUrls();
@@ -48,45 +47,10 @@ final readonly class PlayerAvatarSynchronizer
                 continue;
             }
 
-            $knownFilename = $this->findKnownAvatarFilename($avatarUrl);
-            if ($knownFilename !== null) {
-                return $knownFilename;
+            $filename = $this->findKnownAvatarFilename($avatarUrl) ?? $this->downloadAvatar($size, $avatarUrl);
+            if ($filename !== null) {
+                return $filename;
             }
-
-            $extension = self::extensionFromUrl($avatarUrl);
-            if ($extension === null) {
-                continue;
-            }
-
-            $avatarContents = $this->fetchRemoteFile($avatarUrl);
-            if ($avatarContents === null) {
-                continue;
-            }
-
-            $newPHash = $this->imageHashCalculator->calculatePHash($avatarContents);
-            if ($newPHash === null) {
-                continue;
-            }
-
-            $newPHash = $this->findSimilarPHash($newPHash) ?? $newPHash;
-            $avatarFilename = $newPHash . '.' . $extension;
-            $avatarPath = $this->avatarStorageDirectory . $avatarFilename;
-
-            if (!file_exists($avatarPath)) {
-                $this->writeFileAtomically($avatarPath, $avatarContents);
-            }
-
-            $query = $this->database->prepare(
-                'INSERT INTO psn100_avatars(size, avatar_url, md5_hash, extension)
-                VALUES(:size, :avatar_url, :md5_hash, :extension)'
-            );
-            $query->bindValue(':size', $size->value, PDO::PARAM_STR);
-            $query->bindValue(':avatar_url', $avatarUrl, PDO::PARAM_STR);
-            $query->bindValue(':md5_hash', $newPHash, PDO::PARAM_STR);
-            $query->bindValue(':extension', $extension, PDO::PARAM_STR);
-            $query->execute();
-
-            return $avatarFilename;
         }
 
         return '';
@@ -108,21 +72,50 @@ final readonly class PlayerAvatarSynchronizer
         return $result['md5_hash'] . '.' . $result['extension'];
     }
 
-    private function findSimilarPHash(string $pHash): ?string
+    private function downloadAvatar(AvatarSize $size, string $avatarUrl): ?string
+    {
+        $extension = self::extensionFromUrl($avatarUrl);
+        $contents = $extension === null ? null : $this->downloader->download($avatarUrl);
+        $hash = $contents === null ? null : PerceptualHash::calculate($contents);
+
+        if ($extension === null || $contents === null || $hash === null) {
+            return null;
+        }
+
+        $hash = $this->findSimilarHash($hash) ?? $hash;
+        $filename = $hash . '.' . $extension;
+
+        if (!$this->images->contains(self::FOLDER . $filename)) {
+            $this->images->write(self::FOLDER . $filename, $contents);
+        }
+
+        $query = $this->database->prepare(
+            'INSERT INTO psn100_avatars(size, avatar_url, md5_hash, extension)
+            VALUES(:size, :avatar_url, :md5_hash, :extension)'
+        );
+        $query->bindValue(':size', $size->value, PDO::PARAM_STR);
+        $query->bindValue(':avatar_url', $avatarUrl, PDO::PARAM_STR);
+        $query->bindValue(':md5_hash', $hash, PDO::PARAM_STR);
+        $query->bindValue(':extension', $extension, PDO::PARAM_STR);
+        $query->execute();
+
+        return $filename;
+    }
+
+    private function findSimilarHash(string $hash): ?string
     {
         $query = $this->database->prepare(
             'SELECT DISTINCT md5_hash FROM psn100_avatars WHERE md5_hash IS NOT NULL'
         );
         $query->execute();
-        $existingPHashes = $query->fetchAll(PDO::FETCH_COLUMN);
 
-        $match = array_find(
-            $existingPHashes,
-            fn (mixed $existingPHash): bool => is_string($existingPHash)
-                && $this->imageHashCalculator->getHammingDistance($pHash, $existingPHash) <= 10
+        /** @var list<string> $knownHashes */
+        $knownHashes = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_find(
+            $knownHashes,
+            static fn (string $knownHash): bool => PerceptualHash::distance($hash, $knownHash) <= self::MAX_DISTANCE,
         );
-
-        return is_string($match) ? $match : null;
     }
 
     /**
@@ -136,48 +129,5 @@ final readonly class PlayerAvatarSynchronizer
             |> strtolower(...);
 
         return in_array($extension, self::ALLOWED_EXTENSIONS, true) ? $extension : null;
-    }
-
-    private function fetchRemoteFile(string $url): ?string
-    {
-        if ($this->remoteFileFetcher !== null) {
-            return ($this->remoteFileFetcher)($url);
-        }
-
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => self::DOWNLOAD_TIMEOUT_SECONDS,
-                'ignore_errors' => true,
-            ],
-        ]);
-
-        http_clear_last_response_headers();
-        $contents = @file_get_contents($url, false, $context);
-        if ($contents === false || $contents === '') {
-            return null;
-        }
-
-        if (!HttpResponseHeaders::isFinalStatusSuccessful(http_get_last_response_headers())) {
-            return null;
-        }
-
-        return $contents;
-    }
-
-    private function writeFileAtomically(string $path, string $contents): void
-    {
-        $temporaryPath = $path . '.' . bin2hex(random_bytes(6)) . '.tmp';
-
-        if (file_put_contents($temporaryPath, $contents) !== strlen($contents)) {
-            @unlink($temporaryPath);
-
-            throw new RuntimeException(sprintf('Unable to write avatar file "%s".', $path));
-        }
-
-        if (!rename($temporaryPath, $path)) {
-            @unlink($temporaryPath);
-
-            throw new RuntimeException(sprintf('Unable to move avatar file into place at "%s".', $path));
-        }
     }
 }

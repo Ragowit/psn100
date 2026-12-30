@@ -33,11 +33,13 @@ final class SessionManagerTest extends TestCase
 
     public function testLongAdminActionsReleaseTheSessionAfterAuthentication(): void
     {
-        foreach (['rescan_process.php', 'merge_process.php'] as $page) {
+        $pages = ['rescan_process.php' => '->handleRequest(', 'merge_process.php' => '->processRequest('];
+
+        foreach ($pages as $page => $call) {
             $source = (string) file_get_contents(__DIR__ . '/../wwwroot/admin/' . $page);
             $authentication = strpos($source, "__DIR__ . '/bootstrap.php'");
             $release = strpos($source, 'SessionManager::release();');
-            $work = strpos($source, '->processRequest(');
+            $work = strpos($source, $call);
 
             $this->assertTrue($authentication !== false && $release !== false && $work !== false);
             $this->assertTrue($authentication < $release && $release < $work);
