@@ -296,6 +296,29 @@ final class CatalogUpdaterTest extends CatalogTestCase
         );
     }
 
+    public function testATitleIsOnlyVerifiedWhenNothingIsMissing(): void
+    {
+        $isVerified = fn (): array => $this->rows('SELECT verified_at IS NOT NULL FROM trophy_title');
+        $url = $this->sony->iconUrl('trophy-1');
+        $this->pictureServer->contents[$url] = null;
+        $this->save($this->sony);
+        $this->assertSame([[0]], $isVerified(), 'without a picture');
+
+        unset($this->pictureServer->contents[$url]);
+        $incomplete = clone $this->sony;
+        $incomplete->addGroup('002', []);
+        $this->save($incomplete);
+        $this->assertSame([[0]], $isVerified(), 'with a group that has no trophies yet');
+
+        $this->save($this->sony);
+        $this->assertSame([[1]], $isVerified(), 'when an update has changed nothing');
+
+        $this->database->exec('UPDATE trophy_title SET verified_at = NULL');
+        $this->updater->refresh($this->sony->read(), static function (): void {
+        });
+        $this->assertSame([[1]], $isVerified(), 'after a rescan');
+    }
+
     public function testAnotherTrophyTypeGivesTheTitleAndItsPlayersNewTotals(): void
     {
         $this->save($this->sony);

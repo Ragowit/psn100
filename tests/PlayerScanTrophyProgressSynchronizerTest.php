@@ -164,13 +164,19 @@ final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
             ])
         );
 
-        new PlayerScanTrophyProgressSynchronizer(
+        $synchronizer = new PlayerScanTrophyProgressSynchronizer(
             $database,
             new Psn100Logger($database),
             function (int $seconds): void {
                 $this->waits[] = $seconds;
             }
-        )->synchronizeTrophyProgress(self::LARGE_ACCOUNT_ID, $title, '2024-06-16 08:00:00');
+        );
+        $synchronizer->saveTrophies(
+            self::TITLE,
+            self::LARGE_ACCOUNT_ID,
+            $synchronizer->fetchTrophies($title),
+            '2024-06-16 08:00:00'
+        );
     }
 
     /**

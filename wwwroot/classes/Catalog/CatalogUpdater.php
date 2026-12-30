@@ -99,7 +99,13 @@ final readonly class CatalogUpdater
             $stored = StoredTitle::load($this->database, $title->npCommunicationId);
             $update = $this->planner->plan($title, $stored, $isRescan, $onProgress);
 
-            if (($update->isEmpty() && $stored->hasAllMeta()) || $this->saveIfUnchanged($title, $update)) {
+            if ($update->isEmpty() && $stored->hasAllMeta()) {
+                $this->rememberVerification($title, $update);
+
+                return $update;
+            }
+
+            if ($this->saveIfUnchanged($title, $update)) {
                 return $update;
             }
 
@@ -126,6 +132,7 @@ final readonly class CatalogUpdater
             $this->saveGroups($update);
             $this->saveTrophies($update);
             $this->record($titleId, $title, $update);
+            $this->rememberVerification($title, $update);
             $this->database->commit();
         } catch (Throwable $exception) {
             if ($this->database->inTransaction()) {
@@ -285,6 +292,23 @@ final readonly class CatalogUpdater
         if ($groupsWithNewTrophies !== []) {
             $this->changelog->add(ChangelogEntryType::GAME_VERSION, $titleId);
         }
+    }
+
+    /**
+     * The scans leave the title alone for a while after this, see StoredTitle::isRecentlyVerified(). They have to come
+     * back at once when something is missing.
+     */
+    private function rememberVerification(PsnTitle $title, CatalogUpdate $update): void
+    {
+        if (!$title->isComplete || !$update->hasAllPictures) {
+            return;
+        }
+
+        $query = $this->database->prepare(
+            'UPDATE trophy_title SET verified_at = NOW() WHERE np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':np_communication_id', $title->npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
     }
 
     /**

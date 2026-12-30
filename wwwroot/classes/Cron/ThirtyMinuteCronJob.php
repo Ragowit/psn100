@@ -92,6 +92,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
             $this->clients,
             $this->retries,
             new PlayerScanTitleCatalogSynchronizer(
+                $database,
                 new TitleFetcher($sleeper),
                 CatalogUpdater::fromDatabase($database, $this->logger->log(...), $imageDownloader, $images),
                 new AutomaticTrophyTitleMergeService($database, new TrophyMergeService($database)),

@@ -154,17 +154,24 @@ final readonly class PlayerTrophyScanner
 
     private function scanTitle(PsnClient $client, TrophyUser $user, UserTrophyTitle $title, string $date): void
     {
-        $isVerified = $this->catalogSynchronizer->synchronizeCatalog(
+        $trophies = $this->progressSynchronizer->fetchTrophies($title);
+        $isInCatalog = $this->catalogSynchronizer->synchronizeCatalog(
             $title,
+            $trophies,
             $client,
-            $this->clients->verificationClient()
+            $this->clients->verificationClient(...)
         );
 
-        if (!$isVerified) {
+        if (!$isInCatalog) {
             throw new RestartScanException('Trophy catalog verification failed.', 60);
         }
 
-        $this->progressSynchronizer->synchronizeTrophyProgress($user->accountId(), $title, $date);
+        $this->progressSynchronizer->saveTrophies(
+            $title->npCommunicationId(),
+            $user->accountId(),
+            $trophies,
+            $date
+        );
     }
 
     private function handleMissingDate(TrophyUser $user, UserTrophyTitle $title): void

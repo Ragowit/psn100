@@ -47,10 +47,10 @@ final class ThirtyMinuteCronJobTest extends ScanTestCase
         $this->assertSame(
             [
                 '1 login', '1 name Hunter', '1 profile 7', '1 name Hunter', '1 summary 7', '1 list 7',
+                '1 trophies 7 NPWR10000_00',
                 '2 login',
                 '1 title NPWR10000_00', '1 title trophies NPWR10000_00',
                 '2 title NPWR10000_00', '2 title trophies NPWR10000_00',
-                '1 trophies 7 NPWR10000_00',
             ],
             $this->sony->takeRequests()
         );
