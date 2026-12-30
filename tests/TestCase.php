@@ -13,6 +13,10 @@ abstract class TestCase
      */
     final public function runTests(): array
     {
+        if (!$this->canRun()) {
+            return [];
+        }
+
         $results = [];
         $className = $this::class;
 
@@ -57,6 +61,14 @@ abstract class TestCase
                 static fn (string $method): bool => str_starts_with($method, 'test')
             ))
             |> array_values(...);
+    }
+
+    /**
+     * Tells whether the tests have what they need. Tests that cannot run are left out.
+     */
+    protected function canRun(): bool
+    {
+        return true;
     }
 
     protected function setUp(): void

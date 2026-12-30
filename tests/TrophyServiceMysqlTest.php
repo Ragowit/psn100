@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
+use PSN100\Trophy;
 use PSN100\TrophyAchiever;
 use PSN100\TrophyService;
+use PSN100\TrophyType;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
@@ -39,16 +42,19 @@ final class TrophyServiceMysqlTest extends TestCase
         $this->seedAchiever(1, 'third', 1, '2024-01-03 10:00:00');
         $this->seedAchiever(2, 'no-time-a', 40, null);
 
-        $achievers = new TrophyService($this->database)->getAchievers(self::TROPHY_ID);
+        // The query looks up the players in another order when the trophy is common.
+        foreach ([0.0, 100.0] as $rarityPercent) {
+            $achievers = $this->getAchievers($rarityPercent);
 
-        $this->assertSame([
-            'first' => ['first', 'second', 'third', 'no-time-a', 'no-time-b'],
-            'latest' => ['third', 'second', 'first', 'no-time-b', 'no-time-a'],
-        ], array_map(self::onlineIds(...), $achievers));
-        $this->assertSame(
-            ['2024-01-01 10:00:00', '2024-01-02 10:00:00', '2024-01-03 10:00:00', null, null],
-            array_column($achievers['first'], 'earnedDate')
-        );
+            $this->assertSame([
+                'first' => ['first', 'second', 'third', 'no-time-a', 'no-time-b'],
+                'latest' => ['third', 'second', 'first', 'no-time-b', 'no-time-a'],
+            ], array_map(self::onlineIds(...), $achievers));
+            $this->assertSame(
+                ['2024-01-01 10:00:00', '2024-01-02 10:00:00', '2024-01-03 10:00:00', null, null],
+                array_column($achievers['first'], 'earnedDate')
+            );
+        }
     }
 
     public function testAnAchieverHasWhatTheListShowsOfThePlayer(): void
@@ -59,7 +65,7 @@ final class TrophyServiceMysqlTest extends TestCase
 
         $this->seedAchiever(1, 'someone', 1, '2024-01-01 10:00:00');
 
-        foreach (new TrophyService($this->database)->getAchievers(self::TROPHY_ID) as $achievers) {
+        foreach ($this->getAchievers() as $achievers) {
             $player = $achievers[0]->player;
             $this->assertSame(['1', 'someone.png', 'se'], [$player->accountId, $player->avatarUrl, $player->country]);
             $this->assertTrue($player->hasHiddenTrophies);
@@ -77,7 +83,7 @@ final class TrophyServiceMysqlTest extends TestCase
         }
         $this->seedAchiever(56, 'no-time', 1, null);
 
-        $achievers = new TrophyService($this->database)->getAchievers(self::TROPHY_ID);
+        $achievers = $this->getAchievers();
 
         $toOnlineId = static fn (int $minute): string => 'player-' . $minute;
         $this->assertSame(array_map($toOnlineId, range(1, 50)), self::onlineIds($achievers['first']));
@@ -94,7 +100,7 @@ final class TrophyServiceMysqlTest extends TestCase
             $this->seedAchiever($accountId, 'player-' . $accountId, $accountId, '2024-01-01 10:00:00');
         }
 
-        $achievers = new TrophyService($this->database)->getAchievers(self::TROPHY_ID);
+        $achievers = $this->getAchievers();
 
         $this->assertSame([
             'first' => ['player-3', 'player-20', 'player-100'],
@@ -115,10 +121,23 @@ final class TrophyServiceMysqlTest extends TestCase
         $this->seedAchiever(4, 'unearned-no-time', 1, null, earned: 0);
         $this->seedAchiever(5, 'different-trophy', 1, $date, trophyId: self::TROPHY_ID + 1);
 
-        $this->assertSame(
-            ['first' => [], 'latest' => []],
-            new TrophyService($this->database)->getAchievers(self::TROPHY_ID)
+        $this->assertSame(['first' => [], 'latest' => []], $this->getAchievers());
+    }
+
+    /**
+     * @return array{first: list<TrophyAchiever>, latest: list<TrophyAchiever>}
+     */
+    private function getAchievers(float $rarityPercent = 0.0): array
+    {
+        $trophy = new Trophy(
+            new Game(1, 'Game'),
+            self::TROPHY_ID,
+            TrophyType::Bronze,
+            'Trophy',
+            rarityPercent: $rarityPercent,
         );
+
+        return new TrophyService($this->database ?? throw new LogicException('No database.'))->getAchievers($trophy);
     }
 
     /**

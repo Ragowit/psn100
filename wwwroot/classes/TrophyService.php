@@ -26,14 +26,18 @@ final readonly class TrophyService
      * @return array{first: list<TrophyAchiever>, latest: list<TrophyAchiever>}
      */
     #[\NoDiscard]
-    public function getAchievers(int $trophyId): array
+    public function getAchievers(Trophy $trophy): array
     {
         $columns = ListedPlayer::COLUMNS;
         $length = self::LIST_LENGTH;
+        // MySQL expects the ranked players to take longer to look up than they do, and would often read
+        // everyone who has a common trophy instead.
+        $isCommon = RarityScale::Rarity->getName($trophy->rarityPercent) === TrophyRarityName::Common;
+        $hint = $isCommon ? '/*+ JOIN_ORDER(r, te) */' : '';
         $query = $this->database->prepare(<<<SQL
             SELECT {$columns}, achiever.earned_date, achiever.first_place, achiever.latest_place
             FROM (
-                SELECT
+                SELECT {$hint}
                     te.account_id,
                     te.earned_date,
                     ROW_NUMBER() OVER (ORDER BY te.earned_date IS NULL, te.earned_date, te.account_id) AS first_place,
@@ -46,7 +50,7 @@ final readonly class TrophyService
             JOIN player p ON p.account_id = achiever.account_id
             WHERE achiever.first_place <= {$length} OR achiever.latest_place <= {$length}
             SQL);
-        $query->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
+        $query->bindValue(':trophy_id', $trophy->id, PDO::PARAM_INT);
         $query->execute();
         $rows = $query->fetchAll(PDO::FETCH_ASSOC);
 

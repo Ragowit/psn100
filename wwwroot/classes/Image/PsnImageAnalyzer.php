@@ -23,9 +23,6 @@ final readonly class PsnImageAnalyzer
     public const int COLOR_WINDOW = 6;
 
     private const int GD_ALPHA_MAX = 127;
-    private const int DHASH_WIDTH = 9;
-    private const int DHASH_HEIGHT = 8;
-    private const int THUMBNAIL_SIZE = 8;
 
     public function __construct(
         private ImageProcessorInterface $imageProcessor = new GdImageProcessor(),
@@ -33,37 +30,19 @@ final readonly class PsnImageAnalyzer
     ) {
     }
 
+    /**
+     * @return PsnImageFingerprint|null Null when the contents are not a decodable image.
+     */
     public function fingerprint(string $contents): ?PsnImageFingerprint
     {
-        return $this->analyze($contents)?->fingerprint;
-    }
-
-    /**
-     * Fingerprint plus a small colour thumbnail, from a single decode.
-     */
-    public function analyze(string $contents): ?PsnImageAnalysis
-    {
         $image = $this->decode($contents);
-        if ($image === null) {
-            return null;
-        }
+        $pixelMd5 = $image === null ? null : $this->hashCalculator->calculateFromImage($image);
 
-        $pixelMd5 = $this->hashCalculator->calculateFromImage($image);
         if ($pixelMd5 === null) {
             return null;
         }
 
-        return new PsnImageAnalysis(
-            new PsnImageFingerprint(
-                imagesx($image),
-                imagesy($image),
-                PsnImageEncoding::detect($contents),
-                $pixelMd5,
-                $this->differenceHash($image),
-                strlen($contents),
-            ),
-            $this->thumbnail($image),
-        );
+        return new PsnImageFingerprint(PsnImageEncoding::detect($contents), $pixelMd5, strlen($contents));
     }
 
     public function isSameImage(string $first, string $second): bool
@@ -264,72 +243,5 @@ final readonly class PsnImageAnalyzer
         imagesavealpha($image, true);
 
         return $image;
-    }
-
-    /**
-     * 64-bit difference hash over luminance, used to find candidate duplicates quickly.
-     */
-    private function differenceHash(\GdImage $image): string
-    {
-        $sample = imagecreatetruecolor(self::DHASH_WIDTH, self::DHASH_HEIGHT);
-        imagealphablending($sample, false);
-        imagesavealpha($sample, true);
-        imagecopyresampled(
-            $sample,
-            $image,
-            0,
-            0,
-            0,
-            0,
-            self::DHASH_WIDTH,
-            self::DHASH_HEIGHT,
-            imagesx($image),
-            imagesy($image),
-        );
-
-        $hash = '';
-        for ($y = 0; $y < self::DHASH_HEIGHT; $y++) {
-            $nibble = 0;
-            for ($x = 0; $x < self::DHASH_WIDTH - 1; $x++) {
-                $bit = $this->luminance($this->imageProcessor->getColorAt($sample, $x, $y))
-                    > $this->luminance($this->imageProcessor->getColorAt($sample, $x + 1, $y))
-                    ? 1
-                    : 0;
-                $nibble = ($nibble << 1) | $bit;
-
-                if ($x % 4 === 3) {
-                    $hash .= dechex($nibble);
-                    $nibble = 0;
-                }
-            }
-        }
-
-        return $hash;
-    }
-
-    /**
-     * 8x8 RGB thumbnail composited on black, as 384 hex characters.
-     */
-    private function thumbnail(\GdImage $image): string
-    {
-        $size = self::THUMBNAIL_SIZE;
-        $sample = imagecreatetruecolor($size, $size);
-        imagealphablending($sample, true);
-        imagecopyresampled($sample, $image, 0, 0, 0, 0, $size, $size, imagesx($image), imagesy($image));
-
-        $bytes = '';
-        for ($y = 0; $y < $size; $y++) {
-            for ($x = 0; $x < $size; $x++) {
-                $color = imagecolorat($sample, $x, $y);
-                $bytes .= chr(($color >> 16) & 0xFF) . chr(($color >> 8) & 0xFF) . chr($color & 0xFF);
-            }
-        }
-
-        return bin2hex($bytes);
-    }
-
-    private function luminance(int $color): float
-    {
-        return 0.299 * (($color >> 16) & 0xFF) + 0.587 * (($color >> 8) & 0xFF) + 0.114 * ($color & 0xFF);
     }
 }

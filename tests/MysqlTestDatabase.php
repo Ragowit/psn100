@@ -17,6 +17,12 @@ final class MysqlTestDatabase
 
     private static ?PDO $connection = null;
 
+    #[\NoDiscard]
+    public static function isEnabled(): bool
+    {
+        return getenv(self::ENABLED_ENVIRONMENT_VARIABLE) === '1';
+    }
+
     /**
      * An empty database, shared by all tests of the run. Null when the integration tests are not
      * enabled. An enabled but unreachable MySQL throws, so CI cannot pass without running them.
@@ -24,10 +30,12 @@ final class MysqlTestDatabase
     #[\NoDiscard]
     public static function connect(): ?PDO
     {
-        if (getenv(self::ENABLED_ENVIRONMENT_VARIABLE) !== '1') {
-            return null;
-        }
+        return self::isEnabled() ? self::connectToEmptyDatabase() : null;
+    }
 
+    #[\NoDiscard]
+    public static function connectToEmptyDatabase(): PDO
+    {
         if (self::$connection === null) {
             self::$connection = self::createDatabase();
 

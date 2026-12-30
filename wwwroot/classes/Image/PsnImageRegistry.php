@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace PSN100\Image;
 
 use PDO;
-use PDOException;
-use PDOStatement;
 use RuntimeException;
 
 /**
@@ -19,7 +17,6 @@ use RuntimeException;
  */
 final readonly class PsnImageRegistry
 {
-    private const string DUPLICATE_KEY_SQLSTATE = '23000';
     private const int LOCK_TIMEOUT_SECONDS = 30;
 
     public function __construct(
@@ -69,18 +66,14 @@ final readonly class PsnImageRegistry
     public function registerImage(PsnImageType $type, string $filename, PsnImageFingerprint $fingerprint): void
     {
         $query = $this->database->prepare(
-            'INSERT INTO psn100_image (image_type, filename, width, height, dhash, encoding, byte_size)
-            VALUES (:image_type, :filename, :width, :height, :dhash, :encoding, :byte_size)'
+            'INSERT IGNORE INTO psn100_image (image_type, filename, encoding, byte_size)
+            VALUES (:image_type, :filename, :encoding, :byte_size)'
         );
         $query->bindValue(':image_type', $type->value, PDO::PARAM_STR);
         $query->bindValue(':filename', $filename, PDO::PARAM_STR);
-        $query->bindValue(':width', $fingerprint->width, PDO::PARAM_INT);
-        $query->bindValue(':height', $fingerprint->height, PDO::PARAM_INT);
-        $query->bindValue(':dhash', $fingerprint->dHash, PDO::PARAM_STR);
         $query->bindValue(':encoding', $fingerprint->encoding->value, PDO::PARAM_STR);
         $query->bindValue(':byte_size', $fingerprint->byteSize, PDO::PARAM_INT);
-
-        $this->executeIgnoringDuplicate($query);
+        $query->execute();
     }
 
     /**
@@ -89,34 +82,13 @@ final readonly class PsnImageRegistry
     public function registerVariant(PsnImageType $type, string $pixelMd5, string $filename): void
     {
         $query = $this->database->prepare(
-            'INSERT INTO psn100_image_variant (image_type, pixel_md5, filename)
+            'INSERT IGNORE INTO psn100_image_variant (image_type, pixel_md5, filename)
             VALUES (:image_type, :pixel_md5, :filename)'
         );
         $query->bindValue(':image_type', $type->value, PDO::PARAM_STR);
         $query->bindValue(':pixel_md5', $pixelMd5, PDO::PARAM_STR);
         $query->bindValue(':filename', $filename, PDO::PARAM_STR);
-
-        $this->executeIgnoringDuplicate($query);
-    }
-
-    /**
-     * Maps a variant's pixel hash to $filename, replacing an existing mapping. Used by
-     * the migration, whose choice of canonical file overrides earlier mappings.
-     */
-    public function assignVariant(PsnImageType $type, string $pixelMd5, string $filename): void
-    {
-        $update = $this->database->prepare(
-            'UPDATE psn100_image_variant SET filename = :filename
-            WHERE image_type = :image_type AND pixel_md5 = :pixel_md5'
-        );
-        $update->bindValue(':filename', $filename, PDO::PARAM_STR);
-        $update->bindValue(':image_type', $type->value, PDO::PARAM_STR);
-        $update->bindValue(':pixel_md5', $pixelMd5, PDO::PARAM_STR);
-        $update->execute();
-
-        if ($this->findVariantFilename($type, $pixelMd5) === null) {
-            $this->registerVariant($type, $pixelMd5, $filename);
-        }
+        $query->execute();
     }
 
     /**
@@ -167,17 +139,6 @@ final readonly class PsnImageRegistry
             $release = $this->database->prepare('SELECT RELEASE_LOCK(:name)');
             $release->bindValue(':name', $lockName, PDO::PARAM_STR);
             $release->execute();
-        }
-    }
-
-    private function executeIgnoringDuplicate(PDOStatement $query): void
-    {
-        try {
-            $query->execute();
-        } catch (PDOException $exception) {
-            if ((string) $exception->getCode() !== self::DUPLICATE_KEY_SQLSTATE) {
-                throw $exception;
-            }
         }
     }
 }

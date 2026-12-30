@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace PSN100\Image;
 
 /**
- * Decoded properties of one downloaded image file.
+ * What tells one downloaded image file from another.
  */
 final readonly class PsnImageFingerprint
 {
     public function __construct(
-        final public int $width,
-        final public int $height,
         final public PsnImageEncoding $encoding,
         /** MD5 of the decoded RGBA pixels; the legacy filename hash. */
         final public string $pixelMd5,
-        /** 64-bit luminance difference hash as 16 hex characters. */
-        final public string $dHash,
         final public int $byteSize,
     ) {
     }

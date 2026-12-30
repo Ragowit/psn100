@@ -50,6 +50,7 @@ final readonly class TestSuite implements TestSuiteInterface
             |> (fn (array $classes): array => array_filter(
                 $classes,
                 static fn (string $className): bool => is_subclass_of($className, TestCase::class)
+                    && !new ReflectionClass($className)->isAbstract()
             ))
             |> array_values(...);
 
