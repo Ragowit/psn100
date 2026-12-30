@@ -35,6 +35,10 @@ The document root is `wwwroot/`. The server block must:
 - send unknown paths to the front controller: `try_files $uri $uri/ /index.php?$query_string;`
 - return 403 for `/cron`, `/config`, `/classes`, dotfiles, `database.php` and
   `init.php`
+- run only these PHP files when they are opened by address: `index.php`, `add_to_queue.php`,
+  `check_queue_position.php`, `igdb_filter_options.php`, `scan_log_poll.php` and
+  `stream/index.php` (the OBS overlay at `/stream/`), and return 404 for every other `.php`
+  outside `/admin/`
 - protect `/admin/` with `auth_basic` and an htpasswd file kept outside the document root
 - use the client IP from Cloudflare (`real_ip_header CF-Connecting-IP` plus Cloudflare's
   ranges in `set_real_ip_from`)
@@ -153,6 +157,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/              # 200
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/cron/hourly.php  # 403
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/database.php  # 403
 curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/admin/        # 401
+curl -s -o /dev/null -w "%{http_code}\n" https://psn100.net/stream/       # 200
 ```
 
 Then log in to `/admin/` in a browser and check that a CSRF-protected action works.
