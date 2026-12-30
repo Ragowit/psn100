@@ -15,30 +15,6 @@ parameters:
     rememberPossiblyImpureFunctionValues: false
 
     ignoreErrors:
-        # Bounded retry loops whose body always returns or breaks on the last
-        # attempt. The loop condition documents the attempt limit.
-        -
-            identifier: smallerOrEqual.alwaysTrue
-            path: wwwroot/classes/Cron/PlayerScanTrophyTitleRefresher.php
-            count: 2
-        -
-            identifier: smallerOrEqual.alwaysTrue
-            path: wwwroot/classes/Cron/PlayerScanProfileSynchronizer.php
-            count: 1
-        -
-            identifier: deadCode.unreachable
-            path: wwwroot/classes/Cron/PlayerScanProfileSynchronizer.php
-            count: 1
-        # Deliberate safety guard before deleting a player's missing games: the
-        # clean-scan condition is spelled out even where it is already implied.
-        -
-            identifier: booleanAnd.leftAlwaysTrue
-            path: wwwroot/classes/Cron/PlayerScanTrophyTitleLoop.php
-            count: 1
-        -
-            identifier: booleanNot.alwaysTrue
-            path: wwwroot/classes/Cron/PlayerScanTrophyTitleLoop.php
-            count: 1
         # The closure's by-reference state is updated after it is defined, which
         # PHPStan does not track.
         -

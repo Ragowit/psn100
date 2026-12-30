@@ -13,7 +13,7 @@ class PlayerRepository
     public const string IS_VISIBLE_SQL = 'p.status <> ' . PlayerStatus::PRIVATE_PROFILE->value
         . ' AND p.private_since IS NULL';
 
-    private const string SQL_UPSERT_FROM_PSN_PROFILE_MYSQL = <<<'SQL'
+    private const string SQL_UPSERT_FROM_PSN_PROFILE = <<<'SQL'
         INSERT INTO player (
             account_id,
             online_id,
@@ -32,32 +32,10 @@ class PlayerRepository
         ) AS new ON DUPLICATE KEY
         UPDATE
             online_id = new.online_id,
+            country = new.country,
             avatar_url = new.avatar_url,
             plus = new.plus,
             about_me = new.about_me
-        SQL;
-    private const string SQL_UPSERT_FROM_PSN_PROFILE_SQLITE = <<<'SQL'
-        INSERT INTO player (
-            account_id,
-            online_id,
-            country,
-            avatar_url,
-            plus,
-            about_me
-        )
-        VALUES (
-            :account_id,
-            :online_id,
-            :country,
-            :avatar_url,
-            :plus,
-            :about_me
-        )
-        ON CONFLICT(account_id) DO UPDATE SET
-            online_id = excluded.online_id,
-            avatar_url = excluded.avatar_url,
-            plus = excluded.plus,
-            about_me = excluded.about_me
         SQL;
 
     public function __construct(private readonly \PDO $database)
@@ -72,7 +50,7 @@ class PlayerRepository
         bool $hasPlus,
         string $aboutMe,
     ): void {
-        $query = $this->database->prepare($this->upsertFromPsnProfileSql());
+        $query = $this->database->prepare(self::SQL_UPSERT_FROM_PSN_PROFILE);
         $query->bindValue(':account_id', $accountId, \PDO::PARAM_STR);
         $query->bindValue(':online_id', $onlineId, \PDO::PARAM_STR);
         $query->bindValue(':country', strtolower($country), \PDO::PARAM_STR);
@@ -80,15 +58,6 @@ class PlayerRepository
         $query->bindValue(':plus', $hasPlus, \PDO::PARAM_BOOL);
         $query->bindValue(':about_me', $aboutMe, \PDO::PARAM_STR);
         $query->execute();
-    }
-
-    private function upsertFromPsnProfileSql(): string
-    {
-        if ($this->database->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'sqlite') {
-            return self::SQL_UPSERT_FROM_PSN_PROFILE_SQLITE;
-        }
-
-        return self::SQL_UPSERT_FROM_PSN_PROFILE_MYSQL;
     }
 
     public function findByOnlineId(string $onlineId): ?Player

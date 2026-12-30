@@ -154,17 +154,6 @@ final class CodeChangeWatcherTest extends TestCase
         $this->assertFalse(CodeChangeWatcher::forApplicationCode()->hasChanged());
     }
 
-    public function testScanWorkerChecksForChangedCodeBetweenPlayersAndKeepsItsLoop(): void
-    {
-        $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/ThirtyMinuteCronJob.php');
-        $loop = strpos($source, 'while (true) {');
-        $check = strpos($source, '$this->codeChangeWatcher->hasChanged()');
-        $login = strpos($source, '$this->workerLoginSession->authenticate($this->workerId)');
-
-        $this->assertTrue($loop !== false && $check !== false && $login !== false);
-        $this->assertTrue($loop < $check && $check < $login);
-    }
-
     private function writeFile(string $name, int $modified, string $contents = '<?php'): void
     {
         $path = $this->directory . '/' . $name;

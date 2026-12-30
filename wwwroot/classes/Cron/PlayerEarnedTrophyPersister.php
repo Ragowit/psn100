@@ -40,13 +40,8 @@ final readonly class PlayerEarnedTrophyPersister
         earned = GREATEST(trophy_earned.earned, new.earned)
         SQL;
 
-    private PlayerScanTitleMetadataHelper $titleMetadataHelper;
-
-    public function __construct(
-        private PDO $database,
-        ?PlayerScanTitleMetadataHelper $titleMetadataHelper = null,
-    ) {
-        $this->titleMetadataHelper = $titleMetadataHelper ?? new PlayerScanTitleMetadataHelper();
+    public function __construct(private PDO $database)
+    {
     }
 
     /**
@@ -100,8 +95,7 @@ final readonly class PlayerEarnedTrophyPersister
                 $npCommunicationId,
                 $trophy->id()
             ));
-            $earnedDate = $this->titleMetadataHelper->formatDateTimeForDatabase($trophy->earnedDateTime());
-            $rows[] = [$trophyId, $accountId, $earnedDate, $progress, $trophy->earned() ? 1 : 0];
+            $rows[] = [$trophyId, $accountId, $trophy->earnedDate(), $progress, $trophy->earned() ? 1 : 0];
         }
 
         return $rows;

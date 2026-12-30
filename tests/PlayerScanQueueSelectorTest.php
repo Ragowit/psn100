@@ -3,416 +3,256 @@
 declare(strict_types=1);
 
 use PSN100\Cron\PlayerScanQueueSelector;
+use PSN100\PlayerStatus;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
-final class PlayerScanQueueSelectorTest extends TestCase
+final class PlayerScanQueueSelectorTest extends MysqlTestCase
 {
-    private PDO $database;
+    private MysqlTrophyFixture $fixture;
 
+    private int $lastAccountId = 0;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec('CREATE TABLE setting (id INTEGER PRIMARY KEY, scanning TEXT)');
-        $this->database->exec('CREATE TABLE player_queue (online_id TEXT PRIMARY KEY, request_time TEXT NOT NULL)');
+        parent::setUp();
+        $this->fixture = new MysqlTrophyFixture($this->database);
+        $this->lastAccountId = 0;
         $this->database->exec(
-            'CREATE TABLE player (
-                account_id INTEGER PRIMARY KEY,
-                online_id TEXT NOT NULL,
-                last_updated_date TEXT,
-                status INTEGER NOT NULL DEFAULT 99
-            )'
+            "INSERT INTO setting (id, refresh_token, npsso, scanning) VALUES (1, '', '', '1'), (2, '', '', '2')"
         );
-        $this->database->exec(
-            'CREATE TABLE player_ranking (
-                account_id INTEGER PRIMARY KEY,
-                ranking INTEGER,
-                rarity_ranking INTEGER,
-                in_game_rarity_ranking INTEGER
-            )'
-        );
-        $this->database->exec('INSERT INTO setting (id, scanning) VALUES (1, NULL), (2, NULL)');
+        $this->setTime('2024-06-15 12:00:00');
     }
 
-    public function testSelectNextCandidateReturnsFalseWhenQueueIsEmpty(): void
+    #[\Override]
+    protected function tearDown(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame(false, $result);
+        $this->database->exec('SET timestamp = DEFAULT');
     }
 
-    public function testSelectNextCandidatePrefersTierOneQueueEntries(): void
+    public function testNobodyIsSelectedWhenEverybodyHasBeenScanned(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(100, 'queued-user', '2024-06-15 11:00:00', 99);
-        $this->insertRanking(100, 50, 50, 50);
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES ('queued-user', '2024-06-15 11:30:00')"
-        );
+        $this->assertSame(null, $this->select());
 
-        $result = $selector->selectNextCandidate(1);
+        $this->addPlayer('just-scanned', '2024-06-15 11:59:00');
 
-        $this->assertSame('queued-user', $result['online_id']);
-        $this->assertSame(100, (int) $result['account_id']);
+        $this->assertSame(null, $this->select());
     }
 
-    public function testSelectNextCandidatePrefersQueueOverStaleRankedPlayers(): void
+    public function testTheQueueGoesFirstAndItsOldestRequestBeforeTheOthers(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(100, 'queued-user', '2024-06-15 10:00:00', 99);
-        $this->insertPlayer(200, 'top-player', '2024-06-15 10:00:00', 99);
-        $this->insertRanking(200, 10, 10, 10);
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES ('queued-user', '2024-06-15 11:00:00')"
-        );
+        $this->addPlayer('top-player', '2024-01-01 00:00:00', rankings: [1, 1, 1]);
+        $this->addPlayer('newer', '2024-06-15 11:59:00');
+        $this->addPlayer('older', '2024-06-15 11:59:00');
+        $this->enqueue('newer', '2024-06-15 11:30:00');
+        $this->enqueue('older', '2024-06-15 11:00:00');
 
-        $result = $selector->selectNextCandidate(1);
+        $player = new PlayerScanQueueSelector($this->database)->selectNextCandidate(1);
 
-        $this->assertSame('queued-user', $result['online_id']);
+        $this->assertSame(['older', '3'], [$player?->onlineId, $player?->accountId]);
     }
 
-    public function testSelectNextCandidateSkipsPlayersBeingScannedByAnotherWorker(): void
+    public function testAQueuedNameThatNobodyHereHasIsSelectedWithoutAnAccount(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->database->exec("UPDATE setting SET scanning = 'busy-user' WHERE id = 2");
-        $this->insertPlayer(300, 'busy-user', '2024-06-15 10:00:00', 99);
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES ('busy-user', '2024-06-15 11:00:00')"
-        );
-        $this->insertPlayer(400, 'available-user', '2024-06-15 10:00:00', 99);
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES ('available-user', '2024-06-15 11:30:00')"
-        );
+        $this->enqueue('brand-new', '2024-06-15 11:00:00');
 
-        $result = $selector->selectNextCandidate(1);
+        $player = new PlayerScanQueueSelector($this->database)->selectNextCandidate(1);
 
-        $this->assertSame('available-user', $result['online_id']);
+        $this->assertSame(['brand-new', null], [$player?->onlineId, $player?->accountId]);
     }
 
-    public function testSelectNextCandidateSelectsStaleTopHundredPlayerForTierTwo(): void
+    public function testPlayersWithAnotherWorkerAreLeftOut(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(500, 'top-hundred', '2024-06-15 10:00:00', 0);
-        $this->insertRanking(500, 75, 5000, 5000);
+        $this->database->exec("UPDATE setting SET scanning = 'busy' WHERE id = 2");
+        $this->enqueue('busy', '2024-06-15 11:00:00');
+        $this->enqueue('available', '2024-06-15 11:30:00');
+        $this->assertSame('available', $this->select());
 
-        $result = $selector->selectNextCandidate(1);
+        $this->database->exec('DELETE FROM player_queue');
+        $this->addPlayer('busy', '2024-01-01 00:00:00');
+        $this->addPlayer('second', '2024-02-01 00:00:00');
+        $this->addPlayer('third', '2024-03-01 00:00:00');
+        $this->assertSame('second', $this->select());
 
-        $this->assertSame('top-hundred', $result['online_id']);
+        // The worker's own player is one whose scan starts over.
+        $this->assertSame('busy', $this->select(workerId: 2));
     }
 
-    public function testSelectNextCandidateFallsBackToTierNineForAnyRankedPlayer(): void
+    public function testTheBetterThePlayerTheMoreOftenTheyAreScanned(): void
     {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(600, 'fresh-top-hundred', '2024-06-15 11:30:00', 0);
-        $this->insertRanking(600, 20, 20, 20);
+        // One of the three rankings is enough.
+        $intervals = [
+            [[100, 20000, 20000], '1 HOUR'],
+            [[20000, 100, 20000], '1 HOUR'],
+            [[20000, 20000, 100], '1 HOUR'],
+            [[101, 20000, 20000], '1 DAY'],
+            [[20000, 1000, 20000], '1 DAY'],
+            [[20000, 20000, 1000], '1 DAY'],
+            // Around rank 10,000, which decides whose trophies count for the rarity.
+            [[9750, 20000, 20000], '1 DAY'],
+            [[20000, 10250, 20000], '1 DAY'],
+            [[20000, 20000, 10000], '1 DAY'],
+            [[1001, 20000, 20000], '1 WEEK'],
+            [[20000, 9749, 20000], '1 WEEK'],
+            [[20000, 20000, 5000], '1 WEEK'],
+        ];
+        // Their turn has come too, but the others go first.
+        $this->addPlayer('waiting', '2024-06-01 12:00:00', rankings: [20000, 20000, 20000]);
 
-        $result = $selector->selectNextCandidate(1);
+        foreach ($intervals as [$rankings, $interval]) {
+            $description = implode(', ', $rankings);
+            $this->addPlayer('ranked', '2024-06-15 12:00:00', rankings: $rankings);
 
-        $this->assertSame('fresh-top-hundred', $result['online_id']);
-    }
+            $this->setLastScan('ranked', $interval, secondsLater: 1);
+            $this->assertSame('waiting', $this->select(), $description);
 
-    public function testSelectNextCandidateSelectsNotFoundPlayersForTierFive(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(700, 'missing-player', '2024-06-14 10:00:00', 5);
+            $this->setLastScan('ranked', $interval, secondsLater: -1);
+            $this->assertSame('ranked', $this->select(), $description);
 
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('missing-player', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateOrdersQueueEntriesByRequestTime(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(801, 'older-queue', '2024-06-15 10:00:00', 99);
-        $this->insertPlayer(802, 'newer-queue', '2024-06-15 10:00:00', 99);
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES
-                ('newer-queue', '2024-06-15 11:30:00'),
-                ('older-queue', '2024-06-15 11:00:00')"
-        );
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('older-queue', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateUsesMysqlCompatibleOneMonthCutoffOnMonthEndDates(): void
-    {
-        $selector = $this->createSelector(
-            '2026-03-31 12:00:00',
-            '2026-03-31 11:00:00',
-            '2026-03-30 12:00:00',
-            '2026-03-24 12:00:00',
-            '2026-02-28 12:00:00',
-            '2025-12-31 12:00:00',
-        );
-        $this->insertPlayer(900, 'too-recent-private', '2026-03-02 10:00:00', 3);
-        $this->insertPlayer(901, 'stale-private', '2026-02-27 10:00:00', 3);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('stale-private', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateUsesMysqlCompatibleThreeMonthCutoffOnMonthEndDates(): void
-    {
-        $selector = $this->createSelector(
-            '2026-05-31 12:00:00',
-            '2026-05-31 11:00:00',
-            '2026-05-30 12:00:00',
-            '2026-05-24 12:00:00',
-            '2026-04-30 12:00:00',
-            '2026-02-28 12:00:00',
-        );
-        $this->insertPlayer(910, 'too-recent-inactive', '2026-03-02 10:00:00', 4);
-        $this->insertPlayer(911, 'stale-inactive', '2026-02-27 10:00:00', 4);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('stale-inactive', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateSelectsPlayerViaRarityRankingOnlyBranch(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(920, 'rarity-only', '2024-06-15 10:00:00', 0);
-        $this->insertRanking(920, 5000, 50, 5000);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('rarity-only', $result['online_id']);
-    }
-
-    public function testMysqlSelectionSqlSplitsRankingOrsIntoIndexFriendlyUnions(): void
-    {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/PlayerScanQueueSelector.php');
-        $this->assertTrue(is_string($source));
-
-        $this->assertStringContainsString('FROM' . "\n" . '                    player_ranking pr', $source);
-        $this->assertStringContainsString('pr.ranking <= 100', $source);
-        $this->assertStringContainsString('pr.rarity_ranking <= 100', $source);
-        $this->assertStringContainsString('pr.in_game_rarity_ranking <= 100', $source);
-        $this->assertFalse(str_contains(
-            $source,
-            'pr.ranking <= 100 OR pr.rarity_ranking <= 100 OR pr.in_game_rarity_ranking <= 100'
-        ));
-        $this->assertFalse(str_contains(
-            $source,
-            'pr.ranking <= 10000 OR pr.rarity_ranking <= 10000 OR pr.in_game_rarity_ranking <= 10000'
-        ));
-    }
-
-    public function testSelectNextCandidatePrefersHigherTierOverOlderTimestamp(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1000, 'old-normal', '2020-01-01 00:00:00', 0);
-        $this->insertPlayer(1001, 'unavailable', '2024-06-13 00:00:00', 5);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('unavailable', $result['online_id']);
-    }
-
-    public function testSelectNextCandidatePicksOldestAcrossRankingBranchesOfOneTier(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1010, 'points-top', '2024-06-15 10:30:00', 0);
-        $this->insertRanking(1010, 10, 5000, 5000);
-        $this->insertPlayer(1011, 'in-game-top', '2024-06-15 09:00:00', 0);
-        $this->insertRanking(1011, 5000, 5000, 10);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('in-game-top', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateBreaksTimestampTiesByOnlineId(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1020, 'zeta', '2024-06-01 00:00:00', 0);
-        $this->insertPlayer(1021, 'alpha', '2024-06-01 00:00:00', 99);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('alpha', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateSkipsScannedPlayerWithinTierAndKeepsOrder(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->database->exec("UPDATE setting SET scanning = 'oldest' WHERE id = 2");
-        $this->insertPlayer(1030, 'oldest', '2024-01-01 00:00:00', 0);
-        $this->insertPlayer(1031, 'second', '2024-02-01 00:00:00', 0);
-        $this->insertPlayer(1032, 'third', '2024-03-01 00:00:00', 0);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('second', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateDoesNotSkipPlayerScannedByTheSameWorker(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->database->exec("UPDATE setting SET scanning = 'mine' WHERE id = 1");
-        $this->insertPlayer(1040, 'mine', '2024-01-01 00:00:00', 0);
-        $this->insertPlayer(1041, 'other', '2024-02-01 00:00:00', 0);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('mine', $result['online_id']);
-    }
-
-    public function testCheatersAreCheckedMonthlyLikePrivateProfiles(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1070, 'recent-cheater', '2024-06-01 12:00:00', 1);
-        $this->insertPlayer(1071, 'private-player', '2024-05-10 12:00:00', 3);
-        $this->insertPlayer(1072, 'cheater', '2024-05-01 12:00:00', 1);
-
-        $this->assertSame('cheater', $selector->selectNextCandidate(1)['online_id']);
-
-        $this->database->exec("UPDATE player SET last_updated_date = '2024-06-15 12:00:00' WHERE account_id = 1072");
-        $this->assertSame('private-player', $selector->selectNextCandidate(1)['online_id']);
-
-        $this->database->exec("UPDATE player SET last_updated_date = '2024-06-15 12:00:00' WHERE account_id = 1071");
-        $this->assertSame(false, $selector->selectNextCandidate(1));
-    }
-
-    public function testTierNineOnlyConsidersNormalPlayersBecauseOnlyTheyAreRanked(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        // A stale ranking row for a player whose status changed since the last rebuild.
-        $this->insertPlayer(1060, 'now-private', '2024-06-15 11:30:00', 3);
-        $this->insertRanking(1060, 20, 20, 20);
-        $this->insertPlayer(1061, 'normal-ranked', '2024-06-15 11:45:00', 0);
-        $this->insertRanking(1061, 30000, 30000, 30000);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('normal-ranked', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateSelectsStaleTopTenThousandPlayerForTierFour(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1070, 'stale-top-10k', '2024-06-01 00:00:00', 0);
-        $this->insertRanking(1070, 20000, 20000, 9000);
-        $this->insertPlayer(1071, 'stale-unavailable', '2024-05-01 00:00:00', 5);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('stale-top-10k', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateSkipsRankingTiersWhenNoNormalPlayerIsStale(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->insertPlayer(1080, 'fresh-top', '2024-06-15 11:50:00', 0);
-        $this->insertRanking(1080, 5, 5, 5);
-        $this->insertPlayer(1081, 'stale-unavailable', '2024-06-01 00:00:00', 5);
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('stale-unavailable', $result['online_id']);
-    }
-
-    public function testSelectNextCandidateReturnsQueueEntryWithoutPlayerRow(): void
-    {
-        $selector = $this->createSelectorWithDefaultCutoffs();
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time) VALUES ('brand-new', '2024-06-15 11:00:00')"
-        );
-
-        $result = $selector->selectNextCandidate(1);
-
-        $this->assertSame('brand-new', $result['online_id']);
-        $this->assertSame(null, $result['account_id']);
-    }
-
-    public function testEveryTierLimitsEachBranchToOneRow(): void
-    {
-        $sqls = PlayerScanQueueSelector::tierSqlsWithLiteralCutoffs(
-            '2024-06-15 12:00:00',
-            '2024-06-15 11:00:00',
-            '2024-06-14 12:00:00',
-            '2024-06-08 12:00:00',
-            '2024-05-15 12:00:00',
-            '2024-03-15 12:00:00',
-        );
-
-        $this->assertSame(9, count($sqls));
-        foreach ($sqls as $sql) {
-            $branches = substr_count($sql, ':worker_id_');
-            $this->assertTrue($branches >= 1);
-            // One LIMIT 1 per branch plus the outer LIMIT 1.
-            $this->assertSame($branches + 1, substr_count($sql, 'LIMIT 1'));
+            $this->database->exec(
+                "DELETE p, pr FROM player p JOIN player_ranking pr USING (account_id) WHERE p.online_id = 'ranked'"
+            );
         }
     }
 
-    private function createSelectorWithDefaultCutoffs(): PlayerScanQueueSelector
+    public function testHowOftenTheOthersAreScannedDependsOnTheStatus(): void
     {
-        return $this->createSelector(
-            '2024-06-15 12:00:00',
-            '2024-06-15 11:00:00',
-            '2024-06-14 12:00:00',
-            '2024-06-08 12:00:00',
-            '2024-05-15 12:00:00',
-            '2024-03-15 12:00:00',
-        );
+        $intervals = [
+            [PlayerStatus::UNAVAILABLE, '1 DAY'],
+            [PlayerStatus::NORMAL, '1 WEEK'],
+            [PlayerStatus::NEW_PLAYER, '1 WEEK'],
+            [PlayerStatus::PRIVATE_PROFILE, '1 MONTH'],
+            // Only to see whether they have opted out or become private.
+            [PlayerStatus::FLAGGED, '1 MONTH'],
+            [PlayerStatus::INACTIVE, '3 MONTH'],
+        ];
+
+        foreach ($intervals as [$status, $interval]) {
+            $this->addPlayer('player', '2024-06-15 12:00:00', $status);
+
+            $this->setLastScan('player', $interval, secondsLater: 1);
+            $this->assertSame(null, $this->select(), $status->name);
+
+            $this->setLastScan('player', $interval, secondsLater: -1);
+            $this->assertSame('player', $this->select(), $status->name);
+
+            $this->database->exec('DELETE FROM player');
+        }
     }
 
-    private function createSelector(
-        string $now,
-        string $cutoff1Hour,
-        string $cutoff1Day,
-        string $cutoff1Week,
-        string $cutoff1Month,
-        string $cutoff3Months,
-    ): PlayerScanQueueSelector {
-        return new PlayerScanQueueSelector(
-            $this->database,
-            PlayerScanQueueSelector::tierSqlsWithLiteralCutoffs(
-                $now,
-                $cutoff1Hour,
-                $cutoff1Day,
-                $cutoff1Week,
-                $cutoff1Month,
-                $cutoff3Months,
-            ),
-        );
-    }
-
-    private function insertPlayer(int $accountId, string $onlineId, string $lastUpdatedDate, int $status): void
+    public function testMonthsEndOnTheLastDayOfAShorterMonth(): void
     {
-        $statement = $this->database->prepare(
-            'INSERT INTO player (account_id, online_id, last_updated_date, status)
-            VALUES (:account_id, :online_id, :last_updated_date, :status)'
-        );
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $statement->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $statement->bindValue(':last_updated_date', $lastUpdatedDate, PDO::PARAM_STR);
-        $statement->bindValue(':status', $status, PDO::PARAM_INT);
-        $statement->execute();
+        $this->setTime('2026-03-31 12:00:00');
+        $this->addPlayer('private', '2026-02-28 12:00:00', PlayerStatus::PRIVATE_PROFILE);
+        $this->assertSame(null, $this->select());
+
+        $this->setLastScan('private', '1 MONTH', secondsLater: -1);
+        $this->assertSame('private', $this->select());
     }
 
-    private function insertRanking(
-        int $accountId,
-        int $ranking,
-        int $rarityRanking,
-        int $inGameRarityRanking
+    public function testMoreImportantPlayersGoFirstHoweverLongTheOthersHaveWaited(): void
+    {
+        $this->addPlayer('ranked', '2024-06-15 11:59:00', rankings: [30000, 30000, 30000]);
+        $this->addPlayer('inactive', '2020-01-01 00:00:00', PlayerStatus::INACTIVE);
+        $this->addPlayer('private', '2021-01-01 00:00:00', PlayerStatus::PRIVATE_PROFILE);
+        $this->addPlayer('normal', '2022-01-01 00:00:00');
+        $this->addPlayer('unavailable', '2023-01-01 00:00:00', PlayerStatus::UNAVAILABLE);
+        $this->addPlayer('top-10000', '2024-01-01 00:00:00', rankings: [5000, 5000, 5000]);
+        $this->addPlayer('top-1000', '2024-02-01 00:00:00', rankings: [500, 500, 500]);
+        $this->addPlayer('top-100', '2024-03-01 00:00:00', rankings: [50, 50, 50]);
+        $this->enqueue('queued', '2024-06-15 11:59:00');
+
+        $order = [
+            'queued', 'top-100', 'top-1000', 'top-10000', 'unavailable', 'normal', 'private', 'inactive', 'ranked',
+        ];
+
+        foreach ($order as $onlineId) {
+            $this->assertSame($onlineId, $this->select());
+
+            $this->fixture->execute('DELETE FROM player_queue');
+            $this->fixture->execute('UPDATE player SET last_updated_date = NOW() WHERE online_id = ?', [$onlineId]);
+        }
+    }
+
+    public function testTheOneWhoHasWaitedTheLongestGoesFirstWhateverMadeThemImportant(): void
+    {
+        $this->addPlayer('points', '2024-06-15 10:30:00', rankings: [10, 5000, 5000]);
+        $this->addPlayer('rarity', '2024-06-15 10:00:00', rankings: [5000, 10, 5000]);
+        $this->addPlayer('in-game', '2024-06-15 09:00:00', rankings: [5000, 5000, 10]);
+        $this->assertSame('in-game', $this->select());
+
+        // The name decides between two who have waited equally long.
+        $this->database->exec("UPDATE player SET last_updated_date = '2024-06-15 09:00:00'");
+        $this->assertSame('in-game', $this->select());
+        $this->database->exec("UPDATE player SET online_id = 'zeta' WHERE online_id = 'in-game'");
+        $this->assertSame('points', $this->select());
+    }
+
+    public function testRankedPlayersAreScannedWhenNobodysTurnHasCome(): void
+    {
+        $this->addPlayer('top-player', '2024-06-15 11:30:00', rankings: [1, 1, 1]);
+        $this->addPlayer('ranked', '2024-06-15 11:20:00', rankings: [30000, 30000, 30000]);
+        // They were ranked when the list was made.
+        $this->addPlayer('now-private', '2024-06-15 11:00:00', PlayerStatus::PRIVATE_PROFILE, [20, 20, 20]);
+
+        $this->assertSame('ranked', $this->select());
+    }
+
+    private function select(int $workerId = 1): ?string
+    {
+        return new PlayerScanQueueSelector($this->database)->selectNextCandidate($workerId)?->onlineId;
+    }
+
+    private function setTime(string $time): void
+    {
+        $this->database->exec("SET timestamp = UNIX_TIMESTAMP('{$time}')");
+    }
+
+    /**
+     * @param list<int> $rankings by points, by rarity and by rarity in the game
+     */
+    private function addPlayer(
+        string $onlineId,
+        string $lastScan,
+        PlayerStatus $status = PlayerStatus::NORMAL,
+        array $rankings = [],
     ): void {
-        $statement = $this->database->prepare(
-            'INSERT INTO player_ranking (account_id, ranking, rarity_ranking, in_game_rarity_ranking)
-            VALUES (:account_id, :ranking, :rarity_ranking, :in_game_rarity_ranking)'
+        $accountId = (string) ++$this->lastAccountId;
+        $this->fixture->addPlayer($accountId);
+        $this->fixture->execute(
+            'UPDATE player SET online_id = ?, last_updated_date = ?, status = ? WHERE account_id = ?',
+            [$onlineId, $lastScan, $status->value, $accountId]
         );
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $statement->bindValue(':ranking', $ranking, PDO::PARAM_INT);
-        $statement->bindValue(':rarity_ranking', $rarityRanking, PDO::PARAM_INT);
-        $statement->bindValue(':in_game_rarity_ranking', $inGameRarityRanking, PDO::PARAM_INT);
-        $statement->execute();
+
+        if ($rankings !== []) {
+            $this->fixture->execute(
+                'INSERT INTO player_ranking (
+                    account_id, ranking, ranking_country, rarity_ranking, rarity_ranking_country,
+                    in_game_rarity_ranking, in_game_rarity_ranking_country
+                ) VALUES (?, ?, 1, ?, 1, ?, 1)',
+                [$accountId, ...$rankings]
+            );
+        }
+    }
+
+    /**
+     * Has the player scanned a while ago, or some seconds later than that.
+     */
+    private function setLastScan(string $onlineId, string $interval, int $secondsLater): void
+    {
+        $this->fixture->execute(
+            "UPDATE player SET last_updated_date = NOW() - INTERVAL {$interval} + INTERVAL ? SECOND WHERE online_id = ?",
+            [$secondsLater, $onlineId]
+        );
+    }
+
+    private function enqueue(string $onlineId, string $requestTime): void
+    {
+        $this->fixture->execute(
+            'INSERT INTO player_queue (online_id, request_time, ip_address) VALUES (?, ?, ?)',
+            [$onlineId, $requestTime, '']
+        );
     }
 }

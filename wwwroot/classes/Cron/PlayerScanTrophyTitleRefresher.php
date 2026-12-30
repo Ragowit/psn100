@@ -10,181 +10,64 @@ use PSN100\PlayStation\UserTrophyTitle;
 use PSN100\Psn100Logger;
 
 /**
- * Validates and refreshes PSN trophy title payloads during player scans.
- *
- * Encapsulates PSN title icon and last-updated-date retry logic that was
- * previously embedded in ThirtyMinuteCronJob.
+ * Asks once more for an entry in a player's list that Sony has filled with another game's data or left without a date.
  */
 final readonly class PlayerScanTrophyTitleRefresher
 {
-    private const \Closure DEFAULT_SLEEPER = sleep(...);
-
-    public function __construct(
-        private Psn100Logger $logger,
-        private PlayerScanTitleMetadataHelper $titleMetadataHelper,
-        private WorkerScanCoordinator $workerScanCoordinator,
-        private \Closure $sleeper = self::DEFAULT_SLEEPER,
-    ) {
-    }
+    private const int DELAY_SECONDS = 2;
 
     /**
-     * @param TrophyUser $user
-     * @param UserTrophyTitle $trophyTitle
-     * @return UserTrophyTitle|null
+     * @param \Closure(int): mixed $sleeper
      */
-    public function ensureTrophyTitleIcon(
-        object $user,
-        object $trophyTitle,
-        string $onlineId
-    ): ?object {
-        $maxAttempts = 2;
-        $npCommunicationId = (string) $trophyTitle->npCommunicationId();
-
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            $iconUrl = ((string) $trophyTitle->iconUrl()) |> trim(...);
-
-            if ($iconUrl !== '') {
-                return $trophyTitle;
-            }
-
-            if ($attempt === $maxAttempts) {
-                $titleName = ((string) $trophyTitle->name()) |> trim(...);
-                $titleNameForLog = $titleName === '' ? $npCommunicationId : $titleName;
-
-                $this->logger->log(sprintf(
-                    'Trophy title "%s" (%s) is missing an icon while processing user %s (attempt %d/%d).',
-                    $titleNameForLog,
-                    $npCommunicationId,
-                    $onlineId,
-                    $attempt,
-                    $maxAttempts
-                ));
-
-                break;
-            }
-
-            ($this->sleeper)(2);
-
-            $trophyTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
-        }
-
-        return null;
-    }
-
-    /**
-     * @param TrophyUser $user
-     * @param UserTrophyTitle $trophyTitle
-     * @return UserTrophyTitle|null
-     */
-    public function ensureValidTrophyTitleLastUpdatedDate(
-        object $user,
-        object $trophyTitle,
-        string $onlineId
-    ): ?object {
-        $maxAttempts = 2;
-        $npCommunicationId = (string) $trophyTitle->npCommunicationId();
-
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            if ($this->titleMetadataHelper->isValidSonyLastUpdatedDateTime($trophyTitle->lastUpdatedDateTime())) {
-                return $trophyTitle;
-            }
-
-            if ($attempt === $maxAttempts) {
-                $titleName = ((string) $trophyTitle->name()) |> trim(...);
-                $titleNameForLog = $titleName === '' ? $npCommunicationId : $titleName;
-
-                $this->logger->log(sprintf(
-                    'Trophy title "%s" (%s) has an invalid last updated date while processing user %s (attempt %d/%d).',
-                    $titleNameForLog,
-                    $npCommunicationId,
-                    $onlineId,
-                    $attempt,
-                    $maxAttempts
-                ));
-
-                break;
-            }
-
-            ($this->sleeper)(2);
-
-            $trophyTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
-        }
-
-        return null;
-    }
-
-    /**
-     * PSN sometimes fills a title's entry with another game's data. Asks once more in that case.
-     *
-     * The entry is used even if it is still wrong, so a lasting fault at Sony can't block the
-     * player's scan: title metadata is only written from data that two workers agree on. The
-     * last updated date can be wrong until the next scan.
-     *
-     * @param TrophyUser $user
-     * @param UserTrophyTitle $trophyTitle
-     * @return UserTrophyTitle
-     */
-    public function ensureOwnTitleData(object $user, object $trophyTitle, string $onlineId): object
+    public function __construct(private Psn100Logger $logger, private \Closure $sleeper)
     {
-        $npCommunicationId = (string) $trophyTitle->npCommunicationId();
-        $otherOwner = TrophyIconUrl::findOtherOwner((string) $trophyTitle->iconUrl(), $npCommunicationId);
+    }
 
-        if ($otherOwner === null) {
-            return $trophyTitle;
+    /**
+     * @return UserTrophyTitle The entry to use. It can still be wrong. A lasting fault at Sony must not block the
+     *     player's scan, and nothing about the title itself is taken from here.
+     */
+    public function refreshIfWrong(TrophyUser $user, UserTrophyTitle $title): UserTrophyTitle
+    {
+        $otherOwner = self::findOtherOwner($title);
+
+        if ($otherOwner === null && $title->lastUpdatedDate() !== null) {
+            return $title;
         }
 
-        ($this->sleeper)(2);
-        $refreshedTitle = $this->refetchTrophyTitleByNpCommunicationId($user, $npCommunicationId, $trophyTitle);
+        ($this->sleeper)(self::DELAY_SECONDS);
+        $refreshedTitle = $this->fetchTitle($user, $title->npCommunicationId()) ?? $title;
 
-        if (TrophyIconUrl::findOtherOwner((string) $refreshedTitle->iconUrl(), $npCommunicationId) === null) {
-            // Not logged: only the right data is used, so there is nothing to act on.
-            return $refreshedTitle;
+        if ($otherOwner !== null && self::findOtherOwner($refreshedTitle) !== null) {
+            $this->logger->log(sprintf(
+                'The trophy list of %s had data from %s in the entry for %s. A new request returned the wrong data '
+                . 'again. Response headers: %s',
+                $user->onlineId(),
+                $otherOwner,
+                $title->npCommunicationId(),
+                $title->describeResponse()
+            ));
         }
-
-        $this->logger->log(sprintf(
-            'The trophy list of %s had data from %s in the entry for %s. A new request returned the wrong data again. '
-            . 'Response headers: %s',
-            $onlineId,
-            $otherOwner,
-            $npCommunicationId,
-            $trophyTitle instanceof UserTrophyTitle ? $trophyTitle->describeResponse() : '',
-        ));
 
         return $refreshedTitle;
     }
 
-    public function pauseBeforeRetryingInvalidApiResponse(int $workerId, string $onlineId): void
+    private static function findOtherOwner(UserTrophyTitle $title): ?string
     {
-        $this->workerScanCoordinator->setWaitingScanProgress(
-            $workerId,
-            sprintf(
-                'Encountered an invalid response from the PlayStation API while scanning %s. Waiting 1 minute before '
-                . 'retrying.',
-                $onlineId
-            )
-        );
-
-        ($this->sleeper)(60);
+        return TrophyIconUrl::findOtherOwner($title->iconUrl(), $title->npCommunicationId());
     }
 
     /**
-     * @param TrophyUser $user
-     * @param UserTrophyTitle $fallbackTitle
-     * @return UserTrophyTitle
+     * Stops at the title, so the pages after it are not fetched.
      */
-    private function refetchTrophyTitleByNpCommunicationId(
-        object $user,
-        string $npCommunicationId,
-        object $fallbackTitle
-    ): object {
-        // Keep this lazy: trophyTitles() may be a paginated collection, so avoid
-        // iterator_to_array()/array_find() which would fetch every page first.
-        foreach ($user->trophyTitles() as $refreshedTitle) {
-            if ((string) $refreshedTitle->npCommunicationId() === $npCommunicationId) {
-                return $refreshedTitle;
+    private function fetchTitle(TrophyUser $user, string $npCommunicationId): ?UserTrophyTitle
+    {
+        foreach ($user->trophyTitles() as $title) {
+            if ($title->npCommunicationId() === $npCommunicationId) {
+                return $title;
             }
         }
 
-        return $fallbackTitle;
+        return null;
     }
 }

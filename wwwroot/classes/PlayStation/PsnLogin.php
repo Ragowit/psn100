@@ -29,6 +29,7 @@ final class PsnLogin
 
     private ?string $accessToken = null;
     private string $refreshToken = '';
+    private int $freshUntil = 0;
 
     public function __construct(private readonly PsnHttpTransport $transport = new CurlPsnHttpTransport())
     {
@@ -70,6 +71,16 @@ final class PsnLogin
     public function refreshToken(): string
     {
         return $this->refreshToken;
+    }
+
+    /**
+     * Whether the login can be used for something new. That is during the first half of the access token's life. The
+     * second half is left for what was begun in the first, because a scan can take long.
+     */
+    #[\NoDiscard]
+    public function isFresh(): bool
+    {
+        return time() < $this->freshUntil;
     }
 
     private function requestAuthorizationCode(#[\SensitiveParameter] string $npsso): string
@@ -116,5 +127,6 @@ final class PsnLogin
 
         $this->accessToken = $tokens->requiredString('access_token');
         $this->refreshToken = $tokens->string('refresh_token');
+        $this->freshUntil = time() + intdiv((int) $tokens->string('expires_in'), 2);
     }
 }

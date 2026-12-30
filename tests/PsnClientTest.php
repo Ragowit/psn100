@@ -10,7 +10,6 @@ use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnInvalidResponseException;
 use PSN100\PlayStation\PsnNotFoundException;
 use PSN100\PlayStation\PsnUnauthorizedException;
-use PSN100\PsnHttpExceptionClassifier;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/FakePsnHttpTransport.php';
@@ -158,12 +157,12 @@ final class PsnClientTest extends TestCase
             ], headers: ['x-cache' => 'HIT', 'set-cookie' => 'private']),
         ])->user('42')->trophyTitles()->current();
 
-        $this->assertSame(['trophy2', '', '', '', ''], [
+        $this->assertSame(['trophy2', '', '', '', null], [
             $title->npServiceName(),
             $title->name(),
             $title->iconUrl(),
             $title->trophySetVersion(),
-            $title->lastUpdatedDateTime(),
+            $title->lastUpdatedDate(),
         ]);
         $this->assertSame('x-cache=HIT', $title->describeResponse());
     }
@@ -182,13 +181,13 @@ final class PsnClientTest extends TestCase
         ])->user('42')->trophyTitles()->current();
 
         $this->assertSame(
-            [[0, true, '', '2024-06-15T10:30:00Z'], [1, false, '7', '']],
+            [[0, true, '', '2024-06-15 10:30:00'], [1, false, '7', null]],
             array_map(
                 static fn (object $trophy): array => [
                     $trophy->id(),
                     $trophy->earned(),
                     $trophy->progress(),
-                    $trophy->earnedDateTime(),
+                    $trophy->earnedDate(),
                 ],
                 $title->trophies(),
             ),
@@ -234,7 +233,7 @@ final class PsnClientTest extends TestCase
 
             $this->assertCount(3, $this->transport->urls);
             $this->assertSame($statusCode, $exception->getCode());
-            $this->assertTrue(PsnHttpExceptionClassifier::isTransient($exception));
+            $this->assertTrue($exception->isTransient());
         }
     }
 
@@ -305,7 +304,7 @@ final class PsnClientTest extends TestCase
             $exception = $this->assertThrows($class, static fn (): object => $client->trophySummary('42'));
 
             $this->assertSame($statusCode, $exception->getCode());
-            $this->assertSame($isTransient, PsnHttpExceptionClassifier::isTransient($exception));
+            $this->assertSame($isTransient, $exception->isTransient());
             $this->assertFalse(str_contains($exception->getMessage(), 'secret-token'));
         }
     }

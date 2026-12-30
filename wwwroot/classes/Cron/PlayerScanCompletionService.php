@@ -23,19 +23,18 @@ final readonly class PlayerScanCompletionService
     {
     }
 
-    public function recalculatePlayerTrophyStatsAndStatus(
-        string $accountId,
-        int $totalTrophiesSony,
-        string $recheck,
-    ): PlayerScanCompletionResult {
+    /**
+     * @return bool False when Sony counts more or fewer trophies than we do, and the difference is not the same as
+     *     after the last scan. A difference that stays is due to games that the player has hidden.
+     */
+    public function recalculatePlayerTrophyStatsAndStatus(string $accountId, int $totalTrophiesSony): bool
+    {
         $titles = $this->fetchTitleSummary($accountId);
         $this->saveTrophiesAndLevel($accountId, TrophyCounts::fromRow($titles));
 
         $ourTotalTrophies = $this->countEarnedTrophies($accountId);
-
-        if ($ourTotalTrophies !== $totalTrophiesSony && $recheck !== '') {
-            return PlayerScanCompletionResult::continueScan();
-        }
+        $difference = $totalTrophiesSony - $ourTotalTrophies;
+        $isExplained = $difference === 0 || $difference === $this->fetchSavedDifference($accountId);
 
         $lastUpdatedDate = $titles['last_updated_date'];
         $updatedWithinAYear = $lastUpdatedDate !== null
@@ -47,31 +46,7 @@ final readonly class PlayerScanCompletionService
             $totalTrophiesSony
         );
 
-        return PlayerScanCompletionResult::completed();
-    }
-
-    public function finalizeSuccessfulScan(string $accountId, string $currentOnlineId): void
-    {
-        $this->updatePlayerLastScannedAt($accountId);
-        $this->removePlayerFromScanQueue($currentOnlineId);
-    }
-
-    public function updatePlayerLastScannedAt(string $accountId): void
-    {
-        $query = $this->database->prepare("UPDATE player
-            SET    last_updated_date = Now()
-            WHERE  account_id = :account_id ");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-    }
-
-    public function removePlayerFromScanQueue(string $currentOnlineId): void
-    {
-        $query = $this->database->prepare("DELETE FROM player_queue
-            WHERE  online_id = :online_id ");
-        // Use the current PSN name; profile sync may have updated the queue row after a rename.
-        $query->bindValue(':online_id', $currentOnlineId, PDO::PARAM_STR);
-        $query->execute();
+        return $isExplained;
     }
 
     public function updateRarityPointsForActivePlayer(string $accountId): void
@@ -166,6 +141,24 @@ final readonly class PlayerScanCompletionService
         $query->execute();
 
         return (int) $query->fetchColumn();
+    }
+
+    /**
+     * How many more trophies Sony counted than we did, after the last scan.
+     */
+    private function fetchSavedDifference(string $accountId): int
+    {
+        $query = $this->database->prepare(
+            'SELECT trophy_count_sony, trophy_count_npwr FROM player WHERE account_id = :account_id'
+        );
+        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
+        $query->execute();
+
+        // Subtracted here, because MySQL can't have a negative result from the unsigned columns.
+        /** @var array{int|string, int|string}|false $counts */
+        $counts = $query->fetch(PDO::FETCH_NUM);
+
+        return $counts === false ? 0 : (int) $counts[0] - (int) $counts[1];
     }
 
     private function saveStatus(

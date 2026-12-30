@@ -214,7 +214,5 @@ final class EnumBehaviorTest extends TestCase
         $this->assertTrue(PlayerCountryCode::isUnknown(' ZZ '));
         $this->assertFalse(PlayerCountryCode::isUnknown('us'));
         $this->assertSame('us', PlayerCountryCode::normalize(' US '));
-        $this->assertSame('zz', PlayerCountryCode::orUnknown(null));
-        $this->assertSame('se', PlayerCountryCode::orUnknown('SE'));
     }
 }

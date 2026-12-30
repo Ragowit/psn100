@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Sony answered with an error status. The status is also the exception code.
  */
-class PsnApiException extends RuntimeException
+class PsnApiException extends RuntimeException implements PsnException
 {
     /** Statuses that are an answer about the requested player or title. */
     private const array CONCLUSIVE_STATUS_CODES = [400, 403, 404, 415];
@@ -36,13 +36,17 @@ class PsnApiException extends RuntimeException
         };
     }
 
-    /**
-     * True when the status says nothing about the requested player or title, so the caller
-     * should wait and try again: a rejected token, too many requests, or a problem at Sony.
-     */
     #[\NoDiscard]
+    #[\Override]
     public function isTransient(): bool
     {
         return !in_array($this->response->statusCode, self::CONCLUSIVE_STATUS_CODES, true);
+    }
+
+    #[\NoDiscard]
+    #[\Override]
+    public function isUnusableAnswer(): bool
+    {
+        return $this->response->statusCode >= 500;
     }
 }

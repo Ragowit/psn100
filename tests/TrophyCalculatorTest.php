@@ -49,7 +49,7 @@ final class TrophyCalculatorTest extends TestCase
             [$this->fixture->trophyId(self::TITLE, 2), self::PLAYER]
         );
 
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05T12:30:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05 12:30:00');
 
         $this->assertSame([[1, 1, 1, 1], [1, 1, 0, 0]], $this->fetchGroups(self::TITLE));
         $this->assertSame([2, 2, 1, 1], $this->fetchTitle(self::TITLE));
@@ -68,7 +68,7 @@ final class TrophyCalculatorTest extends TestCase
 
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
 
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05T12:30:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05 12:30:00');
 
         $this->assertSame(
             [0, 0, 0, 0, 0, '2024-04-05 12:30:00', null, null],
@@ -85,7 +85,7 @@ final class TrophyCalculatorTest extends TestCase
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
         $this->fixture->earn(self::TITLE, '9223372036854775809', [0 => '2024-01-01 00:00:00']);
 
-        $this->calculator()->recalculateScannedTitle(self::TITLE, '9223372036854775809', '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, '9223372036854775809', '2024-01-01 00:00:00');
         $this->fixture->addTrophy(self::TITLE, 'default', 1, 'bronze');
         $this->calculator()->recalculateTitle(self::TITLE);
 
@@ -103,12 +103,12 @@ final class TrophyCalculatorTest extends TestCase
 
         $this->fixture->addTitle(self::TITLE, ['default' => ['platinum', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01 00:00:00');
         $this->assertSame(100, $this->fetchProgress(self::TITLE, self::PLAYER));
 
         $this->fixture->addTrophy(self::TITLE, 'default', 2, 'gold');
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-02-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-02-01 00:00:00');
 
         $this->assertSame([0, 0, 2, 1], $this->fetchTitle(self::TITLE));
         $this->assertSame(
@@ -125,7 +125,7 @@ final class TrophyCalculatorTest extends TestCase
 
         $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
         $this->fixture->addTrophy(self::TITLE, 'default', 2, 'silver');
         $this->fixture->execute('UPDATE trophy_group SET silver = 1');
 
@@ -143,7 +143,7 @@ final class TrophyCalculatorTest extends TestCase
 
         $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
         $this->fixture->execute('UPDATE trophy_title_player SET progress = 3');
 
         $this->calculator()->recalculateTitle(self::TITLE);
@@ -162,9 +162,9 @@ final class TrophyCalculatorTest extends TestCase
         $this->addMergedTitles();
         $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [0 => '2023-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
         $this->fixture->earn(self::TITLE, self::PLAYER, [1 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-05-05T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-05-05 00:00:00');
 
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-04T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-04 00:00:00');
 
         $this->assertSame(
             [1, 0, 0, 0, 25, '2024-04-04 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
@@ -186,7 +186,7 @@ final class TrophyCalculatorTest extends TestCase
         $this->addMergedTitles();
         $this->fixture->earn(self::TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
         $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, '9', '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, '9', '2024-01-01 00:00:00');
         $this->fixture->execute('DELETE FROM trophy_title_player WHERE np_communication_id = ?', [self::MERGED_TITLE]);
         $this->fixture->execute(
             "INSERT INTO trophy_title_player
@@ -252,8 +252,8 @@ final class TrophyCalculatorTest extends TestCase
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze', 'silver']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-02-02 00:00:00']);
         $this->fixture->earn(self::TITLE, self::OTHER_PLAYER, [1 => '2024-01-01 00:00:00']);
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-02-02T00:00:00Z');
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-02-02 00:00:00');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::OTHER_PLAYER, '2024-01-01 00:00:00');
 
         $this->fixture->setUnobtainable(self::TITLE, 0);
         $this->calculator()->recalculateChangedTrophies(self::TITLE, [$this->fixture->trophyId(self::TITLE, 0)]);
@@ -267,23 +267,6 @@ final class TrophyCalculatorTest extends TestCase
             [1, 0, 0, 0, 33, '2024-01-01 00:00:00', '2024-01-01 00:00:00', '2024-01-01 00:00:00'],
             $this->fixture->fetchTitlePlayer(self::TITLE, self::OTHER_PLAYER)
         );
-    }
-
-    public function testInvalidDateIsRejectedBeforeAnythingIsSaved(): void
-    {
-        if ($this->fixture === null) {
-            return;
-        }
-
-        $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
-
-        try {
-            $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, 'not-a-date');
-            $this->fail('Expected an InvalidArgumentException.');
-        } catch (InvalidArgumentException) {
-            $this->assertSame([0, 0, 0, 0], $this->fetchTitle(self::TITLE));
-            $this->assertSame(null, $this->fixture->fetchTitlePlayer(self::TITLE, self::PLAYER));
-        }
     }
 
     public function testProgressIsTheShareOfThePointsRoundedDown(): void
@@ -328,8 +311,8 @@ final class TrophyCalculatorTest extends TestCase
         $this->fixture->addTitle(self::OTHER_TITLE, ['default' => array_fill(0, 101, 'bronze')]);
         $this->fixture->earn(self::OTHER_TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
 
-        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
-        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, self::PLAYER, '2024-01-01T00:00:00Z');
+        $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
+        $this->calculator()->recalculateScannedTitle(self::OTHER_TITLE, self::PLAYER, '2024-01-01 00:00:00');
 
         $this->assertSame(100, $this->fetchProgress(self::TITLE, self::PLAYER));
         $this->assertSame(1, $this->fetchProgress(self::OTHER_TITLE, self::PLAYER));

@@ -9,66 +9,17 @@ use PSN100\TrophyCalculator;
 use PSN100\TrophyMergeEarnedCopier;
 
 /**
- * Removes local trophy progress for games no longer returned by the PlayStation API.
- *
- * Encapsulates missing-game deletion logic that was previously embedded in ThirtyMinuteCronJob.
+ * Deletes what a player has of games that are no longer in their list at Sony.
  */
 final readonly class PlayerScanStaleGameDeletionService
 {
     private TrophyMergeEarnedCopier $earnedCopier;
-
     private TrophyCalculator $trophyCalculator;
 
-    public function __construct(
-        private PDO $database,
-        ?TrophyMergeEarnedCopier $earnedCopier = null,
-        ?TrophyCalculator $trophyCalculator = null,
-    ) {
-        $this->earnedCopier = $earnedCopier ?? new TrophyMergeEarnedCopier($database);
-        $this->trophyCalculator = $trophyCalculator ?? new TrophyCalculator($database);
-    }
-
-    public function countLocalGames(string $accountId): int
+    public function __construct(private PDO $database)
     {
-        $query = $this->database->prepare("SELECT COUNT(ttp.np_communication_id)
-            FROM   trophy_title_player ttp
-            WHERE  ttp.account_id = :account_id AND ttp.np_communication_id LIKE 'N%'");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-
-        return (int) $query->fetchColumn();
-    }
-
-    /**
-     * The player's games here that PSN did not list. None when PSN listed no games at all, because that is
-     * more likely a bad answer than a player who deleted everything.
-     *
-     * @param list<string> $scannedGames
-     * @return list<string>
-     */
-    public function findMissingGames(string $accountId, array $scannedGames): array
-    {
-        if ($scannedGames === []) {
-            return [];
-        }
-
-        $query = $this->database->prepare("SELECT ttp.np_communication_id
-            FROM   trophy_title_player ttp
-            WHERE  ttp.account_id = :account_id AND ttp.np_communication_id LIKE 'N%'");
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
-        $query->execute();
-
-        return array_values(array_diff($query->fetchAll(PDO::FETCH_COLUMN), $scannedGames));
-    }
-
-    public function shouldSuppressDeletionForIncompleteScan(int $gameCountDelta, bool $scanCompletedCleanly): bool
-    {
-        return $gameCountDelta <= -50 && !$scanCompletedCleanly;
-    }
-
-    public function shouldRetryWhenSonyReturnsNoGames(int $psnGameCount, int $ourGameCount): bool
-    {
-        return $psnGameCount === 0 && $ourGameCount > 0;
+        $this->earnedCopier = new TrophyMergeEarnedCopier($database);
+        $this->trophyCalculator = new TrophyCalculator($database);
     }
 
     /**

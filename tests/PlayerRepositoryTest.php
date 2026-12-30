@@ -5,116 +5,72 @@ declare(strict_types=1);
 use PSN100\PlayerRepository;
 use PSN100\PlayerStatus;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
-final class PlayerRepositoryTest extends TestCase
+final class PlayerRepositoryTest extends MysqlTestCase
 {
-    private PDO $database;
+    private const string ACCOUNT_ID = '18446744073709551615';
+
     private PlayerRepository $repository;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            'CREATE TABLE player (
-                account_id TEXT PRIMARY KEY,
-                online_id TEXT NOT NULL,
-                country TEXT NOT NULL,
-                avatar_url TEXT,
-                plus INTEGER NOT NULL DEFAULT 0,
-                about_me TEXT NOT NULL DEFAULT ""
-            )'
-        );
-
+        parent::setUp();
         $this->repository = new PlayerRepository($this->database);
     }
 
-    public function testUpsertFromPsnProfileInsertsNewPlayer(): void
+    public function testAPlayerWhoIsNotHereYetIsAdded(): void
     {
-        $this->repository->upsertFromPsnProfile(
-            '12345',
-            'ExampleUser',
-            'US',
-            'avatar.png',
-            true,
-            'Hello world',
-        );
+        $this->repository->upsertFromPsnProfile(self::ACCOUNT_ID, 'Hunter', 'SE', 'avatar.png', true, 'I hunt. 🏆');
 
-        $statement = $this->database->query(
-            'SELECT account_id, online_id, country, avatar_url, plus, about_me FROM player'
+        $this->assertSame(
+            [[self::ACCOUNT_ID, 'Hunter', 'se', 'avatar.png', 1, 'I hunt. 🏆', PlayerStatus::NEW_PLAYER->value]],
+            $this->fetchPlayers()
         );
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertSame([
-            'account_id' => '12345',
-            'online_id' => 'ExampleUser',
-            'country' => 'us',
-            'avatar_url' => 'avatar.png',
-            'plus' => 1,
-            'about_me' => 'Hello world',
-        ], $row);
     }
 
-    public function testUpsertFromPsnProfileUpdatesExistingPlayerWithoutChangingCountry(): void
+    public function testTheProfileOfAPlayerIsReplacedAndNothingElse(): void
     {
-        $statement = $this->database->prepare(
-            'INSERT INTO player (account_id, online_id, country, avatar_url, plus, about_me)
-            VALUES (:account_id, :online_id, :country, :avatar_url, :plus, :about_me)'
-        );
-        $statement->execute([
-            ':account_id' => '12345',
-            ':online_id' => 'OldName',
-            ':country' => 'se',
-            ':avatar_url' => 'old.png',
-            ':plus' => 0,
-            ':about_me' => 'Old bio',
-        ]);
+        $fixture = new MysqlTrophyFixture($this->database);
+        $fixture->addPlayer(self::ACCOUNT_ID);
+        $fixture->addPlayer('8');
+        $this->database->exec('UPDATE player SET bronze = 7, status = 4');
 
-        $this->repository->upsertFromPsnProfile(
-            '12345',
-            'NewName',
-            'US',
-            'new.png',
-            true,
-            'Updated bio',
-        );
+        $this->repository->upsertFromPsnProfile(self::ACCOUNT_ID, 'Collector', 'no', 'new.png', true, 'I collect.');
 
-        $statement = $this->database->query(
-            'SELECT account_id, online_id, country, avatar_url, plus, about_me FROM player'
+        $this->assertSame(
+            [['8', 'p8', 'se', null, 0, '', 4], [self::ACCOUNT_ID, 'Collector', 'no', 'new.png', 1, 'I collect.', 4]],
+            $this->fetchPlayers()
         );
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-
-        $this->assertSame([
-            'account_id' => '12345',
-            'online_id' => 'NewName',
-            'country' => 'se',
-            'avatar_url' => 'new.png',
-            'plus' => 1,
-            'about_me' => 'Updated bio',
-        ], $row);
+        $this->assertSame([[7], [7]], $this->database->query('SELECT bronze FROM player')->fetchAll(PDO::FETCH_NUM));
     }
 
     public function testFindsAPlayerByTheNameInAnyCase(): void
     {
-        $database = MysqlTestDatabase::connect();
-        if ($database === null) {
-            return;
-        }
-
-        $database->exec(
+        $this->database->exec(
             "INSERT INTO player (account_id, online_id, country, plus, about_me, status) VALUES
                 (1882371903386905898, 'Hunter', 'se', 0, '', 0), (2, 'Hunter2', 'se', 0, '', 4);
             INSERT INTO player_ranking VALUES (1882371903386905898, 60, 6, 70, 7, 180, 8)"
         );
-        $repository = new PlayerRepository($database);
-        $player = $repository->findByOnlineId('hUNTER');
+        $player = $this->repository->findByOnlineId('hUNTER');
 
         $this->assertSame([1882371903386905898, 'Hunter', 60], [$player?->accountId, $player?->onlineId, $player?->rank]);
-        $this->assertSame(PlayerStatus::INACTIVE, $repository->findByOnlineId('Hunter2')?->status);
-        $this->assertSame(null, $repository->findByOnlineId('Hunter3'));
+        $this->assertSame(PlayerStatus::INACTIVE, $this->repository->findByOnlineId('Hunter2')?->status);
+        $this->assertSame(null, $this->repository->findByOnlineId('Hunter3'));
         // The server decodes the address, so the name can be anything.
-        $this->assertSame(null, $repository->findByOnlineId("\xff"));
+        $this->assertSame(null, $this->repository->findByOnlineId("\xff"));
+    }
+
+    /**
+     * @return list<list<int|string|null>>
+     */
+    private function fetchPlayers(): array
+    {
+        return $this->database->query(
+            'SELECT CAST(account_id AS CHAR), online_id, country, avatar_url, plus, about_me, status
+            FROM player ORDER BY player.account_id'
+        )->fetchAll(PDO::FETCH_NUM);
     }
 }

@@ -99,14 +99,24 @@ final class PlayStationWorkerAuthenticatorTest extends TestCase
         $this->assertCount(1, $this->transport->urls);
     }
 
-    public function testTheVerificationWorkerIsAnotherOne(): void
+    public function testEveryWorkerIsVerifiedByAnotherOne(): void
     {
-        $this->workers = [self::worker(20, 'refresh-20'), self::worker(21, 'refresh-21')];
+        $this->workers = [
+            self::worker(4, 'refresh-4'),
+            self::worker(2, 'refresh-2'),
+            self::worker(3),
+            self::worker(1, 'refresh-1'),
+        ];
+        $verifiers = [];
 
-        $login = $this->authenticator([$this->tokens('other')])->authenticateWithDifferentWorker(20);
+        foreach ([1, 2, 3, 4] as $workerId) {
+            $login = $this->authenticator([$this->tokens('access')])->authenticateWithDifferentWorker($workerId);
+            $this->assertSame('access', $login->accessToken());
+            $verifiers[$workerId] = $this->transport->forms[0]['refresh_token'];
+        }
 
-        $this->assertSame('other', $login->accessToken());
-        $this->assertSame('refresh-21', $this->transport->forms[0]['refresh_token']);
+        // The third one can't log in.
+        $this->assertSame([1 => 'refresh-2', 'refresh-4', 'refresh-4', 'refresh-1'], $verifiers);
     }
 
     public function testTwoDifferentWorkersLogIn(): void
