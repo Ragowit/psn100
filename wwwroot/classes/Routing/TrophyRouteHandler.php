@@ -8,6 +8,9 @@ use PSN100\PsnOnlineIdValidator;
 use PSN100\RouteResult;
 use PSN100\TrophyRepository;
 
+/**
+ * The list of trophies, or a trophy's page, such as /trophy/123-trophy-name or /trophy/123-trophy-name/PlayerName.
+ */
 final readonly class TrophyRouteHandler implements RouteHandlerInterface
 {
     public function __construct(
@@ -21,29 +24,29 @@ final readonly class TrophyRouteHandler implements RouteHandlerInterface
     #[\Override]
     public function handle(array $segments): RouteResult
     {
-        if ((array_first($segments) ?? '') === '') {
+        $trophySegment = $segments[0] ?? '';
+
+        if ($trophySegment === '') {
             return RouteResult::include('trophies.php');
         }
 
-        $trophySegment = array_first($segments);
-        $trophyId = $this->trophyRepository->findIdFromSegment($trophySegment);
-        $segments = array_slice($segments, 1);
+        $trophy = $this->trophyRepository->findBySegment($trophySegment);
 
-        if ($trophyId === null) {
+        if ($trophy === null) {
             return RouteResult::notFound();
         }
 
-        $playerSegment = array_first($segments);
-        $player = is_string($playerSegment) && PsnOnlineIdValidator::isValidOnlineId($playerSegment)
-            ? $playerSegment
-            : null;
+        $trophyPlayer = null;
+        $onlineId = $segments[1] ?? '';
 
-        return RouteResult::include(
-            'trophy.php',
-            [
-                'trophyId' => $trophyId,
-                'player' => $player,
-            ]
-        );
+        if (PsnOnlineIdValidator::isValidOnlineId($onlineId)) {
+            $trophyPlayer = $this->trophyRepository->findPlayer($trophy, $onlineId);
+
+            if ($trophyPlayer === null) {
+                return RouteResult::redirect($trophy->getPath());
+            }
+        }
+
+        return RouteResult::include('trophy.php', ['trophy' => $trophy, 'trophyPlayer' => $trophyPlayer]);
     }
 }

@@ -3,46 +3,33 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\PageMetaData;
+use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
-use PSN100\RouteName;
-use PSN100\Slug;
-use PSN100\TrophyNotFoundException;
-use PSN100\TrophyPage;
-use PSN100\TrophyPlayerNotFoundException;
+use PSN100\Trophy;
+use PSN100\TrophyPlayer;
 use PSN100\TrophyService;
 
-if (!isset($trophyId)) {
-    header("Location: /trophy/", true, 303);
-    die();
-}
+/**
+ * A trophy, and who has earned it.
+ *
+ * @var PDO $database
+ * @var Trophy $trophy
+ * @var TrophyPlayer|null $trophyPlayer whose trophy the page shows
+ */
 
-$trophyService = new TrophyService($database);
-
-try {
-    $trophyPage = TrophyPage::create(
-        $trophyService,
-        (int) $trophyId,
-        isset($player) ? (string) $player : null
-    );
-} catch (TrophyNotFoundException) {
-    http_response_code(404);
-    require __DIR__ . '/404.php';
-    exit();
-} catch (TrophyPlayerNotFoundException $exception) {
-    $slug = Slug::create($exception->getTrophyId(), $exception->getTrophyName());
-    header('Location: ' . RouteName::Trophy->getPath($slug), true, 303);
-    die();
-}
-
-$trophy = $trophyPage->getTrophy();
-$playerTrophy = $trophyPage->getPlayerTrophy();
-$firstAchievers = $trophyPage->getFirstAchievers();
-$latestAchievers = $trophyPage->getLatestAchievers();
-$metaData = $trophyPage->getMetaData();
-$title = $trophyPage->getPageTitle();
+$playerOnlineId = $trophyPlayer?->onlineId;
+$playerTrophy = $trophyPlayer === null ? new PlayerTrophy($trophy) : $trophyPlayer->trophy;
 $warning = $trophy->status->warningMessage();
-$playerOnlineId = $trophyPage->getPlayerOnlineId();
+$achievers = new TrophyService($database)->getAchievers($trophy->id);
 
+$title = "{$trophy->name} Trophy ~ PSN 100%";
+$metaData = new PageMetaData(
+    title: "{$trophy->name} Trophy",
+    description: $trophy->detail,
+    image: $trophy->getIconPath(),
+    url: $trophy->getPath()
+);
 require_once("header.php");
 ?>
 
@@ -93,7 +80,7 @@ require_once("header.php");
                                 <?php foreach (RarityScale::cases() as $rarityScale) { ?>
                                     <div class="col-4 col-md-2 text-center align-self-center">
                                         <div class="small text-uppercase text-secondary"><?=
-                                            $rarityScale->value;
+                                            $rarityScale->getLabel();
                                         ?></div>
                                         <div><?= $trophy->renderRarity($rarityScale); ?></div>
                                     </div>
@@ -112,139 +99,54 @@ require_once("header.php");
 
     <div class="bg-body-tertiary p-3 rounded mt-3">
         <div class="row">
-            <div class="col-6">
-                <div class="row">
-                    <div class="col-12 text-center">
-                        <h4>First Achievers</h4>
-                    </div>
-                </div>
+            <?php foreach (['first' => 'First Achievers', 'latest' => 'Latest Achievers'] as $list => $heading) { ?>
+                <div class="col-6">
+                    <h4 class="text-center"><?= $heading; ?></h4>
 
-                <div class="row">
-                    <div class="col-12">
-                        <div class="table-responsive-xxl">
-                            <table class="table">
-                                <thead>
-                                    <tr class="text-uppercase">
-                                        <th scope="col"></th>
-                                        <th scope="col">User</th>
-                                        <th scope="col" class="text-center">Date</th>
-                                    </tr>
-                                </thead>
+                    <div class="table-responsive-xxl">
+                        <table class="table">
+                            <thead>
+                                <tr class="text-uppercase">
+                                    <th scope="col"></th>
+                                    <th scope="col">User</th>
+                                    <th scope="col" class="text-center">Date</th>
+                                </tr>
+                            </thead>
 
-                                <tbody>
-                                    <?php
-                                    $count = 0;
-
-                                    foreach ($firstAchievers as $result) {
-                                        ?>
-                                        <tr<?=
-                                            $result->matchesOnlineId($playerOnlineId) ? " class='table-primary'" : "";
-                                        ?>>
-                                            <th class="align-middle" scope="row">
-                                                <?= ++$count; ?>
-                                            </th>
-                                            <td class="w-100">
-                                                <div class="hstack gap-3">
-                                                    <img src="/img/avatar/<?= Html::escape($result->getAvatarUrl()); ?>"
-                                                        loading="lazy"
-                                                        alt="<?= Html::escape($result->getOnlineId()); ?>"
-                                                        height="60" />
-                                                    <a class="link-underline link-underline-opacity-0
-                                                        link-underline-opacity-100-hover"
-                                                        href="<?=
-                                                            $trophy->game->getPath($result->getOnlineId())
-                                                                |> Html::escape(...);
-                                                        ?>"><?= Html::escape($result->getOnlineId()); ?></a>
-                                                    <?php
-                                                    if ($result->hasHiddenTrophies()) {
-                                                        echo " <span style='color: #9d9d9d; font-weight: "
-                                                            . "bold;'>(H)</span>";
-                                                    }
-                                                    ?>
-                                                </div>
-                                            </td>
-                                            <td class="align-middle text-center js-localized-date"
-                                                style="white-space: nowrap;"
-                                                data-timestamp="<?= Html::escape($result->getEarnedDate()); ?>"
-                                                data-line-break="1">
-                                            </td>
-                                        </tr>
-                                        <?php
-                                    }
+                            <tbody>
+                                <?php
+                                foreach ($achievers[$list] as $index => $achiever) {
+                                    $listedPlayer = $achiever->player;
+                                    $onlineId = Html::escape($listedPlayer->onlineId);
+                                    $isShownPlayer = $listedPlayer->accountId === $trophyPlayer?->accountId;
                                     ?>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-6">
-                <div class="row">
-                    <div class="col-12 text-center">
-                        <h4>Latest Achievers</h4>
-                    </div>
-                </div>
-
-                <div class="row">
-                    <div class="col-12">
-                        <div class="table-responsive-xxl">
-                            <table class="table">
-                                <thead>
-                                    <tr class="text-uppercase">
-                                        <th scope="col"></th>
-                                        <th scope="col">User</th>
-                                        <th scope="col" class="text-center">Date</th>
+                                    <tr<?= $isShownPlayer ? ' class="table-primary"' : ''; ?>>
+                                        <th class="align-middle" scope="row"><?= $index + 1; ?></th>
+                                        <td class="w-100">
+                                            <div class="hstack gap-3">
+                                                <img src="/img/avatar/<?= Html::escape($listedPlayer->avatarUrl); ?>"
+                                                    loading="lazy" alt="<?= $onlineId; ?>" height="60">
+                                                <a class="link-underline link-underline-opacity-0
+                                                    link-underline-opacity-100-hover"
+                                                    href="<?=
+                                                        Html::escape($trophy->game->getPath($listedPlayer->onlineId));
+                                                    ?>"><?= $onlineId; ?></a>
+                                                <?= $listedPlayer->renderHiddenMark(); ?>
+                                            </div>
+                                        </td>
+                                        <td class="align-middle text-center js-localized-date"
+                                            style="white-space: nowrap;" data-line-break="1"
+                                            data-timestamp="<?= Html::escape((string) $achiever->earnedDate); ?>"
+                                            data-fallback="No Timestamp"></td>
                                     </tr>
-                                </thead>
-
-                                <tbody>
                                     <?php
-                                    $count = 0;
-
-                                    foreach ($latestAchievers as $result) {
-                                        ?>
-                                        <tr<?=
-                                            $result->matchesOnlineId($playerOnlineId) ? " class='table-primary'" : "";
-                                        ?>>
-                                            <th class="align-middle" scope="row">
-                                                <?= ++$count; ?>
-                                            </th>
-                                            <td class="w-100">
-                                                <div class="hstack gap-3">
-                                                    <img src="/img/avatar/<?= Html::escape($result->getAvatarUrl()); ?>"
-                                                        loading="lazy"
-                                                        alt="<?= Html::escape($result->getOnlineId()); ?>"
-                                                        height="60" />
-                                                    <a class="link-underline link-underline-opacity-0
-                                                        link-underline-opacity-100-hover"
-                                                        href="<?=
-                                                            $trophy->game->getPath($result->getOnlineId())
-                                                                |> Html::escape(...);
-                                                        ?>"><?= Html::escape($result->getOnlineId()); ?></a>
-                                                    <?php
-                                                    if ($result->hasHiddenTrophies()) {
-                                                        echo " <span style='color: #9d9d9d; font-weight: "
-                                                            . "bold;'>(H)</span>";
-                                                    }
-                                                    ?>
-                                                </div>
-                                            </td>
-                                            <td class="align-middle text-center js-localized-date"
-                                                style="white-space: nowrap;"
-                                                data-timestamp="<?= Html::escape($result->getEarnedDate()); ?>"
-                                                data-line-break="1">
-                                            </td>
-                                        </tr>
-                                        <?php
-                                    }
-                                    ?>
-                                </tbody>
-                            </table>
-                        </div>
+                                }
+                                ?>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-            </div>
+            <?php } ?>
         </div>
     </div>
 </main>

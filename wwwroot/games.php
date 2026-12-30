@@ -3,41 +3,36 @@
 declare(strict_types=1);
 
 use PSN100\GameListFilter;
-use PSN100\GameListPage;
 use PSN100\GameListService;
 use PSN100\GameListSort;
 use PSN100\Html;
 use PSN100\Igdb\IgdbFilterFormBuilder;
 use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbGameListFilter;
-use PSN100\PlayerPlatformFilterOptions;
-use PSN100\PlayerPlatformFilterRenderer;
+use PSN100\ListControlsRenderer;
+use PSN100\PaginationRenderer;
 use PSN100\PsnOnlineIdValidator;
+use PSN100\RequestParameter;
 use PSN100\SearchQueryHelper;
 use PSN100\StaticAsset;
 
+/**
+ * The list of games.
+ *
+ * @var PDO $database
+ * @var PaginationRenderer $paginationRenderer
+ */
+
+$gameListService = new GameListService($database, new SearchQueryHelper());
+$filter = GameListFilter::fromQuery($_GET);
+$filter = $filter->withPlayer($gameListService->resolvePlayer($filter->player));
+$paginator = $gameListService->createPaginator($filter, RequestParameter::toPage($_GET['page'] ?? null));
+$games = $gameListService->getGames($filter, $paginator);
+$listControls = new ListControlsRenderer();
+$igdbFilterDescriptions = $gameListService->describeIgdbFilter($filter->igdb);
+$igdbFilterGroups = new IgdbFilterFormBuilder(new IgdbFilterOptionRepository($database))->build($filter->igdb);
+
 $title = "Games ~ PSN 100%";
-
-$filter = GameListFilter::fromArray($_GET ?? []);
-$searchQueryHelper = new SearchQueryHelper();
-$gameListService = new GameListService($database, $searchQueryHelper);
-$gameListPage = new GameListPage($gameListService, $filter);
-
-$filter = $gameListPage->getFilter();
-$games = $gameListPage->getGames();
-$playerOnlineId = $filter->getPlayer();
-$platformFilterOptions = PlayerPlatformFilterOptions::fromSelectionCallback(
-    $filter->isPlatformSelected(...)
-);
-$platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
-$igdbFilter = $filter->getIgdbFilter();
-$igdbFilterDescriptions = $igdbFilter->isEmpty() ? [] : $gameListService->describeIgdbFilter($igdbFilter);
-$igdbClearParameters = $filter->getFilterParameters();
-foreach (IgdbGameListFilter::parameterNames() as $igdbParameterName) {
-    unset($igdbClearParameters[$igdbParameterName]);
-}
-$igdbFilterGroups = new IgdbFilterFormBuilder(new IgdbFilterOptionRepository($database))->build($igdbFilter);
-
 require_once("header.php");
 ?>
 
@@ -50,78 +45,18 @@ require_once("header.php");
         <div class="col-8 col-lg-4">
             <form id="game-list-form">
                 <div class="input-group d-flex justify-content-end">
-                    <input type="hidden" name="page" value="<?= $gameListPage->getPaginator()->getCurrentPage(); ?>">
-                    <input type="hidden" name="search" value="<?= Html::escape($filter->getSearch()); ?>">
+                    <input type="hidden" name="page" value="<?= $paginator->getCurrentPage(); ?>">
+                    <input type="hidden" name="search" value="<?= Html::escape($filter->search); ?>">
                     <?php
                     // The IGDB filter checkboxes further down belong to this form (form="game-list-form").
                     ?>
                     <input type="text" name="player" class="form-control rounded-start" minlength="3" maxlength="16"
                         pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
-                        placeholder="View as player..." value="<?= Html::escape($filter->getPlayer() ?? ''); ?>"
+                        placeholder="View as player..." value="<?= Html::escape($filter->player ?? ''); ?>"
                         aria-label="Text input to show completed games for specified player">
 
-                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                        aria-expanded="false">Filter</button>
-                    <ul class="dropdown-menu p-2">
-                        <?= $platformFilterRenderer->renderOptionItems($platformFilterOptions); ?>
-                        <?php
-                        if ($filter->shouldShowUncompletedOption()) {
-                            ?>
-                            <li>
-                                <div class="form-check">
-                                    <input class="form-check-input"
-                                        type="checkbox"<?= ($filter->shouldFilterUncompleted() ? ' checked' : ''); ?>
-                                        value="true" data-auto-submit id="filterCompletedGames"
-                                        name="filter">
-                                    <label class="form-check-label" for="filterCompletedGames">
-                                        Uncompleted Games
-                                    </label>
-                                </div>
-                            </li>
-                            <?php
-                        }
-                        ?>
-                    </ul>
-
-                    <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
-                        <option disabled>Sort by...</option>
-                        <option value="<?= GameListSort::Added->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Added) ? ' selected' : '');
-                        ?>>Added
-                            to Site</option>
-                        <?php
-                        if ($filter->hasSearch() || $filter->isSort(GameListSort::Search)) {
-                            ?>
-                            <option value="<?= GameListSort::Search->value; ?>"<?=
-                                ($filter->isSort(GameListSort::Search) ? ' selected' : '');
-                            ?>>Best
-                                Match</option>
-                            <?php
-                        }
-                        ?>
-                        <option value="<?= GameListSort::Completion->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Completion) ? ' selected' : '');
-                        ?>>Completion
-                            Rate</option>
-                        <option value="<?= GameListSort::Name->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Name) ? ' selected' : '');
-                        ?>>Name</option>
-                        <option value="<?= GameListSort::Owners->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Owners) ? ' selected' : '');
-                        ?>>Owners</option>
-                        <option value="<?= GameListSort::Difficulty->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Difficulty) ? ' selected' : '');
-                        ?>>Points (Difficulty)</option>
-                        <option value="<?= GameListSort::Rarity->value; ?>"<?=
-                            ($filter->isSort(GameListSort::Rarity) ? ' selected' : '');
-                        ?>>Points (Rarity)</option>
-                        <option value="<?= GameListSort::ReleaseNewest->value; ?>"<?=
-                            ($filter->isSort(GameListSort::ReleaseNewest) ? ' selected' : '');
-                        ?>>Release (Newest)</option>
-                        <option value="<?= GameListSort::ReleaseOldest->value; ?>"<?=
-                            ($filter->isSort(GameListSort::ReleaseOldest) ? ' selected' : '');
-                        ?>>Release (Oldest)</option>
-                    </select>
+                    <?= $listControls->renderFilterMenu($filter->getCheckboxes()); ?>
+                    <?= $listControls->renderSortBox($filter->getSorts(), $filter->sort); ?>
                 </div>
             </form>
         </div>
@@ -161,7 +96,9 @@ require_once("header.php");
                         if ($igdbFilterActive) {
                             ?>
                             <a class="btn btn-link btn-sm"
-                                href="/game?<?= Html::escape(http_build_query($igdbClearParameters)); ?>">Clear</a>
+                                href="/game?<?=
+                                    Html::escape(http_build_query($filter->getQueryWithoutIgdb()));
+                                ?>">Clear</a>
                             <?php
                         }
                         ?>
@@ -269,6 +206,8 @@ require_once("header.php");
 
     <div class="row">
         <?php
+        $playerOnlineId = $filter->player;
+
         foreach ($games as $index => $item) {
             $cardClass = match (true) {
                 $item->isCompleted => 'bg-success-subtle',
@@ -283,15 +222,15 @@ require_once("header.php");
                     <!-- release date / points / status -->
                     <div>
                         <?php
-                        if ($filter->isReleaseSort()) {
+                        if ($filter->sort->isByRelease()) {
                             echo $item->firstReleaseDate === null
                                 ? 'Release date unknown'
                                 : sprintf('Released <time datetime="%1$s">%1$s</time>', $item->firstReleaseDate);
                         } elseif (!$item->game->isCounted()) {
                             echo $item->game->renderStatus();
-                        } elseif ($filter->isSort(GameListSort::Rarity)) {
+                        } elseif ($filter->sort === GameListSort::Rarity) {
                             echo number_format($item->rarityPoints) . ' Rarity Points';
-                        } elseif ($filter->isSort(GameListSort::Difficulty)) {
+                        } elseif ($filter->sort === GameListSort::Difficulty) {
                             echo number_format($item->inGameRarityPoints) . ' Difficulty Points';
                         }
 
@@ -310,11 +249,7 @@ require_once("header.php");
         ?>
     </div>
 
-    <?= $paginationRenderer->renderListFooter(
-        $gameListPage->getPaginator(),
-        $filter->getFilterParameters(),
-        'Games page navigation'
-    ); ?>
+    <?= $paginationRenderer->renderListFooter($paginator, $filter->getQuery(), 'Games page navigation'); ?>
 </main>
 
 <?php

@@ -31,6 +31,11 @@ final readonly class TrophyCounts
         );
     }
 
+    public function getTotal(): int
+    {
+        return $this->bronze + $this->silver + $this->gold + $this->platinum;
+    }
+
     #[\NoDiscard]
     public function plus(self $other): self
     {

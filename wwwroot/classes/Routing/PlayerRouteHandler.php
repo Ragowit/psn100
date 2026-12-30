@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace PSN100\Routing;
 
+use PSN100\PlayerPage;
 use PSN100\PlayerRepository;
-use PSN100\PlayerRouteView;
-use PSN100\RouteName;
 use PSN100\RouteResult;
 
+/**
+ * A page of a player, such as /player/PlayerName or /player/PlayerName/log.
+ */
 final readonly class PlayerRouteHandler implements RouteHandlerInterface
 {
     public function __construct(private PlayerRepository $playerRepository)
@@ -21,41 +23,24 @@ final readonly class PlayerRouteHandler implements RouteHandlerInterface
     #[\Override]
     public function handle(array $segments): RouteResult
     {
-        if ((array_first($segments) ?? '') === '') {
+        $onlineId = rawurldecode($segments[0] ?? '');
+
+        if ($onlineId === '') {
             return RouteResult::redirect('/leaderboard/trophy');
         }
 
-        $onlineIdSegment = array_first($segments);
-        $onlineId = rawurldecode($onlineIdSegment);
-        $segments = array_slice($segments, 1);
+        $player = $this->playerRepository->findByOnlineId($onlineId);
 
-        $accountId = $this->playerRepository->findAccountIdByOnlineId($onlineId);
-
-        if ($accountId === null) {
+        if ($player === null) {
             return RouteResult::notFound();
         }
 
-        $player = $this->playerRepository->fetchPlayerByAccountId($accountId);
+        $page = PlayerPage::tryFrom($segments[1] ?? '');
 
-        if ($player === []) {
-            return RouteResult::notFound();
+        if ($page === null) {
+            return RouteResult::redirect(PlayerPage::Games->getPath($player->onlineId));
         }
 
-        $viewSegment = (string) (array_first($segments) ?? '');
-        $variables = [
-            'accountId' => $accountId,
-            'player' => $player,
-            'onlineId' => $onlineId,
-        ];
-
-        if ($viewSegment === '') {
-            return RouteResult::include('player.php', $variables);
-        }
-
-        $view = PlayerRouteView::tryFrom($viewSegment);
-
-        return $view !== null
-            ? RouteResult::include($view->includeFile(), $variables)
-            : RouteResult::redirect(RouteName::Player->getPath($onlineId));
+        return RouteResult::include($page->getTemplate(), ['player' => $player, 'playerPage' => $page]);
     }
 }

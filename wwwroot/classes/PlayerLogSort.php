@@ -4,24 +4,18 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-enum PlayerLogSort: string
+/**
+ * The orders of a player's trophies.
+ */
+enum PlayerLogSort: string implements ListSort
 {
     case Date = 'date';
     case Difficulty = 'difficulty';
     case Rarity = 'rarity';
 
-    #[\NoDiscard]
-    public static function fromMixed(mixed $value): self
+    #[\Override]
+    public function getLabel(): string
     {
-        if (!is_string($value)) {
-            return self::Date;
-        }
-
-        $normalized = $value |> trim(...) |> strtolower(...);
-
-        return match ($normalized) {
-            'in-game-rarity' => self::Difficulty,
-            default => self::tryFrom($normalized) ?? self::Date,
-        };
+        return $this->name;
     }
 }

@@ -2,91 +2,66 @@
 
 declare(strict_types=1);
 
-use PSN100\Html;
-use PSN100\PlayerPageAccessGuard;
-use PSN100\PlayerPlatformFilterRenderer;
-use PSN100\PlayerRandomGamesPageContext;
-use PSN100\PlayerRouteView;
-use PSN100\PlayerStatusNotice;
+use PSN100\ListControlsRenderer;
+use PSN100\PlatformFilter;
+use PSN100\Player;
+use PSN100\PlayerNotices;
+use PSN100\PlayerPage;
+use PSN100\PlayerRandomGamesService;
+use PSN100\PlayerSummaryService;
 
-$playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
-$accountId = $playerPageAccessGuard->requireAccountId();
+/**
+ * Some games that a player hasn't completed, new ones each time.
+ *
+ * @var PDO $database
+ * @var Player $player
+ * @var PlayerPage $playerPage
+ */
 
-$context = PlayerRandomGamesPageContext::fromGlobals(
-    $database,
-    $player,
-    (int) $accountId,
-    $_GET ?? []
-);
+$platforms = PlatformFilter::fromQuery($_GET);
+$randomGames = new PlayerRandomGamesService($database)->getRandomGames($player, $platforms);
+$playerSummary = new PlayerSummaryService($database)->getSummary($player);
+$playerOnlineId = $player->onlineId;
+$restriction = PlayerNotices::getRestriction($player);
 
-$playerRandomGamesFilter = $context->getFilter();
-$playerSummary = $context->getPlayerSummary();
-$randomGames = $context->getRandomGames();
-$playerOnlineId = (string) $player['online_id'];
-$playerNavigation = $context->getPlayerNavigation();
-$platformFilterOptions = $context->getPlatformFilterOptions();
-$platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
-$playerStatusNotice = null;
-
-if ($context->shouldShowFlaggedMessage()) {
-    $playerStatusNotice = PlayerStatusNotice::flagged(
-        $playerOnlineId,
-        isset($player['account_id']) ? (string) $player['account_id'] : null
-    );
-} elseif ($context->shouldShowPrivateMessage()) {
-    $playerStatusNotice = PlayerStatusNotice::privateProfile();
-}
-
-$title = $context->getTitle();
+$title = "{$player->onlineId}'s Random Games ~ PSN 100%";
 require_once("header.php");
 ?>
 
 <main class="container">
-    <?php
-    require_once("player_header.php");
-    ?>
+    <?php require_once("player_header.php"); ?>
 
     <div class="p-3">
         <div class="row">
-            <div class="col-12 col-lg-3">
-                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerRouteView::Report->getPath($playerOnlineId)); ?>">Report
-                    Player</a>
-            </div>
-
-            <div class="col-12 col-lg-6 mb-3 text-center">
-                <?php require __DIR__ . '/player_navigation.php'; ?>
-            </div>
+            <?php require __DIR__ . '/player_menu.php'; ?>
 
             <div class="col-12 col-lg-3 mb-3">
-                <?= $platformFilterRenderer->render($platformFilterOptions); ?>
+                <form>
+                    <div class="input-group d-flex justify-content-end">
+                        <?= new ListControlsRenderer()->renderFilterMenu($platforms->getCheckboxes()); ?>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 
     <div class="row">
-        <?php
-        if ($playerStatusNotice !== null) {
-            ?>
+        <?php if ($restriction !== null) { ?>
             <div class="col-12 text-center">
-                <h3><?= $playerStatusNotice->getMessage(); ?></h3>
+                <h3><?= $restriction; ?></h3>
             </div>
-            <?php
-        } elseif ($context->shouldShowRandomGames()) {
-            foreach ($randomGames as $index => $item) {
-                ?>
-                <div class="col-md-6 col-xl-3">
-                    <div class="bg-body-tertiary p-3 rounded mb-3 text-center vstack gap-1">
-                        <?php require __DIR__ . '/game_card.php'; ?>
+        <?php } ?>
 
-                        <div><?= number_format($item->rarityPoints); ?> Rarity Points</div>
-                        <div><?= number_format($item->inGameRarityPoints); ?> Difficulty Points</div>
-                    </div>
+        <?php foreach ($randomGames as $index => $item) { ?>
+            <div class="col-md-6 col-xl-3">
+                <div class="bg-body-tertiary p-3 rounded mb-3 text-center vstack gap-1">
+                    <?php require __DIR__ . '/game_card.php'; ?>
+
+                    <div><?= number_format($item->rarityPoints); ?> Rarity Points</div>
+                    <div><?= number_format($item->inGameRarityPoints); ?> Difficulty Points</div>
                 </div>
-                <?php
-            }
-        }
-        ?>
+            </div>
+        <?php } ?>
     </div>
 </main>
 

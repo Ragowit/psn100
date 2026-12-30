@@ -154,7 +154,7 @@ final class IgdbFilterOptionsTest extends TestCase
 
     public function testBuildsFormGroupsInDisplayOrder(): void
     {
-        $filter = IgdbGameListFilter::fromArray(['genre' => '31', 'developer' => '100', 'exact' => 'developer']);
+        $filter = IgdbGameListFilter::fromQuery(['genre' => '31', 'developer' => '100', 'exact' => 'developer']);
         $groups = new IgdbFilterFormBuilder($this->repository())->build($filter);
 
         $this->assertSame(

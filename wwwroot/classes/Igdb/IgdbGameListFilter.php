@@ -27,18 +27,18 @@ final readonly class IgdbGameListFilter
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
+     * @param array<string, mixed> $query
      */
     #[\NoDiscard]
-    public static function fromArray(array $queryParameters): self
+    public static function fromQuery(array $query): self
     {
-        $exactKeys = self::parseList($queryParameters[self::EXACT_PARAMETER] ?? null);
+        $exactKeys = self::parseList($query[self::EXACT_PARAMETER] ?? null);
 
         $idsByRelation = [];
         $exactRelations = [];
         foreach (IgdbRelation::cases() as $relation) {
             $ids = [];
-            foreach (self::parseList($queryParameters[$relation->queryKey()] ?? null) as $part) {
+            foreach (self::parseList($query[$relation->queryKey()] ?? null) as $part) {
                 if (preg_match('/^[1-9][0-9]{0,9}$/', $part) === 1 && (int) $part <= 4294967295) {
                     $ids[(int) $part] = true;
                 }
@@ -74,20 +74,6 @@ final readonly class IgdbGameListFilter
         return $parameters;
     }
 
-    /**
-     * Every query parameter name this filter reads.
-     *
-     * @return list<string>
-     */
-    #[\NoDiscard]
-    public static function parameterNames(): array
-    {
-        return [
-            ...array_map(static fn(IgdbRelation $relation): string => $relation->queryKey(), IgdbRelation::cases()),
-            self::EXACT_PARAMETER,
-        ];
-    }
-
     public function isEmpty(): bool
     {
         return $this->idsByRelation === [];
@@ -110,7 +96,7 @@ final readonly class IgdbGameListFilter
      * @return array<string, string>
      */
     #[\NoDiscard]
-    public function toQueryParameters(): array
+    public function getQuery(): array
     {
         $parameters = [];
         $exactKeys = [];

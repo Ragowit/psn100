@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use PSN100\Paginator;
-use PSN100\PlayerAdvisorFilter;
+use PSN100\Platform;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerAdvisorService;
-use PSN100\PlayerAdvisorSort;
+use PSN100\PlayerStatus;
 use PSN100\PlayerTrophy;
+use PSN100\RarityScale;
 
 final class PlayerAdvisorServiceTest extends TestCase
 {
@@ -103,7 +106,7 @@ final class PlayerAdvisorServiceTest extends TestCase
         $this->service = new PlayerAdvisorService($this->database);
     }
 
-    public function testCountAdvisableTrophiesIgnoresEarnedAndUnselectedPlatforms(): void
+    public function testCountIgnoresEarnedTrophiesAndOtherPlatforms(): void
     {
         $this->database->exec(
             <<<'SQL'
@@ -157,11 +160,9 @@ final class PlayerAdvisorServiceTest extends TestCase
             SQL
         );
 
-        $filter = PlayerAdvisorFilter::fromArray(['ps5' => '1']);
+        $paginator = $this->service->createPaginator(new Player(42, 'Player'), new PlatformFilter([Platform::Ps5]), 1);
 
-        $count = $this->service->countAdvisableTrophies(42, $filter);
-
-        $this->assertSame(1, $count);
+        $this->assertSame(1, $paginator->getTotalCount());
     }
 
     public function testCompletedGamesAreSkipped(): void
@@ -182,14 +183,11 @@ final class PlayerAdvisorServiceTest extends TestCase
             SQL
         );
 
-        $filter = PlayerAdvisorFilter::fromArray([]);
-        $trophies = $this->service->getAdvisableTrophies(42, $filter, new Paginator(1, 50, 50));
-
-        $this->assertSame(1, $this->service->countAdvisableTrophies(42, $filter));
-        $this->assertSame([1], array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies));
+        $this->assertSame(1, $this->service->createPaginator(new Player(42, 'Player'), new PlatformFilter(), 1)->getTotalCount());
+        $this->assertSame([1], $this->fetchTrophyIds(new Player(42, 'Player')));
     }
 
-    public function testGetAdvisableTrophiesReturnsOrderedTrophyCollection(): void
+    public function testTheMostCommonTrophiesComeFirst(): void
     {
         $this->database->exec(
             <<<'SQL'
@@ -243,9 +241,12 @@ final class PlayerAdvisorServiceTest extends TestCase
             SQL
         );
 
-        $filter = PlayerAdvisorFilter::fromArray([]);
-
-        $trophies = $this->service->getAdvisableTrophies(99, $filter, new Paginator(1, 50, 50));
+        $trophies = $this->service->getTrophies(
+            new Player(99, 'Player'),
+            new PlatformFilter(),
+            RarityScale::Rarity,
+            new Paginator(1, 50, 50)
+        );
 
         $this->assertCount(3, $trophies);
 
@@ -262,7 +263,7 @@ final class PlayerAdvisorServiceTest extends TestCase
         $this->assertSame('Third Game', $trophies[1]->trophy->game->name);
     }
 
-    public function testGetAdvisableTrophiesSortsByDifficultyWhenRequested(): void
+    public function testTheEasiestTrophiesComeFirstWhenSortedByDifficulty(): void
     {
         $this->database->exec(
             <<<'SQL'
@@ -309,9 +310,12 @@ final class PlayerAdvisorServiceTest extends TestCase
             SQL
         );
 
-        $filter = PlayerAdvisorFilter::fromArray(['sort' => PlayerAdvisorSort::Difficulty->value]);
-
-        $trophies = $this->service->getAdvisableTrophies(22, $filter, new Paginator(1, 50, 50));
+        $trophies = $this->service->getTrophies(
+            new Player(22, 'Player'),
+            new PlatformFilter(),
+            RarityScale::Difficulty,
+            new Paginator(1, 50, 50)
+        );
 
         $this->assertSame(
             [2, 3, 1],
@@ -342,14 +346,33 @@ final class PlayerAdvisorServiceTest extends TestCase
             SQL
         );
 
-        $filter = PlayerAdvisorFilter::fromArray([]);
-        $trophyIds = fn(int $page): array => array_map(
-            static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
-            $this->service->getAdvisableTrophies(42, $filter, new Paginator($page, 4, 2))
-        );
+        $player = new Player(42, 'Player');
 
-        $this->assertSame([1, 2], $trophyIds(1));
-        $this->assertSame([3, 4], $trophyIds(2));
+        $this->assertSame([1, 2], $this->fetchTrophyIds($player, new Paginator(1, 4, 2)));
+        $this->assertSame([3, 4], $this->fetchTrophyIds($player, new Paginator(2, 4, 2)));
+    }
+
+    public function testAPageAfterTheLastOneIsTheLastOne(): void
+    {
+        $this->insertGameWithTrophies(55);
+        $player = new Player(42, 'Player');
+        $paginator = $this->service->createPaginator($player, new PlatformFilter(), 5);
+
+        $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
+        $this->assertSame([5, 4, 3, 2, 1], $this->fetchTrophyIds($player, $paginator));
+    }
+
+    public function testThePlayersWhoseTrophiesAreNotShownGetNoAdvice(): void
+    {
+        $this->insertGameWithTrophies(3);
+
+        foreach ([PlayerStatus::FLAGGED, PlayerStatus::PRIVATE_PROFILE] as $status) {
+            $player = new Player(42, 'Player', $status);
+            $paginator = $this->service->createPaginator($player, new PlatformFilter(), 1);
+
+            $this->assertSame(0, $paginator->getTotalCount());
+            $this->assertSame([], $this->fetchTrophyIds($player, $paginator));
+        }
     }
 
     public function testReadsOnlyIndexedColumnsOfTrophyEarnedToPickTheTrophies(): void
@@ -362,5 +385,42 @@ final class PlayerAdvisorServiceTest extends TestCase
         // All of them are in idx_te_account_trophy in database/psn100.sql.
         $this->assertSame(['account_id', 'earned', 'trophy_id'], $columns);
         $this->assertStringContainsString('/*+ JOIN_INDEX(te idx_te_account_trophy) */', $source);
+    }
+
+    /**
+     * Adds a game where the player has no trophies yet. The trophy with the highest id is the most common one.
+     */
+    private function insertGameWithTrophies(int $trophies): void
+    {
+        $this->database->exec(
+            <<<SQL
+            INSERT INTO trophy_title (np_communication_id, name, icon_url, platform, bronze) VALUES
+                ('NPWR-1', 'Game', 'game-1.png', 'PS5', {$trophies});
+            INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR-1', 0);
+            INSERT INTO trophy_title_player (np_communication_id, account_id, last_updated_date) VALUES
+                ('NPWR-1', 42, '2024-01-01 10:00:00')
+            SQL
+        );
+
+        for ($id = 1; $id <= $trophies; $id++) {
+            $this->database->exec(
+                <<<SQL
+                INSERT INTO trophy (id, np_communication_id, order_id, type, name, detail, icon_url) VALUES
+                    ({$id}, 'NPWR-1', {$id}, 'bronze', 'Trophy {$id}', '', 'trophy.png');
+                INSERT INTO trophy_meta (trophy_id, rarity_percent, status) VALUES ({$id}, {$id}, 0)
+                SQL
+            );
+        }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function fetchTrophyIds(Player $player, Paginator $paginator = new Paginator(1, 50, 50)): array
+    {
+        return array_map(
+            static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
+            $this->service->getTrophies($player, new PlatformFilter(), RarityScale::Rarity, $paginator)
+        );
     }
 }

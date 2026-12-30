@@ -4,30 +4,39 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-enum GameListSort: string
+/**
+ * The orders of the list of games.
+ */
+enum GameListSort: string implements ListSort
 {
     case Added = 'added';
+    case Search = 'search';
     case Completion = 'completion';
-    case Difficulty = 'difficulty';
     case Name = 'name';
     case Owners = 'owners';
+    case Difficulty = 'difficulty';
     case Rarity = 'rarity';
     case ReleaseNewest = 'release';
     case ReleaseOldest = 'release-oldest';
-    case Search = 'search';
 
-    #[\NoDiscard]
-    public static function tryFromMixed(mixed $value): ?self
+    #[\Override]
+    public function getLabel(): string
     {
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $normalized = $value |> trim(...) |> strtolower(...);
-
-        return match ($normalized) {
-            'in-game-rarity' => self::Difficulty,
-            default => self::tryFrom($normalized),
+        return match ($this) {
+            self::Added => 'Added to Site',
+            self::Search => 'Best Match',
+            self::Completion => 'Completion Rate',
+            self::Name => 'Name',
+            self::Owners => 'Owners',
+            self::Difficulty => 'Points (Difficulty)',
+            self::Rarity => 'Points (Rarity)',
+            self::ReleaseNewest => 'Release (Newest)',
+            self::ReleaseOldest => 'Release (Oldest)',
         };
+    }
+
+    public function isByRelease(): bool
+    {
+        return $this === self::ReleaseNewest || $this === self::ReleaseOldest;
     }
 }

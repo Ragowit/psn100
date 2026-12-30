@@ -29,7 +29,7 @@ final readonly class LeaderboardPage
      */
     public function __construct(Leaderboard $leaderboard, LeaderboardService $service, array $queryParameters)
     {
-        $this->filter = PlayerListFilter::fromArray($queryParameters);
+        $this->filter = PlayerListFilter::fromQuery($queryParameters);
         $this->paginator = new Paginator(
             RequestParameter::toPage($queryParameters['page'] ?? null),
             $service->countPlayers($this->filter),
@@ -64,6 +64,6 @@ final readonly class LeaderboardPage
      */
     public function isHighlighted(LeaderboardRow $row): bool
     {
-        return $this->highlightedPlayer !== null && strcasecmp($row->onlineId, $this->highlightedPlayer) === 0;
+        return $this->highlightedPlayer !== null && strcasecmp($row->player->onlineId, $this->highlightedPlayer) === 0;
     }
 }

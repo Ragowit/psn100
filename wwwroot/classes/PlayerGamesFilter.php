@@ -4,165 +4,97 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+/**
+ * Which of a player's games to list, and in which order.
+ */
 final readonly class PlayerGamesFilter
 {
     /**
-     * @param list<string> $platforms
+     * @param bool $baseCompleted whether to only list the games with every trophy of the base game
      */
-    private function __construct(
-        private string $search,
-        private PlayerGamesSort $sort,
-        private bool $completed,
-        private bool $uncompleted,
-        private bool $base,
-        private array $platforms,
-        private int $page,
-        private bool $sortProvided,
+    public function __construct(
+        public string $search = '',
+        public PlayerGamesSort $sort = PlayerGamesSort::Date,
+        public bool $completed = false,
+        public bool $uncompleted = false,
+        public bool $baseCompleted = false,
+        public PlatformFilter $platforms = new PlatformFilter(),
     ) {
     }
 
     /**
-     * @param array<string, mixed> $parameters
+     * @param array<string, mixed> $query
      */
     #[\NoDiscard]
-    public static function fromArray(array $parameters): self
+    public static function fromQuery(array $query): self
     {
-        $searchParameter = $parameters['search'] ?? null;
-        $search = is_string($searchParameter) || is_numeric($searchParameter) ? (string) $searchParameter : '';
-
-        $parsedSort = PlayerGamesSort::tryFromMixed($parameters['sort'] ?? null);
-        $sortProvided = $parsedSort !== null;
-        $sort = $parsedSort
-            ?? ($search !== '' ? PlayerGamesSort::Search : PlayerGamesSort::Date);
-
-        $completed = RequestParameter::toBool($parameters['completed'] ?? null);
-        $uncompleted = RequestParameter::toBool($parameters['uncompleted'] ?? null);
-
-        if ($completed && $uncompleted) {
-            // Selecting both checkboxes should behave like no completion filter at all.
-            $completed = false;
-            $uncompleted = false;
-        }
-
-        $platforms = [];
-        foreach (Platform::values() as $platformKey) {
-            if (RequestParameter::toBool($parameters[$platformKey] ?? null)) {
-                $platforms[] = $platformKey;
-            }
-        }
+        $search = RequestParameter::toText($query['search'] ?? null);
+        $sort = RequestParameter::toSort(PlayerGamesSort::class, $query['sort'] ?? null);
+        $completed = RequestParameter::toBool($query['completed'] ?? null);
+        $uncompleted = RequestParameter::toBool($query['uncompleted'] ?? null);
 
         return new self(
             $search,
-            $sort,
-            $completed,
-            $uncompleted,
-            RequestParameter::toBool($parameters['base'] ?? null),
-            $platforms,
-            RequestParameter::toPage($parameters['page'] ?? null),
-            $sortProvided,
+            match (true) {
+                $sort === null, $sort === PlayerGamesSort::Search && $search === '' => self::getDefaultSort($search),
+                default => $sort,
+            },
+            // Every game is one or the other, so both of them together are the same as none.
+            $completed && !$uncompleted,
+            $uncompleted && !$completed,
+            RequestParameter::toBool($query['base'] ?? null),
+            PlatformFilter::fromQuery($query)
         );
     }
 
-    public function getSearch(): string
-    {
-        return $this->search;
-    }
-
-    public function hasSearchTerm(): bool
-    {
-        return $this->search !== '';
-    }
-
-    public function shouldApplyFulltextCondition(): bool
-    {
-        return $this->hasSearchTerm() || $this->sort === PlayerGamesSort::Search;
-    }
-
-    public function shouldIncludeScoreColumn(): bool
-    {
-        return $this->shouldApplyFulltextCondition();
-    }
-
-    public function getSort(): PlayerGamesSort
-    {
-        return $this->sort;
-    }
-
-    public function isSort(PlayerGamesSort $sort): bool
-    {
-        return $this->sort === $sort;
-    }
-
-    public function isCompletedSelected(): bool
-    {
-        return $this->completed;
-    }
-
-    public function isUncompletedSelected(): bool
-    {
-        return $this->uncompleted;
-    }
-
-    public function isBaseSelected(): bool
-    {
-        return $this->base;
-    }
-
-    public function hasPlatformFilters(): bool
-    {
-        return $this->platforms !== [];
-    }
-
     /**
-     * @return list<string>
-     */
-    public function getPlatforms(): array
-    {
-        return $this->platforms;
-    }
-
-    public function isPlatformSelected(string $platformKey): bool
-    {
-        return in_array($platformKey, $this->platforms, true);
-    }
-
-    public function getPage(): int
-    {
-        return $this->page;
-    }
-
-    /**
+     * What a link needs to show the same list.
+     *
      * @return array<string, string>
      */
     #[\NoDiscard]
-    public function getFilterParameters(): array
+    public function getQuery(): array
     {
-        $parameters = [];
+        return array_filter([
+            'search' => $this->search,
+            'sort' => $this->sort === self::getDefaultSort($this->search) ? '' : $this->sort->value,
+            'completed' => $this->completed ? 'true' : '',
+            'uncompleted' => $this->uncompleted ? 'true' : '',
+            'base' => $this->baseCompleted ? 'true' : '',
+            ...$this->platforms->getQuery(),
+        ], static fn (string $value): bool => $value !== '');
+    }
 
-        if ($this->search !== '') {
-            $parameters['search'] = $this->search;
-        }
+    /**
+     * @return list<FilterCheckbox>
+     */
+    #[\NoDiscard]
+    public function getCheckboxes(): array
+    {
+        return [
+            new FilterCheckbox('completed', '100% (All)', $this->completed),
+            new FilterCheckbox('base', '100% (Base)', $this->baseCompleted),
+            ...$this->platforms->getCheckboxes(),
+            new FilterCheckbox('uncompleted', 'Uncompleted Games', $this->uncompleted),
+        ];
+    }
 
-        if ($this->sortProvided || $this->sort !== PlayerGamesSort::Date) {
-            $parameters['sort'] = $this->sort->value;
-        }
+    /**
+     * The orders to choose between. Without a search no game is a better match than another.
+     *
+     * @return list<PlayerGamesSort>
+     */
+    #[\NoDiscard]
+    public function getSorts(): array
+    {
+        return array_values(array_filter(
+            PlayerGamesSort::cases(),
+            fn (PlayerGamesSort $sort): bool => $sort !== PlayerGamesSort::Search || $this->search !== ''
+        ));
+    }
 
-        if ($this->completed) {
-            $parameters['completed'] = 'true';
-        }
-
-        if ($this->uncompleted) {
-            $parameters['uncompleted'] = 'true';
-        }
-
-        if ($this->base) {
-            $parameters['base'] = 'true';
-        }
-
-        foreach ($this->platforms as $platform) {
-            $parameters[$platform] = 'true';
-        }
-
-        return $parameters;
+    private static function getDefaultSort(string $search): PlayerGamesSort
+    {
+        return $search === '' ? PlayerGamesSort::Date : PlayerGamesSort::Search;
     }
 }

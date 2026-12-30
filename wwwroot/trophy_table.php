@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Html;
-use PSN100\PlayerStatusNotice;
 use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
 
@@ -13,7 +12,7 @@ use PSN100\RarityScale;
  * @var list<PlayerTrophy> $trophies
  * @var ?string $playerOnlineId whose trophies they are
  * @var non-empty-list<RarityScale> $rarityScales a column each
- * @var ?PlayerStatusNotice $playerStatusNotice why there is nothing to show
+ * @var ?string $notice why there is nothing to show, as HTML
  */
 
 $linkClass = 'link-underline link-underline-opacity-0 link-underline-opacity-100-hover';
@@ -26,17 +25,17 @@ $linkClass = 'link-underline link-underline-opacity-0 link-underline-opacity-100
                 <th scope="col">Trophy</th>
                 <th scope="col" class="text-center">Platform</th>
                 <?php foreach ($rarityScales as $rarityScale) { ?>
-                    <th scope="col" class="text-center"><?= $rarityScale->value; ?></th>
+                    <th scope="col" class="text-center"><?= $rarityScale->getLabel(); ?></th>
                 <?php } ?>
                 <th scope="col" class="text-center">Type</th>
             </tr>
         </thead>
 
         <tbody>
-            <?php if ($playerStatusNotice !== null) { ?>
+            <?php if ($notice !== null) { ?>
                 <tr>
                     <td colspan="<?= 4 + count($rarityScales); ?>" class="text-center">
-                        <h3><?= $playerStatusNotice->getMessage(); ?></h3>
+                        <h3><?= $notice; ?></h3>
                     </td>
                 </tr>
             <?php } ?>

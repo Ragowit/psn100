@@ -95,8 +95,6 @@ class LocalizedDateFormatter {
     static initializeAll() {
         new LocalizedDateFormatter('.js-localized-date').initialize();
         new LocalizedDateFormatter('.js-localized-datetime').initialize();
-        new LocalizedDateFormatter('.js-leaderboard-date').initialize();
-        new LocalizedDateFormatter('.js-recent-player-date').initialize();
     }
 }
 

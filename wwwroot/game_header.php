@@ -4,22 +4,27 @@ declare(strict_types=1);
 
 use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
-use PSN100\Game\GameHeaderData;
+use PSN100\Game\GamePlayer;
+use PSN100\GameHeaderService;
 use PSN100\GameMessageSanitizer;
 use PSN100\Html;
+use PSN100\Igdb\IgdbGameInfoService;
 use PSN100\Igdb\IgdbGameListFilter;
 use PSN100\RouteName;
-use PSN100\TrophyProgress;
 
 /**
+ * The upper part of the pages of a game.
+ *
+ * @var PDO $database
+ * @var RouteName $route
  * @var GameDetails $game
- * @var GameHeaderData $gameHeaderData
- * @var TrophyProgress|null $gamePlayer what the player has earned of the game
- * @var string|null $player whose trophies the pages show
+ * @var GamePlayer|null $gamePlayer whose trophies the page shows
  */
 
-$playerOnlineId = $player ?? null;
-$playerProgress = $gamePlayer ?? null;
+$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
+$gameHeaderData = $gameHeaderService->buildHeaderData($game);
+$playerOnlineId = $gamePlayer?->onlineId;
+$playerProgress = $gamePlayer?->progress;
 $renderGameLink = static fn (Game $other): string => sprintf(
     '<a href="%s">%s</a>',
     Html::escape($other->getPath($playerOnlineId)),
@@ -185,7 +190,7 @@ $relatedGames = array_filter([
 
 <?php
 $igdbGameInfo = $gameHeaderData->igdbGameInfo;
-$igdbPagePath = RouteName::GameIgdb->getPath($game->getSlug());
+$igdbPagePath = RouteName::GameIgdb->getPath($game->getSlug(), $playerOnlineId);
 if ($igdbGameInfo !== null) {
     // Each row is [label, value as HTML]. Values are escaped here.
     $igdbRows = [];
@@ -282,7 +287,7 @@ if ($igdbGameInfo !== null) {
         </div>
     </div>
     <?php
-} elseif (!isset($igdbSubmissionPage)) {
+} elseif ($route !== RouteName::GameIgdb) {
     ?>
     <div class="text-end mb-3">
         <small><a class="link-secondary" href="<?= Html::escape($igdbPagePath); ?>">Missing game

@@ -2,77 +2,83 @@
 
 declare(strict_types=1);
 
+use PSN100\Game\Game;
+use PSN100\PlayerTrophy;
 use PSN100\Routing\TrophyRouteHandler;
+use PSN100\Trophy;
+use PSN100\TrophyPlayer;
 use PSN100\TrophyRepository;
+use PSN100\TrophyType;
+
+require_once __DIR__ . '/TestCase.php';
 
 final class TrophyRouteHandlerTest extends TestCase
 {
-    private TrophyRepository $trophyRepository;
+    private Trophy $trophy;
+
+    private TrophyPlayer $player;
 
     private TrophyRouteHandler $handler;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->trophyRepository = new class extends TrophyRepository {
-            /** @var array<string, int> */
-            public array $idsBySegment = [];
-
-            public function __construct()
+        $this->trophy = new Trophy(new Game(1, 'Game'), 42, TrophyType::Gold, 'Example Trophy');
+        $this->player = new TrophyPlayer('7', 'Player42', new PlayerTrophy($this->trophy));
+        $this->handler = new TrophyRouteHandler(new class ($this->trophy, $this->player) extends TrophyRepository {
+            public function __construct(private readonly Trophy $trophy, private readonly TrophyPlayer $player)
             {
             }
 
-            public function findIdFromSegment(?string $segment): ?int
+            #[\Override]
+            public function findBySegment(string $segment): ?Trophy
             {
-                if ($segment === null) {
-                    return null;
-                }
-
-                return $this->idsBySegment[$segment] ?? null;
+                return (int) $segment === $this->trophy->id ? $this->trophy : null;
             }
-        };
 
-        $this->handler = new TrophyRouteHandler($this->trophyRepository);
+            #[\Override]
+            public function findPlayer(Trophy $trophy, string $onlineId): ?TrophyPlayer
+            {
+                return strcasecmp($onlineId, $this->player->onlineId) === 0 ? $this->player : null;
+            }
+        });
     }
 
-    public function testHandleIncludesValidPlayerSegment(): void
+    public function testThePageGetsTheTrophyAndThePlayer(): void
     {
-        $this->trophyRepository->idsBySegment['42-example-trophy'] = 42;
+        $cases = [
+            [['42-example-trophy'], null],
+            [['42', 'player42'], $this->player],
+            [['42-example-trophy', '<script>alert(1)</script>'], null],
+        ];
 
-        $result = $this->handler->handle(['42-example-trophy', 'player42']);
+        foreach ($cases as [$segments, $player]) {
+            $result = $this->handler->handle($segments);
 
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('trophy.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'trophyId' => 42,
-                'player' => 'player42',
-            ],
-            $result->getVariables()
-        );
+            $this->assertSame('trophy.php', $result->getInclude());
+            $this->assertSame(['trophy' => $this->trophy, 'trophyPlayer' => $player], $result->getVariables());
+        }
     }
 
-    public function testHandleIgnoresInvalidPlayerSegment(): void
+    public function testAPlayerWhoIsNotFoundLeadsToTheTrophyWithoutThePlayer(): void
     {
-        $this->trophyRepository->idsBySegment['42-example-trophy'] = 42;
+        $result = $this->handler->handle(['42', 'Nobody']);
 
-        $result = $this->handler->handle(['42-example-trophy', '<script>alert(1)</script>']);
-
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame(
-            [
-                'trophyId' => 42,
-                'player' => null,
-            ],
-            $result->getVariables()
-        );
+        $this->assertTrue($result->shouldRedirect());
+        $this->assertSame('/trophy/42-example-trophy', $result->getRedirect());
     }
 
-    public function testHandleReturnsNotFoundWhenTrophySegmentIsUnknown(): void
+    public function testAnUnknownTrophyIsNotFound(): void
     {
-        $result = $this->handler->handle(['missing-trophy', 'player42']);
+        $result = $this->handler->handle(['43-example-trophy', 'player42']);
 
         $this->assertTrue($result->isNotFound());
-        $this->assertFalse($result->shouldRedirect());
         $this->assertSame(404, $result->getStatusCode());
+    }
+
+    public function testWithoutATrophyTheListOfTrophiesIsShown(): void
+    {
+        $this->assertSame('trophies.php', $this->handler->handle([])->getInclude());
+        $this->assertSame('trophies.php', $this->handler->handle([''])->getInclude());
     }
 }

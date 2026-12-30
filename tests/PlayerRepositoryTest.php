@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use PSN100\PlayerRepository;
+use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestDatabase.php';
 
 final class PlayerRepositoryTest extends TestCase
 {
@@ -92,5 +94,27 @@ final class PlayerRepositoryTest extends TestCase
             'plus' => 1,
             'about_me' => 'Updated bio',
         ], $row);
+    }
+
+    public function testFindsAPlayerByTheNameInAnyCase(): void
+    {
+        $database = MysqlTestDatabase::connect();
+        if ($database === null) {
+            return;
+        }
+
+        $database->exec(
+            "INSERT INTO player (account_id, online_id, country, plus, about_me, status) VALUES
+                (1882371903386905898, 'Hunter', 'se', 0, '', 0), (2, 'Hunter2', 'se', 0, '', 4);
+            INSERT INTO player_ranking VALUES (1882371903386905898, 60, 6, 70, 7, 180, 8)"
+        );
+        $repository = new PlayerRepository($database);
+        $player = $repository->findByOnlineId('hUNTER');
+
+        $this->assertSame([1882371903386905898, 'Hunter', 60], [$player?->accountId, $player?->onlineId, $player?->rank]);
+        $this->assertSame(PlayerStatus::INACTIVE, $repository->findByOnlineId('Hunter2')?->status);
+        $this->assertSame(null, $repository->findByOnlineId('Hunter3'));
+        // The server decodes the address, so the name can be anything.
+        $this->assertSame(null, $repository->findByOnlineId("\xff"));
     }
 }

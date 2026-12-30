@@ -7,16 +7,21 @@ namespace PSN100;
 use DateTimeImmutable;
 use PDO;
 
-class PlayerTimelineService
+final readonly class PlayerTimelineService
 {
-    public function __construct(private readonly PDO $database)
+    public function __construct(private PDO $database)
     {
     }
 
-    public function getTimelineData(
-        int $accountId,
-        PlayerTimelineView $view = PlayerTimelineView::Games
-    ): ?PlayerTimelineData {
+    /**
+     * Null without anything to show, which is also the case for the players whose trophies the pages don't show.
+     */
+    public function getTimelineData(Player $player, PlayerTimelineView $view): ?PlayerTimelineData
+    {
+        if ($player->status->isRestricted()) {
+            return null;
+        }
+
         $timeline = match ($view) {
             PlayerTimelineView::Games => $this->gamesSql(),
             PlayerTimelineView::Groups => $this->groupsSql(),
@@ -42,7 +47,8 @@ class PlayerTimelineService
             ORDER BY first_trophy, game_id, group_id
             SQL
         );
-        $statement->execute([':account_id' => $accountId]);
+        $statement->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
+        $statement->execute();
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
 
         if ($rows === []) {

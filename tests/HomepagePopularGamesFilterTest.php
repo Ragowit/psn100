@@ -9,7 +9,7 @@ final class HomepagePopularGamesFilterTest extends TestCase
 {
     public function testFromArrayDefaultsToAllPlatformsWithoutExclusiveFilter(): void
     {
-        $filter = HomepagePopularGamesFilter::fromArray([]);
+        $filter = HomepagePopularGamesFilter::fromQuery([]);
 
         $this->assertSame(HomepagePopularGamesFilter::PLATFORM_ALL, $filter->getPlatform());
         $this->assertFalse($filter->hasPlatformFilter());
@@ -18,7 +18,7 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
     public function testFromArrayParsesPlatformAndExclusiveParameters(): void
     {
-        $filter = HomepagePopularGamesFilter::fromArray([
+        $filter = HomepagePopularGamesFilter::fromQuery([
             'platform' => 'ps5',
             'exclusive' => 'true',
         ]);
@@ -30,7 +30,7 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
     public function testFromArrayRejectsUnknownPlatformValues(): void
     {
-        $filter = HomepagePopularGamesFilter::fromArray([
+        $filter = HomepagePopularGamesFilter::fromQuery([
             'platform' => 'dreamcast',
             'exclusive' => '1',
         ]);
@@ -41,7 +41,7 @@ final class HomepagePopularGamesFilterTest extends TestCase
 
     public function testFromArrayTreatsExclusiveFalseAsDisabled(): void
     {
-        $filter = HomepagePopularGamesFilter::fromArray([
+        $filter = HomepagePopularGamesFilter::fromQuery([
             'platform' => 'ps4',
             'exclusive' => 'false',
         ]);

@@ -13,7 +13,7 @@ use PSN100\Igdb\IgdbRelation;
 
 final readonly class GameListService
 {
-    public const int PAGE_SIZE = 40;
+    private const int PAGE_SIZE = 40;
 
     public function __construct(
         private PDO $database,
@@ -21,55 +21,39 @@ final readonly class GameListService
     ) {
     }
 
+    /**
+     * The name of a player with the right capital letters. Null for the players whose trophies the pages don't show.
+     */
     public function resolvePlayer(?string $onlineId): ?string
     {
-        if ($onlineId === null) {
+        if ($onlineId === null || !PsnOnlineIdValidator::isValidOnlineId($onlineId)) {
             return null;
         }
 
-        $onlineId = trim($onlineId);
-        if ($onlineId === '' || !PsnOnlineIdValidator::isValidOnlineId($onlineId)) {
-            return null;
-        }
-
-        $query = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                `status`
-            FROM
-                player
-            WHERE
-                online_id = :online_id
-            SQL
-        );
+        $query = $this->database->prepare('SELECT online_id, status FROM player WHERE online_id = :online_id');
         $query->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
         $query->execute();
+        $player = $query->fetch(PDO::FETCH_ASSOC);
 
-        $status = $query->fetchColumn();
-        if ($status === false) {
-            return $onlineId;
-        }
-
-        if (PlayerStatus::fromValue((int) $status)->isRestricted()) {
-            return null;
-        }
-
-        return $onlineId;
+        return is_array($player) && !PlayerStatus::fromValue((int) $player['status'])->isRestricted()
+            ? (string) $player['online_id']
+            : null;
     }
 
     /**
      * Counting separately lets MySQL stop reading the list as soon as the page is full.
      */
-    public function countGames(GameListFilter $filter): int
+    #[\NoDiscard]
+    public function createPaginator(GameListFilter $filter, int $requestedPage): Paginator
     {
         $statement = $this->database->prepare($this->buildCountQuery($filter));
-        if ($filter->shouldFilterUncompleted()) {
+        if ($filter->uncompleted) {
             $this->bindPlayer($statement, $filter);
         }
         $this->bindCommonParameters($statement, $filter, false);
         $statement->execute();
 
-        return (int) $statement->fetchColumn();
+        return new Paginator($requestedPage, (int) $statement->fetchColumn(), self::PAGE_SIZE);
     }
 
     /**
@@ -92,17 +76,13 @@ final readonly class GameListService
 
     private function bindPlayer(PDOStatement $statement, GameListFilter $filter): void
     {
-        $statement->bindValue(':online_id', $filter->getPlayer() ?? '', PDO::PARAM_STR);
+        $statement->bindValue(':online_id', $filter->player ?? '', PDO::PARAM_STR);
     }
 
     private function bindCommonParameters(PDOStatement $statement, GameListFilter $filter, bool $bindPrefix): void
     {
-        if ($filter->shouldApplySearch()) {
-            $this->searchQueryHelper->bindSearchParameters(
-                $statement,
-                $filter->getSearch(),
-                $bindPrefix
-            );
+        if ($filter->search !== '') {
+            $this->searchQueryHelper->bindSearchParameters($statement, $filter->search, $bindPrefix);
         }
 
         $this->buildIgdbCondition($filter)->bind($statement);
@@ -110,7 +90,7 @@ final readonly class GameListService
 
     private function buildIgdbCondition(GameListFilter $filter): IgdbGameListCondition
     {
-        return IgdbGameListCondition::build($filter->getIgdbFilter(), 'tt.np_communication_id');
+        return IgdbGameListCondition::build($filter->igdb, 'tt.np_communication_id');
     }
 
     /**
@@ -161,7 +141,7 @@ final readonly class GameListService
             $joins .= ' JOIN trophy_title tt ON tt.np_communication_id = ttm.np_communication_id';
         }
 
-        if ($filter->shouldFilterUncompleted()) {
+        if ($filter->uncompleted) {
             $joins .= ' LEFT JOIN player p ON p.online_id = :online_id'
                 . ' LEFT JOIN trophy_title_player ttp ON ttp.np_communication_id = ttm.np_communication_id'
                 . ' AND ttp.progress = 100 AND ttp.account_id = p.account_id';
@@ -174,15 +154,15 @@ final readonly class GameListService
     {
         $columns = [GameListItem::COLUMNS, 'ttp.progress'];
 
-        if ($filter->isReleaseSort()) {
+        if ($filter->sort->isByRelease()) {
             $columns[] = IgdbMergedReleaseDate::sql('tt.np_communication_id') . ' AS first_release_date';
         }
 
         $columns = $this->searchQueryHelper->addFulltextSelectColumns(
             $columns,
             'tt.name',
-            $filter->shouldApplySearch(),
-            $filter->getSearch()
+            $filter->search !== '',
+            $filter->search
         );
 
         $conditions = $this->buildConditions($filter);
@@ -218,7 +198,7 @@ final readonly class GameListService
         $mergedStatus = GameAvailabilityStatus::MERGED->value;
 
         $conditions = [
-            match ($filter->getSort()) {
+            match ($filter->sort) {
                 GameListSort::Completion => "ttm.status = {$normalStatus}"
                     . ' AND (tt.bronze + tt.silver + tt.gold + tt.platinum) != 0',
                 GameListSort::Rarity, GameListSort::Difficulty => "ttm.status = {$normalStatus}",
@@ -228,12 +208,12 @@ final readonly class GameListService
 
         $conditions = $this->searchQueryHelper->appendFulltextCondition(
             $conditions,
-            $filter->shouldApplySearch(),
+            $filter->search !== '',
             'tt.name',
-            $filter->getSearch()
+            $filter->search
         );
 
-        if ($filter->shouldFilterUncompleted()) {
+        if ($filter->uncompleted) {
             $conditions[] = 'ttp.progress IS NULL';
         }
 
@@ -241,17 +221,14 @@ final readonly class GameListService
             $conditions[] = $igdbCondition;
         }
 
-        $platformCondition = $this->buildPlatformCondition($filter);
-        if ($platformCondition !== null) {
-            $conditions[] = $platformCondition;
-        }
+        $conditions[] = $filter->platforms->toSql();
 
         return implode(' AND ', $conditions);
     }
 
     private function buildOrderByClause(GameListFilter $filter): string
     {
-        return match ($filter->getSort()) {
+        return match ($filter->sort) {
             GameListSort::Completion => 'ORDER BY ttm.difficulty DESC, ttm.owners DESC, tt.name',
             GameListSort::Name => 'ORDER BY tt.name, tt.id',
             GameListSort::Owners => 'ORDER BY ttm.owners DESC, tt.name',
@@ -263,16 +240,7 @@ final readonly class GameListService
             GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, '
                 . PlatformSql::releaseOrderRank() . ', tt.name, tt.id',
             GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
-            default => 'ORDER BY tt.id DESC',
+            GameListSort::Added => 'ORDER BY tt.id DESC',
         };
-    }
-
-    private function buildPlatformCondition(GameListFilter $filter): ?string
-    {
-        if (!$filter->hasPlatformFilters()) {
-            return null;
-        }
-
-        return PlatformSql::buildOrExpression($filter->getSelectedPlatforms());
     }
 }

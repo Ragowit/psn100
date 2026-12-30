@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-use PSN100\Paginator;
 use PSN100\Platform;
+use PSN100\Player;
 use PSN100\PlayerGame;
 use PSN100\PlayerGamesFilter;
 use PSN100\PlayerGamesService;
 use PSN100\PlayerGamesSort;
+use PSN100\PlayerStatus;
 use PSN100\SearchQueryHelper;
 
 final class PlayerGamesServiceTest extends TestCase
@@ -107,6 +108,31 @@ final class PlayerGamesServiceTest extends TestCase
         $this->assertSame(['NPWR001'], $this->findGames(['completed' => '1', Platform::Ps4->value => '1']));
     }
 
+    public function testListsNoGamesOfThePlayersWhoseTrophiesAreNotShown(): void
+    {
+        $this->addGame('NPWR001');
+        $this->play('NPWR001', []);
+
+        foreach (PlayerStatus::cases() as $status) {
+            $this->assertCount($status->isRestricted() ? 0 : 1, $this->getGames([], $status));
+        }
+    }
+
+    public function testAPageAfterTheLastOneIsTheLastOne(): void
+    {
+        foreach (range(1, 51) as $number) {
+            $this->addGame(sprintf('NPWR%03d', $number));
+            $this->play(sprintf('NPWR%03d', $number), []);
+        }
+
+        $player = new Player(self::PLAYER, 'Player');
+        $filter = PlayerGamesFilter::fromQuery(['sort' => PlayerGamesSort::Name->value]);
+        $paginator = $this->service->createPaginator($player, $filter, 9);
+
+        $this->assertSame([2, 51], [$paginator->getCurrentPage(), $paginator->getTotalCount()]);
+        $this->assertSame(['NPWR051'], $this->names($this->service->getGames($player, $filter, $paginator)));
+    }
+
     public function testBaseFilterFindsGamesWithEveryObtainableTrophyOfTheBaseGame(): void
     {
         $base = ['default' => ['bronze', 'gold', 'platinum'], '001' => ['bronze', 'gold']];
@@ -168,7 +194,7 @@ final class PlayerGamesServiceTest extends TestCase
         );
     }
 
-    public function testGetPlayerGamesHydratesResultsAndCompletionLabel(): void
+    public function testAGameHasTheTrophiesAndPointsOfThePlayer(): void
     {
         $this->addGame('NPWR777', platform: 'PS4');
         $this->pdo->exec('UPDATE trophy_title SET bronze = 2, silver = 3, gold = 4, platinum = 1');
@@ -214,7 +240,7 @@ final class PlayerGamesServiceTest extends TestCase
         $this->assertSame('Completed in 1 years and 2 months', $label);
     }
 
-    public function testGetPlayerGamesIgnoresInvalidCompletionDates(): void
+    public function testIgnoresInvalidDatesOfTheTrophies(): void
     {
         $this->addGame('NPWR778');
         $this->play('NPWR778', [
@@ -327,41 +353,35 @@ final class PlayerGamesServiceTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $parameters
-     * @return PlayerGame[]
+     * @param array<string, string> $query
+     * @return list<PlayerGame>
      */
-    private function getGames(array $parameters): array
+    private function getGames(array $query, PlayerStatus $status = PlayerStatus::NORMAL): array
     {
-        return $this->service->getPlayerGames(
-            self::PLAYER,
-            PlayerGamesFilter::fromArray($parameters),
-            new Paginator(1, 50, 50)
-        );
+        $player = new Player(self::PLAYER, 'Player', $status);
+        $filter = PlayerGamesFilter::fromQuery($query);
+        $paginator = $this->service->createPaginator($player, $filter, 1);
+        $games = $this->service->getGames($player, $filter, $paginator);
+        $this->assertSame(count($games), $paginator->getTotalCount());
+
+        return $games;
     }
 
     /**
-     * The names of the games that both the list and the count find.
-     *
-     * @param array<string, string> $parameters
-     * @return list<string>
+     * @param array<string, string> $query
+     * @return list<string> names
      */
-    private function findGames(array $parameters): array
+    private function findGames(array $query): array
     {
-        $names = $this->names($this->getGames($parameters + ['sort' => PlayerGamesSort::Name->value]));
-        $this->assertSame(
-            count($names),
-            $this->service->countPlayerGames(self::PLAYER, PlayerGamesFilter::fromArray($parameters))
-        );
-
-        return $names;
+        return $this->names($this->getGames($query + ['sort' => PlayerGamesSort::Name->value]));
     }
 
     /**
-     * @param PlayerGame[] $games
+     * @param list<PlayerGame> $games
      * @return list<string>
      */
     private function names(array $games): array
     {
-        return array_map(static fn (PlayerGame $game): string => $game->game->name, array_values($games));
+        return array_map(static fn (PlayerGame $game): string => $game->game->name, $games);
     }
 }

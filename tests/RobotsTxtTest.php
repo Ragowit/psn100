@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerRouteView;
+use PSN100\PlayerPage;
 use PSN100\RouteName;
 
 require_once __DIR__ . '/TestCase.php';
@@ -12,8 +12,8 @@ final class RobotsTxtTest extends TestCase
     public function testOnlyExpensivePlayerSubpagesAndPlayerVariantsAreDisallowed(): void
     {
         $playerSubpages = array_map(
-            static fn(PlayerRouteView $view): string => '/player/*/' . $view->value,
-            [PlayerRouteView::Advisor, PlayerRouteView::Log, PlayerRouteView::Random, PlayerRouteView::Report]
+            static fn(PlayerPage $page): string => '/player/*/' . $page->value,
+            [PlayerPage::TrophyAdvisor, PlayerPage::Log, PlayerPage::RandomGames, PlayerPage::Report]
         );
         $playerVariants = array_map(
             static fn(RouteName $route): string => '/' . $route->value . '/*/',

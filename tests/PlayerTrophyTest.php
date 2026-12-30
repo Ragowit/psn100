@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\Game\Game;
 use PSN100\GameAvailabilityStatus;
-use PSN100\PlayerStatusNotice;
 use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
 use PSN100\Trophy;
@@ -45,7 +44,7 @@ final class PlayerTrophyTest extends TestCase
         $this->assertSame('/game/7-game', $trophy->game->getPath());
 
         $ps5Game = new Game(8, 'Game', platform: 'PS5');
-        $trophy = PlayerTrophy::fromRow(['trophy_icon_url' => '.png'] + self::ROW, $ps5Game)->trophy;
+        $trophy = Trophy::fromRow(['trophy_icon_url' => '.png'] + self::ROW, $ps5Game);
         $this->assertSame('/img/missing-ps5-game-and-trophy.png', $trophy->getIconPath());
         $this->assertTrue($trophy->game === $ps5Game);
     }
@@ -69,7 +68,7 @@ final class PlayerTrophyTest extends TestCase
         $unobtainable = TrophyMetaStatus::Unobtainable;
 
         $this->assertTrue(PlayerTrophy::fromRow(self::ROW)->trophy->isCounted());
-        $this->assertFalse(PlayerTrophy::fromRow(self::ROW, $delistedGame)->trophy->isCounted());
+        $this->assertFalse(Trophy::fromRow(self::ROW, $delistedGame)->isCounted());
         $this->assertFalse(PlayerTrophy::fromRow(['trophy_status' => $unobtainable->value] + self::ROW)->trophy->isCounted());
     }
 
@@ -121,10 +120,10 @@ final class PlayerTrophyTest extends TestCase
         $this->assertStringContainsString('href="/trophy/42-rags-and-riches/Player"', $table);
         $this->assertStringContainsString(new Trophy(new Game(1, ''), 1, TrophyType::Gold, '')->type->renderIcon(50), $table);
 
-        $table = $this->renderTable([], [RarityScale::Difficulty], PlayerStatusNotice::privateProfile());
+        $table = $this->renderTable([], [RarityScale::Difficulty], 'A <b>private</b> profile.');
         $this->assertFalse(str_contains($table, '>Rarity</th>'));
         $this->assertStringContainsString('<td colspan="5"', $table);
-        $this->assertStringContainsString('private</a> profile', $table);
+        $this->assertStringContainsString('A <b>private</b> profile.', $table);
     }
 
     /**
@@ -134,7 +133,7 @@ final class PlayerTrophyTest extends TestCase
     private function renderTable(
         array $trophies,
         array $rarityScales,
-        ?PlayerStatusNotice $playerStatusNotice = null,
+        ?string $notice = null,
         ?string $playerOnlineId = 'Player',
     ): string {
         ob_start();

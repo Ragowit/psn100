@@ -40,12 +40,13 @@ final readonly class Trophy
 
     /**
      * @param array<string, mixed> $row
+     * @param ?Game $game when the row doesn't have it
      */
     #[\NoDiscard]
-    public static function fromRow(array $row, Game $game): self
+    public static function fromRow(array $row, ?Game $game = null): self
     {
         return new self(
-            $game,
+            $game ?? Game::fromRow($row),
             (int) $row['trophy_id'],
             TrophyType::fromMixed($row['trophy_type']),
             (string) $row['trophy_name'],

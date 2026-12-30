@@ -3,55 +3,41 @@
 declare(strict_types=1);
 
 use PSN100\DateDurationSummary;
-use PSN100\GameHeaderService;
-use PSN100\GameLeaderboardPlayerNotFoundException;
+use PSN100\FilterCheckbox;
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayer;
+use PSN100\Game\GameTrophyService;
 use PSN100\GameNavigationRenderer;
-use PSN100\GameNotFoundException;
-use PSN100\GamePage;
-use PSN100\GameService;
-use PSN100\GameTrophyFilter;
 use PSN100\GameTrophySort;
 use PSN100\Html;
-use PSN100\Igdb\IgdbGameInfoService;
+use PSN100\ListControlsRenderer;
+use PSN100\PageMetaData;
 use PSN100\RarityScale;
+use PSN100\RequestParameter;
 use PSN100\RouteName;
-use PSN100\Slug;
 
-if (!isset($gameId)) {
-    header("Location: /game/", true, 303);
-    die();
-}
+/**
+ * The trophies of a game.
+ *
+ * @var PDO $database
+ * @var RouteName $route
+ * @var GameDetails $game
+ * @var GamePlayer|null $gamePlayer whose trophies the page shows
+ */
 
-$gameService = new GameService($database);
-$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
+$sort = GameTrophySort::fromQuery($_GET, $gamePlayer);
+$unearnedOnly = $gamePlayer !== null && RequestParameter::toBool($_GET['unearned'] ?? null);
+$trophyGroups = new GameTrophyService($database)->getTrophyGroups($game, $gamePlayer, $sort, $unearnedOnly);
+$listControls = new ListControlsRenderer();
 
-try {
-    $gamePage = new GamePage(
-        $gameService,
-        $gameHeaderService,
-        (int) $gameId,
-        $_GET ?? [],
-        isset($player) ? (string) $player : null
-    );
-} catch (GameNotFoundException) {
-    http_response_code(404);
-    require __DIR__ . '/404.php';
-    exit();
-} catch (GameLeaderboardPlayerNotFoundException $exception) {
-    $slug = Slug::create($exception->getGameId(), $exception->getGameName());
-    header('Location: ' . RouteName::Game->getPath($slug), true, 303);
-    die();
-}
-
-$game = $gamePage->getGame();
-$gameSlug = $game->getSlug();
-$gameHeaderData = $gamePage->getGameHeaderData();
-$sort = $gamePage->getSort();
-$accountId = $gamePage->getPlayerAccountId();
-$gamePlayer = $gamePage->getGamePlayer();
-$gameTrophyFilter = GameTrophyFilter::fromQueryParameters($_GET ?? [], $accountId !== null);
-$metaData = $gamePage->createMetaData();
-$title = $gamePage->getPageTitle();
+$title = "{$game->name} Trophies ~ PSN 100%";
+$metaData = new PageMetaData(
+    title: "{$game->name} Trophies",
+    description: "{$game->trophies->bronze} Bronze ~ {$game->trophies->silver} Silver ~ "
+        . "{$game->trophies->gold} Gold ~ {$game->trophies->platinum} Platinum",
+    image: $game->getIconPath(),
+    url: $game->getPath()
+);
 require_once("header.php");
 ?>
 
@@ -66,57 +52,16 @@ require_once("header.php");
             </div>
 
             <div class="col-12 col-lg-6 mb-3 text-center">
-                <?= (new GameNavigationRenderer())->render(
-                    RouteName::Game,
-                    $gameSlug,
-                    isset($player) ? (string) $player : null
-                ); ?>
+                <?= new GameNavigationRenderer()->render($route, $game->getSlug(), $gamePlayer?->onlineId); ?>
             </div>
 
             <div class="col-12 col-lg-3 mb-3">
                 <form>
                     <div class="input-group d-flex justify-content-end">
-                        <?php
-                        if (isset($player)) {
-                            ?>
-                            <button class="btn btn-outline-secondary dropdown-toggle" type="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">Filter</button>
-                            <ul class="dropdown-menu p-2">
-                                <li>
-                                    <div class="form-check">
-                                        <input class="form-check-input"
-                                            type="checkbox"<?=
-                                                ($gameTrophyFilter->shouldShowUnearnedOnly() ? " checked" : "")
-                                            ?>
-                                            value="true" data-auto-submit id="filterUnearnedTrophies"
-                                            name="unearned">
-                                        <label class="form-check-label" for="filterUnearnedTrophies">
-                                            Unearned Trophies
-                                        </label>
-                                    </div>
-                                </li>
-                            </ul>
-                            <?php
-                        }
-                        ?>
-                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
-                            <option disabled>Sort by...</option>
-                            <option value="<?= GameTrophySort::Default->value; ?>"<?=
-                                ($sort === GameTrophySort::Default ? " selected" : "");
-                            ?>>Default</option>
-                            <?php
-                            if (isset($player)) {
-                                ?>
-                                <option value="<?= GameTrophySort::Date->value; ?>"<?=
-                                    ($sort === GameTrophySort::Date ? " selected" : "");
-                                ?>>Date</option>
-                                <?php
-                            }
-                            ?>
-                            <option value="<?= GameTrophySort::Rarity->value; ?>"<?=
-                                ($sort === GameTrophySort::Rarity ? " selected" : "");
-                            ?>>Rarity</option>
-                        </select>
+                        <?= $gamePlayer === null ? '' : $listControls->renderFilterMenu([
+                            new FilterCheckbox('unearned', 'Unearned Trophies', $unearnedOnly),
+                        ]); ?>
+                        <?= $listControls->renderSortBox(GameTrophySort::forPlayer($gamePlayer), $sort); ?>
                     </div>
                 </form>
             </div>
@@ -127,19 +72,13 @@ require_once("header.php");
         <div class="row">
             <div class="col-12">
                 <?php
-                $trophyGroups = $gamePage->getTrophyGroups();
-                foreach ($trophyGroups as $trophyGroup) {
-                    $trophyGroupId = $trophyGroup->id;
-                    $trophyGroupPlayer = $gamePage->getTrophyGroupPlayer($trophyGroupId);
-
+                foreach ($trophyGroups as $playerGroup) {
+                    $trophyGroup = $playerGroup->group;
+                    $groupProgress = $playerGroup->progress;
                     $previousDate = null;
-
-                    if (!$gameTrophyFilter->shouldDisplayGroup($trophyGroupPlayer)) {
-                        continue;
-                    }
                     ?>
                     <div class="table-responsive-xxl">
-                        <table class="table" id="<?= Html::escape($trophyGroupId); ?>">
+                        <table class="table" id="<?= Html::escape($trophyGroup->id); ?>">
                             <thead>
                                 <tr>
                                     <th scope="col" colspan="5" class="bg-dark-subtle">
@@ -156,21 +95,17 @@ require_once("header.php");
                                             </div>
 
                                             <div class="ms-auto">
-                                                <?php
-                                                if ($trophyGroupPlayer === null) {
-                                                    echo $trophyGroup->trophies->render(
+                                                <?php if ($groupProgress === null) { ?>
+                                                    <?= $trophyGroup->trophies->render(
                                                         withPlatinum: $trophyGroup->isBaseGame()
-                                                    );
-                                                } else {
-                                                    echo $trophyGroupPlayer->trophies->render(
+                                                    ); ?>
+                                                <?php } else { ?>
+                                                    <?= $groupProgress->trophies->render(
                                                         $trophyGroup->trophies,
                                                         $trophyGroup->isBaseGame()
-                                                    );
-                                                    ?>
-                                                    <div class="mt-1"><?= $trophyGroupPlayer->renderBar(); ?></div>
-                                                    <?php
-                                                }
-                                                ?>
+                                                    ); ?>
+                                                    <div class="mt-1"><?= $groupProgress->renderBar(); ?></div>
+                                                <?php } ?>
                                             </div>
                                         </div>
                                     </th>
@@ -179,15 +114,9 @@ require_once("header.php");
                                 <tr>
                                     <th scope="col" class="align-middle">Trophy</th>
                                     <th scope="col" class="w-auto align-middle">Details</th>
-                                    <th scope="col" class="text-center align-middle" style="width: 8rem;">
-                                        <?php
-                                        if ($accountId !== null && isset($player)) {
-                                            ?>
-                                            Earned On
-                                            <?php
-                                        }
-                                        ?>
-                                    </th>
+                                    <th scope="col" class="text-center align-middle" style="width: 8rem;"><?=
+                                        $gamePlayer === null ? '' : 'Earned On';
+                                    ?></th>
                                     <th scope="col" class="text-center align-middle" style="width: 6rem;">Rarity</th>
                                     <th scope="col" class="text-center align-middle"
                                         style="width: 6rem;">Difficulty</th>
@@ -196,11 +125,7 @@ require_once("header.php");
 
                             <tbody>
                                 <?php
-                                foreach ($gamePage->getTrophies($trophyGroupId) as $playerTrophy) {
-                                    if (!$gameTrophyFilter->shouldDisplayTrophy($playerTrophy)) {
-                                        continue;
-                                    }
-
+                                foreach ($playerGroup->trophies as $playerTrophy) {
                                     $trophy = $playerTrophy->trophy;
                                     $warning = $trophy->status->warningMessage();
                                     $rowAttributes = match (true) {
@@ -209,7 +134,7 @@ require_once("header.php");
                                         $playerTrophy->isEarned => ' class="table-success"',
                                         default => '',
                                     };
-                                    $trophyPath = $trophy->getPath(isset($player) ? (string) $player : null);
+                                    $trophyPath = $trophy->getPath($gamePlayer?->onlineId);
                                     $earnedColor = $trophy->type->color() . ($playerTrophy->isEarned ? '60' : '');
                                     ?>
                                     <tr<?= $rowAttributes; ?>>

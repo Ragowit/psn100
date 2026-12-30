@@ -15,13 +15,13 @@ final readonly class HomepagePopularGamesFilter
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
+     * @param array<string, mixed> $query
      */
     #[\NoDiscard]
-    public static function fromArray(array $queryParameters): self
+    public static function fromQuery(array $query): self
     {
-        $platform = self::normalizePlatform($queryParameters['platform'] ?? null);
-        $exclusiveOnly = RequestParameter::toBool($queryParameters['exclusive'] ?? null);
+        $platform = self::normalizePlatform($query['platform'] ?? null);
+        $exclusiveOnly = RequestParameter::toBool($query['exclusive'] ?? null);
 
         return new self($platform, $exclusiveOnly);
     }

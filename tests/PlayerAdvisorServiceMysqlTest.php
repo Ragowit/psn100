@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use PSN100\Paginator;
-use PSN100\PlayerAdvisorFilter;
+use PSN100\Platform;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerAdvisorService;
 use PSN100\PlayerTrophy;
+use PSN100\RarityScale;
 
 require_once __DIR__ . '/TestCase.php';
 require_once __DIR__ . '/MysqlTestDatabase.php';
 
 final class PlayerAdvisorServiceMysqlTest extends TestCase
 {
-    private const int ACCOUNT_ID = 42;
-
     public function testListsTheTrophiesTheCountCounts(): void
     {
         $database = MysqlTestDatabase::connect();
@@ -49,14 +49,19 @@ final class PlayerAdvisorServiceMysqlTest extends TestCase
         );
 
         $service = new PlayerAdvisorService($database);
-        $filter = PlayerAdvisorFilter::fromArray([]);
-        $trophies = $service->getAdvisableTrophies(self::ACCOUNT_ID, $filter, new Paginator(1, 50, 50));
+        $player = new Player(42, 'Player');
+        $allPlatforms = new PlatformFilter();
+        $paginator = $service->createPaginator($player, $allPlatforms, 1);
+        $trophies = $service->getTrophies($player, $allPlatforms, RarityScale::Rarity, $paginator);
 
         // MySQL only warns about a hint that names a missing index, and then ignores it.
         $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());
         $this->assertSame([3, 1], array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies));
         $this->assertSame([25, 100], [$trophies[0]->progress, $trophies[0]->trophy->progressTarget]);
-        $this->assertSame(2, $service->countAdvisableTrophies(self::ACCOUNT_ID, $filter));
-        $this->assertSame(0, $service->countAdvisableTrophies(self::ACCOUNT_ID, PlayerAdvisorFilter::fromArray(['ps4' => '1'])));
+        $this->assertSame(2, $paginator->getTotalCount());
+        $this->assertSame(
+            0,
+            $service->createPaginator($player, new PlatformFilter([Platform::Ps4]), 1)->getTotalCount()
+        );
     }
 }

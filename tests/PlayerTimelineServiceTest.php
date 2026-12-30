@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Player;
+use PSN100\PlayerStatus;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelineService;
 use PSN100\PlayerTimelineView;
@@ -34,7 +36,7 @@ final class PlayerTimelineServiceTest extends TestCase
         $this->insertTitlePlayer('NPWR00003_00', 7, 0, '2024-06-01 00:00:00', null, null);
         $this->insertTitlePlayer('NPWR00004_00', 7, 5, '2024-06-01 00:00:00', '2022-01-01 00:00:00', '2022-01-02 00:00:00');
 
-        $timeline = (new PlayerTimelineService($this->pdo))->getTimelineData(7);
+        $timeline = (new PlayerTimelineService($this->pdo))->getTimelineData(new Player(7, 'Player'), PlayerTimelineView::Games);
 
         $this->assertTrue($timeline !== null);
         $entries = $timeline->getEntries();
@@ -90,7 +92,7 @@ final class PlayerTimelineServiceTest extends TestCase
             SQL
         );
 
-        $timeline = (new PlayerTimelineService($this->pdo))->getTimelineData(7, PlayerTimelineView::Groups);
+        $timeline = (new PlayerTimelineService($this->pdo))->getTimelineData(new Player(7, 'Player'), PlayerTimelineView::Groups);
 
         $this->assertSame(
             [
@@ -113,7 +115,19 @@ final class PlayerTimelineServiceTest extends TestCase
         );
         $this->assertSame('2024-01-01', $timeline?->getStartDate()->format('Y-m-d'));
         $this->assertSame('2024-06-01', $timeline?->getEndDate()->format('Y-m-d'));
-        $this->assertSame(null, (new PlayerTimelineService($this->pdo))->getTimelineData(9, PlayerTimelineView::Groups));
+    }
+
+    public function testThereIsNoTimelineWithoutTrophiesOrWhenTheyAreNotShown(): void
+    {
+        $this->insertTitle(1, 'NPWR00001_00', 'Game', 0);
+        $this->insertTitlePlayer('NPWR00001_00', 7, 1, '2024-05-01 10:00:00', '2024-01-10 12:00:00', '2024-03-02 08:00:00');
+        $service = new PlayerTimelineService($this->pdo);
+
+        foreach (PlayerTimelineView::cases() as $view) {
+            $this->assertSame(null, $service->getTimelineData(new Player(9, 'Player'), $view));
+            $this->assertSame(null, $service->getTimelineData(new Player(7, 'Player', PlayerStatus::FLAGGED), $view));
+            $this->assertSame(null, $service->getTimelineData(new Player(7, 'Player', PlayerStatus::PRIVATE_PROFILE), $view));
+        }
     }
 
     private function insertTitle(int $id, string $npCommunicationId, string $name, int $status): void

@@ -4,33 +4,19 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+/**
+ * How far a player has come in the games that count.
+ */
 final readonly class PlayerSummary
 {
+    /**
+     * @param float $averageProgress in percent
+     */
     public function __construct(
-        private int $numberOfGames,
-        private int $numberOfCompletedGames,
-        private ?float $averageProgress,
-        private int $unearnedTrophies
+        public int $games = 0,
+        public int $completedGames = 0,
+        public float $averageProgress = 0.0,
+        public int $unearnedTrophies = 0,
     ) {
-    }
-
-    public function getNumberOfGames(): int
-    {
-        return $this->numberOfGames;
-    }
-
-    public function getNumberOfCompletedGames(): int
-    {
-        return $this->numberOfCompletedGames;
-    }
-
-    public function getAverageProgress(): ?float
-    {
-        return $this->averageProgress;
-    }
-
-    public function getUnearnedTrophies(): int
-    {
-        return $this->unearnedTrophies;
     }
 }

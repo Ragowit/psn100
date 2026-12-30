@@ -2,57 +2,38 @@
 
 declare(strict_types=1);
 
-use PSN100\GameHeaderService;
-use PSN100\GameHistoryPage;
+use PSN100\Game\GameDetails;
+use PSN100\Game\GamePlayer;
+use PSN100\GameHistoryChangeFilter;
 use PSN100\GameHistoryRenderer;
 use PSN100\GameHistoryService;
 use PSN100\GameNavigationRenderer;
-use PSN100\GameNotFoundException;
-use PSN100\GamePlayerProgressService;
-use PSN100\GameService;
 use PSN100\Html;
-use PSN100\Igdb\IgdbGameInfoService;
 use PSN100\Image\PsnImageType;
+use PSN100\PageMetaData;
 use PSN100\RouteName;
 
-if (!isset($gameId)) {
-    header('Location: /game/', true, 303);
-    die();
-}
+/**
+ * How the trophies of a game have changed.
+ *
+ * @var PDO $database
+ * @var RouteName $route
+ * @var GameDetails $game
+ * @var GamePlayer|null $gamePlayer whose trophies the header shows
+ */
 
-$gameService = new GameService($database);
-$gameHistoryService = new GameHistoryService($database);
-$gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new IgdbGameInfoService($database));
-
-try {
-    $gameHistoryPage = new GameHistoryPage(
-        $gameService,
-        $gameHistoryService,
-        $gameHeaderService,
-        (int) $gameId
-    );
-} catch (GameNotFoundException) {
-    http_response_code(404);
-    require __DIR__ . '/404.php';
-    exit();
-}
-
-$game = $gameHistoryPage->getGame();
-$gameSlug = $game->getSlug();
-$gameHeaderData = $gameHistoryPage->getGameHeaderData();
-$gamePlayer = null;
-if (isset($player)) {
-    $playerProgressService = new GamePlayerProgressService($database);
-    $accountId = $playerProgressService->getPlayerAccountId((string) $player);
-    if ($accountId !== null) {
-        $gamePlayer = $playerProgressService->getGamePlayer($game->npCommunicationId, $accountId);
-    }
-}
-$historyEntries = $gameHistoryPage->getHistoryEntries();
-$metaData = $gameHistoryPage->createMetaData();
-$title = $gameHistoryPage->getPageTitle();
+$historyEntries = new GameHistoryChangeFilter()->filter(
+    new GameHistoryService($database)->getHistoryForGame($game->id)
+);
 $historyRenderer = new GameHistoryRenderer();
 
+$title = "{$game->name} Trophy Data History ~ PSN 100%";
+$metaData = new PageMetaData(
+    title: "{$game->name} Trophy Data History",
+    description: "Version history and trophy data changes for {$game->name}",
+    image: $game->getIconPath(),
+    url: $route->getPath($game->getSlug())
+);
 require_once 'header.php';
 ?>
 <main class="container">
@@ -105,11 +86,7 @@ require_once 'header.php';
     <?php require_once 'game_header.php'; ?>
 
     <div class="p-3 mb-3 text-center">
-        <?= (new GameNavigationRenderer())->render(
-            RouteName::GameHistory,
-            $gameSlug,
-            isset($player) ? (string) $player : null
-        ); ?>
+        <?= new GameNavigationRenderer()->render($route, $game->getSlug(), $gamePlayer?->onlineId); ?>
     </div>
 
     <div class="bg-body-tertiary p-3 rounded mb-3">

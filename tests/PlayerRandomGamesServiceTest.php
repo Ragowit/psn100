@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use PSN100\GameListItem;
 use PSN100\Platform;
-use PSN100\PlayerRandomGamesFilter;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerRandomGamesService;
+use PSN100\PlayerStatus;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -71,11 +73,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
         $this->insertEligibleGames(total: 7, platform: 'PS3', startingId: 10);
         $this->insertEligibleGames(total: 120, platform: 'PS5', startingId: 1000);
 
-        $games = $this->service->getRandomGames(
-            accountId: 222,
-            filter: PlayerRandomGamesFilter::fromArray([Platform::Ps3->value => '1']),
-            limit: 5
-        );
+        $games = $this->service->getRandomGames(new Player(222, 'Player'), new PlatformFilter([Platform::Ps3]), 5);
 
         $this->assertCount(5, $games);
         foreach ($games as $game) {
@@ -88,11 +86,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
         $this->insertEligibleGames(total: 8, platform: 'PSVR', startingId: 200);
         $this->insertEligibleGames(total: 12, platform: 'PSVR2', startingId: 400);
 
-        $games = $this->service->getRandomGames(
-            accountId: 333,
-            filter: PlayerRandomGamesFilter::fromArray([Platform::PsVr->value => '1']),
-            limit: 6
-        );
+        $games = $this->service->getRandomGames(new Player(333, 'Player'), new PlatformFilter([Platform::PsVr]), 6);
 
         $this->assertCount(6, $games);
         foreach ($games as $game) {
@@ -107,11 +101,7 @@ final class PlayerRandomGamesServiceTest extends TestCase
         $selectionCounts = [];
         for ($seed = 1; $seed <= 1000; $seed++) {
             $service = $this->createServiceWithSeed($seed);
-            $games = $service->getRandomGames(
-                accountId: 444,
-                filter: PlayerRandomGamesFilter::fromArray([]),
-                limit: 1
-            );
+            $games = $service->getRandomGames(new Player(444, 'Player'), new PlatformFilter(), 1);
 
             $this->assertCount(1, $games);
             $id = $games[0]->game->id;
@@ -130,17 +120,24 @@ final class PlayerRandomGamesServiceTest extends TestCase
             . "(555, 'NPWR00001', 100), (555, 'NPWR00002', 40), (666, 'NPWR00003', 100)"
         );
 
-        $games = $this->service->getRandomGames(
-            accountId: 555,
-            filter: PlayerRandomGamesFilter::fromArray([]),
-            limit: 10
-        );
+        $games = $this->service->getRandomGames(new Player(555, 'Player'), new PlatformFilter(), 10);
 
         $ids = array_map(static fn (GameListItem $game): int => $game->game->id, $games);
         sort($ids);
 
         // Game 1 is completed by this player. Game 3 is completed only by someone else.
         $this->assertSame([2, 3, 4], $ids);
+    }
+
+    public function testThePlayersWhoseTrophiesAreNotShownGetNoGames(): void
+    {
+        $this->insertEligibleGames(total: 1, platform: 'PS5');
+
+        foreach (PlayerStatus::cases() as $status) {
+            $games = $this->service->getRandomGames(new Player(1, 'Player', $status), new PlatformFilter());
+
+            $this->assertCount($status->isRestricted() ? 0 : 1, $games);
+        }
     }
 
     private function insertEligibleGames(int $total, string $platform, int $startingId = 1): void

@@ -5,19 +5,12 @@ declare(strict_types=1);
 use PSN100\BootstrapAssets;
 use PSN100\CsrfTokenManager;
 use PSN100\Html;
-use PSN100\PageMetaData;
 use PSN100\PageMetaDataRenderer;
 use PSN100\SessionManager;
 use PSN100\StaticAsset;
 
 SessionManager::ensureStarted();
 $publicCsrfToken = CsrfTokenManager::getToken('public') |> Html::escape(...);
-
-$metaTagHtml = '';
-if (isset($metaData) && $metaData instanceof PageMetaData) {
-    $renderer = new PageMetaDataRenderer();
-    $metaTagHtml = $renderer->render($metaData);
-}
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -31,7 +24,7 @@ if (isset($metaData) && $metaData instanceof PageMetaData) {
         <meta name="author" content="Markus 'Ragowit' Persson, and other contributors via GitHub project">
         <meta name="csrf-token" content="<?= $publicCsrfToken; ?>">
 
-        <?= $metaTagHtml; ?>
+        <?= isset($metaData) ? new PageMetaDataRenderer()->render($metaData) : ''; ?>
 
         <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png">
         <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32x32.png">

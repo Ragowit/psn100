@@ -6,6 +6,7 @@ use PSN100\Admin\WorkerAction;
 use PSN100\Admin\WorkerSortDirection;
 use PSN100\Admin\WorkerSortField;
 use PSN100\AvatarSize;
+use PSN100\Game\GamePlayer;
 use PSN100\GameRegion;
 use PSN100\GameTrophySort;
 use PSN100\HistoryDiffTokenState;
@@ -15,7 +16,6 @@ use PSN100\NpServiceName;
 use PSN100\Platform;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerQueueMessagePartType;
-use PSN100\PlayerRouteView;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelineStatus;
 use PSN100\RouteName;
@@ -27,12 +27,17 @@ require_once __DIR__ . '/TestCase.php';
 
 final class EnumBehaviorTest extends TestCase
 {
-    public function testGameTrophySortFromMixedNormalizesValues(): void
+    public function testGameTrophiesCanOnlyBeSortedByDateForAPlayer(): void
     {
-        $this->assertSame(GameTrophySort::Default, GameTrophySort::fromMixed(null));
-        $this->assertSame(GameTrophySort::Default, GameTrophySort::fromMixed('unknown'));
-        $this->assertSame(GameTrophySort::Date, GameTrophySort::fromMixed(' Date '));
-        $this->assertSame(GameTrophySort::Rarity, GameTrophySort::fromMixed('RARITY'));
+        $player = new GamePlayer('1', 'Player');
+
+        $this->assertSame(GameTrophySort::Date, GameTrophySort::fromQuery(['sort' => 'date'], $player));
+        $this->assertSame(GameTrophySort::Default, GameTrophySort::fromQuery(['sort' => 'date'], null));
+        $this->assertSame(GameTrophySort::Rarity, GameTrophySort::fromQuery(['sort' => 'rarity'], null));
+
+        foreach ([[], ['sort' => 'unknown'], ['sort' => ['date']]] as $query) {
+            $this->assertSame(GameTrophySort::Default, GameTrophySort::fromQuery($query, $player));
+        }
     }
 
     public function testHttpMethodFromServerDefaultsToGet(): void
@@ -158,16 +163,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertTrue(HistoryDiffTokenState::Equal->isEqual());
         $this->assertFalse(HistoryDiffTokenState::Removed->isEqual());
         $this->assertSame('added', HistoryDiffTokenState::Added->value);
-    }
-
-    public function testPlayerRouteViewIncludeFiles(): void
-    {
-        $this->assertSame('player_advisor.php', PlayerRouteView::Advisor->includeFile());
-        $this->assertSame('player_log.php', PlayerRouteView::Log->includeFile());
-        $this->assertSame('player_random.php', PlayerRouteView::Random->includeFile());
-        $this->assertSame('player_report.php', PlayerRouteView::Report->includeFile());
-        $this->assertSame('player_timeline.php', PlayerRouteView::Timeline->includeFile());
-        $this->assertSame(null, PlayerRouteView::tryFrom('unknown'));
     }
 
     public function testRouteNameValues(): void
