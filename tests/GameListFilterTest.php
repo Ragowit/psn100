@@ -4,87 +4,53 @@ declare(strict_types=1);
 
 use PSN100\GameListFilter;
 use PSN100\GameListSort;
-use PSN100\Platform;
+
+require_once __DIR__ . '/TestCase.php';
 
 final class GameListFilterTest extends TestCase
 {
-    public function testFromArrayNormalizesParametersAndPlatformFilters(): void
+    public function testReadsTheAddress(): void
     {
-        $filter = GameListFilter::fromArray([
-            'player' => '  Alice  ',
-            'search' => '  God of War  ',
-            'sort' => 'OWNERS',
-            'page' => '2',
-            'filter' => 'true',
-            'ps4' => '1',
-            'ps5' => 'false',
-        ]);
+        $filter = GameListFilter::fromQuery(
+            ['player' => '  Alice ', 'search' => ' God of War ', 'sort' => 'OWNERS', 'filter' => 'true', 'ps4' => '1', 'ps5' => 'no']
+        );
 
-        $this->assertSame('Alice', $filter->getPlayer());
-        $this->assertTrue($filter->hasPlayer());
-        $this->assertSame(GameListSort::Owners, $filter->getSort());
-        $this->assertTrue($filter->isSort(GameListSort::Owners));
-        $this->assertFalse($filter->isSort(GameListSort::Added));
-        $this->assertSame('God of War', $filter->getSearch());
-        $this->assertTrue($filter->hasSearch());
-        $this->assertTrue($filter->shouldApplySearch());
-        $this->assertSame(2, $filter->getPage());
-        $this->assertTrue($filter->shouldFilterUncompleted());
-        $this->assertTrue($filter->shouldShowUncompletedOption());
-        $this->assertTrue($filter->hasPlatformFilters());
-        $this->assertTrue($filter->isPlatformSelected(Platform::Ps4->value));
-        $this->assertFalse($filter->isPlatformSelected(Platform::Ps5->value));
-        $this->assertFalse($filter->isPlatformSelected(Platform::Pc->value));
-        $this->assertSame([Platform::Ps4->value], $filter->getSelectedPlatforms());
-    }
-
-    public function testFromArrayDefaultsSearchSortAndNormalizesPage(): void
-    {
-        $filter = GameListFilter::fromArray([
-            'search' => '  Kratos  ',
-            'page' => '0',
-            'filter' => 'false',
-        ]);
-
-        $this->assertSame(GameListSort::Search, $filter->getSort());
-        $this->assertSame('Kratos', $filter->getSearch());
-        $this->assertTrue($filter->hasSearch());
-        $this->assertTrue($filter->shouldApplySearch());
-        $this->assertSame(1, $filter->getPage());
-        $this->assertFalse($filter->shouldFilterUncompleted());
-    }
-
-    public function testGetFilterParametersReturnsNormalizedSubset(): void
-    {
-        $filter = GameListFilter::fromArray([
-            'player' => '   ',
-            'sort' => 'search',
-            'search' => '   ',
-            'filter' => 'true',
-            'ps3' => 'true',
-            'ps4' => 'false',
-            'page' => '5',
-        ]);
-
-        $this->assertTrue($filter->hasPlatformFilters());
-        $this->assertTrue($filter->isSort(GameListSort::Search));
-        $this->assertTrue($filter->shouldApplySearch());
-
+        $this->assertSame(['Alice', 'God of War', GameListSort::Owners], [$filter->player, $filter->search, $filter->sort]);
+        $this->assertTrue($filter->uncompleted);
         $this->assertSame(
-            [
-                'sort' => 'search',
-                'filter' => 'true',
-                'ps3' => 'true',
-            ],
-            $filter->getFilterParameters()
+            ['player' => 'Alice', 'search' => 'God of War', 'sort' => 'owners', 'filter' => 'true', 'ps4' => 'true'],
+            $filter->getQuery()
         );
     }
 
-    public function testFromArrayAcceptsLegacyInGameRaritySortValue(): void
+    public function testListsTheNewestGamesFirstWithoutASearchAndTheBestMatchesWithOne(): void
     {
-        $filter = GameListFilter::fromArray(['sort' => 'in-game-rarity']);
+        $this->assertSame(GameListSort::Added, GameListFilter::fromQuery([])->sort);
+        $this->assertSame(GameListSort::Added, GameListFilter::fromQuery(['sort' => 'search', 'search' => ' '])->sort);
+        $this->assertSame(GameListSort::Search, GameListFilter::fromQuery(['search' => 'Kratos'])->sort);
+        $this->assertSame(GameListSort::Added, GameListFilter::fromQuery(['search' => 'Kratos', 'sort' => 'added'])->sort);
 
-        $this->assertSame(GameListSort::Difficulty, $filter->getSort());
-        $this->assertTrue($filter->isSort(GameListSort::Difficulty));
+        $this->assertFalse(in_array(GameListSort::Search, GameListFilter::fromQuery([])->getSorts(), true));
+        $this->assertSame(GameListSort::cases(), GameListFilter::fromQuery(['search' => 'Kratos'])->getSorts());
+    }
+
+    public function testALinkOnlyNeedsWhatDiffersFromThePlainList(): void
+    {
+        $this->assertSame([], GameListFilter::fromQuery(['player' => ' ', 'sort' => 'added', 'page' => '5'])->getQuery());
+        $this->assertSame(['search' => '0'], GameListFilter::fromQuery(['search' => '0', 'sort' => 'search'])->getQuery());
+
+        $filter = GameListFilter::fromQuery(['search' => 'Kratos', 'sort' => 'added', 'genre' => '5']);
+        $this->assertSame(['search' => 'Kratos', 'sort' => 'added', 'genre' => '5'], $filter->getQuery());
+        $this->assertSame(['search' => 'Kratos', 'sort' => 'added'], $filter->getQueryWithoutIgdb());
+    }
+
+    public function testOnlyAPlayerHasUncompletedGames(): void
+    {
+        $filter = GameListFilter::fromQuery(['player' => 'alice', 'filter' => 'true']);
+
+        $this->assertSame('filter', array_last($filter->getCheckboxes())->name);
+        $this->assertTrue(array_last($filter->getCheckboxes())->isChecked);
+        $this->assertSame(['player' => 'Alice', 'filter' => 'true'], $filter->withPlayer('Alice')->getQuery());
+        $this->assertSame('psvr2', array_last($filter->withPlayer(null)->getCheckboxes())->name);
     }
 }

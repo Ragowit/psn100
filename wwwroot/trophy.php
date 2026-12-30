@@ -84,7 +84,7 @@ require_once("header.php");
                                 <?php foreach (RarityScale::cases() as $rarityScale) { ?>
                                     <div class="col-4 col-md-2 text-center align-self-center">
                                         <div class="small text-uppercase text-secondary"><?=
-                                            $rarityScale->value;
+                                            $rarityScale->getLabel();
                                         ?></div>
                                         <div><?= $trophy->renderRarity($rarityScale); ?></div>
                                     </div>

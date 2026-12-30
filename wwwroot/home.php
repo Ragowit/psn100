@@ -9,7 +9,7 @@ use PSN100\Html;
 use PSN100\PsnOnlineIdValidator;
 use PSN100\StaticAsset;
 
-$popularGamesFilter = HomepagePopularGamesFilter::fromArray($_GET ?? []);
+$popularGamesFilter = HomepagePopularGamesFilter::fromQuery($_GET ?? []);
 $contentService = new HomepageContentService($database);
 $newGames = $contentService->getNewGames();
 $newDlcs = $contentService->getNewDlcs();

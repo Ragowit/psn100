@@ -72,7 +72,7 @@ final class IgdbGameListFilterTest extends TestCase
 
     public function testParsesIdsPerRelationAndExactFlags(): void
     {
-        $filter = IgdbGameListFilter::fromArray([
+        $filter = IgdbGameListFilter::fromQuery([
             'genre' => '10, 5,5,abc,0,-3',
             'developer' => '100',
             'exact' => 'genre,unknown',
@@ -80,13 +80,13 @@ final class IgdbGameListFilterTest extends TestCase
         ]);
 
         $this->assertSame([IgdbRelation::Genre->value => [10, 5], IgdbRelation::Developer->value => [100]], $filter->getIdsByRelation());
-        $listForm = IgdbGameListFilter::fromArray(['genre' => ['10', '5', 'abc'], 'mode' => ['2'], 'exact' => ['mode', 'genre']]);
-        $this->assertSame(['genre' => '10,5', 'mode' => '2', 'exact' => 'genre,mode'], $listForm->toQueryParameters());
+        $listForm = IgdbGameListFilter::fromQuery(['genre' => ['10', '5', 'abc'], 'mode' => ['2'], 'exact' => ['mode', 'genre']]);
+        $this->assertSame(['genre' => '10,5', 'mode' => '2', 'exact' => 'genre,mode'], $listForm->getQuery());
         $this->assertTrue($filter->isExact(IgdbRelation::Genre));
         $this->assertFalse($filter->isExact(IgdbRelation::Developer));
-        $this->assertSame(['genre' => '10,5', 'developer' => '100', 'exact' => 'genre'], $filter->toQueryParameters());
-        $this->assertTrue(IgdbGameListFilter::fromArray(['genre' => 'x', 'exact' => 'genre'])->isEmpty());
-        $this->assertCount(20, IgdbGameListFilter::fromArray(['genre' => implode(',', range(1, 30))])->getIdsByRelation()[1]);
+        $this->assertSame(['genre' => '10,5', 'developer' => '100', 'exact' => 'genre'], $filter->getQuery());
+        $this->assertTrue(IgdbGameListFilter::fromQuery(['genre' => 'x', 'exact' => 'genre'])->isEmpty());
+        $this->assertCount(20, IgdbGameListFilter::fromQuery(['genre' => implode(',', range(1, 30))])->getIdsByRelation()[1]);
         $this->assertSame(
             ['mode' => '1,2', 'exact' => 'mode'],
             IgdbGameListFilter::queryFor(IgdbRelation::GameMode, [1, 2], true)
@@ -129,7 +129,7 @@ final class IgdbGameListFilterTest extends TestCase
         );
 
         $games = new GameListService($this->database, new SearchQueryHelper())
-            ->getGames(GameListFilter::fromArray(['sort' => 'release']), new Paginator(1, 10, 10));
+            ->getGames(GameListFilter::fromQuery(['sort' => 'release']), new Paginator(1, 10, 10));
         $this->assertSame('2022-01-01', $games[0]->firstReleaseDate);
         $this->assertSame(null, $games[3]->firstReleaseDate);
     }
@@ -146,7 +146,7 @@ final class IgdbGameListFilterTest extends TestCase
             $this->names(['sort' => 'release-oldest'])
         );
         $games = new GameListService($this->database, new SearchQueryHelper())
-            ->getGames(GameListFilter::fromArray(['sort' => 'release-oldest']), new Paginator(1, 10, 10));
+            ->getGames(GameListFilter::fromQuery(['sort' => 'release-oldest']), new Paginator(1, 10, 10));
         $this->assertSame('2010-06-01', $games[0]->firstReleaseDate);
     }
 
@@ -179,20 +179,23 @@ final class IgdbGameListFilterTest extends TestCase
 
     public function testKeepsFilterInPaginationAndDescribesIt(): void
     {
-        $filter = GameListFilter::fromArray(['genre' => '10,5', 'exact' => 'genre', 'page' => '2', 'sort' => 'release']);
+        $filter = GameListFilter::fromQuery(['genre' => '10,5', 'exact' => 'genre', 'page' => '2', 'sort' => 'release']);
 
-        $this->assertTrue($filter->isSort(GameListSort::ReleaseNewest));
+        $this->assertSame(GameListSort::ReleaseNewest, $filter->sort);
         $this->assertSame(
             ['sort' => 'release', 'genre' => '10,5', 'exact' => 'genre'],
-            $filter->getFilterParameters()
+            $filter->getQuery()
         );
         $this->assertSame(
             [['label' => 'Genres', 'names' => ['Racing', 'Shooter'], 'exact' => true]],
-            new GameListService($this->database, new SearchQueryHelper())->describeIgdbFilter($filter->getIgdbFilter())
+            new GameListService($this->database, new SearchQueryHelper())->describeIgdbFilter($filter->igdb)
         );
-        $this->assertSame(2, new GameListService($this->database, new SearchQueryHelper())->countGames(
-            GameListFilter::fromArray(['genre' => '5,10'])
-        ));
+        $this->assertSame(
+            2,
+            new GameListService($this->database, new SearchQueryHelper())
+                ->createPaginator(GameListFilter::fromQuery(['genre' => '5,10']), 1)
+                ->getTotalCount()
+        );
     }
 
     /**
@@ -202,7 +205,7 @@ final class IgdbGameListFilterTest extends TestCase
     private function names(array $query): array
     {
         $games = new GameListService($this->database, new SearchQueryHelper())
-            ->getGames(GameListFilter::fromArray($query), new Paginator(1, 10, 10));
+            ->getGames(GameListFilter::fromQuery($query), new Paginator(1, 10, 10));
 
         return array_values(array_map(static fn ($game): string => $game->game->name, $games));
     }

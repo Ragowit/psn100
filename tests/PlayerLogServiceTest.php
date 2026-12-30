@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerLogFilter;
+use PSN100\Platform;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerLogService;
+use PSN100\PlayerLogSort;
+use PSN100\PlayerStatus;
 use PSN100\PlayerTrophy;
 
 require_once __DIR__ . '/TestCase.php';
 
 final class PlayerLogServiceTest extends TestCase
 {
-    private const int ACCOUNT_ID = 100;
-
     private PDO $database;
 
     private PlayerLogService $service;
@@ -58,20 +60,34 @@ final class PlayerLogServiceTest extends TestCase
 
     public function testListsEarnedTrophiesNewestFirst(): void
     {
-        $this->assertSame([3, 2, 1], $this->trophyIds());
+        $this->assertSame([3, 2, 1], $this->fetchTrophyIds());
 
-        $trophies = $this->service->getTrophies(self::ACCOUNT_ID, PlayerLogFilter::fromArray([]), 2, 50);
-        $this->assertCount(1, $trophies);
-        $this->assertSame('Detail<br><b>10/10</b>', $trophies[0]->renderDetails());
-        $this->assertSame('2026-01-01 00:00:00', $trophies[0]->earnedDate);
+        $trophies = $this->service->getTrophies(new Player(100, 'Player'), new PlatformFilter(), PlayerLogSort::Date);
+        $this->assertSame('Detail<br><b>10/10</b>', $trophies[2]->renderDetails());
+        $this->assertSame('2026-01-01 00:00:00', $trophies[2]->earnedDate);
     }
 
-    public function testSortsAndPagesTheSameWayAsTheCount(): void
+    public function testListsTheRarestOrHardestTrophiesFirst(): void
     {
-        $this->assertSame([2, 3, 1], $this->trophyIds(['sort' => 'rarity']));
-        $this->assertSame([1, 3, 2], $this->trophyIds(['sort' => 'in-game-rarity']));
-        $this->assertSame([3], $this->trophyIds(['sort' => 'rarity'], 1, 1));
-        $this->assertSame(3, $this->service->countTrophies(self::ACCOUNT_ID, PlayerLogFilter::fromArray([])));
+        $this->assertSame([2, 3, 1], $this->fetchTrophyIds(sort: PlayerLogSort::Rarity));
+        $this->assertSame([1, 3, 2], $this->fetchTrophyIds(sort: PlayerLogSort::Difficulty));
+    }
+
+    public function testListsFiftyTrophiesButCountsThemAll(): void
+    {
+        for ($id = 101; $id <= 160; $id++) {
+            $this->database->exec(
+                "INSERT INTO trophy VALUES ({$id}, 'NP2', 'bronze', 'Trophy {$id}', 'Detail', 't.png', 10, NULL, NULL);
+                INSERT INTO trophy_meta VALUES ({$id}, 50, 50, 0);
+                INSERT INTO trophy_earned VALUES ({$id}, 300, '2026-01-01 00:00:00', NULL, 1)"
+            );
+        }
+
+        $this->database->exec("INSERT INTO trophy_title_player VALUES ('NP2', 300, 60, 0, 0, 0)");
+        $player = new Player(300, 'Player');
+
+        $this->assertSame(range(101, 150), $this->fetchTrophyIds($player));
+        $this->assertSame(60, $this->service->countTrophies($player, new PlatformFilter()));
     }
 
     public function testReadsOnlyIndexedColumnsFromTrophyEarned(): void
@@ -87,27 +103,39 @@ final class PlayerLogServiceTest extends TestCase
 
     public function testFiltersByPlatform(): void
     {
-        $this->assertSame([3], $this->trophyIds(['ps5' => 'true']));
-        $this->assertSame([3, 2, 1], $this->trophyIds(['ps5' => 'true', 'ps4' => 'true']));
+        $player = new Player(100, 'Player');
+        $ps4 = new PlatformFilter([Platform::Ps4]);
 
-        $ps4 = PlayerLogFilter::fromArray(['ps4' => 'true']);
-        $this->assertSame(2, $this->service->countTrophies(self::ACCOUNT_ID, $ps4));
+        $this->assertSame([2, 1], $this->fetchTrophyIds($player, $ps4));
+        $this->assertSame(2, $this->service->countTrophies($player, $ps4));
+        $this->assertSame([3, 2, 1], $this->fetchTrophyIds($player, new PlatformFilter([Platform::Ps4, Platform::Ps5])));
     }
 
-    public function testCountsZeroForAPlayerWithoutGames(): void
+    public function testThereIsNoLogWithoutGamesOrWhenTheTrophiesAreNotShown(): void
     {
-        $this->assertSame(0, $this->service->countTrophies(300, PlayerLogFilter::fromArray([])));
+        $players = [
+            new Player(400, 'Player'),
+            new Player(100, 'Player', PlayerStatus::FLAGGED),
+            new Player(100, 'Player', PlayerStatus::PRIVATE_PROFILE),
+        ];
+
+        foreach ($players as $player) {
+            $this->assertSame([], $this->fetchTrophyIds($player));
+            $this->assertSame(0, $this->service->countTrophies($player, new PlatformFilter()));
+        }
     }
 
     /**
-     * @param array<string, mixed> $parameters
      * @return list<int>
      */
-    private function trophyIds(array $parameters = [], int $offset = 0, int $limit = 50): array
-    {
+    private function fetchTrophyIds(
+        Player $player = new Player(100, 'Player'),
+        PlatformFilter $platforms = new PlatformFilter(),
+        PlayerLogSort $sort = PlayerLogSort::Date
+    ): array {
         return array_map(
             static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
-            $this->service->getTrophies(self::ACCOUNT_ID, PlayerLogFilter::fromArray($parameters), $offset, $limit)
+            $this->service->getTrophies($player, $platforms, $sort)
         );
     }
 }

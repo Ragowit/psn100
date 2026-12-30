@@ -13,22 +13,30 @@ enum PlayerTimelineView: string
     case Games = 'games';
     case Groups = 'groups';
 
-    #[\NoDiscard]
-    public static function fromMixed(mixed $value): self
+    public function getLabel(): string
     {
-        if (!is_string($value)) {
-            return self::Games;
-        }
-
-        return self::tryFrom($value |> trim(...) |> strtolower(...)) ?? self::Games;
+        return match ($this) {
+            self::Games => 'Games',
+            self::Groups => 'Trophy groups',
+        };
     }
 
     /**
-     * The default view is left out, so it has only one address.
+     * @param array<string, mixed> $query
+     */
+    #[\NoDiscard]
+    public static function fromQuery(array $query): self
+    {
+        return self::tryFrom(RequestParameter::toText($query['show'] ?? null) |> strtolower(...)) ?? self::Games;
+    }
+
+    /**
+     * What a link to the view needs. The default view is left out, so it has only one address.
      *
      * @return array<string, string>
      */
-    public function toQueryParameters(): array
+    #[\NoDiscard]
+    public function getQuery(): array
     {
         return $this === self::Games ? [] : ['show' => $this->value];
     }

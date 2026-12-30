@@ -9,11 +9,17 @@ use PSN100\Game\GamePlayer;
 /**
  * The order of the trophies on a game's page.
  */
-enum GameTrophySort: string
+enum GameTrophySort: string implements ListSort
 {
     case Default = 'default';
     case Date = 'date';
     case Rarity = 'rarity';
+
+    #[\Override]
+    public function getLabel(): string
+    {
+        return $this->name;
+    }
 
     /**
      * The orders to choose between. Without a player there are no dates.

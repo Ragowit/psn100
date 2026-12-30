@@ -41,7 +41,7 @@ final readonly class PlayerQueueResponseFactory
             ->text("Player '")
             ->playerLink($playerName)
             ->text("' is tagged as a cheater and won't be scanned. ")
-            ->link(PlayerStatusNotice::createDisputeUrl($playerName, $accountId), 'Dispute')
+            ->link(PlayerNotices::getDisputeUrl($playerName, $accountId), 'Dispute')
             ->text('?')
             ->build();
 

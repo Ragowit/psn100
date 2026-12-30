@@ -9,7 +9,7 @@ use PDOStatement;
 
 final readonly class PlayerGamesService
 {
-    public const int PAGE_SIZE = 50;
+    private const int PAGE_SIZE = 50;
 
     public function __construct(
         private PDO $database,
@@ -17,31 +17,26 @@ final readonly class PlayerGamesService
     ) {
     }
 
-    public function countPlayerGames(int $accountId, PlayerGamesFilter $filter): int
+    /**
+     * The list is empty for the players whose trophies the pages don't show.
+     */
+    #[\NoDiscard]
+    public function createPaginator(Player $player, PlayerGamesFilter $filter, int $requestedPage): Paginator
     {
-        $sql = sprintf(
-            'SELECT COUNT(*)
-            FROM trophy_title_player ttp
-                JOIN trophy_title tt USING (np_communication_id)
-                JOIN trophy_title_meta ttm USING (np_communication_id)
-            WHERE %s',
-            $this->buildWhereClause($filter)
-        );
+        $count = $player->status->isRestricted() ? 0 : $this->countGames($player, $filter);
 
-        $statement = $this->database->prepare($sql);
-        $this->bindCommonParameters($statement, $accountId, $filter, false);
-        $statement->execute();
-
-        $count = $statement->fetchColumn();
-
-        return $count === false ? 0 : (int) $count;
+        return new Paginator($requestedPage, $count, self::PAGE_SIZE);
     }
 
     /**
      * @return list<PlayerGame>
      */
-    public function getPlayerGames(int $accountId, PlayerGamesFilter $filter, Paginator $paginator): array
+    public function getGames(Player $player, PlayerGamesFilter $filter, Paginator $paginator): array
     {
+        if ($paginator->getTotalCount() === 0) {
+            return [];
+        }
+
         $columns = [
             PlayerGame::COLUMNS,
             'ttp.np_communication_id',
@@ -52,8 +47,8 @@ final readonly class PlayerGamesService
         $columns = $this->searchQueryHelper->addFulltextSelectColumns(
             $columns,
             'tt.name',
-            $filter->shouldIncludeScoreColumn(),
-            $filter->getSearch()
+            $filter->search !== '',
+            $filter->search
         );
 
         $sql = sprintf(
@@ -70,14 +65,14 @@ final readonly class PlayerGamesService
         );
 
         $statement = $this->database->prepare($sql);
-        $this->bindCommonParameters($statement, $accountId, $filter, true);
+        $this->bindCommonParameters($statement, $player, $filter, true);
         $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->execute();
 
         /** @var list<array<string, mixed>> $rows */
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-        $rarityPoints = $this->fetchRarityPoints($accountId, array_column($rows, 'np_communication_id'));
+        $rarityPoints = $this->fetchRarityPoints($player, array_column($rows, 'np_communication_id'));
 
         $games = [];
         foreach ($rows as $row) {
@@ -88,6 +83,21 @@ final readonly class PlayerGamesService
         return $games;
     }
 
+    private function countGames(Player $player, PlayerGamesFilter $filter): int
+    {
+        $statement = $this->database->prepare(
+            'SELECT COUNT(*)
+            FROM trophy_title_player ttp
+                JOIN trophy_title tt USING (np_communication_id)
+                JOIN trophy_title_meta ttm USING (np_communication_id)
+            WHERE ' . $this->buildWhereClause($filter)
+        );
+        $this->bindCommonParameters($statement, $player, $filter, false);
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
+    }
+
     /**
      * What the player's trophies in the given games are worth with today's rarity. The fixed order
      * keeps MySQL from starting with everything the player has ever earned.
@@ -95,7 +105,7 @@ final readonly class PlayerGamesService
      * @param list<string> $npCommunicationIds
      * @return array<string, array<string, int|string>> rarity_points and in_game_rarity_points by game
      */
-    private function fetchRarityPoints(int $accountId, array $npCommunicationIds): array
+    private function fetchRarityPoints(Player $player, array $npCommunicationIds): array
     {
         if ($npCommunicationIds === []) {
             return [];
@@ -115,7 +125,7 @@ final readonly class PlayerGamesService
             GROUP BY t.np_communication_id
             SQL
         );
-        $query->bindValue(1, $accountId, PDO::PARAM_INT);
+        $query->bindValue(1, $player->accountId, PDO::PARAM_INT);
 
         foreach ($npCommunicationIds as $index => $npCommunicationId) {
             $query->bindValue($index + 2, $npCommunicationId, PDO::PARAM_STR);
@@ -200,36 +210,31 @@ final readonly class PlayerGamesService
 
         $conditions = $this->searchQueryHelper->appendFulltextCondition(
             $conditions,
-            $filter->shouldApplyFulltextCondition(),
+            $filter->search !== '',
             'tt.name',
-            $filter->getSearch()
+            $filter->search
         );
 
-        if ($filter->isCompletedSelected()) {
+        if ($filter->completed) {
             $conditions[] = 'ttp.progress = 100';
         }
 
-        if ($filter->isUncompletedSelected()) {
+        if ($filter->uncompleted) {
             $conditions[] = 'ttp.progress < 100';
         }
 
-        if ($filter->isBaseSelected()) {
+        if ($filter->baseCompleted) {
             $conditions[] = $this->buildBaseCompletedCondition();
         }
 
-        if ($filter->hasPlatformFilters()) {
-            $platformExpression = PlatformSql::buildOrExpression($filter->getPlatforms());
-            if ($platformExpression !== null) {
-                $conditions[] = $platformExpression;
-            }
-        }
+        $conditions[] = $filter->platforms->toSql();
 
         return implode(' AND ', $conditions);
     }
 
     private function buildOrderByClause(PlayerGamesFilter $filter): string
     {
-        return match ($filter->getSort()) {
+        return match ($filter->sort) {
             PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name',
             PlayerGamesSort::Difficulty =>
                 "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name",
@@ -237,24 +242,20 @@ final readonly class PlayerGamesService
             PlayerGamesSort::Name => 'ORDER BY tt.name',
             PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name",
             PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
-            default => 'ORDER BY ttp.last_updated_date DESC',
+            PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC',
         };
     }
 
     private function bindCommonParameters(
         PDOStatement $statement,
-        int $accountId,
+        Player $player,
         PlayerGamesFilter $filter,
         bool $bindPrefix
     ): void {
-        $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $statement->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
 
-        if ($filter->shouldApplyFulltextCondition()) {
-            $this->searchQueryHelper->bindSearchParameters(
-                $statement,
-                $filter->getSearch(),
-                $bindPrefix
-            );
+        if ($filter->search !== '') {
+            $this->searchQueryHelper->bindSearchParameters($statement, $filter->search, $bindPrefix);
         }
     }
 

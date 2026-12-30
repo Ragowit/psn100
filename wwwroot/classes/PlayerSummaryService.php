@@ -6,44 +6,32 @@ namespace PSN100;
 
 use PDO;
 
-readonly class PlayerSummaryService
+final readonly class PlayerSummaryService
 {
     public function __construct(private PDO $database)
     {
     }
 
-    public function getSummary(int $accountId): PlayerSummary
-    {
-        $summaryRow = $this->fetchSummaryRow($accountId);
-
-        return new PlayerSummary(
-            $summaryRow['number_of_games'],
-            $summaryRow['number_of_completed_games'],
-            $summaryRow['average_progress'],
-            $summaryRow['unearned_trophies']
-        );
-    }
-
     /**
-     * @return array{
-     *     number_of_games: int,
-     *     number_of_completed_games: int,
-     *     average_progress: ?float,
-     *     unearned_trophies: int,
-     * }
+     * Null for the players whose numbers the pages don't show.
      */
-    private function fetchSummaryRow(int $accountId): array
+    #[\NoDiscard]
+    public function getSummary(Player $player): ?PlayerSummary
     {
+        if ($player->status->isRestricted()) {
+            return null;
+        }
+
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $unearned = TrophyTotalsSql::UNEARNED;
 
         $query = $this->database->prepare(
             <<<SQL
             SELECT
-                CAST(COUNT(*) AS UNSIGNED)                                  AS number_of_games,
-                CAST(COALESCE(SUM(ttp.progress = 100), 0) AS UNSIGNED)      AS number_of_completed_games,
-                ROUND(AVG(ttp.progress), 2)                                 AS average_progress,
-                CAST(COALESCE(SUM({$unearned}), 0) AS UNSIGNED)             AS unearned_trophies
+                COUNT(*) AS games,
+                SUM(ttp.progress = 100) AS completed_games,
+                ROUND(AVG(ttp.progress), 2) AS average_progress,
+                SUM({$unearned}) AS unearned_trophies
             FROM
                 trophy_title_player ttp
                 INNER JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
@@ -53,19 +41,17 @@ readonly class PlayerSummaryService
                 AND ttp.account_id = :account_id
             SQL
         );
-
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $query->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
         $query->execute();
 
-        /** @var array{number_of_games?: int|string|null, number_of_completed_games?: int|string|null, average_progress?: float|string|null, unearned_trophies?: int|string|null}|false $row */
+        /** @var array<string, int|float|string|null> $row there is always one, with nulls when the player has no games */
         $row = $query->fetch(PDO::FETCH_ASSOC);
-        $row = $row === false ? [] : $row;
 
-        return [
-            'number_of_games' => (int) ($row['number_of_games'] ?? 0),
-            'number_of_completed_games' => (int) ($row['number_of_completed_games'] ?? 0),
-            'average_progress' => isset($row['average_progress']) ? (float) $row['average_progress'] : null,
-            'unearned_trophies' => (int) ($row['unearned_trophies'] ?? 0),
-        ];
+        return new PlayerSummary(
+            (int) $row['games'],
+            (int) $row['completed_games'],
+            (float) $row['average_progress'],
+            (int) $row['unearned_trophies']
+        );
     }
 }

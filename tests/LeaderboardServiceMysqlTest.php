@@ -188,7 +188,7 @@ final class LeaderboardServiceMysqlTest extends TestCase
         );
         $paginator = $page->getPaginator();
 
-        $this->assertSame(['country' => 'se'], $page->getFilter()->getFilterParameters());
+        $this->assertSame(['country' => 'se'], $page->getFilter()->getQuery());
         $this->assertSame(
             [1, 1, 4, LeaderboardService::PAGE_SIZE],
             [$paginator->getCurrentPage(), $paginator->getLastPage(), $paginator->getTotalCount(), $paginator->getLimit()]

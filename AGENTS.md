@@ -177,9 +177,10 @@ updating if a cron run gives up.
   admin game rescan UI uses `/js/admin-rescan-form.js`; admin player queue
   remove confirmations use `/js/admin-queue-actions.js`; the IGDB filter search on
   `/game` uses `/js/igdb-game-filter.js` (JSON from `igdb_filter_options.php`).
-- Player page templates (`player.php`, `player_header.php`, `player_log.php`,
-  `player_advisor.php`, `player_random.php`, `player_report.php`) and
-  `PlayerHeaderViewModel` use `Html::escape()` for output escaping.
+- Player page templates (`player.php`, `player_header.php`, `player_menu.php`,
+  `player_log.php`, `player_advisor.php`, `player_random.php`, `player_report.php`,
+  `player_timeline.php`, `trophy_table.php`) use `Html::escape()` for output escaping.
+  `PlayerNotices` returns HTML, which they print as it is.
 - Game page templates (`game.php`, `game_header.php`, `game_history.php`, `games.php`,
   `game_players.php`, `trophy.php`, `trophies.php`, `home.php`) use `Html::escape()`.
 - Admin templates import `PSN100\Html`; admin request handlers

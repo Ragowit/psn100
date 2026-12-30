@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use PSN100\DateDurationSummary;
+use PSN100\FilterCheckbox;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GamePlayer;
 use PSN100\Game\GameTrophyService;
 use PSN100\GameNavigationRenderer;
 use PSN100\GameTrophySort;
 use PSN100\Html;
+use PSN100\ListControlsRenderer;
 use PSN100\PageMetaData;
 use PSN100\RarityScale;
 use PSN100\RequestParameter;
@@ -26,6 +28,7 @@ use PSN100\RouteName;
 $sort = GameTrophySort::fromQuery($_GET, $gamePlayer);
 $unearnedOnly = $gamePlayer !== null && RequestParameter::toBool($_GET['unearned'] ?? null);
 $trophyGroups = new GameTrophyService($database)->getTrophyGroups($game, $gamePlayer, $sort, $unearnedOnly);
+$listControls = new ListControlsRenderer();
 
 $title = "{$game->name} Trophies ~ PSN 100%";
 $metaData = new PageMetaData(
@@ -55,30 +58,10 @@ require_once("header.php");
             <div class="col-12 col-lg-3 mb-3">
                 <form>
                     <div class="input-group d-flex justify-content-end">
-                        <?php if ($gamePlayer !== null) { ?>
-                            <button class="btn btn-outline-secondary dropdown-toggle" type="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">Filter</button>
-                            <ul class="dropdown-menu p-2">
-                                <li>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox"
-                                            <?= $unearnedOnly ? 'checked' : ''; ?> value="true" data-auto-submit
-                                            id="filterUnearnedTrophies" name="unearned">
-                                        <label class="form-check-label" for="filterUnearnedTrophies">
-                                            Unearned Trophies
-                                        </label>
-                                    </div>
-                                </li>
-                            </ul>
-                        <?php } ?>
-                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
-                            <option disabled>Sort by...</option>
-                            <?php foreach (GameTrophySort::forPlayer($gamePlayer) as $choice) { ?>
-                                <option value="<?= $choice->value; ?>"<?=
-                                    $choice === $sort ? ' selected' : '';
-                                ?>><?= $choice->name; ?></option>
-                            <?php } ?>
-                        </select>
+                        <?= $gamePlayer === null ? '' : $listControls->renderFilterMenu([
+                            new FilterCheckbox('unearned', 'Unearned Trophies', $unearnedOnly),
+                        ]); ?>
+                        <?= $listControls->renderSortBox(GameTrophySort::forPlayer($gamePlayer), $sort); ?>
                     </div>
                 </form>
             </div>

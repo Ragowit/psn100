@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerLogFilter;
+use PSN100\Platform;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerLogService;
+use PSN100\PlayerLogSort;
 use PSN100\PlayerTrophy;
 
 require_once __DIR__ . '/TestCase.php';
@@ -11,8 +14,6 @@ require_once __DIR__ . '/MysqlTestDatabase.php';
 
 final class PlayerLogServiceMysqlTest extends TestCase
 {
-    private const int ACCOUNT_ID = 42;
-
     public function testEveryViewListsTheTrophiesTheCountCounts(): void
     {
         $database = MysqlTestDatabase::connect();
@@ -58,25 +59,20 @@ final class PlayerLogServiceMysqlTest extends TestCase
             'difficulty' => [[2, 1, 3], [2, 1], [3]],
         ];
         $service = new PlayerLogService($database);
+        $player = new Player(42, 'Player');
 
         foreach ($expected as $sort => $trophyIdsByPlatform) {
-            foreach ([[], ['ps4' => '1'], ['ps5' => '1']] as $index => $platforms) {
-                $filter = PlayerLogFilter::fromArray(['sort' => $sort, ...$platforms]);
-                $trophyIds = [];
+            foreach ([[], [Platform::Ps4], [Platform::Ps5]] as $index => $platforms) {
+                $filter = new PlatformFilter($platforms);
+                $trophies = $service->getTrophies($player, $filter, PlayerLogSort::from($sort));
 
-                // One trophy per page, so that trophies with the same date must keep their order.
-                for ($page = 0; $page < $service->countTrophies(self::ACCOUNT_ID, $filter); $page++) {
-                    $trophies = $service->getTrophies(self::ACCOUNT_ID, $filter, $page, 1);
-
-                    // MySQL only warns about a hint that names a missing table or index, and then ignores it.
-                    $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());
-                    array_push($trophyIds, ...array_map(
-                        static fn (PlayerTrophy $trophy): int => $trophy->trophy->id,
-                        $trophies
-                    ));
-                }
-
-                $this->assertSame($trophyIdsByPlatform[$index], $trophyIds);
+                // MySQL only warns about a hint that names a missing table or index, and then ignores it.
+                $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());
+                $this->assertSame(
+                    $trophyIdsByPlatform[$index],
+                    array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies)
+                );
+                $this->assertSame(count($trophies), $service->countTrophies($player, $filter));
             }
         }
     }

@@ -337,7 +337,7 @@ require_once("header.php");
                     ) {
                         ?>
                         <div class="col-md-6">
-                            <h4 class="h5 text-decoration-underline"><?= $rarityScale->value; ?> %</h4>
+                            <h4 class="h5 text-decoration-underline"><?= $rarityScale->getLabel(); ?> %</h4>
                             <p class="small text-muted"><?= $explanation; ?></p>
                             <ul class="list-unstyled">
                                 <?php

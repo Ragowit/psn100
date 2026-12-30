@@ -7,162 +7,87 @@ namespace PSN100;
 use PDO;
 use Random\Randomizer;
 
-readonly class PlayerRandomGamesService
+/**
+ * Picks games for a player who doesn't know what to play.
+ */
+final readonly class PlayerRandomGamesService
 {
-    private const string FROM_TITLES = <<<'SQL'
-
-         FROM trophy_title tt
-        JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
-
-        SQL;
-
-    private Randomizer $randomizer;
-
     public function __construct(
         private PDO $database,
-        ?Randomizer $randomizer = null,
+        private Randomizer $randomizer = new Randomizer(),
     ) {
-        $this->randomizer = $randomizer ?? new Randomizer();
     }
 
     /**
+     * Games that the player hasn't completed. There are none for the players whose trophies the pages don't show.
+     *
      * @return list<GameListItem>
      */
-    public function getRandomGames(int $accountId, PlayerRandomGamesFilter $filter, int $limit = 8): array
+    public function getRandomGames(Player $player, PlatformFilter $platforms, int $limit = 8): array
     {
-        $limit = max(1, $limit);
-
-        $eligibleIds = $this->fetchEligibleIds($accountId, $filter);
-        if ($eligibleIds === []) {
+        if ($player->status->isRestricted()) {
             return [];
         }
 
-        $sampledIds = $this->sampleEligibleIds($eligibleIds, $limit);
-        if ($sampledIds === []) {
-            return [];
-        }
+        $ids = array_slice($this->randomizer->shuffleArray($this->findIds($player, $platforms)), 0, $limit);
 
-        $rows = $this->fetchSampledGames($accountId, $filter, $sampledIds);
-
-        return array_map(GameListItem::fromRow(...), $rows);
-    }
-
-    private function buildSelectableQuery(PlayerRandomGamesFilter $filter): string
-    {
-        return 'SELECT ' . GameListItem::COLUMNS . self::FROM_TITLES . $this->buildEligibilityConditions($filter);
+        return $ids === [] ? [] : $this->getGames($ids);
     }
 
     /**
-     * Games the player has not completed. The player's completed games are read
-     * once as an anti-join, so the cost does not grow with one trophy_title_player
-     * lookup per game in the catalog.
+     * The player's completed games are read once as an anti-join, so the cost does not grow with one
+     * trophy_title_player lookup per game in the catalog.
+     *
+     * @return list<int>
      */
-    private function buildEligibilityConditions(PlayerRandomGamesFilter $filter): string
+    private function findIds(Player $player, PlatformFilter $platforms): array
     {
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
 
-        $sql = <<<SQL
-            WHERE
-                ttm.status = {$normalGameStatus}
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT tt.id
+            FROM trophy_title tt
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+            WHERE ttm.status = {$normalGameStatus}
+                AND {$platforms->toSql()}
                 AND NOT EXISTS (
                     SELECT 1
                     FROM trophy_title_player completed
-                    WHERE completed.account_id = :completed_account_id
+                    WHERE completed.account_id = :account_id
                         AND completed.progress = 100
                         AND completed.np_communication_id = tt.np_communication_id
                 )
-        SQL;
+            SQL
+        );
+        $query->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
+        $query->execute();
 
-        $sql .= $this->buildPlatformFilter($filter);
-
-        return $sql;
-    }
-
-    private function buildPlatformFilter(PlayerRandomGamesFilter $filter): string
-    {
-        $selected = [];
-        foreach (array_keys(PlatformSql::CONDITIONS) as $filterKey) {
-            if ($filter->isPlatformSelected($filterKey)) {
-                $selected[] = $filterKey;
-            }
-        }
-
-        return PlatformSql::buildOrClause($selected);
+        return array_map(intval(...), array_values($query->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     /**
-     * @return list<int>
+     * @param non-empty-list<int> $ids
+     * @return list<GameListItem> in a random order
      */
-    private function fetchEligibleIds(int $accountId, PlayerRandomGamesFilter $filter): array
+    private function getGames(array $ids): array
     {
-        $sql = 'SELECT tt.id' . self::FROM_TITLES . $this->buildEligibilityConditions($filter);
+        $columns = GameListItem::COLUMNS;
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
 
-        $statement = $this->database->prepare($sql);
-        $statement->bindValue(':completed_account_id', $accountId, PDO::PARAM_INT);
-        $statement->execute();
-
-        $results = $statement->fetchAll(PDO::FETCH_COLUMN);
-        if ($results === []) {
-            return [];
-        }
-
-        return $results
-            |> (fn(array $ids): array => array_map(intval(...), $ids))
-            |> array_values(...);
-    }
-
-    /**
-     * @param list<int> $eligibleIds
-     * @return list<int>
-     */
-    private function sampleEligibleIds(array $eligibleIds, int $limit): array
-    {
-        if ($eligibleIds === []) {
-            return [];
-        }
-
-        if (count($eligibleIds) <= $limit) {
-            return $this->randomizer->shuffleArray($eligibleIds);
-        }
-
-        return $eligibleIds
-            |> $this->randomizer->shuffleArray(...)
-            |> (fn(array $ids): array => array_slice($ids, 0, $limit));
-    }
-
-    /**
-     * @param list<int> $ids
-     * @return list<array<string, mixed>>
-     */
-    private function fetchSampledGames(
-        int $accountId,
-        PlayerRandomGamesFilter $filter,
-        array $ids,
-    ): array {
-        if ($ids === []) {
-            return [];
-        }
-
-        $placeholders = [];
-        foreach ($ids as $index => $_) {
-            $placeholders[] = ':id_' . $index;
-        }
-
-        $sql = $this->buildSelectableQuery($filter)
-            . sprintf(' AND tt.id IN (%s)', implode(', ', $placeholders));
-
-        $statement = $this->database->prepare($sql);
-        $statement->bindValue(':completed_account_id', $accountId, PDO::PARAM_INT);
-
-        foreach ($ids as $index => $id) {
-            $statement->bindValue(':id_' . $index, $id, PDO::PARAM_INT);
-        }
-
-        $statement->execute();
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT {$columns}
+            FROM trophy_title tt
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+            WHERE tt.id IN ({$placeholders})
+            SQL
+        );
+        $query->execute($ids);
 
         /** @var list<array<string, mixed>> $rows */
-        $rows = $this->randomizer->shuffleArray($statement->fetchAll(PDO::FETCH_ASSOC));
+        $rows = $this->randomizer->shuffleArray($query->fetchAll(PDO::FETCH_ASSOC));
 
-        return $rows;
+        return array_map(GameListItem::fromRow(...), $rows);
     }
 }

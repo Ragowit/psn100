@@ -6,62 +6,24 @@ namespace PSN100;
 
 final readonly class PageMetaDataRenderer
 {
-    private const string OG_SITE_NAME = 'PSN 100%';
-    private const string TWITTER_CARD = 'summary_large_image';
-
     #[\NoDiscard]
     public function render(PageMetaData $metaData): string
     {
-        if ($metaData->isEmpty()) {
-            return '';
-        }
+        $title = Html::escape($metaData->title);
+        $description = Html::escape($metaData->description);
+        $image = Html::escape(SiteUrl::absolute($metaData->image));
+        $url = Html::escape(SiteUrl::absolute($metaData->url));
 
-        $tags = [];
-
-        $canonicalUrl = $this->escapeAbsoluteUrl($metaData->getUrl());
-        if ($canonicalUrl !== null) {
-            $tags[] = sprintf('<link rel="canonical" href="%s" />', $canonicalUrl);
-            $tags[] = sprintf('<meta property="og:url" content="%s">', $canonicalUrl);
-        }
-
-        $description = $this->escape($metaData->getDescription());
-        if ($description !== null) {
-            $tags[] = sprintf('<meta property="og:description" content="%s">', $description);
-        }
-
-        $image = $this->escapeAbsoluteUrl($metaData->getImage());
-        if ($image !== null) {
-            $tags[] = sprintf('<meta property="og:image" content="%s">', $image);
-        }
-
-        $title = $this->escape($metaData->getTitle());
-        if ($title !== null) {
-            $tags[] = sprintf('<meta property="og:title" content="%s">', $title);
-            $tags[] = sprintf('<meta name="twitter:image:alt" content="%s">', $title);
-        }
-
-        $tags[] = sprintf('<meta property="og:site_name" content="%s">', self::OG_SITE_NAME);
-        $tags[] = '<meta property="og:type" content="article">';
-        $tags[] = sprintf('<meta name="twitter:card" content="%s">', self::TWITTER_CARD);
-
-        return implode(PHP_EOL, $tags);
-    }
-
-    private function escapeAbsoluteUrl(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return SiteUrl::absolute($value) |> Html::escape(...);
-    }
-
-    private function escape(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        return Html::escape($value);
+        return <<<HTML
+            <link rel="canonical" href="{$url}" />
+            <meta property="og:url" content="{$url}">
+            <meta property="og:description" content="{$description}">
+            <meta property="og:image" content="{$image}">
+            <meta property="og:title" content="{$title}">
+            <meta name="twitter:image:alt" content="{$title}">
+            <meta property="og:site_name" content="PSN 100%">
+            <meta property="og:type" content="article">
+            <meta name="twitter:card" content="summary_large_image">
+            HTML;
     }
 }

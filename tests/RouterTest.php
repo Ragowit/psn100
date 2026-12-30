@@ -5,6 +5,8 @@ declare(strict_types=1);
 use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
 use PSN100\GameRepository;
+use PSN100\Player;
+use PSN100\PlayerPage;
 use PSN100\PlayerRepository;
 use PSN100\Router;
 use PSN100\Trophy;
@@ -55,33 +57,15 @@ final class RouterTest extends TestCase
         };
 
         $this->playerRepository = new class extends PlayerRepository {
-            public ?string $lastRequestedOnlineId = null;
-
-            public ?int $lastRequestedAccountId = null;
-
-            /** @var array<string, int> */
-            public array $accountIdsByOnlineId = [];
-
-            /** @var array<int, array> */
-            public array $playersByAccountId = [];
-
             public function __construct()
             {
                 // The parent constructor requires a PDO instance, which is not needed for the tests.
             }
 
-            public function findAccountIdByOnlineId(string $onlineId): ?int
+            #[\Override]
+            public function findByOnlineId(string $onlineId): ?Player
             {
-                $this->lastRequestedOnlineId = $onlineId;
-
-                return $this->accountIdsByOnlineId[$onlineId] ?? null;
-            }
-
-            public function fetchPlayerByAccountId(int $accountId): ?array
-            {
-                $this->lastRequestedAccountId = $accountId;
-
-                return $this->playersByAccountId[$accountId] ?? null;
+                return strtolower($onlineId) === 'some user' ? new Player(99, 'Some User') : null;
             }
         };
 
@@ -177,25 +161,21 @@ final class RouterTest extends TestCase
         $this->assertSame(null, $result->getVariables()['gamePlayer']);
     }
 
-    public function testDispatchProvidesPlayerVariablesForKnownPlayer(): void
+    public function testDispatchRoutesToThePagesOfAPlayer(): void
     {
-        $this->playerRepository->accountIdsByOnlineId['Some User'] = 99;
-        $this->playerRepository->playersByAccountId[99] = ['account_id' => 99, 'name' => 'Some User'];
+        foreach (PlayerPage::cases() as $page) {
+            $result = $this->router->dispatch($page->getPath('Some User'));
 
-        $result = $this->router->dispatch('/player/Some%20User/log');
+            $this->assertSame($page->getTemplate(), $result->getInclude());
+            $this->assertSame($page, $result->getVariables()['playerPage']);
+            $this->assertSame(99, $result->getVariables()['player']->accountId);
+        }
+    }
 
-        $this->assertSame('Some User', $this->playerRepository->lastRequestedOnlineId);
-        $this->assertSame(99, $this->playerRepository->lastRequestedAccountId);
-        $this->assertTrue($result->shouldInclude());
-        $this->assertSame('player_log.php', $result->getInclude());
-        $this->assertSame(
-            [
-                'accountId' => 99,
-                'player' => ['account_id' => 99, 'name' => 'Some User'],
-                'onlineId' => 'Some User',
-            ],
-            $result->getVariables()
-        );
+    public function testDispatchRedirectsAnUnknownPageToThePlayer(): void
+    {
+        $this->assertSame('/player/Some%20User', $this->router->dispatch('/player/some%20user/unknown')->getRedirect());
+        $this->assertSame('/leaderboard/trophy', $this->router->dispatch('/player/')->getRedirect());
     }
 
     public function testDispatchReturnsNotFoundForUnknownPlayer(): void

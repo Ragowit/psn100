@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use PSN100\Game\Game;
 use PSN100\GameAvailabilityStatus;
-use PSN100\PlayerStatusNotice;
 use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
 use PSN100\Trophy;
@@ -121,10 +120,10 @@ final class PlayerTrophyTest extends TestCase
         $this->assertStringContainsString('href="/trophy/42-rags-and-riches/Player"', $table);
         $this->assertStringContainsString(new Trophy(new Game(1, ''), 1, TrophyType::Gold, '')->type->renderIcon(50), $table);
 
-        $table = $this->renderTable([], [RarityScale::Difficulty], PlayerStatusNotice::privateProfile());
+        $table = $this->renderTable([], [RarityScale::Difficulty], 'A <b>private</b> profile.');
         $this->assertFalse(str_contains($table, '>Rarity</th>'));
         $this->assertStringContainsString('<td colspan="5"', $table);
-        $this->assertStringContainsString('private</a> profile', $table);
+        $this->assertStringContainsString('A <b>private</b> profile.', $table);
     }
 
     /**
@@ -134,7 +133,7 @@ final class PlayerTrophyTest extends TestCase
     private function renderTable(
         array $trophies,
         array $rarityScales,
-        ?PlayerStatusNotice $playerStatusNotice = null,
+        ?string $notice = null,
         ?string $playerOnlineId = 'Player',
     ): string {
         ob_start();

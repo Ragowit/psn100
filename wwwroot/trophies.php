@@ -14,7 +14,7 @@ $trophyListPage = new TrophyListPage(
 $trophies = $trophyListPage->getTrophies();
 $playerOnlineId = null;
 $rarityScales = RarityScale::cases();
-$playerStatusNotice = null;
+$notice = null;
 
 $title = "Trophies ~ PSN 100%";
 require_once('header.php');

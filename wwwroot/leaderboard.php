@@ -14,7 +14,7 @@ use PSN100\RouteName;
 $leaderboard ??= Leaderboard::Trophy;
 $leaderboardPage = new LeaderboardPage($leaderboard, new LeaderboardService($database), $_GET ?? []);
 $filter = $leaderboardPage->getFilter();
-$filterParameters = $filter->getFilterParameters();
+$filterParameters = $filter->getQuery();
 $countryFilterOptions = CountryFilterOptions::fromCountryCodes(
     (new CountryFilterRepository($database))->findCountryCodes(),
     $filter->getCountry()

@@ -2,83 +2,54 @@
 
 declare(strict_types=1);
 
-use PSN100\Html;
-use PSN100\PlayerLogPageContext;
+use PSN100\ListControlsRenderer;
+use PSN100\PlatformFilter;
+use PSN100\Player;
 use PSN100\PlayerLogService;
 use PSN100\PlayerLogSort;
-use PSN100\PlayerPageAccessGuard;
-use PSN100\PlayerPlatformFilterRenderer;
-use PSN100\PlayerRouteView;
-use PSN100\PlayerStatusNotice;
+use PSN100\PlayerNotices;
+use PSN100\PlayerPage;
+use PSN100\PlayerSummaryService;
 use PSN100\RarityScale;
+use PSN100\RequestParameter;
 
-$playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
-$accountId = $playerPageAccessGuard->requireAccountId();
+/**
+ * The trophies that a player has earned.
+ *
+ * @var PDO $database
+ * @var Player $player
+ * @var PlayerPage $playerPage
+ */
 
-$pageContext = PlayerLogPageContext::fromGlobals(
-    $database,
-    $player,
-    (int) $accountId,
-    $_GET ?? []
-);
+$platforms = PlatformFilter::fromQuery($_GET);
+$sort = RequestParameter::toSort(PlayerLogSort::class, $_GET['sort'] ?? null) ?? PlayerLogSort::Date;
+$playerLogService = new PlayerLogService($database);
+$totalTrophies = $playerLogService->countTrophies($player, $platforms);
+$playerSummary = new PlayerSummaryService($database)->getSummary($player);
+$listControls = new ListControlsRenderer();
 
-$playerSummary = $pageContext->getPlayerSummary();
-$playerLogPage = $pageContext->getPlayerLogPage();
-$playerLogFilter = $pageContext->getFilter();
-$trophies = $pageContext->getTrophies();
+// What the table of trophies shows.
+$trophies = $playerLogService->getTrophies($player, $platforms, $sort);
 $rarityScales = RarityScale::cases();
-$playerNavigation = $pageContext->getPlayerNavigation();
-$platformFilterOptions = $pageContext->getPlatformFilterOptions();
-$platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
+$playerOnlineId = $player->onlineId;
+$notice = PlayerNotices::getRestriction($player);
 
-$playerOnlineId = $pageContext->getPlayerOnlineId();
-$playerAccountId = $pageContext->getPlayerAccountId();
-$playerStatusNotice = null;
-
-if ($pageContext->isPlayerFlagged()) {
-    $playerStatusNotice = PlayerStatusNotice::flagged($playerOnlineId, (string) $playerAccountId);
-} elseif ($pageContext->isPlayerPrivate()) {
-    $playerStatusNotice = PlayerStatusNotice::privateProfile();
-}
-
-$title = $pageContext->getTitle();
+$title = "{$player->onlineId}'s Trophy Log ~ PSN 100%";
 require_once("header.php");
 ?>
 
 <main class="container">
-    <?php
-    require_once("player_header.php");
-    ?>
+    <?php require_once("player_header.php"); ?>
 
     <div class="p-3">
         <div class="row">
-            <div class="col-12 col-lg-3">
-                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerRouteView::Report->getPath($player['online_id'])); ?>">Report
-                    Player</a>
-            </div>
-
-            <div class="col-12 col-lg-6 mb-3 text-center">
-                <?php require __DIR__ . '/player_navigation.php'; ?>
-            </div>
+            <?php require __DIR__ . '/player_menu.php'; ?>
 
             <div class="col-12 col-lg-3 mb-3">
                 <form>
                     <div class="input-group d-flex justify-content-end">
-                        <?= $platformFilterRenderer->renderDropdownControls($platformFilterOptions); ?>
-
-                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
-                            <option disabled>Sort by...</option>
-                            <option value="<?= PlayerLogSort::Date->value; ?>"<?=
-                                $playerLogFilter->isSort(PlayerLogSort::Date) ? ' selected' : '';
-                            ?>>Date</option>
-                            <option value="<?= PlayerLogSort::Difficulty->value; ?>"<?=
-                                $playerLogFilter->isSort(PlayerLogSort::Difficulty) ? ' selected' : '';
-                            ?>>Difficulty</option>
-                            <option value="<?= PlayerLogSort::Rarity->value; ?>"<?=
-                                $playerLogFilter->isSort(PlayerLogSort::Rarity) ? ' selected' : '';
-                            ?>>Rarity</option>
-                        </select>
+                        <?= $listControls->renderFilterMenu($platforms->getCheckboxes()); ?>
+                        <?= $listControls->renderSortBox(PlayerLogSort::cases(), $sort); ?>
                     </div>
                 </form>
             </div>
@@ -96,9 +67,8 @@ require_once("header.php");
     <div class="row">
         <div class="col-12">
             <p class="text-center">
-                Showing <?= number_format(count($trophies)); ?> of
-                    <?= number_format($playerLogPage->getTotalTrophies()); ?> trophies (up to
-                    <?= number_format(PlayerLogService::PAGE_SIZE); ?> based on your sort and filters).
+                Showing <?= count($trophies); ?> of <?= number_format($totalTrophies); ?> trophies (up to
+                <?= PlayerLogService::LIMIT; ?> based on your sort and filters).
             </p>
         </div>
     </div>

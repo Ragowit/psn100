@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\GameListSort;
+use PSN100\PlayerLogSort;
 use PSN100\RequestParameter;
 
 final class RequestParameterTest extends TestCase
@@ -48,6 +50,28 @@ final class RequestParameterTest extends TestCase
                 RequestParameter::toBool($value),
                 sprintf('Expected %s to be falsy.', var_export($value, true))
             );
+        }
+    }
+
+    public function testToTextIsTrimmedAndEmptyForAnythingButText(): void
+    {
+        $this->assertSame('God of War', RequestParameter::toText("  God of War\n"));
+        $this->assertSame('0', RequestParameter::toText('0'));
+
+        foreach ([null, '', ' ', ['Game'], 5, true] as $value) {
+            $this->assertSame('', RequestParameter::toText($value));
+        }
+    }
+
+    public function testToSortFindsTheOrderWithItsNewOrOldName(): void
+    {
+        $this->assertSame(GameListSort::ReleaseOldest, RequestParameter::toSort(GameListSort::class, ' Release-Oldest '));
+        $this->assertSame(PlayerLogSort::Difficulty, RequestParameter::toSort(PlayerLogSort::class, 'difficulty'));
+        $this->assertSame(PlayerLogSort::Difficulty, RequestParameter::toSort(PlayerLogSort::class, 'in-game-rarity'));
+        $this->assertSame(PlayerLogSort::Difficulty, RequestParameter::toSort(PlayerLogSort::class, 'in_game_rarity'));
+
+        foreach ([null, '', 'release-oldest', ['date']] as $value) {
+            $this->assertSame(null, RequestParameter::toSort(PlayerLogSort::class, $value));
         }
     }
 

@@ -5,64 +5,11 @@ declare(strict_types=1);
 namespace PSN100;
 
 /**
- * Shared SQL fragments for filtering trophy_title.platform.
- *
- * Platform values are comma-separated (often with spaces). PSVR must not match
- * PSVR2, so its predicate tokenizes after stripping spaces rather than using a
- * plain LIKE / REGEXP against the raw column.
+ * Conditions on the platforms of a game. The column trophy_title.platform has the names of all of them, separated
+ * by commas and often with a space after each.
  */
 final readonly class PlatformSql
 {
-    public const string PSVR_TOKEN_MATCH =
-        "CONCAT(',', REPLACE(tt.platform, ' ', ''), ',') LIKE '%,PSVR,%'";
-
-    /**
-     * @var array<string, string>
-     */
-    public const array CONDITIONS = [
-        Platform::Pc->value => "tt.platform LIKE '%PC%'",
-        Platform::Ps3->value => "tt.platform LIKE '%PS3%'",
-        Platform::Ps4->value => "tt.platform LIKE '%PS4%'",
-        Platform::Ps5->value => "tt.platform LIKE '%PS5%'",
-        Platform::PsVita->value => "tt.platform LIKE '%PSVITA%'",
-        Platform::PsVr->value => self::PSVR_TOKEN_MATCH,
-        Platform::PsVr2->value => "tt.platform LIKE '%PSVR2%'",
-    ];
-
-    /**
-     * @param list<string> $platformKeys
-     * @return non-empty-string|null Parenthesized OR expression, or null when empty.
-     */
-    #[\NoDiscard]
-    public static function buildOrExpression(array $platformKeys): ?string
-    {
-        $clauses = [];
-
-        foreach ($platformKeys as $platformKey) {
-            $condition = self::CONDITIONS[$platformKey] ?? null;
-            if ($condition !== null) {
-                $clauses[] = $condition;
-            }
-        }
-
-        if ($clauses === []) {
-            return null;
-        }
-
-        return '(' . implode(' OR ', $clauses) . ')';
-    }
-
-    /**
-     * @param list<string> $platformKeys
-     */
-    #[\NoDiscard]
-    public static function buildOrClause(array $platformKeys): string
-    {
-        $expression = self::buildOrExpression($platformKeys);
-
-        return $expression === null ? '' : ' AND ' . $expression;
-    }
-
     /**
      * Platforms in release order, for breaking ties between lists released the same day.
      */
@@ -102,8 +49,17 @@ final readonly class PlatformSql
         return sprintf('(CASE%s ELSE %d END)', $cases, $latest ? 0 : count(self::RELEASE_ORDER) + 1);
     }
 
+    /**
+     * Whether trophy_title tt is a game on the platform.
+     *
+     * @return non-empty-string
+     */
+    #[\NoDiscard]
     public static function conditionFor(Platform $platform): string
     {
-        return self::CONDITIONS[$platform->value];
+        // The name PSVR is also a part of PSVR2.
+        return $platform === Platform::PsVr
+            ? "CONCAT(',', REPLACE(tt.platform, ' ', ''), ',') LIKE '%,PSVR,%'"
+            : "tt.platform LIKE '%{$platform->label()}%'";
     }
 }

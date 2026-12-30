@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Player;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelineService;
 use PSN100\PlayerTimelineView;
@@ -55,7 +56,7 @@ final class PlayerTimelineServiceMysqlTest extends TestCase
         ];
 
         foreach (PlayerTimelineView::cases() as $view) {
-            $timeline = (new PlayerTimelineService($database))->getTimelineData(42, $view);
+            $timeline = (new PlayerTimelineService($database))->getTimelineData(new Player(42, 'Player'), $view);
 
             // MySQL only warns about a hint that names a missing table or index, and then ignores it.
             $this->assertSame([], $database->query('SHOW WARNINGS')->fetchAll());

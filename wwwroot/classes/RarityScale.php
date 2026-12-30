@@ -7,13 +7,19 @@ namespace PSN100;
 /**
  * The scales that tell how rare a trophy is. Both count the top 10,000 players who have earned it.
  */
-enum RarityScale: string
+enum RarityScale: string implements ListSort
 {
     /** Out of all of them. */
-    case Rarity = 'Rarity';
+    case Rarity = 'rarity';
 
     /** Out of those who have the game. */
-    case Difficulty = 'Difficulty';
+    case Difficulty = 'difficulty';
+
+    #[\Override]
+    public function getLabel(): string
+    {
+        return $this->name;
+    }
 
     /**
      * Each name with the highest percentage it goes for, from the rarest.

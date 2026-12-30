@@ -2,75 +2,62 @@
 
 declare(strict_types=1);
 
-use PSN100\Html;
-use PSN100\PlayerAdvisorPageContext;
-use PSN100\PlayerAdvisorSort;
-use PSN100\PlayerPageAccessGuard;
-use PSN100\PlayerPlatformFilterRenderer;
-use PSN100\PlayerRouteView;
+use PSN100\ListControlsRenderer;
+use PSN100\PaginationRenderer;
+use PSN100\PlatformFilter;
+use PSN100\Player;
+use PSN100\PlayerAdvisorService;
+use PSN100\PlayerNotices;
+use PSN100\PlayerPage;
+use PSN100\PlayerSummaryService;
 use PSN100\RarityScale;
+use PSN100\RequestParameter;
 
-$playerPageAccessGuard = PlayerPageAccessGuard::fromAccountId($accountId ?? null);
-$accountId = $playerPageAccessGuard->requireAccountId();
+/**
+ * The trophies that a player hasn't earned in the played games, from the most common one.
+ *
+ * @var PDO $database
+ * @var PaginationRenderer $paginationRenderer
+ * @var Player $player
+ * @var PlayerPage $playerPage
+ */
 
-$playerAdvisorPageContext = PlayerAdvisorPageContext::fromGlobals(
-    $database,
+$platforms = PlatformFilter::fromQuery($_GET);
+$rarityScale = RequestParameter::toSort(RarityScale::class, $_GET['sort'] ?? null) ?? RarityScale::Rarity;
+$playerAdvisorService = new PlayerAdvisorService($database);
+$paginator = $playerAdvisorService->createPaginator(
     $player,
-    (int) $accountId,
-    $_GET ?? []
+    $platforms,
+    RequestParameter::toPage($_GET['page'] ?? null)
 );
+$playerSummary = new PlayerSummaryService($database)->getSummary($player);
+$listControls = new ListControlsRenderer();
 
-$playerAdvisorPage = $playerAdvisorPageContext->getPlayerAdvisorPage();
-$playerSummary = $playerAdvisorPageContext->getPlayerSummary();
-$playerAdvisorFilter = $playerAdvisorPageContext->getFilter();
-$trophies = $playerAdvisorPage->getAdvisableTrophies();
-$playerNavigation = $playerAdvisorPageContext->getPlayerNavigation();
-$platformFilterOptions = $playerAdvisorPageContext->getPlatformFilterOptions();
-$platformFilterRenderer = PlayerPlatformFilterRenderer::createDefault();
-$playerStatusNotice = $playerAdvisorPageContext->getPlayerStatusNotice();
-$playerOnlineId = $playerAdvisorPageContext->getPlayerOnlineId();
-$rarityScales = [
-    $playerAdvisorFilter->isSort(PlayerAdvisorSort::Difficulty) ? RarityScale::Difficulty : RarityScale::Rarity,
-];
+// What the table of trophies shows.
+$trophies = $playerAdvisorService->getTrophies($player, $platforms, $rarityScale, $paginator);
+$rarityScales = [$rarityScale];
+$playerOnlineId = $player->onlineId;
+$notice = PlayerNotices::getRestriction($player);
 
-$title = $playerAdvisorPageContext->getTitle();
+$title = "{$player->onlineId}'s Trophy Advisor ~ PSN 100%";
 require_once("header.php");
 ?>
 
 <main class="container">
-    <?php
-    require_once("player_header.php");
-    ?>
+    <?php require_once("player_header.php"); ?>
 
     <div class="p-3">
         <div class="row">
-            <div class="col-12 col-lg-3">
-                <a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover text-danger"
-                    href="<?= Html::escape(PlayerRouteView::Report->getPath($playerOnlineId)); ?>">Report Player</a>
-            </div>
-
-            <div class="col-12 col-lg-6 mb-3 text-center">
-                <?php require __DIR__ . '/player_navigation.php'; ?>
-            </div>
+            <?php require __DIR__ . '/player_menu.php'; ?>
 
             <div class="col-12 col-lg-3 mb-3">
                 <form>
                     <div class="input-group d-flex justify-content-end">
-                        <?= $platformFilterRenderer->renderDropdownControls($platformFilterOptions); ?>
-
-                        <select class="form-select" name="sort" aria-label="Sort by" data-auto-submit>
-                            <option disabled>Sort by...</option>
-                            <option value="<?=
-                                PlayerAdvisorSort::Difficulty->value;
-                            ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Difficulty)) {
-                                echo ' selected';
-                            } ?>>Difficulty</option>
-                            <option value="<?=
-                                PlayerAdvisorSort::Rarity->value;
-                            ?>"<?php if ($playerAdvisorFilter->isSort(PlayerAdvisorSort::Rarity)) {
-                                echo ' selected';
-                            } ?>>Rarity</option>
-                        </select>
+                        <?= $listControls->renderFilterMenu($platforms->getCheckboxes()); ?>
+                        <?= $listControls->renderSortBox(
+                            [RarityScale::Difficulty, RarityScale::Rarity],
+                            $rarityScale
+                        ); ?>
                     </div>
                 </form>
             </div>
@@ -86,8 +73,8 @@ require_once("header.php");
     </div>
 
     <?= $paginationRenderer->renderListFooter(
-        $playerAdvisorPage->getPaginator(),
-        $playerAdvisorFilter->getFilterParameters(),
+        $paginator,
+        $platforms->getQuery() + ($rarityScale === RarityScale::Rarity ? [] : ['sort' => $rarityScale->value]),
         'Trophy advisor navigation'
     ); ?>
 </main>

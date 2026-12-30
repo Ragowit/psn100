@@ -16,7 +16,6 @@ use PSN100\NpServiceName;
 use PSN100\Platform;
 use PSN100\PlayerCountryCode;
 use PSN100\PlayerQueueMessagePartType;
-use PSN100\PlayerRouteView;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelineStatus;
 use PSN100\RouteName;
@@ -164,16 +163,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertTrue(HistoryDiffTokenState::Equal->isEqual());
         $this->assertFalse(HistoryDiffTokenState::Removed->isEqual());
         $this->assertSame('added', HistoryDiffTokenState::Added->value);
-    }
-
-    public function testPlayerRouteViewIncludeFiles(): void
-    {
-        $this->assertSame('player_advisor.php', PlayerRouteView::Advisor->includeFile());
-        $this->assertSame('player_log.php', PlayerRouteView::Log->includeFile());
-        $this->assertSame('player_random.php', PlayerRouteView::Random->includeFile());
-        $this->assertSame('player_report.php', PlayerRouteView::Report->includeFile());
-        $this->assertSame('player_timeline.php', PlayerRouteView::Timeline->includeFile());
-        $this->assertSame(null, PlayerRouteView::tryFrom('unknown'));
     }
 
     public function testRouteNameValues(): void

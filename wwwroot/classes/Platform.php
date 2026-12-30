@@ -29,15 +29,6 @@ enum Platform: string
     }
 
     /**
-     * @return list<string>
-     */
-    #[\NoDiscard]
-    public static function values(): array
-    {
-        return array_column(self::cases(), 'value');
-    }
-
-    /**
      * Platforms that still prefer the legacy PSN trophy service name.
      *
      * @return list<string>

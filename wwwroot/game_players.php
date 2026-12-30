@@ -27,7 +27,7 @@ use PSN100\RouteName;
  */
 
 $list = GamePlayerList::fromQuery($route, $_GET);
-$filter = PlayerListFilter::fromArray($_GET, $list->getQuery());
+$filter = PlayerListFilter::fromQuery($_GET, $list->getQuery());
 $listService = new GamePlayerListService($database);
 $paginator = $listService->createPaginator($game, $list, $filter, RequestParameter::toPage($_GET['page'] ?? null));
 $rows = $listService->getRows($game, $list, $filter, $paginator);
@@ -55,7 +55,7 @@ require_once("header.php");
                     <?php
                     foreach (GamePlayerList::onPage($route) as $choice) {
                         $choiceQuery = http_build_query(
-                            PlayerListFilter::fromArray($_GET, $choice->getQuery())->getFilterParameters()
+                            PlayerListFilter::fromQuery($_GET, $choice->getQuery())->getQuery()
                         );
                         ?>
                         <a class="btn <?= $choice === $list ? 'btn-primary active' : 'btn-outline-primary'; ?>"
@@ -145,7 +145,7 @@ require_once("header.php");
 
     <?= !$list->isRanking() ? '' : $paginationRenderer->renderListFooter(
         $paginator,
-        $filter->getFilterParameters(),
+        $filter->getQuery(),
         'Game Leaderboard page navigation'
     ); ?>
 </main>

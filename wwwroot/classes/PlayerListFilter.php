@@ -23,15 +23,15 @@ final readonly class PlayerListFilter
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
+     * @param array<string, mixed> $query
      * @param array<string, string> $otherParameters what the links that change the filter keep as it is
      */
     #[\NoDiscard]
-    public static function fromArray(array $queryParameters, array $otherParameters = []): self
+    public static function fromQuery(array $query, array $otherParameters = []): self
     {
         return new self(
-            self::readOptionalString($queryParameters, 'country'),
-            self::readOptionalString($queryParameters, 'avatar'),
+            self::readOptionalString($query, 'country'),
+            self::readOptionalString($query, 'avatar'),
             $otherParameters,
         );
     }
@@ -60,7 +60,7 @@ final readonly class PlayerListFilter
      * @return array<string, string>
      */
     #[\NoDiscard]
-    public function getFilterParameters(): array
+    public function getQuery(): array
     {
         $parameters = [];
 
@@ -81,7 +81,7 @@ final readonly class PlayerListFilter
     #[\NoDiscard]
     public function withCountry(?string $country): array
     {
-        $parameters = $this->getFilterParameters();
+        $parameters = $this->getQuery();
         $country = self::normalizeOptionalString($country);
 
         if ($country === null) {
@@ -99,7 +99,7 @@ final readonly class PlayerListFilter
     #[\NoDiscard]
     public function withAvatar(?string $avatar): array
     {
-        $parameters = $this->getFilterParameters();
+        $parameters = $this->getQuery();
         $avatar = self::normalizeOptionalString($avatar);
 
         if ($avatar === null) {
@@ -112,11 +112,11 @@ final readonly class PlayerListFilter
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
+     * @param array<string, mixed> $query
      */
-    private static function readOptionalString(array $queryParameters, string $key): ?string
+    private static function readOptionalString(array $query, string $key): ?string
     {
-        $value = $queryParameters[$key] ?? null;
+        $value = $query[$key] ?? null;
 
         if ($value === null || is_array($value)) {
             return null;

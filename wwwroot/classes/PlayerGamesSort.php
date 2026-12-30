@@ -4,29 +4,30 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-enum PlayerGamesSort: string
+/**
+ * The orders of a player's list of games.
+ */
+enum PlayerGamesSort: string implements ListSort
 {
+    case Search = 'search';
     case Date = 'date';
     case Difficulty = 'difficulty';
     case MaxDifficulty = 'max-difficulty';
     case MaxRarity = 'max-rarity';
     case Name = 'name';
     case Rarity = 'rarity';
-    case Search = 'search';
 
-    #[\NoDiscard]
-    public static function tryFromMixed(mixed $value): ?self
+    #[\Override]
+    public function getLabel(): string
     {
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $normalized = $value |> trim(...) |> strtolower(...);
-
-        return match ($normalized) {
-            'in-game-rarity' => self::Difficulty,
-            'max-in-game-rarity' => self::MaxDifficulty,
-            default => self::tryFrom($normalized),
+        return match ($this) {
+            self::Search => 'Best Match',
+            self::Date => 'Date',
+            self::Difficulty => 'Difficulty',
+            self::MaxDifficulty => 'Max Difficulty',
+            self::MaxRarity => 'Max Rarity',
+            self::Name => 'Name',
+            self::Rarity => 'Rarity',
         };
     }
 }

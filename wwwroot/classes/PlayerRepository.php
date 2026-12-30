@@ -91,44 +91,29 @@ class PlayerRepository
         return self::SQL_UPSERT_FROM_PSN_PROFILE_MYSQL;
     }
 
-    public function findAccountIdByOnlineId(string $onlineId): ?int
+    public function findByOnlineId(string $onlineId): ?Player
     {
-        $query = $this->database->prepare('SELECT account_id FROM player WHERE online_id = :online_id');
-        $query->bindValue(':online_id', $onlineId, \PDO::PARAM_STR);
-        $query->execute();
-        $accountId = $query->fetchColumn();
-
-        if ($accountId === false) {
-            return null;
-        }
-
-        return (int) $accountId;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    public function fetchPlayerByAccountId(int $accountId): ?array
-    {
-        $query = $this->database->prepare('
+        $query = $this->database->prepare(
+            <<<'SQL'
             SELECT
                 p.*,
                 r.ranking,
-                r.rarity_ranking,
                 r.ranking_country,
+                r.rarity_ranking,
                 r.rarity_ranking_country,
                 r.in_game_rarity_ranking,
                 r.in_game_rarity_ranking_country
             FROM
                 player p
-            LEFT JOIN player_ranking r ON p.account_id = r.account_id
+                LEFT JOIN player_ranking r ON r.account_id = p.account_id
             WHERE
-                p.account_id = :account_id
-        ');
-        $query->bindValue(':account_id', $accountId, \PDO::PARAM_INT);
+                p.online_id = :online_id
+            SQL
+        );
+        $query->bindValue(':online_id', $onlineId, \PDO::PARAM_STR);
         $query->execute();
-        $player = $query->fetch(\PDO::FETCH_ASSOC);
+        $row = $query->fetch(\PDO::FETCH_ASSOC);
 
-        return is_array($player) ? $player : null;
+        return is_array($row) ? Player::fromRow($row) : null;
     }
 }

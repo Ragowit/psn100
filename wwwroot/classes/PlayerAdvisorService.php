@@ -9,7 +9,7 @@ use PSN100\Game\Game;
 
 final readonly class PlayerAdvisorService
 {
-    public const int PAGE_SIZE = 50;
+    private const int PAGE_SIZE = 50;
 
     /**
      * A game at 100 % has no obtainable trophy left, so the queries skip its trophies instead of
@@ -22,32 +22,14 @@ final readonly class PlayerAdvisorService
     }
 
     /**
-     * Counts from the stored totals instead of the trophies: joining trophy_earned for every trophy of
-     * every started game reads one random row per trophy, which took seconds for large accounts.
+     * The list is empty for the players whose trophies the pages don't show.
      */
-    public function countAdvisableTrophies(int $accountId, PlayerAdvisorFilter $filter): int
+    #[\NoDiscard]
+    public function createPaginator(Player $player, PlatformFilter $platforms, int $requestedPage): Paginator
     {
-        $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
-        $completedProgress = self::COMPLETED_PROGRESS;
-        $unearned = TrophyTotalsSql::UNEARNED;
+        $count = $player->status->isRestricted() ? 0 : $this->countTrophies($player, $platforms);
 
-        $sql = <<<SQL
-            SELECT COALESCE(SUM({$unearned}), 0)
-            FROM trophy_title_player ttp
-            JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
-            JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
-            WHERE ttp.account_id = :account_id
-                AND ttp.progress < {$completedProgress}
-                AND ttm.status = {$normalGameStatus}
-        SQL;
-
-        $sql .= $this->buildPlatformClause($filter);
-
-        $query = $this->database->prepare($sql);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
-        $query->execute();
-
-        return (int) $query->fetchColumn();
+        return new Paginator($requestedPage, $count, self::PAGE_SIZE);
     }
 
     /**
@@ -56,19 +38,27 @@ final readonly class PlayerAdvisorService
      * because the primary key looks cheaper to the optimizer, but costs one random read per trophy.
      * The progress is not in that index, so it is only read for the trophies that are shown.
      *
+     * @param RarityScale $rarityScale what tells how common a trophy is; the most common ones come first
      * @return list<PlayerTrophy>
      */
-    public function getAdvisableTrophies(
-        int $accountId,
-        PlayerAdvisorFilter $filter,
+    public function getTrophies(
+        Player $player,
+        PlatformFilter $platforms,
+        RarityScale $rarityScale,
         Paginator $paginator
     ): array {
+        if ($paginator->getTotalCount() === 0) {
+            return [];
+        }
+
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
         $obtainableStatus = TrophyMetaStatus::Obtainable->value;
         $completedProgress = self::COMPLETED_PROGRESS;
         $columns = Game::COLUMNS . ', ' . Trophy::COLUMNS;
-        $rarityColumn = $this->resolveRarityColumn($filter);
-        $platformClause = $this->buildPlatformClause($filter);
+        $rarityColumn = match ($rarityScale) {
+            RarityScale::Rarity => 'rarity_percent',
+            RarityScale::Difficulty => 'in_game_rarity_percent',
+        };
 
         $sql = <<<SQL
             SELECT
@@ -92,7 +82,8 @@ final readonly class PlayerAdvisorService
                     AND ttp.progress < {$completedProgress}
                     AND ttm.status = {$normalGameStatus}
                     AND tm.status = {$obtainableStatus}
-                    AND te.trophy_id IS NULL{$platformClause}
+                    AND te.trophy_id IS NULL
+                    AND {$platforms->toSql()}
                 ORDER BY rarity DESC, ttp.last_updated_date DESC, t.id
                 LIMIT :offset, :limit
             ) advisable
@@ -107,7 +98,7 @@ final readonly class PlayerAdvisorService
         SQL;
 
         $query = $this->database->prepare($sql);
-        $query->bindValue(':account_id', $accountId, PDO::PARAM_INT);
+        $query->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
         $query->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
@@ -115,20 +106,31 @@ final readonly class PlayerAdvisorService
         return array_map(PlayerTrophy::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 
-    private function buildPlatformClause(PlayerAdvisorFilter $filter): string
+    /**
+     * Counts from the stored totals instead of the trophies: joining trophy_earned for every trophy of
+     * every started game reads one random row per trophy, which took seconds for large accounts.
+     */
+    private function countTrophies(Player $player, PlatformFilter $platforms): int
     {
-        if (!$filter->hasPlatformFilters()) {
-            return '';
-        }
+        $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
+        $completedProgress = self::COMPLETED_PROGRESS;
+        $unearned = TrophyTotalsSql::UNEARNED;
 
-        return PlatformSql::buildOrClause($filter->getPlatforms());
-    }
+        $query = $this->database->prepare(
+            <<<SQL
+            SELECT SUM({$unearned})
+            FROM trophy_title_player ttp
+            JOIN trophy_title tt ON tt.np_communication_id = ttp.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = ttp.np_communication_id
+            WHERE ttp.account_id = :account_id
+                AND ttp.progress < {$completedProgress}
+                AND ttm.status = {$normalGameStatus}
+                AND {$platforms->toSql()}
+            SQL
+        );
+        $query->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
+        $query->execute();
 
-    private function resolveRarityColumn(PlayerAdvisorFilter $filter): string
-    {
-        return match ($filter->getSort()) {
-            PlayerAdvisorSort::Difficulty => 'in_game_rarity_percent',
-            PlayerAdvisorSort::Rarity => 'rarity_percent',
-        };
+        return (int) $query->fetchColumn();
     }
 }

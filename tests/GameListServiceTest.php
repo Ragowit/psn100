@@ -3,17 +3,17 @@
 declare(strict_types=1);
 
 use PSN100\GameListFilter;
-use PSN100\GameListPage;
+use PSN100\GameListItem;
 use PSN100\GameListService;
 use PSN100\SearchQueryHelper;
 
 require_once __DIR__ . '/TestCase.php';
 
-final class GameListPageTest extends TestCase
+final class GameListServiceTest extends TestCase
 {
     private PDO $database;
 
-    private GameListService $gameListService;
+    private GameListService $service;
 
     protected function setUp(): void
     {
@@ -44,7 +44,7 @@ final class GameListPageTest extends TestCase
             );
 
             CREATE TABLE player (
-                online_id TEXT PRIMARY KEY,
+                online_id TEXT PRIMARY KEY COLLATE NOCASE,
                 account_id TEXT,
                 status INTEGER NOT NULL DEFAULT 0
             );
@@ -57,44 +57,47 @@ final class GameListPageTest extends TestCase
             SQL
         );
 
-        $this->gameListService = new GameListService($this->database, new SearchQueryHelper());
+        $this->service = new GameListService($this->database, new SearchQueryHelper());
     }
 
-    public function testCurrentPageIsClampedWhenRequestedPageExceedsTotalPages(): void
-    {
-        $this->insertGame(1, 'Alpha Game');
-        $this->insertGame(2, 'Bravo Game');
-        $this->insertGame(3, 'Charlie Game');
-
-        $page = new GameListPage(
-            $this->gameListService,
-            GameListFilter::fromArray(['page' => '999'])
-        );
-
-        $paginator = $page->getPaginator();
-        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
-        $this->assertSame(3, $paginator->getTotalCount());
-        $this->assertCount(3, $page->getGames());
-        $this->assertSame('Charlie Game', $page->getGames()[0]->game->name);
-    }
-
-    public function testOutOfRangePageReturnsLastPageResults(): void
+    public function testAPageAfterTheLastOneIsTheLastOne(): void
     {
         for ($id = 1; $id <= 45; $id++) {
             $this->insertGame($id, sprintf('Game %02d', $id));
         }
 
-        $page = new GameListPage(
-            $this->gameListService,
-            GameListFilter::fromArray(['page' => '5'])
-        );
+        $filter = GameListFilter::fromQuery([]);
+        $paginator = $this->service->createPaginator($filter, 5);
 
-        $paginator = $page->getPaginator();
         $this->assertSame([2, 2], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
         $this->assertSame(45, $paginator->getTotalCount());
-        $this->assertCount(5, $page->getGames());
-        $this->assertSame('Game 05', $page->getGames()[0]->game->name);
-        $this->assertSame('Game 01', $page->getGames()[4]->game->name);
+        $this->assertSame(
+            ['Game 05', 'Game 04', 'Game 03', 'Game 02', 'Game 01'],
+            array_map(
+                static fn (GameListItem $game): string => $game->game->name,
+                $this->service->getGames($filter, $paginator)
+            )
+        );
+    }
+
+    public function testAListWithoutGamesHasOneEmptyPage(): void
+    {
+        $filter = GameListFilter::fromQuery([]);
+        $paginator = $this->service->createPaginator($filter, 10);
+
+        $this->assertSame([1, 1, 0], [$paginator->getCurrentPage(), $paginator->getLastPage(), $paginator->getTotalCount()]);
+        $this->assertSame([], $this->service->getGames($filter, $paginator));
+    }
+
+    public function testThePlayerHasTheNameFromTheTable(): void
+    {
+        $this->database->exec("INSERT INTO player VALUES ('Hunter', '100', 0), ('Hidden', '101', 3), ('Cheater', '102', 1)");
+
+        $this->assertSame('Hunter', $this->service->resolvePlayer('hUNTER'));
+
+        foreach (['Hidden', 'Cheater', 'Unknown', null] as $onlineId) {
+            $this->assertSame(null, $this->service->resolvePlayer($onlineId));
+        }
     }
 
     public function testTotalMatchesTheListForEachFilter(): void
@@ -124,24 +127,12 @@ final class GameListPageTest extends TestCase
         ];
 
         foreach ($expectedTotals as [$query, $expectedTotal]) {
-            $page = new GameListPage($this->gameListService, GameListFilter::fromArray($query));
+            $filter = GameListFilter::fromQuery($query);
+            $paginator = $this->service->createPaginator($filter, 1);
 
-            $this->assertSame($expectedTotal, $page->getPaginator()->getTotalCount());
-            $this->assertCount($expectedTotal, $page->getGames());
+            $this->assertSame($expectedTotal, $paginator->getTotalCount());
+            $this->assertCount($expectedTotal, $this->service->getGames($filter, $paginator));
         }
-    }
-
-    public function testCurrentPageDefaultsToOneWhenNoGamesExist(): void
-    {
-        $page = new GameListPage(
-            $this->gameListService,
-            GameListFilter::fromArray(['page' => '10'])
-        );
-
-        $paginator = $page->getPaginator();
-        $this->assertSame([1, 1], [$paginator->getCurrentPage(), $paginator->getLastPage()]);
-        $this->assertSame(0, $paginator->getTotalCount());
-        $this->assertCount(0, $page->getGames());
     }
 
     private function insertGame(int $id, string $name): void

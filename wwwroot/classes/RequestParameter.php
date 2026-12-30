@@ -55,6 +55,30 @@ final readonly class RequestParameter
     }
 
     /**
+     * Parse a text, such as what a visitor searches for. A list gives an empty text.
+     */
+    #[\NoDiscard]
+    public static function toText(mixed $value): string
+    {
+        return is_string($value) ? trim($value) : '';
+    }
+
+    /**
+     * Parse the order that a list is sorted by. Old links can have the name that the difficulty had before.
+     *
+     * @template T of ListSort
+     * @param class-string<T> $sort
+     * @return ?T null when the list can't be sorted that way
+     */
+    #[\NoDiscard]
+    public static function toSort(string $sort, mixed $value): ?ListSort
+    {
+        $value = self::toText($value) |> strtolower(...);
+
+        return $sort::tryFrom(str_replace(['in-game-rarity', 'in_game_rarity'], 'difficulty', $value));
+    }
+
+    /**
      * Parse the ID of a row. Anything but a positive whole number gives null.
      */
     #[\NoDiscard]

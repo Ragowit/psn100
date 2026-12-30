@@ -149,7 +149,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR500', 0, 1500)"
         );
 
-        $popularGames = $this->service->getPopularGames(HomepagePopularGamesFilter::fromArray([]), 2);
+        $popularGames = $this->service->getPopularGames(HomepagePopularGamesFilter::fromQuery([]), 2);
 
         $this->assertCount(2, $popularGames);
         $this->assertSame('Popular Game', $popularGames[0]->game->name);
@@ -175,7 +175,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR602', 0, 200)"
         );
 
-        $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'ps5']);
+        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'ps5']);
         $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertSame(['PS5 Game', 'Cross Gen'], array_map(
@@ -199,7 +199,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR701', 0, 200)"
         );
 
-        $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'psvr']);
+        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'psvr']);
         $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
@@ -221,7 +221,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR801', 0, 500)"
         );
 
-        $filter = HomepagePopularGamesFilter::fromArray(['exclusive' => 'true']);
+        $filter = HomepagePopularGamesFilter::fromQuery(['exclusive' => 'true']);
         $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
@@ -245,7 +245,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR902', 0, 200)"
         );
 
-        $filter = HomepagePopularGamesFilter::fromArray([
+        $filter = HomepagePopularGamesFilter::fromQuery([
             'platform' => 'ps5',
             'exclusive' => 'true',
         ]);
@@ -270,7 +270,7 @@ final class HomepageContentServiceTest extends TestCase
             " ('NPWR951', 0, 200)"
         );
 
-        $filter = HomepagePopularGamesFilter::fromArray(['platform' => 'pc']);
+        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'pc']);
         $popularGames = $this->service->getPopularGames($filter);
 
         $this->assertCount(1, $popularGames);
