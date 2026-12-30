@@ -45,7 +45,7 @@ final readonly class CatalogUpdate
     /** @var array<int, array<string, int|string|null>> The same for its trophies, by order id. */
     public array $trophies;
 
-    /** False when there is a placeholder for a picture that could not be downloaded. */
+    /** False when the title has a placeholder for a picture that could not be downloaded, after the update. */
     public bool $hasAllPictures;
 
     /**
@@ -59,7 +59,11 @@ final readonly class CatalogUpdate
         $this->groups = self::findChangedRows($groups, $stored->groups);
         $this->trophies = self::findChangedRows($trophies, $stored->trophies);
 
-        $rows = [$title, ...$groups, ...$trophies];
+        $rows = [
+            $title,
+            ...array_values(array_replace($stored->groups, $groups)),
+            ...array_values(array_replace($stored->trophies, $trophies)),
+        ];
         $this->hasAllPictures = !in_array(
             PsnImageType::NO_FILE,
             [...array_column($rows, 'icon_url'), ...array_column($rows, 'reward_image_url')],

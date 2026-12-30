@@ -63,15 +63,6 @@ final readonly class StoredTitle
     }
 
     /**
-     * Whether the title and all its trophies have their rows for owners and rarity.
-     */
-    public function hasAllMeta(): bool
-    {
-        return isset($this->title['status'])
-            && array_all($this->trophies, static fn (array $trophy): bool => $trophy['meta_id'] !== null);
-    }
-
-    /**
      * Whether the title was the same as Sony's less than a day ago. Sony can change a title without a new version, so
      * it has to be compared again after that.
      */
@@ -92,9 +83,16 @@ final readonly class StoredTitle
             && array_all($trophies, fn (UserTrophy $trophy): bool => isset($this->trophies[$trophy->id()]));
     }
 
+    /**
+     * Whether both have the same data, no matter when it was verified.
+     */
     public function equals(self $other): bool
     {
-        return get_object_vars($this) === get_object_vars($other);
+        $verified = ['is_recently_verified' => true];
+
+        return array_diff_key($this->title ?? [], $verified) === array_diff_key($other->title ?? [], $verified)
+            && $this->groups === $other->groups
+            && $this->trophies === $other->trophies;
     }
 
     /**

@@ -99,12 +99,6 @@ final readonly class CatalogUpdater
             $stored = StoredTitle::load($this->database, $title->npCommunicationId);
             $update = $this->planner->plan($title, $stored, $isRescan, $onProgress);
 
-            if ($update->isEmpty() && $stored->hasAllMeta()) {
-                $this->rememberVerification($title, $update);
-
-                return $update;
-            }
-
             if ($this->saveIfUnchanged($title, $update)) {
                 return $update;
             }
@@ -300,6 +294,11 @@ final readonly class CatalogUpdater
      */
     private function rememberVerification(PsnTitle $title, CatalogUpdate $update): void
     {
+        if (version_compare($title->setVersion, (string) ($update->stored->title['set_version'] ?? ''), '<')) {
+            // An old answer tells nothing about the version that is here.
+            return;
+        }
+
         $query = $this->database->prepare(
             'UPDATE trophy_title
             SET verified_at = IF(:is_complete, NOW(), NULL)
