@@ -5,9 +5,12 @@ declare(strict_types=1);
 use PSN100\Admin\AdminBootstrap;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
+use PSN100\RequestParameter;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
+
+$gameId = RequestParameter::toPositiveInt($_GET['game'] ?? null);
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -30,7 +33,8 @@ require_once __DIR__ . '/bootstrap.php';
                 <?php AdminBootstrap::renderCsrfField(); ?>
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="game">Game ID</label>
-                    <input type="number" class="form-control" id="game" name="game" min="1" required>
+                    <input type="number" class="form-control" id="game" name="game" min="1" required
+                        value="<?= $gameId; ?>">
                 </div>
                 <div class="col-12 col-md-6 col-xl-3 align-self-end">
                     <button type="submit" class="btn btn-primary">Rescan</button>

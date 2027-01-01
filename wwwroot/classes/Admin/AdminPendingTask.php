@@ -12,6 +12,7 @@ enum AdminPendingTask
     case CheatReview;
     case IgdbSuggestion;
     case LogEntry;
+    case MergeDifference;
     case PlayerReport;
     case PsnpPlusDifference;
 }

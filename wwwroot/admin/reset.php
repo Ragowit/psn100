@@ -9,6 +9,7 @@ use PSN100\BootstrapAssets;
 use PSN100\GameResetAction;
 use PSN100\GameResetService;
 use PSN100\Html;
+use PSN100\RequestParameter;
 
 require_once __DIR__ . '/bootstrap.php';
 
@@ -19,6 +20,7 @@ $request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);
 $result = $requestHandler->handleRequest($request);
 $success = $result->getSuccessMessage();
 $error = $result->getErrorMessage();
+$gameId = RequestParameter::toPositiveInt($_GET['game'] ?? null);
 
 ?>
 <!doctype html>
@@ -34,10 +36,10 @@ $error = $result->getErrorMessage();
     <body>
         <div class="p-4">
             <a href="/admin/">Back</a><br><br>
-            <form method="post" autocomplete="off">
+            <form method="post" action="/admin/reset.php" autocomplete="off">
                     <?php AdminBootstrap::renderCsrfField(); ?>
                 Game ID:<br>
-                <input type="number" name="game"><br>
+                <input type="number" name="game" value="<?= $gameId; ?>"><br>
                 Reset or Delete:<br>
                 <select name="status">
                     <option value="<?= Html::escape((string) GameResetAction::RESET->value); ?>">Reset</option>
