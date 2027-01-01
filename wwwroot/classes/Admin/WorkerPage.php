@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use RuntimeException;
+
 final readonly class WorkerPage
 {
     public function __construct(private WorkerService $workerService)
@@ -17,135 +19,90 @@ final readonly class WorkerPage
     {
         $sortField = WorkerSortField::fromMixed($queryParameters['sort'] ?? null);
         $sortDirection = WorkerSortDirection::fromMixed($queryParameters['direction'] ?? null);
-
-        [$successMessage, $errorMessage] = $request->isPost()
-            ? $this->processAction($request)
-            : [null, null];
-
-        $workers = $this->workerService->fetchWorkers($sortField, $sortDirection);
-
-        $sortLinks = [
-            WorkerSortField::Id->value => $this->createSortLink(WorkerSortField::Id, $sortField, $sortDirection),
-            WorkerSortField::ScanStart->value => $this->createSortLink(
-                WorkerSortField::ScanStart,
-                $sortField,
-                $sortDirection
-            ),
-        ];
+        $notice = $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => AdminNotice::success($this->processAction($request)))
+            : null;
 
         return new WorkerPageResult(
-            $workers,
-            $successMessage,
-            $errorMessage,
-            $sortLinks
+            $this->workerService->fetchWorkers($sortField, $sortDirection),
+            $notice,
+            $this->createSortLink(WorkerSortField::Id, $sortField, $sortDirection),
+            $this->createSortLink(WorkerSortField::ScanStart, $sortField, $sortDirection)
         );
     }
 
-    /**
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function processAction(AdminRequest $request): array
+    private function processAction(AdminRequest $request): string
     {
-        $action = WorkerAction::tryFromMixed($request->getPostString('action'));
-
-        return match ($action) {
-            WorkerAction::UpdateNpsso => $this->processCredential($request, WorkerCredentialField::Npsso),
-            WorkerAction::UpdateRefreshToken => $this->processCredential($request, WorkerCredentialField::RefreshToken),
-            WorkerAction::RestartWorker => $this->processRestartWorker($request),
-            WorkerAction::RestartAllWorkers => $this->processRestartAllWorkers(),
-            null => [null, 'Unsupported action requested.'],
+        return match (WorkerAction::tryFrom($request->getPostString('action'))) {
+            WorkerAction::UpdateNpsso => $this->saveCredential($request, WorkerCredentialField::Npsso),
+            WorkerAction::UpdateRefreshToken => $this->saveCredential($request, WorkerCredentialField::RefreshToken),
+            WorkerAction::RestartWorker => $this->restartWorker($request),
+            WorkerAction::RestartAllWorkers => $this->restartAllWorkers(),
+            null => throw new RuntimeException('Unsupported action requested.'),
         };
     }
 
-    /**
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function processCredential(AdminRequest $request, WorkerCredentialField $field): array
+    private function saveCredential(AdminRequest $request, WorkerCredentialField $field): string
     {
-        $workerId = $request->getPostPositiveInt('worker_id');
-
-        if ($workerId === null) {
-            return [null, 'Invalid worker selected.'];
-        }
-
+        $workerId = $request->getPostPositiveInt('worker_id')
+            ?? throw new RuntimeException('Invalid worker selected.');
         $credential = $request->getPostString($field->value);
 
         if ($credential === '') {
-            return [null, sprintf('The %s cannot be empty.', $field->label())];
+            throw new RuntimeException(sprintf('The %s cannot be empty.', $field->label()));
         }
 
         if (strlen($credential) > $field->maxLength()) {
-            return [null, sprintf('The %s must be %d characters or fewer.', $field->label(), $field->maxLength())];
+            throw new RuntimeException(
+                sprintf('The %s must be %d characters or fewer.', $field->label(), $field->maxLength())
+            );
         }
 
-        return $this->workerService->saveWorkerCredential($workerId, $field, $credential)
-            ? [sprintf('Worker %s updated successfully.', $field->label()), null]
-            : [null, sprintf('There is no worker #%d.', $workerId)];
+        if (!$this->workerService->saveWorkerCredential($workerId, $field, $credential)) {
+            throw new RuntimeException(sprintf('There is no worker #%d.', $workerId));
+        }
+
+        return sprintf('Worker %s updated successfully.', $field->label());
     }
 
-    /**
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function processRestartWorker(AdminRequest $request): array
+    private function restartWorker(AdminRequest $request): string
     {
-        $workerId = $request->getPostPositiveInt('worker_id');
+        $workerId = $request->getPostPositiveInt('worker_id')
+            ?? throw new RuntimeException('Invalid worker selected for restart.');
 
-        if ($workerId === null) {
-            return [null, 'Invalid worker selected for restart.'];
-        }
-
-        $result = $this->workerService->restartWorker($workerId);
-
-        if ($result->isSuccessful()) {
-            return [$this->appendCommandOutput(
-                sprintf('Worker #%d restart signal sent successfully.', $workerId),
-                $result
-            ), null];
-        }
-
-        if ($result->getExitCode() === 1) {
-            return [null, sprintf(
-                'No running process matched worker #%d. It may already be stopped.',
-                $workerId
-            )];
-        }
-
-        return [null, $this->appendCommandOutput(
-            sprintf('Unable to restart worker #%d (exit code %d).', $workerId, $result->getExitCode()),
-            $result
-        )];
+        return self::describeRestart(
+            $this->workerService->restartWorker($workerId),
+            sprintf('Worker #%d restart signal sent successfully.', $workerId),
+            sprintf('No running process matched worker #%d. It may already be stopped.', $workerId),
+            sprintf('Unable to restart worker #%d', $workerId)
+        );
     }
 
-    /**
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function processRestartAllWorkers(): array
+    private function restartAllWorkers(): string
     {
-        $result = $this->workerService->restartAllWorkers();
-
-        if ($result->isSuccessful()) {
-            return [$this->appendCommandOutput('All workers received the restart signal.', $result), null];
-        }
-
-        if ($result->getExitCode() === 1) {
-            return [null, 'No worker processes matched the restart request. They may already be stopped.'];
-        }
-
-        return [null, $this->appendCommandOutput(
-            sprintf('Unable to restart all workers (exit code %d).', $result->getExitCode()),
-            $result
-        )];
+        return self::describeRestart(
+            $this->workerService->restartAllWorkers(),
+            'All workers received the restart signal.',
+            'No worker processes matched the restart request. They may already be stopped.',
+            'Unable to restart all workers'
+        );
     }
 
-    private function appendCommandOutput(string $message, CommandExecutionResult $result): string
-    {
+    private static function describeRestart(
+        CommandExecutionResult $result,
+        string $restarted,
+        string $notRunning,
+        string $failed,
+    ): string {
+        $exitCode = $result->getExitCode();
         $output = trim($result->getOutput());
 
-        if ($output === '') {
-            return $message;
-        }
-
-        return $message . ' ' . $output;
+        return match ($exitCode) {
+            0 => trim("{$restarted} {$output}"),
+            // This is how pkill says that it found nothing to stop.
+            1 => throw new RuntimeException($notRunning),
+            default => throw new RuntimeException(trim("{$failed} (exit code {$exitCode}). {$output}")),
+        };
     }
 
     private function createSortLink(

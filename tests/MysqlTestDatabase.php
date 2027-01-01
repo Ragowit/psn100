@@ -33,6 +33,11 @@ final class MysqlTestDatabase
             return self::$connection;
         }
 
+        // A test that failed can have left one open, and the next test would wait for it.
+        if (self::$connection->inTransaction()) {
+            self::$connection->rollBack();
+        }
+
         self::deleteAllRows(self::$connection);
 
         return self::$connection;

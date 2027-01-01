@@ -9,9 +9,14 @@ require_once __DIR__ . '/MysqlTestDatabase.php';
  */
 final readonly class PageProcess
 {
-    private const string LOG_IN = 'session_start();'
-        . 'register_shutdown_function(session_destroy(...));'
-        . '$_SESSION = ["admin_authenticated" => true, "csrf_token_admin" => "token"];';
+    private const string LOG_IN = <<<'PHP'
+        session_start();
+        $_SESSION = ['admin_authenticated' => true, 'csrf_token_admin' => 'token'];
+        // A page that takes long closes the session, and leaves its file behind.
+        register_shutdown_function(static fn (): bool => session_status() === PHP_SESSION_ACTIVE
+            ? session_destroy()
+            : unlink((session_save_path() ?: sys_get_temp_dir()) . '/sess_' . session_id()));
+        PHP;
 
     /**
      * @param string $page where its file is in wwwroot
@@ -26,7 +31,7 @@ final readonly class PageProcess
     /**
      * Sends a form to an admin page.
      *
-     * @param array<string, string> $fields
+     * @param array<string, string|list<string>> $fields
      * @return string the HTML, and what PHP has to complain about
      */
     public static function send(string $page, array $fields): string

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\AdminNotice;
+use PSN100\Admin\AdminRequest;
 use PSN100\Admin\IgdbSubmissionAdminAction;
 use PSN100\Admin\IgdbSubmissionAdminPage;
 use PSN100\Igdb\IgdbClient;
@@ -21,6 +23,8 @@ use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
 
 require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/PageForm.php';
+require_once __DIR__ . '/PageProcess.php';
 
 /**
  * Answers the resolver's games query with two known games.
@@ -166,13 +170,17 @@ final class IgdbSubmissionQueueTest extends MysqlTestCase
         $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'a');
         $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
 
-        $result = $this->createPage()->handlePost([
+        $notice = $this->post([
             'action' => IgdbSubmissionAdminAction::Accept->value,
             'np_communication_id' => 'NPWR00001_00',
             'igdb_game_id' => '7334',
         ]);
 
-        $this->assertSame(null, $result['error']);
+        $this->assertSame(
+            'NPWR00001_00 is linked to IGDB ID 7334. The data appears after the next IGDB sync.',
+            $notice->text
+        );
+        $this->assertFalse($notice->isError);
         $this->assertSame(IgdbLinkSource::Suggestion, $this->links->find('NPWR00001_00')?->source);
         $this->assertSame([], new IgdbSubmissionQueue($this->database)->findOpen());
     }
@@ -183,7 +191,7 @@ final class IgdbSubmissionQueueTest extends MysqlTestCase
         $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(1942), null, 'b');
         $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
 
-        $this->createPage()->handlePost([
+        $this->post([
             'action' => IgdbSubmissionAdminAction::Reject->value,
             'np_communication_id' => 'NPWR00001_00',
             'igdb_game_id' => '7334',
@@ -201,7 +209,7 @@ final class IgdbSubmissionQueueTest extends MysqlTestCase
         $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
         $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'b');
 
-        $this->createPage()->handlePost([
+        $this->post([
             'action' => IgdbSubmissionAdminAction::Reject->value,
             'np_communication_id' => 'NPWR00001_00',
             'igdb_game_id' => '7334',
@@ -215,7 +223,7 @@ final class IgdbSubmissionQueueTest extends MysqlTestCase
         $this->links->save('NPWR00002_00', 42, IgdbLinkSource::Automatic);
         $this->submissions->create('NPWR00002_00', IgdbSubmissionKind::WrongLink, null, 42, 'a');
 
-        $this->createPage()->handlePost([
+        $this->post([
             'action' => IgdbSubmissionAdminAction::Unlink->value,
             'np_communication_id' => 'NPWR00002_00',
         ]);
@@ -225,20 +233,49 @@ final class IgdbSubmissionQueueTest extends MysqlTestCase
         $this->assertSame([], new IgdbSubmissionQueue($this->database)->findOpen());
     }
 
-    public function testRejectsMalformedPost(): void
+    public function testThePageHasAButtonForEachAnswer(): void
     {
-        $result = $this->createPage()->handlePost([
-            'action' => 'accept',
-            'np_communication_id' => "NPWR'; DROP",
-            'igdb_game_id' => '1',
-        ]);
+        $this->database->exec("INSERT INTO admin_user (username, password_hash) VALUES ('admin', '')");
+        $this->submissions->create('NPWR00001_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(7334), null, 'a');
+        $this->createResolver(new IgdbSubmissionQueueTestTransport())->resolvePending();
 
-        $this->assertSame('Invalid request.', $result['error']);
+        $html = PageProcess::open('admin/igdb.php', [], true);
+        $html = PageProcess::send('admin/igdb.php', PageForm::read($html, 'form:has([value="accept"]) button'));
+
+        $this->assertStringContainsString('role="alert">NPWR00001_00 is linked to IGDB ID 7334. The data', $html);
+        $this->assertStringContainsString('No open suggestions or reports.', $html);
     }
 
-    private function createPage(): IgdbSubmissionAdminPage
+    public function testRejectsMalformedPost(): void
     {
-        return new IgdbSubmissionAdminPage(IgdbLinkManager::create($this->database), $this->submissions);
+        $forms = [
+            'Invalid request.' => [
+                ['action' => 'accept'],
+                ['action' => 'unlink', 'np_communication_id' => "NPWR'; DROP"],
+                ['action' => 'delete', 'np_communication_id' => 'NPWR00001_00'],
+            ],
+            'Fill in IGDB ID with a number.' => [
+                ['action' => 'accept', 'np_communication_id' => 'NPWR00001_00'],
+                ['action' => 'reject', 'np_communication_id' => 'NPWR00001_00', 'igdb_game_id' => '4294967296'],
+            ],
+        ];
+
+        foreach ($forms as $message => $fieldsOfForms) {
+            foreach ($fieldsOfForms as $fields) {
+                $notice = $this->post($fields);
+
+                $this->assertSame([$message, true], [$notice->text, $notice->isError]);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, string> $fields
+     */
+    private function post(array $fields): AdminNotice
+    {
+        return IgdbSubmissionAdminPage::fromDatabase($this->database)->handle(new AdminRequest('POST', $fields))
+            ?? throw new RuntimeException('The form had no answer.');
     }
 
     private function createResolver(IgdbSubmissionQueueTestTransport $transport): IgdbSubmissionResolver

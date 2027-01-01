@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PDOException;
 use PSN100\ExecutionEnvironmentConfigurator;
 use PSN100\SessionManager;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -62,7 +60,7 @@ final readonly class AdminTaskStream
         try {
             $result = $task($this);
         } catch (Throwable $exception) {
-            $this->send(AdminStreamEventType::Error, ['message' => self::describeError($exception)]);
+            $this->send(AdminStreamEventType::Error, ['message' => AdminNotice::error($exception)->text]);
 
             return;
         }
@@ -78,18 +76,6 @@ final readonly class AdminTaskStream
     public function log(string $message): void
     {
         $this->send(AdminStreamEventType::Log, ['message' => $message]);
-    }
-
-    private static function describeError(Throwable $exception): string
-    {
-        // The errors of the database are RuntimeExceptions too, but they are not written for the admin.
-        if ($exception instanceof RuntimeException && !$exception instanceof PDOException) {
-            return $exception->getMessage();
-        }
-
-        error_log((string) $exception);
-
-        return 'Something went wrong. The details are in the PHP error log.';
     }
 
     /**

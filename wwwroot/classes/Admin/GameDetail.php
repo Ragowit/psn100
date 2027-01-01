@@ -4,109 +4,69 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Platform;
+use PSN100\TrophyTitleNameFormatter;
 
+/**
+ * A game on its details page, where the admin can change all of it but the IDs. The texts are what the form says, and
+ * GameDetailService tells what is wrong with them.
+ */
 final readonly class GameDetail
 {
+    /**
+     * @param ?int $mergedGameId the merged game that it is a version of
+     */
     public function __construct(
-        private int $id,
-        private ?string $npCommunicationId,
-        private string $name,
-        private string $iconUrl,
-        private string $platform,
-        private string $message,
-        private string $setVersion,
-        private ?string $region,
-        private ?string $psnprofilesId,
-        private GameAvailabilityStatus $status,
-        private ?string $obsoleteIds,
+        public int $id,
+        public string $npCommunicationId,
+        public ?int $mergedGameId,
+        public string $name,
+        public string $iconUrl,
+        public string $platform,
+        public string $setVersion,
+        public string $region,
+        public string $psnprofilesId,
+        public string $obsoleteIds,
+        public string $message,
+        public GameAvailabilityStatus $status,
     ) {
     }
 
     /**
-     * @param array<string, mixed> $row
+     * The same game with what the admin has changed in the form.
      */
     #[\NoDiscard]
-    public static function fromArray(int $id, array $row): self
+    public function withForm(AdminRequest $form): self
     {
-        $npCommunicationId = isset($row['np_communication_id']) ? (string) $row['np_communication_id'] : null;
-        $name = (string) ($row['name'] ?? '');
-        $iconUrl = (string) ($row['icon_url'] ?? '');
-        $platform = (string) ($row['platform'] ?? '');
-        $message = (string) ($row['message'] ?? '');
-        $setVersion = (string) ($row['set_version'] ?? '');
-        $region = isset($row['region']) ? (string) $row['region'] : null;
-        $psnprofilesId = isset($row['psnprofiles_id']) ? (string) $row['psnprofiles_id'] : null;
-        $status = GameAvailabilityStatus::fromInt((int) ($row['status'] ?? GameAvailabilityStatus::NORMAL->value));
-        $obsoleteIds = isset($row['obsolete_ids']) ? (string) $row['obsolete_ids'] : null;
+        $platforms = $form->getPostValue('platform');
 
-        return new self(
-            $id,
-            $npCommunicationId,
-            $name,
-            $iconUrl,
-            $platform,
-            $message,
-            $setVersion,
-            $region,
-            $psnprofilesId,
-            $status,
-            $obsoleteIds
-        );
+        return clone($this, [
+            'name' => TrophyTitleNameFormatter::toSingleLine($form->getPostString('name')),
+            'iconUrl' => $form->getPostString('icon_url'),
+            'platform' => implode(',', array_intersect(
+                Platform::labelOrder(),
+                is_array($platforms) ? $platforms : []
+            )),
+            'setVersion' => $form->getPostString('set_version'),
+            'region' => strtoupper($form->getPostString('region')),
+            'psnprofilesId' => $form->getPostString('psnprofiles_id'),
+            'obsoleteIds' => implode(',', array_unique(
+                CommaSeparatedValues::parseTrimmed($form->getPostString('obsolete_ids'))
+            )),
+            'message' => $form->getPostString('message'),
+            'status' => GameAvailabilityStatus::tryFrom($form->getPostInt('status') ?? -1) ?? $this->status,
+        ]);
     }
 
-    public function getId(): int
+    /**
+     * Tells whether the admin can choose a status. A version of a merged game is merged, and no other game is:
+     * otherwise its players would have its trophies twice, or nobody would find it.
+     */
+    public function canHave(GameAvailabilityStatus $status): bool
     {
-        return $this->id;
-    }
-
-    public function getNpCommunicationId(): ?string
-    {
-        return $this->npCommunicationId;
-    }
-
-    public function getName(): string
-    {
-        return $this->name;
-    }
-
-    public function getIconUrl(): string
-    {
-        return $this->iconUrl;
-    }
-
-    public function getPlatform(): string
-    {
-        return $this->platform;
-    }
-
-    public function getMessage(): string
-    {
-        return $this->message;
-    }
-
-    public function getSetVersion(): string
-    {
-        return $this->setVersion;
-    }
-
-    public function getRegion(): ?string
-    {
-        return $this->region;
-    }
-
-    public function getPsnprofilesId(): ?string
-    {
-        return $this->psnprofilesId;
-    }
-
-    public function getStatus(): GameAvailabilityStatus
-    {
-        return $this->status;
-    }
-
-    public function getObsoleteIds(): ?string
-    {
-        return $this->obsoleteIds;
+        return $status === $this->status
+            || ($status === GameAvailabilityStatus::MERGED) === ($this->mergedGameId !== null);
     }
 }

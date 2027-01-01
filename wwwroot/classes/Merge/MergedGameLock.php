@@ -9,17 +9,18 @@ use PSN100\DatabaseTransaction;
 
 /**
  * Keeps merges and scans apart. Both change what the players have in a merged game, and begin with a lock on the rows
- * of the games in trophy_title_meta. The other one has to wait until the transaction is done.
+ * of the games in trophy_title_meta. The other one has to wait until the transaction is done. It is the same for
+ * everything else that changes what all players of a game have.
  */
 final readonly class MergedGameLock
 {
     /**
-     * For a merge, or for the opposite. This has to be the first thing in the transaction. What is read afterwards is
-     * then no older than the last merge.
+     * For a merge, or for anything but a scan. This has to be the first thing in the transaction. What is read
+     * afterwards is then no older than the last merge.
      */
-    public static function claim(PDO $database, string $mergedGame, string ...$versions): void
+    public static function claim(PDO $database, string $game, string ...$otherGames): void
     {
-        self::lock($database, [$mergedGame, ...array_values($versions)], 'FOR UPDATE');
+        self::lock($database, [$game, ...array_values($otherGames)], 'FOR UPDATE');
     }
 
     /**

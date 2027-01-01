@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use PSN100\HttpMethod;
+use PSN100\RequestParameter;
 use RuntimeException;
 
 final readonly class AdminRequest
 {
+    /** The IDs in the database are unsigned integers of four bytes. */
+    private const int MAX_ID = 4294967295;
+
     private HttpMethod $method;
 
     /**
@@ -77,12 +81,29 @@ final readonly class AdminRequest
     }
 
     /**
+     * @return list<int> the IDs in a field that can have several, such as the rows that are ticked in a list
+     */
+    public function getPostIds(string $key): array
+    {
+        $values = $this->getPostValue($key);
+
+        return is_array($values)
+            ? array_values(array_filter(array_map(RequestParameter::toPositiveInt(...), $values)))
+            : [];
+    }
+
+    /**
      * @param string $label what the field is called on the page
      * @throws RuntimeException with a message for the admin
      */
     public function requirePostId(string $key, string $label): int
     {
-        return $this->getPostPositiveInt($key)
-            ?? throw new RuntimeException(sprintf('Fill in %s with a number.', $label));
+        $id = $this->getPostPositiveInt($key);
+
+        if ($id === null || $id > self::MAX_ID) {
+            throw new RuntimeException(sprintf('Fill in %s with a number.', $label));
+        }
+
+        return $id;
     }
 }

@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminNotice;
 use PSN100\Admin\AdminRequest;
+use PSN100\Admin\DeletePlayerConfirmation;
 use PSN100\Admin\DeletePlayerRequestHandler;
 use PSN100\Admin\DeletePlayerService;
 use PSN100\BootstrapAssets;
@@ -13,35 +15,11 @@ use PSN100\RouteName;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$service = new DeletePlayerService($database);
-$requestHandler = new DeletePlayerRequestHandler($service);
-
-$request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);
-$result = $requestHandler->handleRequest($request);
-$success = $result->getSuccessMessage();
-$error = $result->getErrorMessage();
-$confirmation = $result->getConfirmation();
-
-$accountIdValue = $_POST['account_id'] ?? '';
-
-if (!is_string($accountIdValue)) {
-    $accountIdValue = '';
-}
-
-$onlineIdValue = $_POST['online_id'] ?? '';
-
-if (!is_string($onlineIdValue)) {
-    $onlineIdValue = '';
-}
-
-if ($confirmation !== null) {
-    $accountIdValue = $confirmation->getAccountId();
-    $onlineIdValue = $confirmation->getOnlineId();
-}
-
-$encodedAccountIdValue = Html::escape($accountIdValue);
-$encodedOnlineIdValue = Html::escape($onlineIdValue);
-
+$request = AdminRequest::fromGlobals($_SERVER, $_POST);
+$result = new DeletePlayerRequestHandler(new DeletePlayerService($database))->handle($request);
+$player = $result instanceof DeletePlayerConfirmation ? $result : null;
+$accountId = Html::escape($player->accountId ?? $request->getPostString('account_id'));
+$onlineId = Html::escape($player->onlineId ?? $request->getPostString('online_id'));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -56,37 +34,38 @@ $encodedOnlineIdValue = Html::escape($onlineIdValue);
     <body>
         <div class="p-4">
             <a href="/admin/">Back</a><br><br>
+            <?= $result instanceof AdminNotice ? $result->render() : ''; ?>
             <form method="post" autocomplete="off" class="mb-4">
-                    <?php AdminBootstrap::renderCsrfField(); ?>
+                <?php AdminBootstrap::renderCsrfField(); ?>
                 <div class="mb-3">
                     <label for="account-id" class="form-label">Account ID</label>
                     <input type="text" id="account-id" name="account_id" class="form-control"
-                        value="<?= $encodedAccountIdValue; ?>">
+                        value="<?= $accountId; ?>">
                     <div class="form-text">Provide the numeric account ID for the player.</div>
                 </div>
                 <div class="mb-3">
                     <label for="online-id" class="form-label">Online ID</label>
                     <input type="text" id="online-id" name="online_id" class="form-control"
-                        value="<?= $encodedOnlineIdValue; ?>">
+                        value="<?= $onlineId; ?>">
                     <div class="form-text">If the account ID is unknown, provide the online ID instead.</div>
                 </div>
                 <p class="text-muted">Enter either an account ID or an online ID. Only one is required.</p>
                 <button type="submit" class="btn btn-danger">Delete Player</button>
             </form>
 
-            <?php if ($confirmation !== null) { ?>
+            <?php if ($player !== null) { ?>
                 <div class="alert alert-warning" role="alert">
                     <p>
                         Are you sure you want to permanently delete player
-                        <a href="<?= Html::escape(RouteName::Player->getPath($onlineIdValue)); ?>" target="_blank"
-                            rel="noopener"><?= $encodedOnlineIdValue; ?></a>?
+                        <a href="<?= Html::escape(RouteName::Player->getPath($player->onlineId)); ?>" target="_blank"
+                            rel="noopener"><?= $onlineId; ?></a>?
                     </p>
                     <p class="mb-0">This action cannot be undone.</p>
                 </div>
                 <form method="post" autocomplete="off" class="mb-4">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="account_id" value="<?= $encodedAccountIdValue; ?>">
-                    <input type="hidden" name="online_id" value="<?= $encodedOnlineIdValue; ?>">
+                    <input type="hidden" name="account_id" value="<?= $accountId; ?>">
+                    <input type="hidden" name="online_id" value="<?= $onlineId; ?>">
                     <input type="hidden" name="confirm_delete" value="1">
                     <div class="form-check mb-3">
                         <input type="checkbox" id="opt-out" name="opt_out" value="1" class="form-check-input">
@@ -100,18 +79,6 @@ $encodedOnlineIdValue = Html::escape($onlineIdValue);
                     </div>
                     <button type="submit" class="btn btn-danger">Confirm Delete</button>
                 </form>
-            <?php } ?>
-
-            <?php if ($error !== null) { ?>
-                <div class="alert alert-danger" role="alert">
-                    <?= $error; ?>
-                </div>
-            <?php } ?>
-
-            <?php if ($success !== null) { ?>
-                <div class="alert alert-success" role="alert">
-                    <?= $success; ?>
-                </div>
             <?php } ?>
         </div>
     </body>

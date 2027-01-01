@@ -4,83 +4,57 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\HttpMethod;
+use PDO;
 use PSN100\Paginator;
 use PSN100\RequestParameter;
+use RuntimeException;
 
+/**
+ * Lists what the log says, and deletes what the admin has dealt with.
+ */
 final readonly class LogPage
 {
-    public function __construct(
-        private LogService $logService,
-        private int $entriesPerPage = 50,
-    ) {
+    public function __construct(private LogService $log, private int $entriesPerPage = 50)
+    {
+    }
+
+    #[\NoDiscard]
+    public static function fromDatabase(PDO $database): self
+    {
+        return new self(new LogService($database));
     }
 
     /**
-     * @param array<string, mixed> $queryParameters
-     * @param array<string, mixed> $postData
+     * @param array<string, mixed> $query
      */
-    public function handle(array $queryParameters, array $postData, string $method): LogPageResult
+    public function handle(AdminRequest $request, array $query): LogPageResult
     {
-        $successMessage = null;
-        $errorMessage = null;
-
-        if (HttpMethod::fromMixed($method)->isPost()) {
-            $deletionRequest = LogDeletionRequest::fromPostData($postData);
-
-            if ($deletionRequest->hasError()) {
-                $errorMessage = $deletionRequest->getErrorMessage();
-            } elseif ($deletionRequest->isSingleDeletion()) {
-                $deleteId = $deletionRequest->getSingleDeletionId();
-
-                if ($deleteId !== null) {
-                    $deleted = $this->logService->deleteLogById($deleteId);
-
-                    if ($deleted) {
-                        $successMessage = sprintf('Log entry %d deleted successfully.', $deleteId);
-                    } else {
-                        $errorMessage = sprintf('Log entry %d could not be found.', $deleteId);
-                    }
-                }
-            } elseif ($deletionRequest->isBulkDeletion()) {
-                $deleteIds = $deletionRequest->getBulkDeletionIds();
-
-                $deletedCount = $this->logService->deleteLogsByIds($deleteIds);
-
-                if ($deletedCount === 0) {
-                    $errorMessage = 'No matching log entries were found for the selected IDs.';
-                } else {
-                    $entryLabel = $deletedCount === 1 ? 'log entry' : 'log entries';
-
-                    if ($deletedCount === count($deleteIds)) {
-                        $successMessage = sprintf(
-                            'Deleted %d %s (IDs: %s).',
-                            $deletedCount,
-                            $entryLabel,
-                            implode(', ', $deleteIds)
-                        );
-                    } else {
-                        $successMessage = sprintf(
-                            'Deleted %d %s. Some selected entries may no longer exist.',
-                            $deletedCount,
-                            $entryLabel
-                        );
-                    }
-                }
-            }
-        }
-
+        $notice = $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => $this->deleteEntries($request))
+            : null;
         $paginator = new Paginator(
-            RequestParameter::toPage($queryParameters['page'] ?? null),
-            $this->logService->countEntries(),
+            RequestParameter::toPage($query['page'] ?? null),
+            $this->log->countEntries(),
             $this->entriesPerPage
         );
 
-        return new LogPageResult(
-            $this->logService->fetchEntries($paginator),
-            $paginator,
-            $successMessage,
-            $errorMessage
-        );
+        return new LogPageResult($this->log->fetchEntries($paginator), $paginator, $notice);
+    }
+
+    private function deleteEntries(AdminRequest $request): AdminNotice
+    {
+        // The entries that are ticked are sent along with the button of a single one.
+        $singleId = $request->getPostPositiveInt('delete_id');
+        $ids = $singleId === null ? $request->getPostIds('delete_ids') : [$singleId];
+
+        if ($ids === []) {
+            throw new RuntimeException('Select the log entries to delete.');
+        }
+
+        return AdminNotice::success(match ($count = $this->log->deleteEntries($ids)) {
+            0 => throw new RuntimeException('The log entries are already deleted.'),
+            1 => '1 log entry is deleted.',
+            default => sprintf('%d log entries are deleted.', $count),
+        });
     }
 }

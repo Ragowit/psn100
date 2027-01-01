@@ -10,6 +10,8 @@ use PSN100\HttpMethod;
 use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/PageForm.php';
+require_once __DIR__ . '/PageProcess.php';
 
 final class AdminPlayerQueuePageTest extends MysqlTestCase
 {
@@ -41,7 +43,7 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
     public function testGetListsQueueInScanOrderWithDetails(): void
     {
         $result = $this->createPage()->handle(new AdminRequest(HttpMethod::Get, []));
-        $entries = $result->getEntries();
+        $entries = $result->entries;
 
         $this->assertSame(['Alpha', 'Bravo', 'Charlie', 'Delta'], array_map(
             static fn ($entry): string => $entry->getOnlineId(),
@@ -56,24 +58,22 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
         $this->assertSame(null, $alpha->getPlayerStatusLabel());
         $this->assertSame(1, $alpha->getIpSubmissionCount());
 
-        $this->assertSame('1001', $bravo->getAccountId());
-        $this->assertSame(PlayerStatus::NORMAL, $bravo->getPlayerStatus());
+        $this->assertTrue($bravo->isKnownPlayer());
         $this->assertSame('Normal', $bravo->getPlayerStatusLabel());
         $this->assertSame(2, $bravo->getIpSubmissionCount());
-        $this->assertFalse($bravo->isBeingScanned());
+        $this->assertSame(null, $bravo->getScanningWorkerId());
 
         $this->assertSame(2, $charlie->getIpSubmissionCount());
         $this->assertSame('2026-12-16 10:00:00', $charlie->getRequestTime()->format('Y-m-d H:i:s'));
 
         $this->assertSame('Cheater', $delta->getPlayerStatusLabel());
 
-        $summary = $result->getSummary();
+        $summary = $result->summary;
         $this->assertSame(4, $summary->getTotalEntries());
         $this->assertSame(3, $summary->getDistinctIpAddresses());
         $this->assertSame('2026-12-16 09:00:00', $summary->getOldestRequestTime()?->format('Y-m-d H:i:s'));
         $this->assertFalse($result->isTruncated());
-        $this->assertSame(null, $result->getSuccessMessage());
-        $this->assertSame(null, $result->getErrorMessage());
+        $this->assertSame(null, $result->notice);
     }
 
     public function testLimitKeepsPositionsAndCountsForWholeQueue(): void
@@ -81,10 +81,10 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
         $page = new PlayerQueueAdminPage(new PlayerQueueAdminService($this->database), 2);
         $result = $page->handle(new AdminRequest(HttpMethod::Get, []));
 
-        $this->assertCount(2, $result->getEntries());
+        $this->assertCount(2, $result->entries);
         $this->assertTrue($result->isTruncated());
-        $this->assertSame(2, $result->getEntries()[1]->getIpSubmissionCount());
-        $this->assertSame(4, $result->getSummary()->getTotalEntries());
+        $this->assertSame(2, $result->entries[1]->getIpSubmissionCount());
+        $this->assertSame(4, $result->summary->getTotalEntries());
     }
 
     public function testEmptyQueue(): void
@@ -93,9 +93,9 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
 
         $result = $this->createPage()->handle(new AdminRequest(HttpMethod::Get, []));
 
-        $this->assertSame([], $result->getEntries());
-        $this->assertSame(0, $result->getSummary()->getTotalEntries());
-        $this->assertSame(null, $result->getSummary()->getOldestRequestTime());
+        $this->assertSame([], $result->entries);
+        $this->assertSame(0, $result->summary->getTotalEntries());
+        $this->assertSame(null, $result->summary->getOldestRequestTime());
         $this->assertFalse($result->isTruncated());
     }
 
@@ -103,59 +103,48 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
     {
         $result = $this->createPage()->handle($this->post(PlayerQueueAdminAction::RemoveEntry, ['online_id' => 'Bravo']));
 
-        $this->assertSame('Removed Bravo from the queue.', $result->getSuccessMessage());
-        $this->assertSame(null, $result->getErrorMessage());
+        $this->assertSame('Removed Bravo from the queue.', $result->notice?->text);
+        $this->assertFalse($result->notice->isError);
         $this->assertSame(['Alpha', 'Charlie', 'Delta'], $this->queuedNames());
-        $this->assertSame(1, $result->getEntries()[1]->getIpSubmissionCount());
-    }
-
-    public function testPostRemovingMissingEntryReportsError(): void
-    {
-        $result = $this->createPage()->handle($this->post(PlayerQueueAdminAction::RemoveEntry, ['online_id' => 'Zulu']));
-
-        $this->assertSame(null, $result->getSuccessMessage());
-        $this->assertSame('Zulu is no longer in the queue.', $result->getErrorMessage());
-        $this->assertCount(4, $this->queuedNames());
-    }
-
-    public function testPostRejectsInvalidOnlineId(): void
-    {
-        $result = $this->createPage()->handle(
-            $this->post(PlayerQueueAdminAction::RemoveEntry, ['online_id' => str_repeat('a', 17)])
-        );
-
-        $this->assertSame('Please provide a valid PSN name to remove.', $result->getErrorMessage());
-        $this->assertCount(4, $this->queuedNames());
+        $this->assertSame(1, $result->entries[1]->getIpSubmissionCount());
     }
 
     public function testPostRemovesAllEntriesFromIpAddress(): void
     {
-        $result = $this->createPage()->handle(
-            $this->post(PlayerQueueAdminAction::RemoveIpAddress, ['ip_address' => '203.0.113.5'])
-        );
+        foreach (['203.0.113.5' => '2 entries', '198.51.100.7' => '1 entry'] as $ipAddress => $removed) {
+            $result = $this->createPage()->handle(
+                $this->post(PlayerQueueAdminAction::RemoveIpAddress, ['ip_address' => $ipAddress])
+            );
 
-        $this->assertSame('Removed 2 entries from 203.0.113.5.', $result->getSuccessMessage());
-        $this->assertSame(['Alpha', 'Delta'], $this->queuedNames());
+            $this->assertSame("Removed {$removed} from {$ipAddress}.", $result->notice?->text);
+            $this->assertFalse($result->notice->isError);
+        }
+
+        $this->assertSame(['Delta'], $this->queuedNames());
     }
 
-    public function testPostRejectsInvalidIpAddress(): void
+    public function testPostSaysWhatIsWrong(): void
     {
-        $result = $this->createPage()->handle(
-            $this->post(PlayerQueueAdminAction::RemoveIpAddress, ['ip_address' => "203.0.113.5' OR 1=1"])
-        );
+        $invalidName = 'Please provide a valid PSN name to remove.';
+        $invalidIpAddress = 'Please provide a valid IP address to remove.';
+        $forms = [
+            ['remove_entry', 'Zulu', '', 'Zulu is no longer in the queue.'],
+            ['remove_entry', str_repeat('a', 17), '', $invalidName],
+            ['remove_entry', '', '', $invalidName],
+            ['remove_ip_address', '', "203.0.113.5' OR 1=1", $invalidIpAddress],
+            ['remove_ip_address', 'Alpha', '', $invalidIpAddress],
+            ['remove_ip_address', '', '192.0.2.1', 'No queue entries were found for 192.0.2.1.'],
+            ['truncate', 'Alpha', '203.0.113.5', 'Unknown action.'],
+        ];
 
-        $this->assertSame('Please provide a valid IP address to remove.', $result->getErrorMessage());
-        $this->assertCount(4, $this->queuedNames());
-    }
+        foreach ($forms as [$action, $onlineId, $ipAddress, $message]) {
+            $fields = ['action' => $action, 'online_id' => $onlineId, 'ip_address' => $ipAddress];
+            $result = $this->createPage()->handle(new AdminRequest(HttpMethod::Post, $fields));
 
-    public function testPostWithUnknownActionChangesNothing(): void
-    {
-        $result = $this->createPage()->handle(
-            new AdminRequest(HttpMethod::Post, ['action' => 'truncate', 'online_id' => 'Alpha'])
-        );
-
-        $this->assertSame('Unknown action.', $result->getErrorMessage());
-        $this->assertCount(4, $this->queuedNames());
+            $this->assertSame($message, $result->notice?->text);
+            $this->assertTrue($result->notice->isError);
+            $this->assertCount(4, $result->entries);
+        }
     }
 
     public function testGetIgnoresActionParameters(): void
@@ -165,8 +154,21 @@ final class AdminPlayerQueuePageTest extends MysqlTestCase
             ['action' => PlayerQueueAdminAction::RemoveEntry->value, 'online_id' => 'Alpha'],
         ));
 
-        $this->assertSame(null, $result->getSuccessMessage());
+        $this->assertSame(null, $result->notice);
         $this->assertCount(4, $this->queuedNames());
+    }
+
+    public function testThePageHasAFormForEachEntry(): void
+    {
+        $this->fixture->execute("INSERT INTO admin_user (username, password_hash) VALUES ('admin', '')");
+        $html = PageProcess::open('admin/queue.php', [], true);
+
+        $html = PageProcess::send('admin/queue.php', PageForm::read($html, 'form:has([value="Bravo"]) button'));
+        $this->assertStringContainsString('role="alert">Removed Bravo from the queue.</div>', $html);
+
+        // Bravo and Charlie had the same address, and nobody else has Charlie's now.
+        $this->assertFalse(str_contains($html, 'Remove all from IP'));
+        $this->assertSame(['Alpha', 'Charlie', 'Delta'], $this->queuedNames());
     }
 
     private function createPage(): PlayerQueueAdminPage

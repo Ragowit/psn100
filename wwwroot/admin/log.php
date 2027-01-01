@@ -3,24 +3,18 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
-use PSN100\Admin\LogEntryFormatter;
+use PSN100\Admin\AdminRequest;
 use PSN100\Admin\LogPage;
-use PSN100\Admin\LogService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
-use PSN100\HttpMethod;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$formatter = new LogEntryFormatter($database);
-$logService = new LogService($database, $formatter);
-$logPage = new LogPage($logService);
-
-$pageResult = $logPage->handle($_GET, $_POST, $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value);
-
-$paginator = $pageResult->getPaginator();
-$pagination = $paginator->getLastPage() > 1 ? $paginationRenderer->render($paginator, [], 'Log pagination') : '';
+$result = LogPage::fromDatabase($database)->handle(AdminRequest::fromGlobals($_SERVER, $_POST), $_GET);
+$pagination = $result->paginator->getLastPage() > 1
+    ? $paginationRenderer->render($result->paginator, [], 'Log pagination')
+    : '';
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -39,23 +33,11 @@ $pagination = $paginator->getLastPage() > 1 ? $paginationRenderer->render($pagin
                 <a href="/admin/">Back</a>
             </div>
 
-            <?php if ($pageResult->getSuccessMessage() !== null) { ?>
-                <div class="alert alert-success" role="alert">
-                    <?= Html::escape($pageResult->getSuccessMessage()); ?>
-                </div>
-            <?php } ?>
+            <?= $result->notice?->render(); ?>
 
-            <?php if ($pageResult->getErrorMessage() !== null) { ?>
-                <div class="alert alert-danger" role="alert">
-                    <?= Html::escape($pageResult->getErrorMessage()); ?>
-                </div>
-            <?php } ?>
+            <?= $pagination; ?>
 
-            <?php if ($pagination !== '') { ?>
-                <?= $pagination; ?>
-            <?php } ?>
-
-            <?php if ($pageResult->getEntries() === []) { ?>
+            <?php if ($result->entries === []) { ?>
                 <div class="alert alert-info">No log entries found.</div>
             <?php } else { ?>
                 <form method="post" id="log-entries-form">
@@ -81,33 +63,30 @@ $pagination = $paginator->getLastPage() > 1 ? $paginationRenderer->render($pagin
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($pageResult->getEntries() as $entry) { ?>
+                                <?php foreach ($result->entries as $entry) { ?>
                                     <tr>
                                         <td class="text-center">
                                             <input
                                                 type="checkbox"
                                                 class="form-check-input js-log-checkbox"
                                                 name="delete_ids[]"
-                                                value="<?= Html::escape((string) $entry->getId()); ?>"
-                                                aria-label="Select log entry #<?=
-                                                    Html::escape((string) $entry->getId());
-                                                ?>"
+                                                value="<?= $entry->id; ?>"
+                                                aria-label="Select log entry #<?= $entry->id; ?>"
                                             >
                                         </td>
-                                        <td class="text-nowrap">#<?= Html::escape((string) $entry->getId()); ?></td>
+                                        <td class="text-nowrap">#<?= $entry->id; ?></td>
                                         <td>
-                                            <?php $time = $entry->getTime(); ?>
                                             <time class="small text-body-secondary js-localized-datetime"
-                                                datetime="<?= Html::escape($time->format(DATE_ATOM)); ?>">
-                                                <?= Html::escape($time->format('Y-m-d H:i:s')); ?>
+                                                datetime="<?= Html::escape($entry->time->format(DATE_ATOM)); ?>">
+                                                <?= Html::escape($entry->time->format('Y-m-d H:i:s')); ?>
                                             </time>
                                         </td>
-                                        <td><?= $entry->getFormattedMessage(); ?></td>
+                                        <td><?= $entry->messageHtml; ?></td>
                                         <td class="text-center">
                                             <button
                                                 type="submit"
                                                 name="delete_id"
-                                                value="<?= Html::escape((string) $entry->getId()); ?>"
+                                                value="<?= $entry->id; ?>"
                                                 class="btn btn-sm btn-danger js-log-delete-button"
                                             >
                                                 Delete
@@ -121,9 +100,7 @@ $pagination = $paginator->getLastPage() > 1 ? $paginationRenderer->render($pagin
                 </form>
             <?php } ?>
 
-            <?php if ($pagination !== '') { ?>
-                <?= $pagination; ?>
-            <?php } ?>
+            <?= $pagination; ?>
         </div>
     </body>
 </html>

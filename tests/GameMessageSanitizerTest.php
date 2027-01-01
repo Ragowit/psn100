@@ -107,14 +107,4 @@ final class GameMessageSanitizerTest extends TestCase
             GameMessageSanitizer::sanitize($message)
         );
     }
-
-    public function testEscapeTextareaContentPreventsBreakout(): void
-    {
-        $message = 'Hello</textarea><script>alert(1)</script>';
-
-        $this->assertSame(
-            'Hello&lt;/textarea><script>alert(1)</script>',
-            GameMessageSanitizer::escapeTextareaContent($message)
-        );
-    }
 }

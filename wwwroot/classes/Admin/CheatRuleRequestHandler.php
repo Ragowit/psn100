@@ -11,6 +11,7 @@ use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
 use PSN100\CheatDetection\CheatRuleTrophyRepository;
+use RuntimeException;
 
 /**
  * Handles the POST actions on admin/cheat-rules.php.
@@ -28,12 +29,15 @@ final readonly class CheatRuleRequestHandler
         $this->formParser = $formParser ?? new CheatRuleFormParser(new CheatRuleTrophyRepository($database));
     }
 
-    public function handle(AdminRequest $request): CheatRuleAdminResult
+    public function handle(AdminRequest $request): ?AdminNotice
     {
-        if (!$request->isPost()) {
-            return CheatRuleAdminResult::empty();
-        }
+        return $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => $this->handleAction($request))
+            : null;
+    }
 
+    private function handleAction(AdminRequest $request): AdminNotice
+    {
         try {
             return match ($request->getPostString('action')) {
                 'add' => $this->add($request),
@@ -43,32 +47,33 @@ final readonly class CheatRuleRequestHandler
                 'deactivate' => $this->deactivate($request),
                 'activate' => $this->activate($request),
                 'rerun' => $this->rerun($request),
-                default => CheatRuleAdminResult::error('Unknown action.'),
+                default => throw new RuntimeException('Unknown action.'),
             };
         } catch (InvalidArgumentException $exception) {
-            return CheatRuleAdminResult::error($exception->getMessage());
+            // The rule itself says what is wrong with it.
+            throw new RuntimeException($exception->getMessage(), previous: $exception);
         }
     }
 
-    private function add(AdminRequest $request): CheatRuleAdminResult
+    private function add(AdminRequest $request): AdminNotice
     {
         $rule = $this->formParser->parse($request);
         $stored = $this->ruleRepository->insert($rule);
         $flagged = $this->flagService->applyRule($stored);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d added and applied. %s', $stored->id, $this->describeFlagged($flagged)),
             $flagged
         );
     }
 
-    private function edit(AdminRequest $request): CheatRuleAdminResult
+    private function edit(AdminRequest $request): AdminNotice
     {
         $existing = $this->requireRule($request);
         $rule = $this->formParser->parse($request, $existing);
         $result = $this->flagService->updateRule($rule);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf(
                 'Rule #%d updated%s. %s %s',
                 $rule->id,
@@ -80,66 +85,66 @@ final readonly class CheatRuleRequestHandler
         );
     }
 
-    private function delete(AdminRequest $request): CheatRuleAdminResult
+    private function delete(AdminRequest $request): AdminNotice
     {
         $rule = $this->requireRule($request);
         $unflagged = $this->flagService->deleteRule($rule);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d deleted. %s', $rule->id, $this->describeUnflagged($unflagged)),
             $unflagged
         );
     }
 
-    private function setMode(AdminRequest $request): CheatRuleAdminResult
+    private function setMode(AdminRequest $request): AdminNotice
     {
         $rule = $this->requireRule($request);
         $mode = CheatRuleMode::tryFrom($request->getPostString('mode'))
-            ?? throw new InvalidArgumentException('Unknown mode.');
+            ?? throw new RuntimeException('Unknown mode.');
 
         $result = $this->flagService->changeMode($rule, $mode);
 
         if ($mode === CheatRuleMode::REVIEW) {
-            return CheatRuleAdminResult::success(
+            return self::success(
                 sprintf('Rule #%d set to review. %s', $rule->id, $this->describeUnflagged($result['unflagged'])),
                 $result['unflagged']
             );
         }
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d set to auto. %s', $rule->id, $this->describeFlagged($result['flagged'])),
             $result['flagged']
         );
     }
 
-    private function deactivate(AdminRequest $request): CheatRuleAdminResult
+    private function deactivate(AdminRequest $request): AdminNotice
     {
         $rule = $this->requireRule($request);
         $unflagged = $this->flagService->deactivateRule($rule);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d turned off. %s', $rule->id, $this->describeUnflagged($unflagged)),
             $unflagged
         );
     }
 
-    private function activate(AdminRequest $request): CheatRuleAdminResult
+    private function activate(AdminRequest $request): AdminNotice
     {
         $rule = $this->requireRule($request);
         $flagged = $this->flagService->activateRule($rule);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d turned on and applied. %s', $rule->id, $this->describeFlagged($flagged)),
             $flagged
         );
     }
 
-    private function rerun(AdminRequest $request): CheatRuleAdminResult
+    private function rerun(AdminRequest $request): AdminNotice
     {
         $rule = $this->requireRule($request);
         $flagged = $this->flagService->applyRule($rule);
 
-        return CheatRuleAdminResult::success(
+        return self::success(
             sprintf('Rule #%d applied. %s', $rule->id, $this->describeFlagged($flagged)),
             $flagged
         );
@@ -148,10 +153,18 @@ final readonly class CheatRuleRequestHandler
     private function requireRule(AdminRequest $request): CheatRule
     {
         $id = $request->getPostPositiveInt('rule_id')
-            ?? throw new InvalidArgumentException('Missing rule.');
+            ?? throw new RuntimeException('Missing rule.');
 
         return $this->ruleRepository->findById($id)
-            ?? throw new InvalidArgumentException('Rule #' . $id . ' not found.');
+            ?? throw new RuntimeException('Rule #' . $id . ' not found.');
+    }
+
+    /**
+     * @param list<string> $players there can be hundreds, so their names stand on one line
+     */
+    private static function success(string $text, array $players): AdminNotice
+    {
+        return AdminNotice::success($text, $players === [] ? [] : [implode(', ', $players)]);
     }
 
     /**

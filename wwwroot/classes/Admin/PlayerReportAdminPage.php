@@ -4,40 +4,41 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\HttpMethod;
+use PDO;
+use RuntimeException;
 
+/**
+ * Lists the players that visitors have reported, and deletes the reports that the admin has dealt with.
+ */
 final readonly class PlayerReportAdminPage
 {
-    public function __construct(
-        private PlayerReportAdminService $playerReportAdminService,
-    ) {
+    public function __construct(private PlayerReportAdminService $reports)
+    {
     }
 
-    /**
-     * @param array<string, mixed> $postData
-     */
-    public function handle(array $postData, string $method): PlayerReportAdminPageResult
+    #[\NoDiscard]
+    public static function fromDatabase(PDO $database): self
     {
-        $successMessage = null;
-        $errorMessage = null;
+        return new self(new PlayerReportAdminService($database));
+    }
 
-        if (HttpMethod::fromMixed($method)->isPost()) {
-            $deletionRequest = PlayerReportDeletionRequest::fromPostData($postData);
+    public function handle(AdminRequest $request): PlayerReportAdminPageResult
+    {
+        $notice = $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => $this->deleteReport($request))
+            : null;
 
-            if ($deletionRequest->hasError()) {
-                $errorMessage = $deletionRequest->getErrorMessage();
-            } elseif ($deletionRequest->isValidDeletion()) {
-                $deleteId = $deletionRequest->getDeleteId();
+        return new PlayerReportAdminPageResult($this->reports->getReportedPlayers(), $notice);
+    }
 
-                if ($deleteId !== null) {
-                    $this->playerReportAdminService->deleteReportById($deleteId);
-                    $successMessage = sprintf('Report %d deleted successfully.', $deleteId);
-                }
-            }
+    private function deleteReport(AdminRequest $request): AdminNotice
+    {
+        $reportId = $request->getPostPositiveInt('delete_id');
+
+        if ($reportId === null || !$this->reports->deleteReport($reportId)) {
+            throw new RuntimeException('There is no such report. It may already be deleted.');
         }
 
-        $reportedPlayers = $this->playerReportAdminService->getReportedPlayers();
-
-        return new PlayerReportAdminPageResult($reportedPlayers, $successMessage, $errorMessage);
+        return AdminNotice::success(sprintf('Report %d is deleted.', $reportId));
     }
 }

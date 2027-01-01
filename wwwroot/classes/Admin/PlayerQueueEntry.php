@@ -52,19 +52,9 @@ final readonly class PlayerQueueEntry
         return $this->ipSubmissionCount;
     }
 
-    public function getAccountId(): ?string
-    {
-        return $this->accountId;
-    }
-
     public function isKnownPlayer(): bool
     {
         return $this->accountId !== null;
-    }
-
-    public function getPlayerStatus(): ?PlayerStatus
-    {
-        return $this->playerStatus;
     }
 
     /**
@@ -86,10 +76,5 @@ final readonly class PlayerQueueEntry
     public function getScanningWorkerId(): ?int
     {
         return $this->scanningWorkerId;
-    }
-
-    public function isBeingScanned(): bool
-    {
-        return $this->scanningWorkerId !== null;
     }
 }

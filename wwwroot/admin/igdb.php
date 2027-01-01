@@ -3,30 +3,20 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
 use PSN100\Admin\IgdbSubmissionAdminAction;
 use PSN100\Admin\IgdbSubmissionAdminPage;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
-use PSN100\HttpMethod;
-use PSN100\Igdb\IgdbLinkManager;
 use PSN100\Igdb\IgdbLookupStatus;
 use PSN100\Igdb\IgdbSubmissionQueue;
 use PSN100\Igdb\IgdbSubmissionQueueEntry;
-use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\RouteName;
 use PSN100\Slug;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$igdbSubmissions = new IgdbSubmissionRepository($database);
-$igdbAdminPage = new IgdbSubmissionAdminPage(IgdbLinkManager::create($database), $igdbSubmissions);
-
-$successMessage = null;
-$errorMessage = null;
-if (HttpMethod::fromServer($_SERVER)->isPost()) {
-    ['success' => $successMessage, 'error' => $errorMessage] = $igdbAdminPage->handlePost($_POST ?? []);
-}
-
+$notice = IgdbSubmissionAdminPage::fromDatabase($database)->handle(AdminRequest::fromGlobals($_SERVER, $_POST));
 $queueEntries = new IgdbSubmissionQueue($database)->findOpen();
 $notFound = IgdbLookupStatus::NotFound;
 
@@ -74,12 +64,7 @@ $renderAction = static function (
                 minutes. Accepting or rejecting remembers replaced and rejected IGDB IDs for the game.
             </p>
 
-            <?php if ($successMessage !== null) { ?>
-                <div class="alert alert-success" role="alert"><?= Html::escape($successMessage); ?></div>
-            <?php } ?>
-            <?php if ($errorMessage !== null) { ?>
-                <div class="alert alert-warning" role="alert"><?= Html::escape($errorMessage); ?></div>
-            <?php } ?>
+            <?= $notice?->render(); ?>
 
             <?php if ($queueEntries === []) { ?>
                 <p>No open suggestions or reports.</p>

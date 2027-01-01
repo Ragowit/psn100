@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use DateTimeImmutable;
-use InvalidArgumentException;
 use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleTrophy;
 use PSN100\CheatDetection\CheatRuleTrophyRepository;
 use PSN100\CheatDetection\CheatRuleType;
+use RuntimeException;
 
 /**
  * Turns the add and edit forms on admin/cheat-rules.php into a CheatRule.
@@ -33,16 +33,16 @@ final readonly class CheatRuleFormParser
      * Parses a new rule, or a changed definition of $existing (which keeps its
      * id, mode and on/off state).
      *
-     * @throws InvalidArgumentException with a message that can be shown to the admin.
+     * @throws RuntimeException with a message that can be shown to the admin.
      */
     #[\NoDiscard]
     public function parse(AdminRequest $request, ?CheatRule $existing = null): CheatRule
     {
         $type = CheatRuleType::tryFrom($request->getPostString('rule_type'))
-            ?? throw new InvalidArgumentException('Choose a rule type.');
+            ?? throw new RuntimeException('Choose a rule type.');
         $mode = $existing->mode
             ?? CheatRuleMode::tryFrom($request->getPostString('mode'))
-            ?? throw new InvalidArgumentException('Choose a mode.');
+            ?? throw new RuntimeException('Choose a mode.');
 
         $isPair = $type === CheatRuleType::PAIR_TIMING;
         $isUnobtainable = $type === CheatRuleType::UNOBTAINABLE;
@@ -50,7 +50,7 @@ final readonly class CheatRuleFormParser
         $trophy = $this->requireTrophy($request, 'trophy_id', 'Trophy ID');
         $secondTrophy = $isPair ? $this->optionalTrophy($request, 'second_trophy_id', 'Second trophy ID') : null;
         if ($secondTrophy !== null && $secondTrophy->npCommunicationId !== $trophy->npCommunicationId) {
-            throw new InvalidArgumentException(sprintf(
+            throw new RuntimeException(sprintf(
                 'Both trophies must be in the same game (trophy %d is in %s, trophy %d is in %s).',
                 $trophy->id,
                 $trophy->gameName,
@@ -64,7 +64,7 @@ final readonly class CheatRuleFormParser
             $label = $trophy->gameName;
         }
         if ($label === '' || mb_strlen($label) > self::MAX_LABEL_LENGTH) {
-            throw new InvalidArgumentException('Label can be at most 255 characters.');
+            throw new RuntimeException('Label can be at most 255 characters.');
         }
 
         return new CheatRule(
@@ -95,7 +95,7 @@ final readonly class CheatRuleFormParser
     private function requireTrophy(AdminRequest $request, string $key, string $name): CheatRuleTrophy
     {
         return $this->optionalTrophy($request, $key, $name)
-            ?? throw new InvalidArgumentException($name . ' is required.');
+            ?? throw new RuntimeException($name . ' is required.');
     }
 
     private function optionalTrophy(AdminRequest $request, string $key, string $name): ?CheatRuleTrophy
@@ -105,10 +105,10 @@ final readonly class CheatRuleFormParser
         }
 
         $id = $request->getPostPositiveInt($key)
-            ?? throw new InvalidArgumentException($name . ' must be a positive whole number.');
+            ?? throw new RuntimeException($name . ' must be a positive whole number.');
 
         return $this->trophyRepository->findById($id)
-            ?? throw new InvalidArgumentException('No trophy with ID ' . $id . ' exists.');
+            ?? throw new RuntimeException('No trophy with ID ' . $id . ' exists.');
     }
 
     private function optionalInt(AdminRequest $request, string $key, string $name, int $min, int $max): ?int
@@ -119,7 +119,7 @@ final readonly class CheatRuleFormParser
 
         $value = $request->getPostInt($key);
         if ($value === null || $value < $min || $value > $max) {
-            throw new InvalidArgumentException(sprintf('%s must be a whole number from %d to %d.', $name, $min, $max));
+            throw new RuntimeException(sprintf('%s must be a whole number from %d to %d.', $name, $min, $max));
         }
 
         return $value;
@@ -139,6 +139,6 @@ final readonly class CheatRuleFormParser
             }
         }
 
-        throw new InvalidArgumentException($name . ' must be a date (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS).');
+        throw new RuntimeException($name . ' must be a date (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS).');
     }
 }

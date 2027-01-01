@@ -185,7 +185,7 @@ final readonly class CatalogUpdater
         );
 
         foreach ($groupsWithNewTrophies as $group) {
-            // The page with the log makes links of the ids, see LogEntryFormatter.
+            // The page with the log makes links of the ids, see LogMessageRenderer.
             $this->logger->log(sprintf(
                 '%s for %s. %s, %s, %s',
                 $update->stored->isMerged() ? 'New trophies added' : 'SET VERSION',
