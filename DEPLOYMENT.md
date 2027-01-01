@@ -60,8 +60,7 @@ php -r "echo password_hash('your-password', PASSWORD_DEFAULT), PHP_EOL;"
 INSERT INTO admin_user (username, password_hash) VALUES ('admin', '$2y$10$...');
 ```
 
-Application login locks an IP for 15 minutes after five failed attempts
-(`admin_login_throttle`).
+The application login lets an IP address try five times in 15 minutes (`ip_rate_limit`).
 
 ## Cron
 

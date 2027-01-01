@@ -19,7 +19,7 @@ final readonly class IgdbFilterOptionsController
     public function __construct(
         private IgdbFilterOptionRepository $repository,
         private JsonResponseEmitter $jsonResponder,
-        private ?IpRateLimitService $rateLimitService = null,
+        private IpRateLimitService $rateLimitService,
     ) {
     }
 
@@ -54,13 +54,9 @@ final readonly class IgdbFilterOptionsController
             return;
         }
 
-        if (
-            $this->rateLimitService !== null
-            && !$this->rateLimitService->checkAndRecord(
-                IpAddressResolver::resolveFromServer($serverParameters),
-                IpRateLimitBucket::IgdbFilterSearch
-            )
-        ) {
+        $ipAddress = IpAddressResolver::resolveFromServer($serverParameters);
+
+        if (!$this->rateLimitService->checkAndRecord($ipAddress, IpRateLimitBucket::IgdbFilterSearch)) {
             $this->respondError('Too many searches. Please wait a moment and try again.', 429);
 
             return;

@@ -40,7 +40,7 @@ final class PlayerScanProfileSynchronizerTest extends ScanTestCase
         $this->scan();
 
         // Those who wait for the scan look for the new name in both places.
-        $this->assertSame([['Collector'], ['Collector', 'Fetching game list for Collector.']], $duringTheScan);
+        $this->assertSame([['Collector'], ['Collector', 'Fetching the game list.']], $duringTheScan);
         $this->assertSame([[], [['Collector']]], [$this->queue(), $this->rows('SELECT online_id FROM player')]);
     }
 

@@ -64,11 +64,12 @@ notes below cover the non-obvious steps to actually run the services.
   cd wwwroot && DB_HOST=127.0.0.1 DB_NAME=psn100 DB_USER=psn100 DB_PASSWORD=psn100 \
     php -d variables_order=EGPCS -S 0.0.0.0:8000 /tmp/psn100-router.php
   ```
-- The "Update" box on the homepage submits a PSN name to `add_to_queue.php?q=<name>`
-  (param key is `q`); valid names must match `PsnOnlineIdValidator::isValidOnlineId()`
-  (`^[a-zA-Z][a-zA-Z0-9_-]{2,15}$` — 3–16 characters, starting with a letter;
-  letters, numbers, hyphens, and underscores allowed) and are inserted into
-  `player_queue`. This is a quick way to exercise a real DB write.
+- The "Update" box on the front page posts a PSN name as `q` to `add_to_queue.php`, with the
+  CSRF token of the page. Valid names (`PsnOnlineIdValidator::isValidOnlineId()`, 3–16
+  characters, starting with a letter; letters, numbers, hyphens, and underscores allowed)
+  are inserted into `player_queue`. This is a quick way to exercise a real DB write. The
+  page then asks `check_queue_position.php?q=<name>` how it goes, which only answers about
+  names that the same session has added.
 
 ### `/admin` and `/cron` access control
 
@@ -107,8 +108,9 @@ updating if a cron run gives up.
   backoff tuning). Only exit a loop after success or when the work item is definitively
   unrecoverable (e.g. invalid player data), not on transient errors.
 
-- Queue polling and admin login abuse controls use `ip_rate_limit` and
-  `admin_login_throttle` tables (see `database/psn100.sql`).
+- Everything that visitors and admins can only do so many times in a while, the admin login
+  included, is counted by `IpRateLimitService` in `ip_rate_limit`. The limits are in
+  `IpRateLimitBucket`. The hourly job deletes the old counts.
 
 ### Tests
 
@@ -174,8 +176,8 @@ updating if a cron run gives up.
   `script-src` and `https://cloudflareinsights.com` in `connect-src`. Remove both if
   Web Analytics is turned off for the zone.
 - Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
-  `/js/changelog-date-grouping.js`; homepage queue polling uses
-  `/js/player-queue-manager.js`; about-page scan log polling uses
+  `/js/changelog-date-grouping.js`; the "Update" box on the front page uses
+  `/js/player-queue.js`; about-page scan log polling uses
   `/js/scan-log-renderer.js`; admin reported-player deletes use
   `/js/admin-report-delete.js`; admin log bulk actions use
   `/js/admin-log-bulk-actions.js`; the admin pages for merging, copying and rescanning

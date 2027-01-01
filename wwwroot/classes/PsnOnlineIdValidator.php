@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace PSN100;
 
 /**
- * Validates PlayStation Network online IDs used for queue submissions and routing.
- *
- * Encapsulates validation rules that were previously embedded in PlayerQueueService.
+ * Tells which names a player can have on the PlayStation Network.
  */
 final readonly class PsnOnlineIdValidator
 {

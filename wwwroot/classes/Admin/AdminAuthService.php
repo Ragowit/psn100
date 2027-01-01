@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\IpRateLimitBucket;
+use PSN100\IpRateLimitService;
+
 final readonly class AdminAuthService
 {
     private const string SESSION_AUTHENTICATED_KEY = 'admin_authenticated';
@@ -12,7 +15,7 @@ final readonly class AdminAuthService
 
     public function __construct(
         private AdminUserRepository $adminUserRepository,
-        private ?AdminLoginThrottleService $loginThrottle = null,
+        private IpRateLimitService $rateLimits,
     ) {
     }
 
@@ -39,41 +42,27 @@ final readonly class AdminAuthService
         return is_string($username) && $username !== '' ? $username : null;
     }
 
-    #[\NoDiscard('Check whether the client IP is locked out before attempting login.')]
-    public function isLoginLocked(string $ipAddress): bool
-    {
-        return $this->loginThrottle?->isLocked($ipAddress) ?? false;
-    }
-
-    public function getLoginLockoutRemainingSeconds(string $ipAddress): int
-    {
-        return $this->loginThrottle?->getLockoutRemainingSeconds($ipAddress) ?? 0;
-    }
-
     #[\NoDiscard('The login result must be checked before treating the session as authenticated.')]
-    public function login(string $username, #[\SensitiveParameter] string $password, string $ipAddress = ''): bool
-    {
-        if ($ipAddress !== '' && $this->isLoginLocked($ipAddress)) {
-            return false;
+    public function login(
+        string $username,
+        #[\SensitiveParameter] string $password,
+        string $ipAddress,
+    ): AdminLoginResult {
+        // Counted before the password is checked, or many guesses at the same moment would all get past the limit.
+        if (!$this->rateLimits->checkAndRecord($ipAddress, IpRateLimitBucket::AdminLogin)) {
+            return AdminLoginResult::TooManyAttempts;
         }
 
         if (!$this->adminUserRepository->verifyCredentials($username, $password)) {
-            if ($ipAddress !== '') {
-                $this->loginThrottle?->recordFailure($ipAddress);
-            }
-
-            return false;
+            return AdminLoginResult::WrongCredentials;
         }
 
-        if ($ipAddress !== '') {
-            $this->loginThrottle?->recordSuccess($ipAddress);
-        }
-
+        $this->rateLimits->forget($ipAddress, IpRateLimitBucket::AdminLogin);
         $_SESSION[self::SESSION_AUTHENTICATED_KEY] = true;
         $_SESSION[self::SESSION_USERNAME_KEY] = $username;
         session_regenerate_id(true);
 
-        return true;
+        return AdminLoginResult::LoggedIn;
     }
 
     public function logout(): void

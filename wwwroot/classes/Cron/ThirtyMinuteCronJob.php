@@ -172,7 +172,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
      */
     private function scan(PsnClient $client, PlayerToScan $player): bool
     {
-        $this->status->showMessage(sprintf('Reading the profile of %s.', $player->onlineId));
+        $this->status->showMessage('Reading the profile.');
         $profile = $this->profileReader->read($client, $player);
 
         if ($profile === null) {

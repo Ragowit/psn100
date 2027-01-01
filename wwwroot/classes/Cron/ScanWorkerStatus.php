@@ -7,6 +7,7 @@ namespace PSN100\Cron;
 use PDO;
 use PDOException;
 use PSN100\PlayStation\UserTrophyTitle;
+use PSN100\ScanProgress;
 
 /**
  * What a scan worker is doing, for the worker page and for those who wait for a scan.
@@ -50,7 +51,7 @@ final readonly class ScanWorkerStatus
 
     public function showMessage(string $message): void
     {
-        $this->saveProgress(['title' => $message]);
+        $this->saveProgress(ScanProgress::message($message));
     }
 
     /**
@@ -65,12 +66,7 @@ final readonly class ScanWorkerStatus
 
     public function showTitle(UserTrophyTitle $title, int $current, int $total): void
     {
-        $this->saveProgress([
-            'current' => $current,
-            'total' => $total,
-            'title' => $title->name(),
-            'npCommunicationId' => $title->npCommunicationId(),
-        ]);
+        $this->saveProgress(ScanProgress::game($title, $current, $total));
     }
 
     private function saveScanning(string $scanning): void
@@ -83,17 +79,10 @@ final readonly class ScanWorkerStatus
         $query->execute();
     }
 
-    /**
-     * @param array{current?: int, total?: int, title: string, npCommunicationId?: string} $progress
-     */
-    private function saveProgress(array $progress): void
+    private function saveProgress(ScanProgress $progress): void
     {
         $query = $this->database->prepare('UPDATE setting SET scan_progress = :scan_progress WHERE id = :worker_id');
-        $query->bindValue(
-            ':scan_progress',
-            json_encode($progress, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
-            PDO::PARAM_STR
-        );
+        $query->bindValue(':scan_progress', $progress->toJson(), PDO::PARAM_STR);
         $query->bindValue(':worker_id', $this->workerId, PDO::PARAM_INT);
         $query->execute();
     }

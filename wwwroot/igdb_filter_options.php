@@ -14,4 +14,4 @@ $controller = new IgdbFilterOptionsController(
     new JsonResponseEmitter(),
     new IpRateLimitService($database)
 );
-$controller->handle($_GET ?? [], $_SERVER ?? []);
+$controller->handle($_GET, $_SERVER);

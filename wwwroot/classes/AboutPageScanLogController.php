@@ -13,20 +13,11 @@ final readonly class AboutPageScanLogController
     public function __construct(
         private AboutPageDataProviderInterface $aboutPageService,
         private JsonResponseEmitter $jsonResponder,
-        private ?IpRateLimitService $rateLimitService = null,
+        private IpRateLimitService $rateLimitService,
         private int $defaultLimit = self::DEFAULT_LIMIT,
         private int $minLimit = self::MIN_LIMIT,
         private int $maxLimit = self::MAX_LIMIT,
     ) {
-    }
-
-    #[\NoDiscard]
-    public static function create(
-        AboutPageDataProviderInterface $aboutPageService,
-        JsonResponseEmitter $jsonResponder,
-        ?IpRateLimitService $rateLimitService = null,
-    ): self {
-        return new self($aboutPageService, $jsonResponder, $rateLimitService);
     }
 
     /**
@@ -35,21 +26,15 @@ final readonly class AboutPageScanLogController
      */
     public function handle(array $queryParameters = [], array $serverParameters = []): void
     {
-        if ($this->rateLimitService !== null) {
-            $ipAddress = IpAddressResolver::resolveFromServer($serverParameters);
-            if (
-                !$this->rateLimitService->checkAndRecord(
-                    $ipAddress,
-                    IpRateLimitBucket::ScanLogPoll
-                )
-            ) {
-                $this->jsonResponder->respond([
-                    'status' => JsonResponseStatus::Error->value,
-                    'message' => 'Too many scan log requests. Please wait a moment and try again.',
-                ], 429);
+        $ipAddress = IpAddressResolver::resolveFromServer($serverParameters);
 
-                return;
-            }
+        if (!$this->rateLimitService->checkAndRecord($ipAddress, IpRateLimitBucket::ScanLogPoll)) {
+            $this->jsonResponder->respond([
+                'status' => JsonResponseStatus::Error->value,
+                'message' => 'Too many scan log requests. Please wait a moment and try again.',
+            ], 429);
+
+            return;
         }
 
         $limit = $this->resolveLimit($queryParameters['limit'] ?? null);

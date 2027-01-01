@@ -15,22 +15,15 @@ use PSN100\Igdb\IgdbStateRepository;
 use PSN100\IpRateLimitService;
 use PSN100\JsonResponseEmitter;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
-final class IgdbFilterOptionsTest extends TestCase
+final class IgdbFilterOptionsTest extends MysqlTestCase
 {
-    private PDO $database;
-
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            <<<'SQL'
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER NOT NULL DEFAULT 0);
-            CREATE TABLE ip_rate_limit (bucket_key TEXT PRIMARY KEY, window_start TEXT NOT NULL, request_count INTEGER NOT NULL);
-            SQL
-        );
+        parent::setUp();
 
         $this->addEntity(IgdbEntityType::Genre, 5, 'Shooter');
         $this->addEntity(IgdbEntityType::Genre, 10, 'Racing');
@@ -244,8 +237,9 @@ final class IgdbFilterOptionsTest extends TestCase
 
     private function addTitle(string $np, int $igdbId, int $status): void
     {
-        $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id, status) VALUES (?, ?)')
-            ->execute([$np, $status]);
+        $fixture = new MysqlTrophyFixture($this->database);
+        $fixture->addTitle($np, []);
+        $fixture->execute('UPDATE trophy_title_meta SET status = ? WHERE np_communication_id = ?', [$status, $np]);
         new IgdbLinkRepository($this->database)->save($np, $igdbId, IgdbLinkSource::Admin);
     }
 
@@ -254,6 +248,10 @@ final class IgdbFilterOptionsTest extends TestCase
      */
     private function addRelations(int $igdbId, IgdbRelation $relation, array $entityIds): void
     {
+        $this->database->prepare(
+            "INSERT IGNORE INTO igdb_game (id, name, url, igdb_updated_at) VALUES (?, 'Game', '', '2026-01-01 00:00:00')"
+        )->execute([$igdbId]);
+
         foreach ($entityIds as $position => $entityId) {
             $this->database->prepare(
                 'INSERT INTO igdb_game_entity (igdb_game_id, relation, entity_type, entity_id, position) VALUES (?, ?, ?, ?, ?)'

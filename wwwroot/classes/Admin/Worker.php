@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use DateTimeImmutable;
+use PSN100\ScanProgress;
 
 final readonly class Worker
 {
@@ -16,7 +17,7 @@ final readonly class Worker
         private string $npsso,
         private string $scanning,
         private DateTimeImmutable $scanStart,
-        private ?WorkerScanProgress $scanProgress,
+        private ScanProgress $scanProgress,
     ) {
     }
 
@@ -45,7 +46,7 @@ final readonly class Worker
         return $this->scanStart;
     }
 
-    public function getScanProgress(): ?WorkerScanProgress
+    public function getScanProgress(): ScanProgress
     {
         return $this->scanProgress;
     }

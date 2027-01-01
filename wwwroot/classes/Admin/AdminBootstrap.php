@@ -8,6 +8,7 @@ use LogicException;
 use PDO;
 use PSN100\CsrfTokenManager;
 use PSN100\HttpMethod;
+use PSN100\IpRateLimitService;
 use PSN100\SessionManager;
 
 final readonly class AdminBootstrap
@@ -36,10 +37,7 @@ final readonly class AdminBootstrap
     {
         $database = self::requireDatabase();
 
-        return new AdminAuthService(
-            new AdminUserRepository($database),
-            new AdminLoginThrottleService($database),
-        );
+        return new AdminAuthService(new AdminUserRepository($database), new IpRateLimitService($database));
     }
 
     public static function getCsrfToken(): string

@@ -3,125 +3,117 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminAuthService;
-use PSN100\Admin\AdminLoginThrottleService;
+use PSN100\Admin\AdminLoginResult;
 use PSN100\Admin\AdminUserRepository;
+use PSN100\IpRateLimitService;
 
-final class AdminAuthServiceTest extends TestCase
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/TestSession.php';
+
+final class AdminAuthServiceTest extends MysqlTestCase
 {
-    private PDO $pdo;
+    private const string USERNAME = 'admin-user';
 
-    private AdminUserRepository $repository;
+    private const string PASSWORD = 'secret-password';
 
+    private const string IP_ADDRESS = '192.0.2.1';
+
+    private AdminAuthService $service;
+
+    #[\Override]
     protected function setUp(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_destroy();
-        }
-
-        session_start();
-        $_SESSION = [];
-
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec(
-            <<<'SQL'
-            CREATE TABLE admin_user (
-                username TEXT PRIMARY KEY,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-
-            CREATE TABLE admin_login_throttle (
-                ip_address TEXT PRIMARY KEY,
-                failure_count INTEGER NOT NULL,
-                locked_until TEXT NULL,
-                last_attempt_at TEXT NOT NULL
-            );
-            SQL
+        parent::setUp();
+        TestSession::start();
+        $this->service = new AdminAuthService(
+            new AdminUserRepository($this->database),
+            new IpRateLimitService($this->database)
         );
-
-        $this->repository = new AdminUserRepository($this->pdo);
     }
 
-    private function createAuthService(): AdminAuthService
-    {
-        return new AdminAuthService($this->repository, new AdminLoginThrottleService($this->pdo));
-    }
-
+    #[\Override]
     protected function tearDown(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION = [];
-            session_destroy();
-        }
+        TestSession::end();
     }
 
-    public function testLoginSucceedsWithDatabaseCredentials(): void
+    public function testNobodyCanLogInUntilThereIsAnAdmin(): void
     {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
-        $service = $this->createAuthService();
+        $this->assertFalse($this->service->isConfigured());
+        $this->assertSame(AdminLoginResult::WrongCredentials, $this->login(self::PASSWORD));
 
-        $this->assertTrue($service->login('admin-user', 'secret-password', '192.0.2.30'));
-        $this->assertTrue($service->isAuthenticated());
-        $this->assertSame('admin-user', $service->getAuthenticatedUsername());
+        $this->addAdmin();
+
+        $this->assertTrue($this->service->isConfigured());
+        $this->assertSame(AdminLoginResult::LoggedIn, $this->login(self::PASSWORD));
     }
 
-    public function testLoginFailsWithInvalidCredentials(): void
+    public function testLogsInAndOut(): void
     {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
-        $service = $this->createAuthService();
+        $this->addAdmin();
+        $this->assertFalse($this->service->isAuthenticated());
+        $sessionId = session_id();
 
-        $this->assertFalse($service->login('admin-user', 'wrong-password', '192.0.2.31'));
-        $this->assertFalse($service->isAuthenticated());
-    }
+        $this->assertSame(AdminLoginResult::LoggedIn, $this->login(self::PASSWORD));
 
-    public function testIsConfiguredRequiresAtLeastOneAdminUser(): void
-    {
-        $service = $this->createAuthService();
+        $this->assertTrue($this->service->isAuthenticated());
+        $this->assertSame(self::USERNAME, $this->service->getAuthenticatedUsername());
+        // Somebody who knew the id of the session before must not be logged in as well.
+        $this->assertFalse(session_id() === $sessionId);
 
-        $this->assertFalse($service->isConfigured());
+        $this->service->logout();
 
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
-
-        $this->assertTrue($service->isConfigured());
-    }
-
-    public function testLogoutClearsAuthenticationState(): void
-    {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
-        $service = $this->createAuthService();
-        (void) $service->login('admin-user', 'secret-password', '192.0.2.32');
-
-        $service->logout();
-
-        $this->assertFalse($service->isAuthenticated());
-        $this->assertSame(null, $service->getAuthenticatedUsername());
+        $this->assertFalse($this->service->isAuthenticated());
+        $this->assertSame(null, $this->service->getAuthenticatedUsername());
         $this->assertSame(PHP_SESSION_NONE, session_status());
     }
 
-    public function testLoginIsBlockedWhenIpAddressIsLocked(): void
+    public function testAWrongPasswordDoesNotLogIn(): void
     {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
-        $service = $this->createAuthService();
-        $ipAddress = '192.0.2.33';
+        $this->addAdmin();
 
-        for ($index = 0; $index < AdminLoginThrottleService::MAX_FAILURES; $index++) {
-            (void) $service->login('admin-user', 'wrong-password', $ipAddress);
-        }
-
-        $this->assertTrue($service->isLoginLocked($ipAddress));
-        $this->assertFalse($service->login('admin-user', 'secret-password', $ipAddress));
-        $this->assertFalse($service->isAuthenticated());
+        $this->assertSame(AdminLoginResult::WrongCredentials, $this->login('wrong-password'));
+        $this->assertFalse($this->service->isAuthenticated());
+        $this->assertSame(null, $this->service->getAuthenticatedUsername());
     }
 
-    private function insertAdmin(string $username, string $passwordHash): void
+    public function testAnAddressCanOnlyGuessSoManyTimes(): void
     {
-        $statement = $this->pdo->prepare(
-            'INSERT INTO admin_user (username, password_hash) VALUES (:username, :password_hash)'
-        );
-        $statement->execute([
-            ':username' => $username,
-            ':password_hash' => $passwordHash,
-        ]);
+        $this->addAdmin();
+
+        for ($guess = 1; $guess <= 5; $guess++) {
+            $this->assertSame(AdminLoginResult::WrongCredentials, $this->login('wrong-password'));
+        }
+
+        // Not even the right password works.
+        $this->assertSame(AdminLoginResult::TooManyAttempts, $this->login(self::PASSWORD));
+        $this->assertFalse($this->service->isAuthenticated());
+
+        $this->assertSame(AdminLoginResult::LoggedIn, $this->login(self::PASSWORD, '192.0.2.2'));
+    }
+
+    public function testTheRightPasswordForgetsTheWrongOnes(): void
+    {
+        $this->addAdmin();
+
+        for ($round = 1; $round <= 3; $round++) {
+            for ($guess = 1; $guess <= 4; $guess++) {
+                $this->assertSame(AdminLoginResult::WrongCredentials, $this->login('wrong-password'));
+            }
+
+            $this->assertSame(AdminLoginResult::LoggedIn, $this->login(self::PASSWORD));
+        }
+    }
+
+    private function login(string $password, string $ipAddress = self::IP_ADDRESS): AdminLoginResult
+    {
+        return $this->service->login(self::USERNAME, $password, $ipAddress);
+    }
+
+    private function addAdmin(): void
+    {
+        $this->database
+            ->prepare('INSERT INTO admin_user (username, password_hash) VALUES (?, ?)')
+            ->execute([self::USERNAME, password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4])]);
     }
 }

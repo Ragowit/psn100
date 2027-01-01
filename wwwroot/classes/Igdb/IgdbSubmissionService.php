@@ -17,7 +17,7 @@ final readonly class IgdbSubmissionService
         private IgdbLinkRepository $links,
         private IgdbRejectionRepository $rejections,
         private IgdbSubmissionRepository $submissions,
-        private ?IpRateLimitService $rateLimitService = null,
+        private IpRateLimitService $rateLimitService,
     ) {
     }
 
@@ -70,10 +70,7 @@ final readonly class IgdbSubmissionService
             );
         }
 
-        if (
-            $this->rateLimitService !== null
-            && !$this->rateLimitService->checkAndRecord($request->ipAddress, IpRateLimitBucket::IgdbSubmission)
-        ) {
+        if (!$this->rateLimitService->checkAndRecord($request->ipAddress, IpRateLimitBucket::IgdbSubmission)) {
             return IgdbSubmissionResult::error('Too many submissions. Please wait a moment and try again.');
         }
 

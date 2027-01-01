@@ -32,27 +32,19 @@ final class JsonResponseEmitterTest extends TestCase
         $this->assertSame(202, http_response_code());
     }
 
-    public function testRespondWithInvalidPayloadFallsBackToErrorResponse(): void
+    public function testAnAnswerThatCannotBeEncodedIsNotSent(): void
     {
-        $emitter = new JsonResponseEmitter();
-        $payload = [
-            'invalid' => "\xB1",
-        ];
-
+        $output = null;
         ob_start();
-        $emitter->respond($payload);
-        $output = ob_get_clean();
 
-        $this->assertSame(500, http_response_code());
-        $this->assertSame(
-            json_encode(
-                [
-                    'status' => 'error',
-                    'message' => 'An unexpected error occurred while encoding the response.',
-                    'shouldPoll' => false,
-                ]
-            ),
-            $output
-        );
+        try {
+            new JsonResponseEmitter()->respond(['invalid' => "\xB1"]);
+        } catch (JsonException) {
+            $output = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+
+        $this->assertSame('', $output);
     }
 }

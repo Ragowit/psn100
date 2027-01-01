@@ -4,232 +4,76 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-use DateTimeImmutable;
-use Exception;
 use PDO;
-use PDOException;
-use Throwable;
 
 /**
- * Fixed-window IP rate limiting backed by the ip_rate_limit table.
+ * Counts how often an address does something. The time that a limit is for begins with the first request, and the
+ * first one after it begins the next.
  */
 final readonly class IpRateLimitService
 {
+    private const int DELETE_BATCH_SIZE = 1000;
+
     public function __construct(private PDO $database)
     {
     }
 
-    #[\NoDiscard('Check the allow/deny result; use recordRequest() when it is intentionally irrelevant.')]
+    /**
+     * @return bool False when the address has reached the limit.
+     */
+    #[\NoDiscard('Nothing stops the request unless the answer is checked.')]
     public function checkAndRecord(string $ipAddress, IpRateLimitBucket $bucket): bool
     {
-        [$maxRequests, $windowSeconds] = $bucket->limits();
-        $bucketKey = $this->buildBucketKey($ipAddress, $bucket);
+        [$maxRequests, $seconds] = $bucket->limits();
 
-        $startedTransaction = false;
-        if (!$this->database->inTransaction()) {
-            $this->database->beginTransaction();
-            $startedTransaction = true;
-        }
-
-        try {
-            $allowed = $this->consumeSlotIfAvailable($bucketKey, $maxRequests, $windowSeconds);
-
-            if ($startedTransaction) {
-                $this->database->commit();
-            }
-
-            return $allowed;
-        } catch (Throwable $exception) {
-            if ($startedTransaction && $this->database->inTransaction()) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
-    }
-
-    private function buildBucketKey(string $ipAddress, IpRateLimitBucket $bucket): string
-    {
-        $normalizedIpAddress = IpAddressResolver::normalizeForAbuseControls($ipAddress);
-
-        return hash('sha256', $bucket->value . '|' . $normalizedIpAddress);
-    }
-
-    private function consumeSlotIfAvailable(string $bucketKey, int $maxRequests, int $windowSeconds): bool
-    {
-        $row = $this->fetchBucketRowForUpdate($bucketKey);
-        $now = $this->clock();
-
-        if ($row === null) {
-            try {
-                $this->insertBucketRow($bucketKey, $this->formatTimestamp($now), 1);
-
-                return true;
-            } catch (PDOException $exception) {
-                if (!$this->isDuplicateKeyException($exception)) {
-                    throw $exception;
-                }
-
-                $row = $this->fetchBucketRowForUpdate($bucketKey);
-            }
-        }
-
-        if ($row === null) {
-            return false;
-        }
-
-        $windowStart = $this->parseTimestamp($row['window_start'] ?? null);
-        $requestCount = (int) ($row['request_count'] ?? 0);
-
-        if ($windowStart === null || $this->hasWindowExpired($windowStart, $windowSeconds, $now)) {
-            $this->updateBucketRow($bucketKey, $this->formatTimestamp($now), 1);
-
-            return true;
-        }
-
-        if ($requestCount >= $maxRequests) {
-            return false;
-        }
-
-        $this->updateBucketRow($bucketKey, $this->formatTimestamp($windowStart), $requestCount + 1);
-
-        return true;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function fetchBucketRow(string $bucketKey): ?array
-    {
-        $statement = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                window_start,
-                request_count
-            FROM
-                ip_rate_limit
-            WHERE
-                bucket_key = :bucket_key
-            LIMIT 1
-            SQL
-        );
-        $statement->bindValue(':bucket_key', $bucketKey, PDO::PARAM_STR);
-        $statement->execute();
-
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($row) ? $row : null;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function fetchBucketRowForUpdate(string $bucketKey): ?array
-    {
-        if ($this->isSqlite()) {
-            return $this->fetchBucketRow($bucketKey);
-        }
-
-        $statement = $this->database->prepare(
-            <<<'SQL'
-            SELECT
-                window_start,
-                request_count
-            FROM
-                ip_rate_limit
-            WHERE
-                bucket_key = :bucket_key
-            LIMIT 1
-            FOR UPDATE
-            SQL
-        );
-        $statement->bindValue(':bucket_key', $bucketKey, PDO::PARAM_STR);
-        $statement->execute();
-
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-
-        return is_array($row) ? $row : null;
-    }
-
-    private function insertBucketRow(string $bucketKey, string $windowStart, int $requestCount): void
-    {
-        $statement = $this->database->prepare(
+        // A single statement, so that requests at the same moment are counted one after the other. The assignments
+        // are made in order, and LAST_INSERT_ID() also tells the new count to PDO.
+        $query = $this->database->prepare(
             <<<'SQL'
             INSERT INTO ip_rate_limit (bucket_key, window_start, request_count)
-            VALUES (:bucket_key, :window_start, :request_count)
+            VALUES (:bucket_key, NOW(), 1)
+            ON DUPLICATE KEY UPDATE
+                request_count = LAST_INSERT_ID(
+                    IF(window_start <= NOW() - INTERVAL :seconds SECOND, 1, request_count + 1)
+                ),
+                window_start = IF(request_count = 1, NOW(), window_start)
             SQL
         );
-        $statement->bindValue(':bucket_key', $bucketKey, PDO::PARAM_STR);
-        $statement->bindValue(':window_start', $windowStart, PDO::PARAM_STR);
-        $statement->bindValue(':request_count', $requestCount, PDO::PARAM_INT);
-        $statement->execute();
+        $query->bindValue(':bucket_key', self::getKey($ipAddress, $bucket), PDO::PARAM_STR);
+        $query->bindValue(':seconds', $seconds, PDO::PARAM_INT);
+        $query->execute();
+        $isNew = $query->rowCount() === 1;
+
+        return $isNew || (int) $this->database->lastInsertId() <= $maxRequests;
     }
 
-    private function updateBucketRow(string $bucketKey, string $windowStart, int $requestCount): void
+    /**
+     * Starts over from nothing for the address.
+     */
+    public function forget(string $ipAddress, IpRateLimitBucket $bucket): void
     {
-        $statement = $this->database->prepare(
-            <<<'SQL'
-            UPDATE ip_rate_limit
-            SET
-                window_start = :window_start,
-                request_count = :request_count
-            WHERE
-                bucket_key = :bucket_key
-            SQL
+        $query = $this->database->prepare('DELETE FROM ip_rate_limit WHERE bucket_key = :bucket_key');
+        $query->bindValue(':bucket_key', self::getKey($ipAddress, $bucket), PDO::PARAM_STR);
+        $query->execute();
+    }
+
+    /**
+     * Deletes the counts that are too old to matter. A few at a time, because nobody is counted meanwhile.
+     */
+    public function deleteOld(): void
+    {
+        $query = $this->database->prepare(
+            'DELETE FROM ip_rate_limit WHERE window_start < NOW() - INTERVAL 1 HOUR LIMIT :batch_size'
         );
-        $statement->bindValue(':bucket_key', $bucketKey, PDO::PARAM_STR);
-        $statement->bindValue(':window_start', $windowStart, PDO::PARAM_STR);
-        $statement->bindValue(':request_count', $requestCount, PDO::PARAM_INT);
-        $statement->execute();
+        $query->bindValue(':batch_size', self::DELETE_BATCH_SIZE, PDO::PARAM_INT);
+
+        do {
+            $query->execute();
+        } while ($query->rowCount() === self::DELETE_BATCH_SIZE);
     }
 
-    private function hasWindowExpired(
-        DateTimeImmutable $windowStart,
-        int $windowSeconds,
-        ?DateTimeImmutable $now = null,
-    ): bool {
-        $now ??= $this->clock();
-
-        return $now->getTimestamp() - $windowStart->getTimestamp() >= $windowSeconds;
-    }
-
-    private function isDuplicateKeyException(PDOException $exception): bool
+    private static function getKey(string $ipAddress, IpRateLimitBucket $bucket): string
     {
-        if ($exception->getCode() === '23000') {
-            return true;
-        }
-
-        $message = $exception->getMessage();
-
-        return str_contains($message, 'UNIQUE constraint failed')
-            || str_contains($message, 'Duplicate entry');
-    }
-
-    private function isSqlite(): bool
-    {
-        return $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
-    }
-
-    private function parseTimestamp(mixed $value): ?DateTimeImmutable
-    {
-        if (!is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        try {
-            return new DateTimeImmutable($value);
-        } catch (Exception) {
-            return null;
-        }
-    }
-
-    private function formatTimestamp(DateTimeImmutable $timestamp): string
-    {
-        return $timestamp->format('Y-m-d H:i:s');
-    }
-
-    private function clock(): DateTimeImmutable
-    {
-        return new DateTimeImmutable('now');
+        return hash('sha256', $bucket->value . '|' . $ipAddress);
     }
 }

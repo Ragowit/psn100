@@ -8,6 +8,7 @@ use PSN100\PlayStation\PsnConnectionException;
 use PSN100\PlayStation\PsnHttpResponse;
 use PSN100\PlayStation\PsnLogin;
 use PSN100\PlayStation\PsnLoginRejectedException;
+use PSN100\ScanProgress;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/TestCase.php';
@@ -205,6 +206,6 @@ final class PlayStationWorkerAuthenticatorTest extends TestCase
 
     private static function worker(int $id, string $refreshToken = '', string $npsso = ''): Worker
     {
-        return new Worker($id, $refreshToken, $npsso, '', new DateTimeImmutable('2024-01-01'), null);
+        return new Worker($id, $refreshToken, $npsso, '', new DateTimeImmutable('2024-01-01'), ScanProgress::fromJson(null));
     }
 }

@@ -33,11 +33,6 @@ final readonly class WorkerCredentialRevealResult
         return $this->success;
     }
 
-    public function getCredential(): ?string
-    {
-        return $this->credential;
-    }
-
     public function getErrorMessage(): ?string
     {
         return $this->errorMessage;

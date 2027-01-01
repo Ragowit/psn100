@@ -229,37 +229,20 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                         </time>
                                     </td>
                                     <td>
-                                        <?php if ($scanning === '') { ?>
-                                            <span class="text-body-secondary">—</span>
-                                        <?php } elseif ($scanProgress === null) { ?>
+                                        <?php if ($scanProgress->text === '') { ?>
                                             <span class="text-body-secondary">Not reported</span>
                                         <?php } else { ?>
                                             <div class="small">
-                                                <?php $title = $scanProgress->getTitle(); ?>
-                                                <?php if ($title !== null) { ?>
-                                                    <div>
-                                                        <strong>Title:</strong>
-                                                        <?= Html::escape($title); ?>
-                                                    </div>
-                                                <?php } ?>
-                                                <?php
-                                                $progressSummary = $scanProgress->getProgressSummary();
-                                                $percentage = $scanProgress->getPercentage();
-                                                ?>
-                                                <?php if ($progressSummary !== null) { ?>
-                                                    <div>
-                                                        <strong>Progress:</strong>
-                                                        <?= Html::escape($progressSummary); ?>
-                                                        <?php if ($percentage !== null) { ?>
-                                                            (<?= Html::escape(number_format($percentage, 1)); ?>%)
-                                                        <?php } ?>
-                                                    </div>
-                                                <?php } ?>
-                                                <?php $npCommunicationId = $scanProgress->getNpCommunicationId(); ?>
-                                                <?php if ($npCommunicationId !== null) { ?>
-                                                    <div>
-                                                        <strong>NP Communication ID:</strong>
-                                                        <?= Html::escape($npCommunicationId); ?>
+                                                <div><?= Html::escape($scanProgress->text); ?></div>
+                                                <?php if ($scanProgress->isGame()) { ?>
+                                                    <div class="text-body-secondary">
+                                                        <?= Html::escape(sprintf(
+                                                            '%s, %d / %d (%.1f%%)',
+                                                            $scanProgress->npCommunicationId,
+                                                            $scanProgress->current,
+                                                            $scanProgress->total,
+                                                            $scanProgress->getPercentage()
+                                                        )); ?>
                                                     </div>
                                                 <?php } ?>
                                             </div>

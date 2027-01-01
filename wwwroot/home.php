@@ -6,7 +6,6 @@ use PSN100\GameCardPicture;
 use PSN100\HomepageContentService;
 use PSN100\HomepagePopularGamesFilter;
 use PSN100\Html;
-use PSN100\PsnOnlineIdValidator;
 use PSN100\StaticAsset;
 
 $popularGamesFilter = HomepagePopularGamesFilter::fromQuery($_GET ?? []);
@@ -20,24 +19,17 @@ require_once("header.php");
 ?>
 
 <main class="container">
-    <div class="bg-body-tertiary p-3 rounded mb-3">
-        <div class="row row-cols">
-            <div class="col">
-                <div class="input-group mb-1">
-                    <input type="text" class="form-control" placeholder="PSN name..." id="player" minlength="3"
-                        maxlength="16" pattern="<?= Html::escape(PsnOnlineIdValidator::HTML_PATTERN); ?>"
-                        aria-label="PSN name..." aria-describedby="player-button">
-                    <button class="btn btn-primary" type="button" id="player-button">Update</button>
-                </div>
-            </div>
+    <form class="bg-body-tertiary p-3 rounded mb-3" id="queue-form">
+        <div class="input-group mb-1">
+            <input type="text" class="form-control" placeholder="PSN name..." name="player" maxlength="16"
+                aria-label="PSN name" autocapitalize="none" spellcheck="false">
+            <button class="btn btn-primary" type="submit">Update</button>
         </div>
-        
-        <div class="row justify-content-center" id="queue-result" style="display: none;">
-            <div class="col text-center">
-                <span id="add-to-queue-result"></span>
-            </div>
+        <div class="text-center">
+            <div id="queue-message" role="status"></div>
+            <div class="spinner-border mt-1" id="queue-spinner" aria-hidden="true" hidden></div>
         </div>
-    </div>
+    </form>
 
     <div class="row">
         <div class="col-12 col-lg-8">
@@ -119,11 +111,12 @@ require_once("header.php");
         <div class="col-12 col-lg-4" id="popular-games" style="scroll-margin-top: 0.5rem;">
             <div class="bg-body-tertiary p-3 rounded">
                 <h1>Popular Games</h1>
-                <form method="get" class="mb-3" id="popular-games-filter">
+                <form method="get" action="/#popular-games" class="mb-3">
                     <div class="row">
                         <div class="col-8">
                             <div class="form-floating">
-                                <select class="form-select form-select-sm" name="platform" id="popular-platform">
+                                <select class="form-select form-select-sm" name="platform" id="popular-platform"
+                                    data-auto-submit>
                                     <?php
                                     $platformOptions = HomepagePopularGamesFilter::getPlatformOptions();
                                     foreach ($platformOptions as $platformValue => $platformLabel) {
@@ -146,7 +139,7 @@ require_once("header.php");
                         <div class="col-4 d-flex align-items-center">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch" name="exclusive"
-                                    value="true"
+                                    value="true" data-auto-submit
                                     id="popular-exclusive"<?=
                                         ($popularGamesFilter->isExclusiveOnly() ? ' checked' : '');
                                     ?>>
@@ -207,7 +200,7 @@ require_once("header.php");
     </div>
 </main>
 
-<script src="<?= Html::escape(StaticAsset::url('/js/player-queue-manager.js')); ?>" defer></script>
+<script src="<?= Html::escape(StaticAsset::url('/js/player-queue.js')); ?>" defer></script>
 
 <?php
 require_once("footer.php");

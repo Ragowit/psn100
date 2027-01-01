@@ -8,7 +8,7 @@ final readonly class PlayerReportHandler
 {
     public function __construct(
         private PlayerReportService $playerReportService,
-        private ?IpRateLimitService $rateLimitService = null,
+        private IpRateLimitService $rateLimitService,
     ) {
     }
 
@@ -35,16 +35,8 @@ final readonly class PlayerReportHandler
             );
         }
 
-        if (
-            $this->rateLimitService !== null
-            && !$this->rateLimitService->checkAndRecord(
-                $request->getIpAddress(),
-                IpRateLimitBucket::PlayerReport
-            )
-        ) {
-            return PlayerReportResult::error(
-                'Too many report submissions. Please wait a moment and try again.'
-            );
+        if (!$this->rateLimitService->checkAndRecord($request->getIpAddress(), IpRateLimitBucket::PlayerReport)) {
+            return PlayerReportResult::error('Too many report submissions. Please wait a moment and try again.');
         }
 
         return $this->playerReportService->submitReport(

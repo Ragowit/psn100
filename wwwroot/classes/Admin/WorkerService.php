@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace PSN100\Admin;
 
 use DateTimeImmutable;
-use Exception;
 use PDO;
+use PSN100\ScanProgress;
 
 final readonly class WorkerService
 {
@@ -30,104 +30,55 @@ final readonly class WorkerService
         WorkerSortField $orderBy = WorkerSortField::ScanStart,
         WorkerSortDirection $direction = WorkerSortDirection::Asc,
     ): array {
-        $query = sprintf(
+        $query = $this->database->prepare(sprintf(
             'SELECT id, refresh_token, npsso, scanning, scan_start, scan_progress FROM setting ORDER BY %s %s',
             $orderBy->toSqlColumn(),
             $direction->toSqlKeyword()
+        ));
+        $query->execute();
+
+        return array_map(
+            static fn (array $row): Worker => new Worker(
+                (int) $row['id'],
+                $row['refresh_token'],
+                $row['npsso'],
+                $row['scanning'],
+                new DateTimeImmutable($row['scan_start']),
+                ScanProgress::fromJson($row['scan_progress'])
+            ),
+            array_values($query->fetchAll(PDO::FETCH_ASSOC))
         );
-
-        $statement = $this->database->query($query);
-
-        if ($statement === false) {
-            return [];
-        }
-
-        $workers = [];
-
-        while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
-            $id = isset($row['id']) ? (int) $row['id'] : 0;
-            $refreshToken = (string) ($row['refresh_token'] ?? '');
-            $npsso = (string) ($row['npsso'] ?? '');
-            $scanning = (string) ($row['scanning'] ?? '');
-            $scanStartRaw = (string) ($row['scan_start'] ?? '');
-            $scanProgressValue = $row['scan_progress'] ?? null;
-
-            try {
-                $scanStart = new DateTimeImmutable($scanStartRaw ?: '1970-01-01 00:00:00');
-            } catch (Exception $exception) {
-                $scanStart = new DateTimeImmutable('1970-01-01 00:00:00');
-            }
-
-            $scanProgress = $this->decodeScanProgress(
-                is_string($scanProgressValue) ? $scanProgressValue : null
-            );
-
-            $workers[] = new Worker($id, $refreshToken, $npsso, $scanning, $scanStart, $scanProgress);
-        }
-
-        return $workers;
     }
 
-    private function decodeScanProgress(?string $value): ?WorkerScanProgress
-    {
-        return WorkerScanProgress::fromJson($value);
-    }
+    /**
+     * @return bool False when there is no such worker.
+     */
+    public function saveWorkerCredential(
+        int $workerId,
+        WorkerCredentialField $field,
+        #[\SensitiveParameter] string $credential,
+    ): bool {
+        $query = $this->database->prepare(
+            sprintf('UPDATE setting SET %s = :credential WHERE id = :worker_id', $field->value)
+        );
+        $query->bindValue(':credential', $credential, PDO::PARAM_STR);
+        $query->bindValue(':worker_id', $workerId, PDO::PARAM_INT);
+        $query->execute();
 
-    public function updateWorkerNpsso(int $workerId, #[\SensitiveParameter] string $npsso): bool
-    {
-        $statement = $this->database->prepare('UPDATE setting SET npsso = :npsso WHERE id = :id');
-
-        if ($statement === false) {
-            return false;
-        }
-
-        $statement->bindValue(':npsso', $npsso, PDO::PARAM_STR);
-        $statement->bindValue(':id', $workerId, PDO::PARAM_INT);
-
-        $statement->execute();
-
-        return $statement->rowCount() > 0;
-    }
-
-    public function updateWorkerRefreshToken(int $workerId, #[\SensitiveParameter] string $refreshToken): bool
-    {
-        $statement = $this->database->prepare('UPDATE setting SET refresh_token = :refresh_token WHERE id = :id');
-
-        if ($statement === false) {
-            return false;
-        }
-
-        $statement->bindValue(':refresh_token', $refreshToken, PDO::PARAM_STR);
-        $statement->bindValue(':id', $workerId, PDO::PARAM_INT);
-
-        $statement->execute();
-
-        return $statement->rowCount() > 0;
+        // MySQL doesn't count a row that had the same value already.
+        return $query->rowCount() === 1 || $this->fetchWorkerCredential($workerId, $field) !== null;
     }
 
     public function fetchWorkerCredential(int $workerId, WorkerCredentialField $field): ?string
     {
-        $query = match ($field) {
-            WorkerCredentialField::RefreshToken => 'SELECT refresh_token FROM setting WHERE id = :id',
-            WorkerCredentialField::Npsso => 'SELECT npsso FROM setting WHERE id = :id',
-        };
+        $query = $this->database->prepare(
+            sprintf('SELECT %s FROM setting WHERE id = :worker_id', $field->value)
+        );
+        $query->bindValue(':worker_id', $workerId, PDO::PARAM_INT);
+        $query->execute();
+        $credential = $query->fetchColumn();
 
-        $statement = $this->database->prepare($query);
-
-        if ($statement === false) {
-            return null;
-        }
-
-        $statement->bindValue(':id', $workerId, PDO::PARAM_INT);
-        $statement->execute();
-
-        $credential = $statement->fetchColumn();
-
-        if ($credential === false) {
-            return null;
-        }
-
-        return (string) $credential;
+        return is_string($credential) ? $credential : null;
     }
 
     public function restartWorker(int $workerId): CommandExecutionResult

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 use PSN100\Html;
 use PSN100\IpAddressResolver;
-use PSN100\IpSubmissionLockUnavailableException;
-use PSN100\PlayerQueueService;
 use PSN100\PlayerRepository;
+use PSN100\Queue\PlayerQueue;
 
 require_once __DIR__ . '/../init.php';
 
@@ -16,15 +15,10 @@ $parameter = static function (string $name): ?string {
     return is_string($value) ? trim($value) : null;
 };
 
-// Every refresh asks for a new scan, so that the numbers follow the game being played.
+// Every refresh asks for a new scan, so that the numbers follow the game being played. The overlay is shown anyway when
+// the queue has no place for the player. The next refresh tries again.
 $queuePlayer = static function (string $onlineId) use ($database): void {
-    $ipAddress = IpAddressResolver::normalizeForAbuseControls(IpAddressResolver::resolveFromServer($_SERVER));
-
-    try {
-        new PlayerQueueService($database)->addPlayerToQueue($onlineId, $ipAddress);
-    } catch (IpSubmissionLockUnavailableException) {
-        // The overlay is shown anyway, and the next refresh tries again.
-    }
+    (void) new PlayerQueue($database)->add($onlineId, IpAddressResolver::resolveFromServer($_SERVER));
 };
 
 // A private profile hides its numbers and games here too.
