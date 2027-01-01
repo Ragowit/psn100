@@ -79,18 +79,12 @@ final class StreamOverlayTest extends MysqlTestCase
             var_export($parameters, true),
             var_export(dirname(__DIR__) . '/wwwroot/stream/index.php', true)
         );
-        $environment = getenv();
-        $environment['DB_HOST'] ??= '127.0.0.1';
-        $environment['DB_USER'] ??= 'psn100';
-        $environment['DB_PASSWORD'] ??= 'psn100';
-        $environment['DB_NAME'] = (string) $this->fixture->fetchValue('SELECT DATABASE()');
-
         $process = proc_open(
             [PHP_BINARY, '-d', 'display_errors=stderr', '-r', $code],
             [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
             $pipes,
             null,
-            $environment
+            MysqlTestDatabase::processEnvironment()
         );
         $this->assertTrue(is_resource($process));
         $output = (string) stream_get_contents($pipes[1]);

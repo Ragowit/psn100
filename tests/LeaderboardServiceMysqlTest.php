@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\PlayerRankingUpdater;
+use PSN100\Cron\PlayerRankingCronJob;
 use PSN100\Leaderboard\Leaderboard;
 use PSN100\Leaderboard\LeaderboardPage;
 use PSN100\Leaderboard\LeaderboardRow;
@@ -36,7 +36,7 @@ final class LeaderboardServiceMysqlTest extends TestCase
                 ':avatar_url' => $accountId % 3 === 0 ? 'cat.png' : 'dog.png',
             ]);
         }
-        new PlayerRankingUpdater($database)->recalculate();
+        new PlayerRankingCronJob($database)->run();
 
         $swedish = array_filter($sharing, static fn (int $accountId): bool => $accountId % 2 === 0);
         $cats = array_filter($sharing, static fn (int $accountId): bool => $accountId % 3 === 0);
@@ -249,7 +249,7 @@ final class LeaderboardServiceMysqlTest extends TestCase
                 (7, 'Player7', 'se', 'cat.png', 0, '', 3, 999, 99, 99)
             SQL
         );
-        new PlayerRankingUpdater($database)->recalculate();
+        new PlayerRankingCronJob($database)->run();
 
         return $database;
     }

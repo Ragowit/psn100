@@ -219,8 +219,7 @@ final readonly class ThirtyMinuteCronJob implements CronJobInterface
     }
 
     /**
-     * Keeps the worker going whatever happens. Only a lost database connection is for others to deal with, see
-     * CronJobBootstrapper::runWithReconnect().
+     * Keeps the worker going whatever happens. CronJobRunner deals with a lost database connection.
      */
     private function handleFailure(Throwable $exception, ?PlayerToScan $player): void
     {

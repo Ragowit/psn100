@@ -75,11 +75,9 @@ notes below cover the non-obvious steps to actually run the services.
 
 - In production nginx protects `/admin/` with HTTP Basic auth and blocks `/cron`
   (see `DEPLOYMENT.md`).
-- The PHP built-in server applies neither. Cron scripts are still blocked
-  over HTTP because `CronCliAccessGuard` runs in `init.php` and `CronJobBootstrapper`.
-  Admin is intentionally left reachable in dev for login testing.
-- Cron jobs must be run via CLI, e.g. `php wwwroot/cron/hourly.php`. Each script in
-  `wwwroot/cron/` loads `cron/bootstrap.php` first to reject HTTP execution.
+- The PHP built-in server applies neither. Admin is intentionally left reachable in dev for
+  login testing. The cron scripts answer 403, because each of them loads `cron/bootstrap.php`
+  first, which only lets the PHP CLI go on. Run them as `php wwwroot/cron/hourly.php`.
 
 ### Cron job retry loops
 
@@ -90,16 +88,21 @@ updating if a cron run gives up.
 
 - Do **not** cap retries, add `maxAttempts`, or refactor infinite loops into "fail
   fast" error handling unless explicitly asked. That pattern is deliberate, not a bug.
-- Examples: `HourlyCronJob`, `DailyCronJob`, and `WeeklyCronJob` use
-  `executeWithRetry()`; `ThirtyMinuteCronJob` and `PlayerRankingUpdater` retry PSN/API
-  and database failures indefinitely.
+- `CronJobRunner` connects to the database, and starts a job over on a new connection when it
+  loses the first one. `CronJobSteps` runs each part of a job until it succeeds, and logs every
+  failure. The scan workers (`ThirtyMinuteCronJob`) retry PSN and database failures themselves.
+- A process keeps the code that it started with. A job that still fails when new code has been
+  uploaded ends, so that cron can start it with the new code.
+- Cron starts a job on time even if the last run is still going. `CronJobRunner::runAlone()`
+  locks the script file, so the new process leaves the work to the old one.
+- What a job does must be possible to do again from the start, and it should never keep the scans
+  waiting: read under `READ COMMITTED`, and save a little at a time.
 - A scan that can't be finished now starts over (`RestartScanException`). Something odd from
   Sony is only believed when it is the same the second time; `PlayerScanRetries` remembers
   what the scan has started over for. A player whose data stays unusable is postponed for an
   hour (`PlayerScanQueue::postpone()`), so the worker goes on with others.
-- Tests such as `WeeklyCronJobTest` and `PlayerRankingUpdaterTest` assert that
-  `while (true)` remains and that there is no `maxAttempt` cap — keep those guarantees
-  when touching cron code.
+- `CronJobStepsTest` and `CronJobRunnerTest` check that there is no end to the retries — keep
+  that guarantee when touching cron code.
 - The scan workers (`ThirtyMinuteCronJob`, started every minute by cron under `flock`) are
   long-lived and keep the classes they loaded at start-up. Between players they ask
   `CodeChangeWatcher` whether the PHP files under `classes/` or `cron/` changed, and exit

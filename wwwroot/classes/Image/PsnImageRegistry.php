@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Image;
 
 use PDO;
-use RuntimeException;
+use PSN100\DatabaseLock;
 
 /**
  * Database catalogue of stored PSN artwork.
@@ -17,8 +17,6 @@ use RuntimeException;
  */
 final readonly class PsnImageRegistry
 {
-    private const int LOCK_TIMEOUT_SECONDS = 30;
-
     public function __construct(
         private PDO $database,
     ) {
@@ -108,9 +106,7 @@ final readonly class PsnImageRegistry
     }
 
     /**
-     * Runs $operation while holding a cross-process lock for one canonical file, so the
-     * read-compare-replace of the best variant cannot interleave between scan workers
-     * and admin rescans.
+     * Keeps everybody else from replacing a file while $operation finds out whether it has a better variant of it.
      *
      * @template T
      * @param \Closure(): T $operation
@@ -118,23 +114,11 @@ final readonly class PsnImageRegistry
      */
     public function withFileLock(PsnImageType $type, string $filename, \Closure $operation): mixed
     {
-        // Named locks are limited to 64 characters; the hash keeps names short and unique.
-        $lockName = 'psn100_image_' . md5($type->value . '/' . $filename);
-        $acquire = $this->database->prepare('SELECT GET_LOCK(:name, :timeout)');
-        $acquire->bindValue(':name', $lockName, PDO::PARAM_STR);
-        $acquire->bindValue(':timeout', self::LOCK_TIMEOUT_SECONDS, PDO::PARAM_INT);
-        $acquire->execute();
-
-        if ((int) $acquire->fetchColumn() !== 1) {
-            throw new RuntimeException(sprintf('Timed out waiting for image lock on "%s".', $filename));
-        }
-
-        try {
-            return $operation();
-        } finally {
-            $release = $this->database->prepare('SELECT RELEASE_LOCK(:name)');
-            $release->bindValue(':name', $lockName, PDO::PARAM_STR);
-            $release->execute();
-        }
+        // The name of a lock can't have more than 64 characters.
+        return DatabaseLock::run(
+            $this->database,
+            'psn100_image_' . md5($type->value . '/' . $filename),
+            $operation
+        );
     }
 }

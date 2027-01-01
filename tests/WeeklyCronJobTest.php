@@ -4,198 +4,65 @@ declare(strict_types=1);
 
 use PSN100\Cron\WeeklyCronJob;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/CronJobTestCase.php';
 
-final class WeeklyCronJobTest extends TestCase
+final class WeeklyCronJobTest extends CronJobTestCase
 {
-    public function testUpdateQuerySnapshotsRankingsForActivePlayersOnly(): void
+    #[\Override]
+    protected function setUp(): void
     {
-        $class = new ReflectionClass(WeeklyCronJob::class);
-        $query = $this->readPrivateConstantValue($class, 'UPDATE_PLAYER_RANKINGS_QUERY');
-
-        $this->assertStringContainsString('UPDATE player p', $query);
-        $this->assertStringContainsString('JOIN player_ranking r ON p.account_id = r.account_id', $query);
-        $this->assertStringContainsString('p.rank_last_week = r.ranking', $query);
-        $this->assertStringContainsString('WHERE p.status = 0', $query);
+        parent::setUp();
+        $this->addRankedPlayers(4);
+        $this->database->exec(
+            'UPDATE player_ranking SET ranking_country = 11, rarity_ranking = 12, rarity_ranking_country = 13,
+                in_game_rarity_ranking = 14, in_game_rarity_ranking_country = 15'
+        );
+        $this->database->exec(
+            'UPDATE player SET rank_last_week = 9, rank_country_last_week = 9, rarity_rank_last_week = 9,
+                rarity_rank_country_last_week = 9, in_game_rarity_rank_last_week = 9,
+                in_game_rarity_rank_country_last_week = 9'
+        );
     }
 
-    public function testResetQueryClearsWeeklyRankingsForInactivePlayers(): void
+    public function testTheRanksAreRememberedForThosePlayersWhoHaveOne(): void
     {
-        $class = new ReflectionClass(WeeklyCronJob::class);
-        $query = $this->readPrivateConstantValue($class, 'RESET_INACTIVE_RANKINGS_QUERY');
+        // The ranks of a player who was flagged a minute ago are still there. A new player has none yet.
+        $this->database->exec('UPDATE player SET status = 1 WHERE account_id = 2');
+        $this->database->exec('DELETE FROM player_ranking WHERE account_id = 3');
 
-        $this->assertStringContainsString('UPDATE', $query);
-        $this->assertStringContainsString('p.rank_last_week = 0', $query);
-        $this->assertStringContainsString('p.in_game_rarity_rank_country_last_week = 0', $query);
-        $this->assertStringContainsString('WHERE', $query);
-        $this->assertStringContainsString('p.status != 0', $query);
+        new WeeklyCronJob($this->jobDatabase, $this->neverWait())->run();
+
+        $this->assertSame(
+            [[1, 1, 11, 12, 13, 14, 15], [2, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0], [4, 4, 11, 12, 13, 14, 15]],
+            $this->fetchRanks()
+        );
     }
 
-    public function testRunUsesSeparateRetryLoopsForActiveAndInactiveUpdates(): void
+    public function testSavingStartsOverWhenAPlayerIsBeingScanned(): void
     {
-        $source = file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/WeeklyCronJob.php');
-        $this->assertTrue(is_string($source));
+        $sleeper = $this->standInTheWay(
+            fn (): int|false => $this->database->exec('UPDATE player SET points = 1 WHERE account_id = 4')
+        );
+
+        new WeeklyCronJob($this->jobDatabase, $sleeper)->run();
+
+        $this->assertSame([3], $this->pauses);
         $this->assertStringContainsString(
-            '$this->executeWithRetry($this->updateLeaderboardsForActivePlayers(...));',
-            $source
+            'Weekly job (saving the ranks) failed, retrying in 3 s: SQLSTATE[HY000]: General error: 1205',
+            implode("\n", $this->fetchLog())
         );
-        $this->assertStringContainsString(
-            '$this->executeWithRetry($this->resetRankingsForInactivePlayers(...));',
-            $source
+        $this->assertSame([4, 4, 11, 12, 13, 14, 15], array_last($this->fetchRanks()));
+    }
+
+    /**
+     * @return list<list<int|string|null>>
+     */
+    private function fetchRanks(): array
+    {
+        return $this->fetchRows(
+            'SELECT account_id, rank_last_week, rank_country_last_week, rarity_rank_last_week,
+                rarity_rank_country_last_week, in_game_rarity_rank_last_week, in_game_rarity_rank_country_last_week
+            FROM player ORDER BY account_id'
         );
-        $this->assertStringContainsString('while (true)', $source);
-        $this->assertFalse(str_contains($source, 'maxAttempt'));
-    }
-
-    public function testRunRetriesOnlyInactiveResetAfterActiveSnapshotSucceeds(): void
-    {
-        $database = new WeeklyCronJobRetryTestDatabase();
-        $sleepCalls = [];
-
-        $job = new WeeklyCronJob(
-            $database,
-            retryDelaySeconds: 1,
-            sleeper: static function (int $seconds) use (&$sleepCalls): void {
-                $sleepCalls[] = $seconds;
-            },
-        );
-
-        $job->run();
-
-        $this->assertSame([1, 1], $sleepCalls);
-        $this->assertSame(1, $database->getActiveUpdateCount());
-        $this->assertSame(3, $database->getInactiveResetCount());
-    }
-
-    public function testRunRetriesActiveSnapshotUntilItSucceeds(): void
-    {
-        $database = new WeeklyCronJobActiveRetryTestDatabase();
-        $sleepCalls = [];
-
-        $job = new WeeklyCronJob(
-            $database,
-            retryDelaySeconds: 1,
-            sleeper: static function (int $seconds) use (&$sleepCalls): void {
-                $sleepCalls[] = $seconds;
-            },
-        );
-
-        $job->run();
-
-        $this->assertSame([1, 1], $sleepCalls);
-        $this->assertSame(3, $database->getActiveUpdateCount());
-        $this->assertSame(1, $database->getInactiveResetCount());
-    }
-
-    private function readPrivateConstantValue(ReflectionClass $class, string $name): string
-    {
-        $constant = $class->getReflectionConstant($name);
-        $this->assertTrue($constant instanceof ReflectionClassConstant);
-        $value = $constant->getValue();
-        $this->assertTrue(is_string($value));
-
-        return $value;
-    }
-}
-
-final class WeeklyCronJobRetryTestDatabase extends PDO
-{
-    private int $activeUpdateCount = 0;
-
-    private int $inactiveResetCount = 0;
-
-    public function __construct()
-    {
-    }
-
-    public function getActiveUpdateCount(): int
-    {
-        return $this->activeUpdateCount;
-    }
-
-    public function getInactiveResetCount(): int
-    {
-        return $this->inactiveResetCount;
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'WHERE p.status = 0')) {
-            return new WeeklyCronJobTestStatement(function (): void {
-                $this->activeUpdateCount++;
-            });
-        }
-
-        if (str_contains($query, 'p.status != 0')) {
-            return new WeeklyCronJobTestStatement(function (): void {
-                $this->inactiveResetCount++;
-
-                if ($this->inactiveResetCount < 3) {
-                    throw new RuntimeException('Simulated inactive reset failure.');
-                }
-            });
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
-}
-
-final class WeeklyCronJobActiveRetryTestDatabase extends PDO
-{
-    private int $activeUpdateCount = 0;
-
-    private int $inactiveResetCount = 0;
-
-    public function __construct()
-    {
-    }
-
-    public function getActiveUpdateCount(): int
-    {
-        return $this->activeUpdateCount;
-    }
-
-    public function getInactiveResetCount(): int
-    {
-        return $this->inactiveResetCount;
-    }
-
-    public function prepare(string $query, array $options = []): PDOStatement|false
-    {
-        if (str_contains($query, 'WHERE p.status = 0')) {
-            return new WeeklyCronJobTestStatement(function (): void {
-                $this->activeUpdateCount++;
-
-                if ($this->activeUpdateCount < 3) {
-                    throw new RuntimeException('Simulated active snapshot failure.');
-                }
-            });
-        }
-
-        if (str_contains($query, 'p.status != 0')) {
-            return new WeeklyCronJobTestStatement(function (): void {
-                $this->inactiveResetCount++;
-            });
-        }
-
-        throw new RuntimeException('Unexpected prepare call: ' . $query);
-    }
-}
-
-final class WeeklyCronJobTestStatement extends PDOStatement
-{
-    /** @var \Closure(): void */
-    private \Closure $callback;
-
-    public function __construct(\Closure $callback)
-    {
-        $this->callback = $callback;
-    }
-
-    public function execute(?array $params = null): bool
-    {
-        ($this->callback)();
-
-        return true;
     }
 }

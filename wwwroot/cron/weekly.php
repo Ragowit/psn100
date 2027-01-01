@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\CronJobEntryPoint;
+use PSN100\Cron\CronJobInterface;
+use PSN100\Cron\CronJobRunner;
 use PSN100\Cron\WeeklyCronJob;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$entryPoint = CronJobEntryPoint::create(dirname(__DIR__));
-$entryPoint->runJob(WeeklyCronJob::class);
+new CronJobRunner()->runAlone(
+    __FILE__,
+    static fn (PDO $database): CronJobInterface => new WeeklyCronJob($database)
+);

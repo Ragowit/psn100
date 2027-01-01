@@ -13,7 +13,6 @@ use PSN100\Igdb\IgdbStateRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
-use Throwable;
 
 /**
  * Keeps the IGDB data on the game pages current.
@@ -37,54 +36,58 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
     /** Look this far back past the last changed sync, in case IGDB's clock or ours drifts. */
     private const string CHANGED_SYNC_OVERLAP = 'PT1H';
 
-    private const int INITIAL_RETRY_DELAY_SECONDS = 60;
-    private const int MAX_RETRY_DELAY_SECONDS = 1800;
+    private const int FIRST_PAUSE_SECONDS = 60;
+    private const int LONGEST_PAUSE_SECONDS = 1800;
 
-    /** @var Closure(int): void */
-    private Closure $sleeper;
+    private CronJobSteps $steps;
 
     /** @var Closure(): DateTimeImmutable */
     private Closure $clock;
 
     /**
-     * @param (Closure(int): void)|null $sleeper
+     * @param Closure(int): mixed $sleeper
      * @param (Closure(): DateTimeImmutable)|null $clock
      */
     public function __construct(
         private IgdbSyncService $syncService,
         private IgdbStateRepository $state,
-        private ?Psn100Logger $logger = null,
-        ?Closure $sleeper = null,
+        Psn100Logger $logger,
+        Closure $sleeper = sleep(...),
         ?Closure $clock = null,
         private ?IgdbSubmissionResolver $submissionResolver = null,
         private ?IgdbAutoMatcher $autoMatcher = null,
         private ?IgdbFilterOptionRepository $filterOptions = null,
     ) {
-        $this->sleeper = $sleeper ?? static function (int $seconds): void {
-            sleep($seconds);
-        };
+        $this->steps = new CronJobSteps(
+            'IGDB sync',
+            $logger,
+            $sleeper,
+            self::FIRST_PAUSE_SECONDS,
+            self::LONGEST_PAUSE_SECONDS
+        );
         $this->clock = $clock ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now');
     }
 
+    #[\Override]
     public function run(): void
     {
         if ($this->autoMatcher !== null) {
             $matcher = $this->autoMatcher;
-            $this->executeWithRetry('automatic matches', fn(): int => $matcher->matchDue());
+            $this->steps->run('automatic matches', fn(): int => $matcher->matchDue());
         }
 
-        $this->executeWithRetry('new links', fn(): int => $this->syncService->syncUnfetched());
+        $this->steps->run('new links', fn(): int => $this->syncService->syncUnfetched());
 
         if ($this->submissionResolver !== null) {
             $resolver = $this->submissionResolver;
-            $this->executeWithRetry('visitor submissions', fn(): int => $resolver->resolvePending());
+            $this->steps->run('visitor submissions', fn(): int => $resolver->resolvePending());
         }
 
         $this->refreshLinkedGames();
 
         if ($this->filterOptions !== null) {
             $filterOptions = $this->filterOptions;
-            $this->executeWithRetry('filter options', fn(): int => $filterOptions->refreshListedOptions());
+            $this->steps->run('filter options', fn(): int => $filterOptions->refreshListedOptions());
         }
     }
 
@@ -93,7 +96,7 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
         $now = ($this->clock)();
         $lastFull = $this->state->getTime(IgdbStateRepository::LAST_FULL_SYNC);
         if ($lastFull === null || $lastFull->add(new DateInterval(self::FULL_SYNC_INTERVAL)) <= $now) {
-            $this->executeWithRetry('full refresh', fn(): int => $this->syncService->syncAll());
+            $this->steps->run('full refresh', fn(): int => $this->syncService->syncAll());
             $this->state->setTime(IgdbStateRepository::LAST_FULL_SYNC, $now);
             $this->state->setTime(IgdbStateRepository::LAST_CHANGED_SYNC, $now);
 
@@ -103,33 +106,8 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
         $lastChanged = $this->state->getTime(IgdbStateRepository::LAST_CHANGED_SYNC) ?? $lastFull;
         if ($lastChanged->add(new DateInterval(self::CHANGED_SYNC_INTERVAL)) <= $now) {
             $since = $lastChanged->sub(new DateInterval(self::CHANGED_SYNC_OVERLAP));
-            $this->executeWithRetry('changed games', fn(): int => $this->syncService->syncChanged($since));
+            $this->steps->run('changed games', fn(): int => $this->syncService->syncChanged($since));
             $this->state->setTime(IgdbStateRepository::LAST_CHANGED_SYNC, $now);
-        }
-    }
-
-    /**
-     * @param Closure(): int $operation
-     */
-    private function executeWithRetry(string $step, Closure $operation): void
-    {
-        $delay = self::INITIAL_RETRY_DELAY_SECONDS;
-
-        while (true) {
-            try {
-                $operation();
-
-                return;
-            } catch (Throwable $exception) {
-                $this->logger?->log(sprintf(
-                    'IGDB sync (%s) failed, retrying in %d s: %s',
-                    $step,
-                    $delay,
-                    $exception->getMessage()
-                ));
-                ($this->sleeper)($delay);
-                $delay = min($delay * 2, self::MAX_RETRY_DELAY_SECONDS);
-            }
         }
     }
 }
