@@ -18,11 +18,6 @@ final readonly class CheatRuleQueryBuilder
 {
     private const string DATE_FORMAT = 'Y-m-d H:i:s';
 
-    public function __construct(
-        private string $driverName = 'mysql',
-    ) {
-    }
-
     #[\NoDiscard]
     public function build(CheatRule $rule, ?int $accountId = null): CheatRuleQuery
     {
@@ -99,7 +94,7 @@ final readonly class CheatRuleQueryBuilder
     {
         $parameters[':second_order_id'] = [(int) $rule->secondOrderId, PDO::PARAM_INT];
 
-        $difference = $this->secondsBetween('first_trophy.earned_date', 'second_trophy.earned_date');
+        $difference = 'TIMESTAMPDIFF(SECOND, first_trophy.earned_date, second_trophy.earned_date)';
         if ($rule->absoluteDifference) {
             $difference = 'ABS(' . $difference . ')';
         }
@@ -206,14 +201,5 @@ final readonly class CheatRuleQueryBuilder
             ORDER BY
                 p.online_id
             SQL;
-    }
-
-    private function secondsBetween(string $from, string $to): string
-    {
-        if ($this->driverName === 'sqlite') {
-            return "(CAST(strftime('%s', {$to}) AS INTEGER) - CAST(strftime('%s', {$from}) AS INTEGER))";
-        }
-
-        return "TIMESTAMPDIFF(SECOND, {$from}, {$to})";
     }
 }

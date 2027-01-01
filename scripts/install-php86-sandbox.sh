@@ -36,7 +36,7 @@ echo "deb [signed-by=${KEYRING}] http://ppa.launchpad.net/ondrej/php/ubuntu nobl
 $SUDO apt-get update -q \
     -o Dir::Etc::sourcelist="$LIST" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
 $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
-    php8.6-cli php8.6-sqlite3 php8.6-mysql php8.6-mbstring php8.6-intl php8.6-curl \
+    php8.6-cli php8.6-mysql php8.6-mbstring php8.6-intl php8.6-curl \
     php8.6-gd php8.6-bcmath php8.6-gmp php8.6-zip php8.6-xml
 $SUDO update-alternatives --set php /usr/bin/php8.6
 

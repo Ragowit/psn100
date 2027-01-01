@@ -49,6 +49,13 @@ final readonly class TestRunReporter
 
         $this->write('');
 
+        if ($result->countLeftOutClasses() > 0) {
+            $this->write(sprintf(
+                '%d test classes need MySQL and were left out. AGENTS.md says how to run them.',
+                $result->countLeftOutClasses()
+            ));
+        }
+
         if ($result->isSuccessful()) {
             $this->write(sprintf('All %d tests passed.', $result->getTotalTests()));
 

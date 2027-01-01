@@ -10,7 +10,6 @@ use PSN100\PlayStation\UserProfile;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerCountryResolverTest extends MysqlTestCase
 {
@@ -18,7 +17,7 @@ final class PlayerCountryResolverTest extends MysqlTestCase
 
     public function testAKnownCountryIsNotAskedFor(): void
     {
-        new MysqlTrophyFixture($this->database)->addPlayer(self::ACCOUNT_ID);
+        $this->fixture->addPlayer(self::ACCOUNT_ID);
 
         $this->assertSame('se', $this->resolve());
     }
@@ -57,12 +56,11 @@ final class PlayerCountryResolverTest extends MysqlTestCase
 
     public function testAnUnknownCountryIsAskedForAgain(): void
     {
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addPlayer(self::ACCOUNT_ID);
+        $this->fixture->addPlayer(self::ACCOUNT_ID);
         $answer = FakePsnHttpTransport::json(['profile' => ['npId' => base64_encode('Hunter@a8.no')]]);
 
         foreach (['zz', ''] as $unknown) {
-            $fixture->execute('UPDATE player SET country = ?', [$unknown]);
+            $this->fixture->execute('UPDATE player SET country = ?', [$unknown]);
             $this->assertSame('no', $this->resolve($answer));
         }
     }

@@ -2,93 +2,70 @@
 
 declare(strict_types=1);
 
+use PSN100\Admin\LogEntry;
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogService;
 use PSN100\Paginator;
 
-final class AdminLogServiceTest extends TestCase
+require_once __DIR__ . '/MysqlTestCase.php';
+
+final class AdminLogServiceTest extends MysqlTestCase
 {
-    public function testFetchEntriesReturnsFormattedEntries(): void
+    private LogService $service;
+
+    #[\Override]
+    protected function setUp(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
+        parent::setUp();
+        $this->service = new LogService($this->database, new LogEntryFormatter($this->database));
+    }
 
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (59688, 'NPWR47160_00', 'Food Truck Kingdom')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'SET VERSION for Food Truck Kingdom. NPWR47160_00, default, Food Truck Kingdom')");
+    public function testListsAPageOfFormattedEntriesInTheOrderTheyWereWritten(): void
+    {
+        $this->fixture->addGame('NPWR47160_00', ['id' => 59688, 'name' => 'Food Truck Kingdom']);
+        $message = 'SET VERSION for Food Truck Kingdom. NPWR47160_00, default, Food Truck Kingdom';
+        $ids = [
+            $this->addEntry($message, '2024-05-01 10:00:00'),
+            $this->addEntry('Written before the first one', '2024-04-30 10:00:00'),
+            $this->addEntry('Last'),
+        ];
 
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
+        $entries = $this->service->fetchEntries(new Paginator(1, 3, 2));
 
-        $entries = $service->fetchEntries(new Paginator(1, 10, 10));
-
-        $this->assertCount(1, $entries);
-        $this->assertSame(1, $entries[0]->getId());
-        $this->assertSame('2024-05-01 10:00:00', $entries[0]->getTime()->format('Y-m-d H:i:s'));
-        $this->assertSame('UTC', $entries[0]->getTime()->getTimezone()->getName());
+        $this->assertSame([$ids[0], $ids[1]], array_map(static fn (LogEntry $entry): int => $entry->getId(), $entries));
+        $this->assertSame('2024-05-01 10:00:00 UTC', $entries[0]->getTime()->format('Y-m-d H:i:s e'));
         $this->assertStringContainsString('/game/59688-food-truck-kingdom', $entries[0]->getFormattedMessage());
+        $this->assertSame(
+            ['Last'],
+            array_map(
+                static fn (LogEntry $entry): string => $entry->getFormattedMessage(),
+                $this->service->fetchEntries(new Paginator(2, 3, 2))
+            )
+        );
     }
 
-    public function testFetchEntriesOrdersAscendingById(): void
+    public function testDeletesOneEntryAtATime(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
+        $id = $this->addEntry('First');
+        $this->addEntry('Second');
 
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (1, 'NPWR00001_00', 'Game One')");
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (2, 'NPWR00002_00', 'Game Two')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'First message for Game One. NPWR00001_00, default, Game One')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-02 10:00:00', 'Second message for Game Two. NPWR00002_00, default, Game Two')");
-
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
-
-        $entries = $service->fetchEntries(new Paginator(1, 10, 10));
-
-        $this->assertCount(2, $entries);
-        $this->assertSame([1, 2], [$entries[0]->getId(), $entries[1]->getId()]);
+        $this->assertTrue($this->service->deleteLogById($id));
+        $this->assertFalse($this->service->deleteLogById($id));
+        $this->assertSame(1, $this->service->countEntries());
     }
 
-    public function testDeleteLogByIdRemovesEntry(): void
+    public function testDeletesSeveralEntriesAndCountsThem(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
+        [$first, $second, $third] = [$this->addEntry('First'), $this->addEntry('Second'), $this->addEntry('Third')];
 
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (42, 'NPWR00042_00', 'Example Game')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'Recorded new trophy_title_history entry 123 for trophy_title.id 42')");
-
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
-
-        $this->assertSame(1, $service->countEntries());
-        $this->assertTrue($service->deleteLogById(1));
-        $this->assertSame(0, $service->countEntries());
-        $this->assertFalse($service->deleteLogById(1));
+        $this->assertSame(2, $this->service->deleteLogsByIds([$first, $third, $third + 1]));
+        $this->assertSame(0, $this->service->deleteLogsByIds([]));
+        $this->assertSame(1, $this->service->countEntries());
+        $this->assertTrue($this->service->deleteLogById($second));
     }
 
-    public function testDeleteLogsByIdsRemovesMultipleEntries(): void
+    private function addEntry(string $message, string $time = '2024-05-02 10:00:00'): int
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
-
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (1, 'NPWR00001_00', 'Example Game')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'Example message for entry 1')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 11:00:00', 'Example message for entry 2')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 12:00:00', 'Example message for entry 3')");
-
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
-
-        $deletedCount = $service->deleteLogsByIds([1, 3, 99]);
-
-        $this->assertSame(2, $deletedCount);
-        $this->assertSame(1, $service->countEntries());
-        $this->assertTrue($service->deleteLogById(2));
+        return $this->fixture->insert('log', ['time' => $time, 'message' => $message]);
     }
 }

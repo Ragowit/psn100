@@ -5,27 +5,17 @@ declare(strict_types=1);
 use PSN100\Admin\TrophyStatusService;
 use PSN100\TrophyMetaStatus;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/MysqlTestDatabase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class TrophyStatusServiceTest extends TestCase
+final class TrophyStatusServiceTest extends MysqlTestCase
 {
     private const string TITLE = 'NPWR00001_00';
     private const string OTHER_TITLE = 'NPWR00002_00';
 
-    private ?MysqlTrophyFixture $fixture = null;
-
     #[\Override]
     protected function setUp(): void
     {
-        $database = MysqlTestDatabase::connect();
-
-        if ($database === null) {
-            return;
-        }
-
-        $this->fixture = new MysqlTrophyFixture($database);
+        parent::setUp();
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'silver'], '001' => ['bronze', 'gold']]);
         $this->fixture->addTitle(self::OTHER_TITLE, ['default' => ['bronze', 'bronze']]);
     }
@@ -33,7 +23,7 @@ final class TrophyStatusServiceTest extends TestCase
     public function testRejectsAnEmptyTrophyList(): void
     {
         try {
-            new TrophyStatusService(new PDO('sqlite::memory:'))->updateTrophies([], TrophyMetaStatus::Unobtainable);
+            new TrophyStatusService($this->database)->updateTrophies([], TrophyMetaStatus::Unobtainable);
             $this->fail('Expected InvalidArgumentException for an empty trophy list.');
         } catch (InvalidArgumentException $exception) {
             $this->assertSame('No trophies were provided.', $exception->getMessage());
@@ -42,15 +32,11 @@ final class TrophyStatusServiceTest extends TestCase
 
     public function testChangesTheStatusTheTotalsAndTheChangelogOfEachTitle(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $silver = $this->fixture->trophyId(self::TITLE, 1);
         $gold = $this->fixture->trophyId(self::TITLE, 3);
         $bronze = $this->fixture->trophyId(self::OTHER_TITLE, 0);
 
-        $result = new TrophyStatusService($this->fixture->database)
+        $result = new TrophyStatusService($this->database)
             ->updateTrophies([$silver, $silver, $gold, $bronze], TrophyMetaStatus::Unobtainable);
 
         $this->assertSame(
@@ -65,7 +51,7 @@ final class TrophyStatusServiceTest extends TestCase
             $this->fetchChanges()
         );
 
-        $result = new TrophyStatusService($this->fixture->database)->updateTrophies([$gold], 0);
+        $result = new TrophyStatusService($this->database)->updateTrophies([$gold], 0);
 
         $this->assertSame('obtainable', $result->getStatusText());
         $this->assertSame([$silver, $bronze], $this->fetchUnobtainable());
@@ -75,12 +61,8 @@ final class TrophyStatusServiceTest extends TestCase
 
     public function testChangesNothingWhenOneOfTheTrophiesIsMissing(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         try {
-            new TrophyStatusService($this->fixture->database)->updateTrophies(
+            new TrophyStatusService($this->database)->updateTrophies(
                 [$this->fixture->trophyId(self::TITLE, 0), 999999999],
                 TrophyMetaStatus::Unobtainable
             );
@@ -99,8 +81,8 @@ final class TrophyStatusServiceTest extends TestCase
     private function fetchUnobtainable(): array
     {
         return $this->fixture
-            ?->execute('SELECT trophy_id FROM trophy_meta WHERE status = 1 ORDER BY trophy_id')
-            ->fetchAll(PDO::FETCH_COLUMN) ?? [];
+            ->execute('SELECT trophy_id FROM trophy_meta WHERE status = 1 ORDER BY trophy_id')
+            ->fetchAll(PDO::FETCH_COLUMN);
     }
 
     /**
@@ -109,8 +91,8 @@ final class TrophyStatusServiceTest extends TestCase
     private function fetchTitles(): array
     {
         return $this->fixture
-            ?->execute('SELECT bronze, silver, gold FROM trophy_title ORDER BY np_communication_id')
-            ->fetchAll(PDO::FETCH_NUM) ?? [];
+            ->execute('SELECT bronze, silver, gold FROM trophy_title ORDER BY np_communication_id')
+            ->fetchAll(PDO::FETCH_NUM);
     }
 
     /**
@@ -119,12 +101,12 @@ final class TrophyStatusServiceTest extends TestCase
     private function fetchChanges(): array
     {
         return $this->fixture
-            ?->execute(
+            ->execute(
                 'SELECT psn100_change.change_type, trophy_title.np_communication_id
                 FROM psn100_change
                 LEFT JOIN trophy_title ON trophy_title.id = psn100_change.param_1
                 ORDER BY psn100_change.id'
             )
-            ->fetchAll(PDO::FETCH_NUM) ?? [];
+            ->fetchAll(PDO::FETCH_NUM);
     }
 }

@@ -4,225 +4,175 @@ declare(strict_types=1);
 
 use PSN100\Admin\DeletePlayerService;
 
-final class DeletePlayerServiceTest extends TestCase
+require_once __DIR__ . '/InterruptedPdo.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+
+final class DeletePlayerServiceTest extends MysqlTestCase
 {
-    private PDO $database;
+    private const string GAME = 'NPWR00001_00';
+
+    /** The tables with data about players, and how much the players of these tests have in each. */
+    private const array ROWS = [
+        'player' => 1,
+        'trophy_earned' => 2,
+        'trophy_title_player' => 1,
+        'player_ranking' => 1,
+        'player_report' => 1,
+        'player_cheat_finding' => 1,
+        'player_cheat_manual_flag' => 1,
+        'player_queue' => 1,
+        'log' => 1,
+    ];
 
     private DeletePlayerService $service;
 
+    private int $ruleId = 0;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        $this->createTables();
-
+        parent::setUp();
+        $this->fixture->addTitle(self::GAME, ['default' => ['bronze', 'bronze']]);
+        $this->ruleId = $this->fixture->insert('cheat_rule', ['np_communication_id' => self::GAME]);
         $this->service = new DeletePlayerService($this->database);
     }
 
-    public function testFindPlayerByOnlineIdReturnsPlayer(): void
+    public function testFindsAPlayerByAccountIdAndByOnlineId(): void
     {
-        $this->database->exec("INSERT INTO player (account_id, online_id) VALUES ('1001', 'ExampleUser')");
+        $this->fixture->addPlayer('1001', ['online_id' => 'ExampleUser']);
+        $player = ['account_id' => '1001', 'online_id' => 'ExampleUser'];
 
-        $player = $this->service->findPlayerByOnlineId('ExampleUser');
-
-        $this->assertSame([
-            'account_id' => '1001',
-            'online_id' => 'ExampleUser',
-        ], $player);
+        $this->assertSame($player, $this->service->findPlayerByAccountId('1001'));
+        $this->assertSame($player, $this->service->findPlayerByOnlineId('exampleuser'));
+        $this->assertSame(null, $this->service->findPlayerByAccountId('9999'));
+        $this->assertSame(null, $this->service->findPlayerByOnlineId('MissingUser'));
     }
 
-    public function testFindPlayerByOnlineIdReturnsNullWhenNotFound(): void
+    public function testDeletesEverythingAboutThePlayerAndNothingElse(): void
     {
-        $player = $this->service->findPlayerByOnlineId('MissingUser');
+        $this->addPlayer('2002', 'PlayerOne');
+        $this->addPlayer('3003', 'PlayerTwo');
 
-        $this->assertSame(null, $player);
+        $this->assertSame(self::ROWS, $this->service->deletePlayerByAccountId('2002'));
+        $this->assertSame(array_fill_keys(array_keys(self::ROWS), 0), $this->countRows('2002', 'PlayerOne'));
+        $this->assertSame(self::ROWS, $this->countRows('3003', 'PlayerTwo'));
+        $this->assertSame(0, $this->fixture->fetchValue('SELECT COUNT(*) FROM player_opt_out'));
     }
 
-    public function testFindPlayerByAccountIdReturnsPlayer(): void
+    public function testDeletesNoLogEntriesAboutAnAccountIdThatOnlyEndsTheSame(): void
     {
-        $this->database->exec("INSERT INTO player (account_id, online_id) VALUES ('2002', 'AccountUser')");
-
-        $player = $this->service->findPlayerByAccountId('2002');
-
-        $this->assertSame([
-            'account_id' => '2002',
-            'online_id' => 'AccountUser',
-        ], $player);
-    }
-
-    public function testFindPlayerByAccountIdReturnsNullWhenNotFound(): void
-    {
-        $player = $this->service->findPlayerByAccountId('9999');
-
-        $this->assertSame(null, $player);
-    }
-
-    public function testDeletePlayerByAccountIdDeletesRelatedData(): void
-    {
-        $this->insertPlayerData('2002', 'PlayerOne');
-        $this->insertPlayerData('3003', 'PlayerTwo');
-
-        $counts = $this->service->deletePlayerByAccountId('2002');
-
-        $this->assertSame(
-            [
-                'player' => 1,
-                'trophy_earned' => 2,
-                'trophy_title_player' => 1,
-                'player_ranking' => 1,
-                'player_report' => 1,
-                'player_cheat_finding' => 1,
-                'player_cheat_manual_flag' => 1,
-                'player_queue' => 1,
-                'log' => 1,
-            ],
-            $counts
-        );
-
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_ranking WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_report WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_finding WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_manual_flag WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_cheat_manual_flag WHERE account_id = '3003'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player_queue WHERE online_id = 'PlayerOne'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '2002'")->fetchColumn());
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM log WHERE message = 'Player (2002) deleted'")->fetchColumn());
-
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '3003'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_queue WHERE online_id = 'PlayerTwo'")->fetchColumn());
-    }
-
-    public function testDeletePlayerByAccountIdDoesNotDeleteLogsWithSimilarNumericSubstrings(): void
-    {
-        $this->insertPlayerData('2002', 'PlayerOne');
-        $this->database->exec("INSERT INTO log (message) VALUES ('Scan failed for player 92002')");
-        $this->database->exec("INSERT INTO log (message) VALUES ('Sony issues with OtherUser (92002).')");
+        $this->addPlayer('2002', 'PlayerOne');
+        $messages = ['Scan failed for player 92002', 'Sony issues with OtherUser (92002).'];
+        foreach ($messages as $message) {
+            $this->fixture->insert('log', ['message' => $message]);
+        }
 
         $this->service->deletePlayerByAccountId('2002');
 
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM log WHERE message = 'Scan failed for player 92002'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM log WHERE message = 'Sony issues with OtherUser (92002).'")->fetchColumn());
+        $this->assertSame(
+            $messages,
+            $this->fixture->execute('SELECT message FROM log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN)
+        );
     }
 
-    public function testDeletePlayerByAccountIdRollsBackOnFailure(): void
+    public function testAnOptOutIsRememberedAndKeepsWhatThePlayerIsTaggedFor(): void
     {
-        $this->insertPlayerData('4004', 'FailureUser');
+        $this->addPlayer('2002', 'PlayerOne');
 
-        $this->database->exec('CREATE TRIGGER trigger_fail_delete BEFORE DELETE ON trophy_title_player
-            BEGIN
-                SELECT RAISE(ABORT, "delete failure");
-            END;');
+        $counts = $this->service->deletePlayerByAccountId('2002', optOut: true);
 
-        try {
-            $this->service->deletePlayerByAccountId('4004');
-            $this->fail('Expected RuntimeException was not thrown.');
-        } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('Failed to delete player data.', $exception->getMessage());
+        $this->assertSame(0, $counts['player_cheat_finding']);
+        $this->assertFalse(array_key_exists('player_cheat_manual_flag', $counts));
+        $this->assertSame(
+            ['player_cheat_finding' => 1, 'player_cheat_manual_flag' => 1],
+            array_filter($this->countRows('2002', 'PlayerOne'))
+        );
+
+        $this->service->deletePlayerByAccountId('2002', optOut: true);
+
+        $this->assertSame([2002], $this->fetchOptedOut());
+    }
+
+    public function testKeepsOnlyTheFindingsOfRulesThatTagPlayers(): void
+    {
+        $this->addPlayer('2002', 'PlayerOne');
+        $rules = [['mode' => 'review', 'is_active' => 1], ['mode' => 'auto', 'is_active' => 0]];
+        foreach ($rules as $index => $rule) {
+            $this->addFinding(
+                '2002',
+                $this->fixture->insert('cheat_rule', ['np_communication_id' => self::GAME, 'order_id' => $index + 1, ...$rule])
+            );
         }
 
-        $this->assertSame(2, (int) $this->database->query("SELECT COUNT(*) FROM trophy_earned WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM trophy_title_player WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_ranking WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_report WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player_queue WHERE online_id = 'FailureUser'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '4004'")->fetchColumn());
-        $this->assertSame(1, (int) $this->database->query("SELECT COUNT(*) FROM log WHERE message = 'Player (4004) deleted'")->fetchColumn());
+        $counts = $this->service->deletePlayerByAccountId('2002', keepCheatRecord: true);
+
+        $this->assertSame(2, $counts['player_cheat_finding']);
+        $this->assertSame([$this->ruleId], $this->fixture->execute('SELECT rule_id FROM player_cheat_finding')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame([], $this->fetchOptedOut());
     }
 
-    private function createTables(): void
+    public function testDeletesNothingWhenSomethingFails(): void
     {
-        $this->database->exec('CREATE TABLE trophy_earned (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE trophy_title_player (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL,
-            np_communication_id TEXT,
-            rarity_points INTEGER NOT NULL DEFAULT 0,
-            in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-            in_game_common INTEGER NOT NULL DEFAULT 0,
-            in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-            in_game_rare INTEGER NOT NULL DEFAULT 0,
-            in_game_epic INTEGER NOT NULL DEFAULT 0,
-            in_game_legendary INTEGER NOT NULL DEFAULT 0
-        )');
-        $this->database->exec('CREATE TABLE player_ranking (
-            account_id TEXT PRIMARY KEY,
-            ranking INTEGER NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_report (
-            report_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL,
-            ip_address TEXT NOT NULL,
-            explanation TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_cheat_finding (
-            account_id TEXT NOT NULL,
-            rule_id INTEGER NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_cheat_manual_flag (
-            account_id TEXT PRIMARY KEY
-        )');
-        $this->database->exec('CREATE TABLE player_queue (
-            online_id TEXT PRIMARY KEY,
-            ip_address TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player (
-            account_id TEXT PRIMARY KEY,
-            online_id TEXT
-        )');
-        $this->database->exec('CREATE TABLE log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            message TEXT
-        )');
+        $this->addPlayer('2002', 'PlayerOne');
+        $connection = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $connection->interruptBefore('DELETE FROM log', static fn () => throw new PDOException('Lost connection'));
+
+        try {
+            new DeletePlayerService($connection)->deletePlayerByAccountId('2002');
+            $this->fail('The player should not be deleted.');
+        } catch (PDOException $exception) {
+            $this->assertSame('Lost connection', $exception->getMessage());
+        }
+
+        $this->assertFalse($connection->inTransaction());
+        $this->assertSame(self::ROWS, $this->countRows('2002', 'PlayerOne'));
     }
 
-    private function insertPlayerData(string $accountId, string $onlineId): void
+    private function addPlayer(string $accountId, string $onlineId): void
     {
-        $this->database->exec(sprintf(
-            "INSERT INTO player (account_id, online_id) VALUES ('%s', '%s')",
-            $accountId,
-            $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_title_player (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_ranking (account_id, ranking) VALUES ('%s', 1)",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_report (account_id, ip_address, explanation) VALUES ('%s', '127.0.0.1', 'test')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_cheat_finding (account_id, rule_id) VALUES ('%s', 1)",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_cheat_manual_flag (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_queue (online_id, ip_address) VALUES ('%s', '127.0.0.1')",
-            $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO log (message) VALUES ('Player (%s) deleted')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_earned (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_earned (account_id) VALUES ('%s')",
-            $accountId
-        ));
+        $this->fixture->addPlayer($accountId, ['online_id' => $onlineId]);
+        $this->fixture->earn(self::GAME, $accountId, ['2026-01-01 00:00:00', '2026-01-02 00:00:00']);
+        $this->fixture->addProgress(self::GAME, $accountId);
+        $this->fixture->insert('player_ranking', ['account_id' => $accountId]);
+        $this->fixture->insert('player_report', ['account_id' => $accountId]);
+        $this->addFinding($accountId, $this->ruleId);
+        $this->fixture->insert('player_cheat_manual_flag', ['account_id' => $accountId]);
+        $this->fixture->insert('player_queue', ['online_id' => $onlineId]);
+        $this->fixture->insert('log', ['message' => "Cheat detection failed for {$onlineId} ({$accountId}): Gone"]);
+    }
+
+    private function addFinding(string $accountId, int $ruleId): void
+    {
+        $this->fixture->insert(
+            'player_cheat_finding',
+            ['account_id' => $accountId, 'rule_id' => $ruleId, 'np_communication_id' => self::GAME]
+        );
+    }
+
+    /**
+     * @return array<string, int> by table
+     */
+    private function countRows(string $accountId, string $onlineId): array
+    {
+        $counts = [];
+
+        foreach (array_keys(self::ROWS) as $table) {
+            [$condition, $value] = match ($table) {
+                'player_queue' => ['online_id = ?', $onlineId],
+                'log' => ['message LIKE ?', "%({$accountId})%"],
+                default => ['account_id = ?', $accountId],
+            };
+            $counts[$table] = $this->fixture->fetchValue("SELECT COUNT(*) FROM {$table} WHERE {$condition}", [$value]);
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function fetchOptedOut(): array
+    {
+        return $this->fixture->execute('SELECT account_id FROM player_opt_out')->fetchAll(PDO::FETCH_COLUMN);
     }
 }

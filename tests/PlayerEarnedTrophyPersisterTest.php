@@ -6,7 +6,6 @@ use PSN100\Cron\PlayerEarnedTrophyPersister;
 use PSN100\PlayStation\UserTrophy;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerEarnedTrophyPersisterTest extends MysqlTestCase
 {
@@ -15,13 +14,10 @@ final class PlayerEarnedTrophyPersisterTest extends MysqlTestCase
     private const string MERGED_TITLE = 'MERGE_000001';
     private const string ACCOUNT_ID = '9223372036854775808';
 
-    private MysqlTrophyFixture $fixture;
-
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->fixture->addPlayer(self::ACCOUNT_ID);
 
         foreach ([self::TITLE, self::OTHER_TITLE, self::MERGED_TITLE] as $title) {

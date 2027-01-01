@@ -13,50 +13,14 @@ use PSN100\Igdb\IgdbRelation;
 use PSN100\Paginator;
 use PSN100\SearchQueryHelper;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class IgdbGameListFilterTest extends TestCase
+final class IgdbGameListFilterTest extends MysqlTestCase
 {
-    private PDO $database;
-
-    private int $nextTitleId = 1;
-
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            <<<'SQL'
-            CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY,
-                np_communication_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                icon_url TEXT NOT NULL DEFAULT '',
-                platform TEXT NOT NULL DEFAULT 'PS4',
-                platinum INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                bronze INTEGER NOT NULL DEFAULT 1
-            );
-            CREATE TABLE trophy_title_meta (
-                np_communication_id TEXT PRIMARY KEY,
-                parent_np_communication_id TEXT NULL,
-                status INTEGER NOT NULL DEFAULT 0,
-                region TEXT NULL,
-                owners INTEGER NOT NULL DEFAULT 0,
-                difficulty INTEGER NOT NULL DEFAULT 0,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE player (online_id TEXT PRIMARY KEY, account_id TEXT, status INTEGER NOT NULL DEFAULT 0);
-            CREATE TABLE trophy_title_player (
-                np_communication_id TEXT NOT NULL,
-                account_id TEXT NOT NULL,
-                progress INTEGER NOT NULL DEFAULT 0
-            );
-            SQL
-        );
-        $this->nextTitleId = 1;
+        parent::setUp();
 
         // Genres: 5 Shooter, 10 Racing, 31 Adventure. Developer 100.
         $this->addEntity(IgdbEntityType::Genre, 5, 'Shooter');
@@ -137,9 +101,11 @@ final class IgdbGameListFilterTest extends TestCase
     public function testMergedListSortsByEarliestDateAmongItsChildrensGames(): void
     {
         // A merge child of "Shooter Racer Adventure" (2022) linked to a 2010 original; it is not a list row itself.
-        $this->database->exec("INSERT INTO trophy_title_meta (np_communication_id, parent_np_communication_id) VALUES ('NPWR00009_00', 'NPWR00002_00')");
-        new IgdbLinkRepository($this->database)->save('NPWR00009_00', 9, IgdbLinkSource::Admin);
-        $this->database->exec("INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES (9, 'Original', '', '2010-06-01', '')");
+        $this->addGame('NPWR00009_00', 'Original', 9, '2010-06-01', [], []);
+        $this->fixture->execute(
+            "UPDATE trophy_title_meta SET status = 2, parent_np_communication_id = 'NPWR00002_00'
+            WHERE np_communication_id = 'NPWR00009_00'"
+        );
 
         $this->assertSame(
             ['Shooter Racer Adventure', 'Shooter Only', 'Shooter Racer', 'Not Linked'],
@@ -159,12 +125,11 @@ final class IgdbGameListFilterTest extends TestCase
                 ['NPWR00012_00', 'B PS5', 'PS5'],
                 ['NPWR00013_00', 'C PS4 PSVR', 'PS4,PSVR'],
                 ['NPWR00014_00', 'D PSVITA', 'PSVITA'],
-                ['NPWR00015_00', 'E PS3 PS5', 'PS3, PS5'],
+                ['NPWR00015_00', 'E PS3 PS5', 'PS3,PS5'],
                 ['NPWR00016_00', 'F PC', 'PC'],
             ] as $index => [$np, $name, $platform]
         ) {
-            $this->addGame($np, $name, 50 + $index, '2020-01-01', [], []);
-            $this->database->prepare('UPDATE trophy_title SET platform = ? WHERE np_communication_id = ?')->execute([$platform, $np]);
+            $this->addGame($np, $name, 50 + $index, '2020-01-01', [], [], $platform);
         }
 
         $this->assertSame(
@@ -212,33 +177,38 @@ final class IgdbGameListFilterTest extends TestCase
 
     private function addEntity(IgdbEntityType $type, int $id, string $name): void
     {
-        $this->database->prepare('INSERT INTO igdb_entity (type, id, name) VALUES (?, ?, ?)')
-            ->execute([$type->value, $id, $name]);
+        $this->fixture->insert('igdb_entity', ['type' => $type->value, 'id' => $id, 'name' => $name]);
     }
 
     /**
      * @param list<int> $genres
      * @param list<int> $developers
      */
-    private function addGame(string $np, string $name, ?int $igdbId, ?string $release, array $genres, array $developers): void
-    {
-        $id = $this->nextTitleId++;
-        $this->database->prepare('INSERT INTO trophy_title (id, np_communication_id, name) VALUES (?, ?, ?)')
-            ->execute([$id, $np, $name]);
-        $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id) VALUES (?)')->execute([$np]);
+    private function addGame(
+        string $np,
+        string $name,
+        ?int $igdbId,
+        ?string $release,
+        array $genres,
+        array $developers,
+        string $platform = 'PS4',
+    ): void {
+        $this->fixture->addGame($np, ['name' => $name, 'platform' => $platform]);
         if ($igdbId === null) {
             return;
         }
 
         new IgdbLinkRepository($this->database)->save($np, $igdbId, IgdbLinkSource::Admin);
-        $this->database->prepare(
-            "INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES (?, ?, '', ?, '')"
-        )->execute([$igdbId, $name, $release]);
+        $this->fixture->insert('igdb_game', ['id' => $igdbId, 'name' => $name, 'first_release_date' => $release]);
         foreach ([[IgdbRelation::Genre, $genres], [IgdbRelation::Developer, $developers]] as [$relation, $ids]) {
             foreach ($ids as $position => $entityId) {
-                $this->database->prepare(
-                    'INSERT INTO igdb_game_entity (igdb_game_id, relation, entity_type, entity_id, position) VALUES (?, ?, ?, ?, ?)'
-                )->execute([$igdbId, $relation->value, $relation->entityType()->value, $entityId, $position]);
+                $this->fixture->insert('igdb_game_entity', [
+                    'igdb_game_id' => $igdbId,
+                    'relation' => $relation->value,
+                    'entity_type' => $relation->entityType()->value,
+                    'entity_id' => $entityId,
+                    'position' => $position,
+                ]);
             }
         }
     }

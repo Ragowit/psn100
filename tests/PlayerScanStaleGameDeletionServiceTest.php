@@ -7,7 +7,6 @@ use PSN100\Merge\MergedTrophyCopier;
 use PSN100\TrophyCalculator;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanStaleGameDeletionServiceTest extends MysqlTestCase
 {
@@ -16,8 +15,6 @@ final class PlayerScanStaleGameDeletionServiceTest extends MysqlTestCase
     private const string MERGED_GAME = 'MERGE_000001';
     private const string PLAYER = '7';
     private const string OTHER_PLAYER = '8';
-
-    private MysqlTrophyFixture $fixture;
 
     private PlayerScanStaleGameDeletionService $service;
 
@@ -28,7 +25,6 @@ final class PlayerScanStaleGameDeletionServiceTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         foreach ([self::GAME, self::OTHER_GAME, self::MERGED_GAME] as $game) {
             $this->fixture->addTitle($game, ['default' => ['bronze', 'bronze', 'bronze', 'bronze']]);
         }

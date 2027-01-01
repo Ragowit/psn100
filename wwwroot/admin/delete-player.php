@@ -36,22 +36,11 @@ if (!is_string($onlineIdValue)) {
 
 if ($confirmation !== null) {
     $accountIdValue = $confirmation->getAccountId();
-    $onlineIdValue = $confirmation->getOnlineId() ?? '';
+    $onlineIdValue = $confirmation->getOnlineId();
 }
 
 $encodedAccountIdValue = Html::escape($accountIdValue);
 $encodedOnlineIdValue = Html::escape($onlineIdValue);
-
-$confirmationOnlineId = $confirmation?->getOnlineId();
-$confirmationDisplayName = $confirmationOnlineId ?? $accountIdValue;
-$confirmationUrl = $confirmationOnlineId !== null
-    ? RouteName::Player->getPath($confirmationOnlineId)
-    : null;
-$confirmationAccountId = $confirmation?->getAccountId();
-$encodedConfirmationAccountId = $confirmationAccountId === null ? '' : Html::escape($confirmationAccountId);
-$encodedConfirmationOnlineId = $confirmationOnlineId === null ? '' : Html::escape($confirmationOnlineId);
-$encodedConfirmationUrl = $confirmationUrl === null ? null : Html::escape($confirmationUrl);
-$encodedConfirmationDisplayName = Html::escape($confirmationDisplayName);
 
 ?>
 <!doctype html>
@@ -89,26 +78,15 @@ $encodedConfirmationDisplayName = Html::escape($confirmationDisplayName);
                 <div class="alert alert-warning" role="alert">
                     <p>
                         Are you sure you want to permanently delete player
-                        <?php
-                        if ($encodedConfirmationUrl !== null) {
-                            printf(
-                                '<a href="%s" target="_blank" rel="noopener">%s</a>',
-                                $encodedConfirmationUrl,
-                                $encodedConfirmationDisplayName
-                            );
-                        } else {
-                            printf('<strong>%s</strong>', $encodedConfirmationDisplayName);
-                        }
-
-                        echo '?';
-                        ?>
+                        <a href="<?= Html::escape(RouteName::Player->getPath($onlineIdValue)); ?>" target="_blank"
+                            rel="noopener"><?= $encodedOnlineIdValue; ?></a>?
                     </p>
                     <p class="mb-0">This action cannot be undone.</p>
                 </div>
                 <form method="post" autocomplete="off" class="mb-4">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="account_id" value="<?= $encodedConfirmationAccountId; ?>">
-                    <input type="hidden" name="online_id" value="<?= $encodedConfirmationOnlineId; ?>">
+                    <input type="hidden" name="account_id" value="<?= $encodedAccountIdValue; ?>">
+                    <input type="hidden" name="online_id" value="<?= $encodedOnlineIdValue; ?>">
                     <input type="hidden" name="confirm_delete" value="1">
                     <div class="form-check mb-3">
                         <input type="checkbox" id="opt-out" name="opt_out" value="1" class="form-check-input">

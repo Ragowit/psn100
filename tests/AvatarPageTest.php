@@ -5,27 +5,20 @@ declare(strict_types=1);
 use PSN100\AvatarPage;
 use PSN100\AvatarService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class AvatarPageTest extends TestCase
+final class AvatarPageTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private AvatarService $avatarService;
 
+    private int $lastAccountId = 0;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec('CREATE TABLE player (avatar_url TEXT, status INTEGER)');
-
+        parent::setUp();
         $this->avatarService = new AvatarService($this->database);
-    }
-
-    protected function tearDown(): void
-    {
-        unset($this->avatarService);
-        unset($this->database);
+        $this->lastAccountId = 0;
     }
 
     public function testGetAvatarsReturnsCountsForCurrentPage(): void
@@ -94,9 +87,6 @@ final class AvatarPageTest extends TestCase
 
     private function insertPlayer(string $avatarUrl, int $status = 0): void
     {
-        $statement = $this->database->prepare('INSERT INTO player (avatar_url, status) VALUES (:avatar_url, :status)');
-        $statement->bindValue(':avatar_url', $avatarUrl, PDO::PARAM_STR);
-        $statement->bindValue(':status', $status, PDO::PARAM_INT);
-        $statement->execute();
+        $this->fixture->addPlayer((string) ++$this->lastAccountId, ['avatar_url' => $avatarUrl, 'status' => $status]);
     }
 }

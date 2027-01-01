@@ -7,14 +7,11 @@ use PSN100\GameAvailabilityStatus;
 use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanCompletionServiceTest extends MysqlTestCase
 {
     private const string PLAYER = '18446744073709551615';
     private const string OTHER_PLAYER = '9223372036854775807';
-
-    private MysqlTrophyFixture $fixture;
 
     private PlayerScanCompletionService $service;
 
@@ -22,7 +19,6 @@ final class PlayerScanCompletionServiceTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->fixture->addPlayer(self::PLAYER);
         $this->fixture->addPlayer(self::OTHER_PLAYER);
         $this->service = new PlayerScanCompletionService($this->database);

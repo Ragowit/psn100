@@ -49,10 +49,11 @@ final readonly class DeletePlayerRequestHandler
         }
 
         $accountId = $player['account_id'];
-        $resolvedOnlineId = $player['online_id'];
 
         if (!$isConfirmed) {
-            return DeletePlayerRequestResult::confirmation(new DeletePlayerConfirmation($accountId, $resolvedOnlineId));
+            return DeletePlayerRequestResult::confirmation(
+                new DeletePlayerConfirmation($accountId, $player['online_id'])
+            );
         }
 
         try {

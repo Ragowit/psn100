@@ -6,8 +6,8 @@ domain logic in `wwwroot/classes/`, and a custom test suite in `tests/`.
 
 ## Cursor Cloud specific instructions
 
-Use PHP 8.6 (CLI + `pdo_mysql`, `sqlite3`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`,
-`gmp`, `zip`). There are no Composer dependencies. The VM image includes MySQL 8.0. The
+Use PHP 8.6 (CLI + `pdo_mysql`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`,
+`zip`). There are no Composer dependencies. The VM image includes MySQL 8.0. The
 notes below cover the non-obvious steps to actually run the services.
 
 ### Database (MySQL)
@@ -118,9 +118,28 @@ updating if a cron run gives up.
 
 ### Tests
 
-- Run the full suite with `php tests/run.php` (custom runner, no PHPUnit). It does not
-  need MySQL — DB-backed tests use in-memory SQLite, so `php8.6-sqlite3` must be
-  installed. The suite takes about 15 seconds.
+- Run the full suite with `php tests/run.php` (custom runner, no PHPUnit). Everything that
+  uses the database is tested against MySQL 9.7, so start a server first:
+
+  ```bash
+  docker run --rm -d --name psn100-test-mysql -p 127.0.0.1:3306:3306 \
+      -e MYSQL_ROOT_PASSWORD=root mysql:9.7
+  PSN100_INTEGRATION_TEST_DB=1 php tests/run.php
+  ```
+
+  The suite takes about a minute. Without `PSN100_INTEGRATION_TEST_DB=1` the tests that need
+  MySQL are left out, and the last lines say how many classes that was. With it, a server that
+  can't be reached is an error. `DB_HOST`, `DB_USER` and `DB_PASSWORD` point the tests at
+  another server; the user must be allowed to create databases and to set `sql_log_bin`.
+- Extend `MysqlTestCase` for a test that uses the database. Each test starts with empty tables
+  in a throwaway `psn100_it_*` database, which `MysqlTestDatabase` creates from
+  `database/psn100.sql` and drops when the run ends. `$this->fixture` (`MysqlTrophyFixture`)
+  adds games, trophies, players and what they have earned, and its `insert()` fills in the
+  columns that a test says nothing about. `InterruptedPdo` lets something happen right before a
+  statement, such as an error or a change from another connection. `CatalogTestCase`,
+  `CheatTestCase`, `CronJobTestCase` and `MergeTestCase` have more helpers, and `ScanTestCase`
+  runs whole scans: `FakeSony` answers the requests with the players and titles of the test and
+  records what was asked for.
 - `tests/run.php` turns every PHP warning, notice and deprecation into a test error
   (except ones silenced with `@`). Fix the cause; do not silence it. A
   `#[\NoDiscard]` call whose result is unused needs `(void)`.
@@ -132,7 +151,7 @@ updating if a cron run gives up.
   still signature-checked) and makes it the default `php`. Run the tests before
   opening a PR.
 - CI: `.github/workflows/tests.yml` runs `php tests/run.php` on PHP 8.6 with a MySQL 9.7
-  service for every push and pull request to `master`, so the MySQL tests below run there.
+  service for every push and pull request to `master`.
 - Coding standard: PSR-12, configured in `phpcs.xml.dist`, including the 120-character
   line limit. The line-length, namespace, side-effect and multiple-class sniffs are
   excluded only for `tests/`, whose files keep SQL fixtures on one line and their helper
@@ -145,23 +164,6 @@ updating if a cron run gives up.
   `phpstan.neon.dist`. Run `phpstan analyse --memory-limit=2G` from the repo root. CI
   runs it in the `static-analysis` job. Each `ignoreErrors` entry is a documented, deliberate
   exception; fix new findings instead of adding entries.
-- Statements that SQLite cannot run, such as `ON DUPLICATE KEY UPDATE` with a row alias, are
-  tested against MySQL. Those tests get their database from `MysqlTestDatabase::connect()`,
-  which creates a throwaway `psn100_it_*` database from `database/psn100.sql` and drops it
-  when the run ends, so the user must be allowed to create databases. `MysqlTrophyFixture`
-  adds titles, players and earned trophies to it. Extend `MysqlTestCase` for new tests. Whole
-  scans are tested with `ScanTestCase`, where `FakeSony` answers the requests with the players
-  and titles of the test and records what was asked for. The tests are skipped unless
-  `PSN100_INTEGRATION_TEST_DB=1` and `DB_HOST` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` point
-  at a MySQL 9.7 server; with the variable set, an unreachable server is an error. To run
-  them locally:
-
-  ```bash
-  docker run --rm -d --name psn100-test-mysql -p 127.0.0.1:3306:3306 \
-      -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=psn100 mysql:9.7
-  PSN100_INTEGRATION_TEST_DB=1 DB_HOST=127.0.0.1 DB_NAME=psn100 DB_USER=root DB_PASSWORD=root \
-      php tests/run.php
-  ```
 
 ### Security headers
 

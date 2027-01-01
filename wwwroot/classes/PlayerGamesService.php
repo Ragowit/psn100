@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use DateTimeImmutable;
 use PDO;
 use PDOStatement;
 
@@ -232,17 +233,21 @@ final readonly class PlayerGamesService
         return implode(' AND ', $conditions);
     }
 
+    /**
+     * Games that are otherwise the same are ordered by their ids, so that each of them is on one page only.
+     */
     private function buildOrderByClause(PlayerGamesFilter $filter): string
     {
         return match ($filter->sort) {
-            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name',
+            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name, tt.id',
             PlayerGamesSort::Difficulty =>
-                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name",
-            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, tt.name',
-            PlayerGamesSort::Name => 'ORDER BY tt.name',
-            PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name",
+                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name, tt.id",
+            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, tt.name, tt.id',
+            PlayerGamesSort::Name => 'ORDER BY tt.name, tt.id',
+            PlayerGamesSort::Rarity =>
+                "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name, tt.id",
             PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
-            PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC',
+            PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC, tt.id',
         };
     }
 
@@ -266,34 +271,16 @@ final readonly class PlayerGamesService
      */
     private function buildCompletionLabel(array $row): ?string
     {
-        $firstTrophy = $row['first_trophy_date'] ?? null;
-        $lastTrophy = $row['last_trophy_date'] ?? null;
-
-        if ((int) ($row['progress'] ?? 0) !== 100 || $firstTrophy === $lastTrophy) {
+        // There are either two dates or none.
+        if ((int) $row['progress'] !== 100 || $row['first_trophy_date'] === null) {
             return null;
         }
 
-        return $this->formatCompletionLabel($firstTrophy, $lastTrophy);
-    }
+        $duration = DateDurationSummary::format(
+            new DateTimeImmutable((string) $row['first_trophy_date']),
+            new DateTimeImmutable((string) $row['last_trophy_date'])
+        );
 
-    private function formatCompletionLabel(mixed $firstTrophy, mixed $lastTrophy): ?string
-    {
-        if (!is_string($firstTrophy) || $firstTrophy === '' || !is_string($lastTrophy) || $lastTrophy === '') {
-            return null;
-        }
-
-        try {
-            $start = new \DateTimeImmutable($firstTrophy);
-            $end = new \DateTimeImmutable($lastTrophy);
-        } catch (\DateMalformedStringException) {
-            return null;
-        }
-
-        $summary = DateDurationSummary::format($start, $end);
-        if ($summary === null) {
-            return null;
-        }
-
-        return 'Completed in ' . $summary;
+        return $duration === null ? null : 'Completed in ' . $duration;
     }
 }

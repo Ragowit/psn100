@@ -11,7 +11,7 @@ final readonly class PageProcess
 {
     private const string LOG_IN = 'session_start();'
         . 'register_shutdown_function(session_destroy(...));'
-        . '$_SESSION = ["admin_authenticated" => true];';
+        . '$_SESSION = ["admin_authenticated" => true, "csrf_token_admin" => "token"];';
 
     /**
      * @param string $page where its file is in wwwroot
@@ -20,10 +20,29 @@ final readonly class PageProcess
      */
     public static function open(string $page, array $query, bool $isAdmin = false): string
     {
+        return self::run($page, sprintf('$_GET = %s; %s', var_export($query, true), $isAdmin ? self::LOG_IN : ''));
+    }
+
+    /**
+     * Sends a form to an admin page.
+     *
+     * @param array<string, string> $fields
+     * @return string the HTML, and what PHP has to complain about
+     */
+    public static function send(string $page, array $fields): string
+    {
+        return self::run($page, sprintf(
+            '$_POST = %s; $_SERVER["REQUEST_METHOD"] = "POST"; %s',
+            var_export([...$fields, '_csrf_token' => 'token'], true),
+            self::LOG_IN
+        ));
+    }
+
+    private static function run(string $page, string $request): string
+    {
         $code = sprintf(
-            '$_GET = %s; $_SERVER["REMOTE_ADDR"] = "192.0.2.1"; %s require %s;',
-            var_export($query, true),
-            $isAdmin ? self::LOG_IN : '',
+            '$_SERVER["REMOTE_ADDR"] = "192.0.2.1"; %s require %s;',
+            $request,
             var_export(dirname(__DIR__) . '/wwwroot/' . $page, true)
         );
         $process = proc_open(

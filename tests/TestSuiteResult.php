@@ -13,8 +13,9 @@ final readonly class TestSuiteResult
 
     /**
      * @param list<TestResult> $results
+     * @param list<class-string<TestCase>> $leftOutClasses those whose tests could not run here
      */
-    public function __construct(array $results)
+    public function __construct(array $results, private array $leftOutClasses = [])
     {
         $this->results = array_values($results);
     }
@@ -25,6 +26,11 @@ final readonly class TestSuiteResult
     public function getResults(): array
     {
         return $this->results;
+    }
+
+    public function countLeftOutClasses(): int
+    {
+        return count($this->leftOutClasses);
     }
 
     public function getTotalTests(): int

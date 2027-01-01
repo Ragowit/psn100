@@ -5,17 +5,16 @@ declare(strict_types=1);
 use PSN100\CheatDetection\CheatCheckRunner;
 use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/CheatTestCase.php';
 
-final class CheatCheckRunnerTest extends TestCase
+final class CheatCheckRunnerTest extends CheatTestCase
 {
-    private PDO $database;
     private Psn100Logger $logger;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = CheatDetectionTestDatabase::create();
+        parent::setUp();
         $this->logger = new Psn100Logger($this->database);
     }
 
@@ -40,7 +39,7 @@ final class CheatCheckRunnerTest extends TestCase
 
         $this->assertSame(4, $attempts);
         $this->assertSame([1, 2, 4], $sleeps);
-        $this->assertStringContainsString('transient error, retrying in 1 s', $this->logMessages());
+        $this->assertStringContainsString('transient error, retrying in 1 s', $this->fetchLog());
     }
 
     public function testLogsOtherErrorsAndLetsTheScanContinue(): void
@@ -60,7 +59,7 @@ final class CheatCheckRunnerTest extends TestCase
         $runner->run(7, 'Player');
 
         $this->assertSame(1, $attempts);
-        $this->assertStringContainsString("Cheat detection failed for Player (7): Table 'psn100.player_cheat_finding' doesn't exist", $this->logMessages());
+        $this->assertStringContainsString("Cheat detection failed for Player (7): Table 'psn100.player_cheat_finding' doesn't exist", $this->fetchLog());
     }
 
     private function pdoException(int $code, string $message = 'Deadlock found'): PDOException
@@ -69,10 +68,5 @@ final class CheatCheckRunnerTest extends TestCase
         $exception->errorInfo = ['HY000', $code, $message];
 
         return $exception;
-    }
-
-    private function logMessages(): string
-    {
-        return implode("\n", $this->database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN));
     }
 }

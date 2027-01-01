@@ -226,14 +226,17 @@ final readonly class GameListService
         return implode(' AND ', $conditions);
     }
 
+    /**
+     * Games that are otherwise the same are ordered by their ids, so that each of them is on one page only.
+     */
     private function buildOrderByClause(GameListFilter $filter): string
     {
         return match ($filter->sort) {
-            GameListSort::Completion => 'ORDER BY ttm.difficulty DESC, ttm.owners DESC, tt.name',
+            GameListSort::Completion => 'ORDER BY ttm.difficulty DESC, ttm.owners DESC, tt.name, tt.id',
             GameListSort::Name => 'ORDER BY tt.name, tt.id',
-            GameListSort::Owners => 'ORDER BY ttm.owners DESC, tt.name',
-            GameListSort::Rarity => 'ORDER BY ttm.rarity_points DESC, ttm.owners DESC, tt.name',
-            GameListSort::Difficulty => 'ORDER BY ttm.in_game_rarity_points DESC, ttm.owners DESC, tt.name',
+            GameListSort::Owners => 'ORDER BY ttm.owners DESC, tt.name, tt.id',
+            GameListSort::Rarity => 'ORDER BY ttm.rarity_points DESC, ttm.owners DESC, tt.name, tt.id',
+            GameListSort::Difficulty => 'ORDER BY ttm.in_game_rarity_points DESC, ttm.owners DESC, tt.name, tt.id',
             // Same day: by platform, PS3 to PSVR2 (oldest first) or PSVR2 to PS3 (newest first).
             GameListSort::ReleaseNewest => 'ORDER BY first_release_date IS NULL, first_release_date DESC, '
                 . PlatformSql::releaseOrderRank(latest: true) . ' DESC, tt.name, tt.id',

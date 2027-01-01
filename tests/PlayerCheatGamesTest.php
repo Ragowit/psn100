@@ -6,32 +6,30 @@ use PSN100\CheatDetection\PlayerCheatGame;
 use PSN100\CheatDetection\PlayerCheatGameRepository;
 use PSN100\CheatDetection\PlayerCheatGamesRenderer;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/CheatTestCase.php';
 
-final class PlayerCheatGamesTest extends TestCase
+final class PlayerCheatGamesTest extends CheatTestCase
 {
     public function testFindForAccountListsGamesFromActiveAutoRulesOnly(): void
     {
-        $database = CheatDetectionTestDatabase::create();
-        CheatDetectionTestDatabase::addGame($database, 10, 'NPWR00001_00', 'Zeta Game');
-        CheatDetectionTestDatabase::addGame($database, 11, 'NPWR00002_00', 'Alpha Game');
-        CheatDetectionTestDatabase::addGame($database, 12, 'NPWR00003_00', 'Review Game');
-        CheatDetectionTestDatabase::addGame($database, 13, 'NPWR00004_00', 'Inactive Game');
+        $this->addGame(10, 'NPWR00001_00', 'Zeta Game');
+        $this->addGame(11, 'NPWR00002_00', 'Alpha Game');
+        $this->addGame(12, 'NPWR00003_00', 'Review Game');
+        $this->addGame(13, 'NPWR00004_00', 'Inactive Game');
 
-        $zetaFirst = $this->rule($database, 'NPWR00001_00', 1);
-        $zetaSecond = $this->rule($database, 'NPWR00001_00', 2);
-        $alpha = $this->rule($database, 'NPWR00002_00', 1);
-        $review = $this->rule($database, 'NPWR00003_00', 1, ['mode' => 'review']);
-        $inactive = $this->rule($database, 'NPWR00004_00', 1, ['is_active' => 0]);
-        $otherPlayer = $this->rule($database, 'NPWR00002_00', 5);
+        $zetaFirst = $this->addRule('NPWR00001_00', 1);
+        $zetaSecond = $this->addRule('NPWR00001_00', 2);
+        $alpha = $this->addRule('NPWR00002_00', 1);
+        $review = $this->addRule('NPWR00003_00', 1, ['mode' => 'review']);
+        $inactive = $this->addRule('NPWR00004_00', 1, ['is_active' => 0]);
+        $otherPlayer = $this->addRule('NPWR00002_00', 5);
 
         foreach ([$zetaFirst, $zetaSecond, $alpha, $review, $inactive] as $ruleId) {
-            $this->finding($database, 1, $ruleId);
+            $this->addFinding(1, $ruleId);
         }
-        $this->finding($database, 2, $otherPlayer);
+        $this->addFinding(2, $otherPlayer);
 
-        $games = (new PlayerCheatGameRepository($database))->findForAccount(1);
+        $games = new PlayerCheatGameRepository($this->database)->findForAccount(1);
 
         $this->assertSame(
             [['NPWR00002_00', 11, 'Alpha Game'], ['NPWR00001_00', 10, 'Zeta Game']],
@@ -44,10 +42,9 @@ final class PlayerCheatGamesTest extends TestCase
 
     public function testFindForAccountFallsBackToNpCommunicationIdWithoutGame(): void
     {
-        $database = CheatDetectionTestDatabase::create();
-        $this->finding($database, 1, $this->rule($database, 'NPWR09999_00', 1));
+        $this->addFinding(1, $this->addRule('NPWR09999_00', 1));
 
-        $games = (new PlayerCheatGameRepository($database))->findForAccount(1);
+        $games = new PlayerCheatGameRepository($this->database)->findForAccount(1);
 
         $this->assertCount(1, $games);
         $this->assertSame(null, $games[0]->gameId);
@@ -56,9 +53,7 @@ final class PlayerCheatGamesTest extends TestCase
 
     public function testFindForAccountReturnsNothingForManualFlag(): void
     {
-        $database = CheatDetectionTestDatabase::create();
-
-        $this->assertSame([], (new PlayerCheatGameRepository($database))->findForAccount(1));
+        $this->assertSame([], new PlayerCheatGameRepository($this->database)->findForAccount(1));
     }
 
     public function testRenderLinksGamesAndEscapesNames(): void
@@ -93,9 +88,9 @@ final class PlayerCheatGamesTest extends TestCase
     /**
      * @param array<string, int|string> $values
      */
-    private function rule(PDO $database, string $npCommunicationId, int $orderId, array $values = []): int
+    private function addRule(string $npCommunicationId, int $orderId, array $values = []): int
     {
-        return CheatDetectionTestDatabase::insertRule($database, $values + [
+        return $this->insertRule($values + [
             'rule_type' => 'unobtainable',
             'np_communication_id' => $npCommunicationId,
             'label' => 'Rule',
@@ -103,13 +98,12 @@ final class PlayerCheatGamesTest extends TestCase
         ]);
     }
 
-    private function finding(PDO $database, int $accountId, int $ruleId): void
+    private function addFinding(int $accountId, int $ruleId): void
     {
-        $database
-            ->prepare(
-                'INSERT INTO player_cheat_finding (account_id, rule_id, np_communication_id)
-                 SELECT ?, id, np_communication_id FROM cheat_rule WHERE id = ?'
-            )
-            ->execute([$accountId, $ruleId]);
+        $this->fixture->execute(
+            'INSERT INTO player_cheat_finding (account_id, rule_id, np_communication_id)
+            SELECT ?, id, np_communication_id FROM cheat_rule WHERE id = ?',
+            [$accountId, $ruleId]
+        );
     }
 }

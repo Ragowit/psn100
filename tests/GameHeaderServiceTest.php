@@ -9,413 +9,160 @@ use PSN100\GameAvailabilityStatus;
 use PSN100\GameHeaderService;
 use PSN100\PsnpPlusClient;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 final class TestPsnpPlusClient extends PsnpPlusClient
 {
     /**
-     * @var array<int, string>
-     */
-    private array $notes = [];
-
-    public function __construct()
-    {
-    }
-
-    /**
      * @param array<int, string> $notes
      */
-    public function withNotes(array $notes): void
+    public function __construct(private readonly array $notes)
     {
-        $this->notes = $notes;
     }
 
+    #[\Override]
     public function getNote(int $psnprofilesId): ?string
     {
         return $this->notes[$psnprofilesId] ?? null;
     }
-
-    /**
-     * @return array<int, int[]>
-     */
-    public function getTrophiesByPsnprofilesId(): array
-    {
-        return [];
-    }
 }
 
-final class GameHeaderServiceTest extends TestCase
+final class GameHeaderServiceTest extends MysqlTestCase
 {
-    private PDO $database;
+    private const string MERGED = 'MERGE_000001';
 
-    private GameHeaderService $service;
-
-    private TestPsnpPlusClient $psnpPlusClient;
-
-    protected function setUp(): void
+    public function testAMergedGameListsItsVersionsAndReplacements(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $this->fixture->addTitle(self::MERGED, ['default' => ['bronze', 'bronze', 'bronze']]);
+        $this->fixture->setUnobtainable(self::MERGED, 0, 2);
+        $this->addGame(101, 'Version B', ['platform' => 'PS5'], ['region' => 'NA', 'parent_np_communication_id' => self::MERGED]);
+        $this->addGame(102, 'Version A', ['platform' => 'PS4'], ['parent_np_communication_id' => self::MERGED]);
+        $this->addGame(103, 'Version B', ['platform' => 'PS5'], ['region' => 'EU', 'parent_np_communication_id' => self::MERGED]);
+        $this->addGame(201, 'Replacement One', ['platform' => 'PS5']);
+        $this->addGame(202, 'Replacement Two', ['platform' => 'PS4']);
+        $this->addGame(301, 'Older Game', ['platform' => 'PS4'], ['region' => 'EU', 'obsolete_ids' => '999,1']);
+        $this->addGame(302, 'Replaced by game 11', meta: ['obsolete_ids' => '11']);
 
-        $this->database->exec(
-            'CREATE TABLE trophy_title (' .
-            'id INTEGER PRIMARY KEY, ' .
-            'np_communication_id TEXT NOT NULL, ' .
-            '`name` TEXT NOT NULL, ' .
-            "icon_url TEXT NOT NULL DEFAULT '', " .
-            'platform TEXT NOT NULL)'
-        );
-
-        $this->database->exec(
-            'CREATE TABLE trophy_title_meta (' .
-            'np_communication_id TEXT PRIMARY KEY, ' .
-            'parent_np_communication_id TEXT NULL, ' .
-            '`status` INTEGER NOT NULL DEFAULT 0, ' .
-            'region TEXT NULL, ' .
-            'obsolete_ids TEXT NULL, ' .
-            'psnprofiles_id TEXT NULL, ' .
-            'in_game_rarity_points INTEGER NOT NULL DEFAULT 0)'
-        );
-
-        $this->database->exec(
-            'CREATE TABLE trophy (' .
-            'id INTEGER PRIMARY KEY AUTOINCREMENT, ' .
-            'np_communication_id TEXT NOT NULL)'
-        );
-
-        $this->database->exec(
-            'CREATE TABLE trophy_meta (' .
-            'trophy_id INTEGER PRIMARY KEY, ' .
-            '`status` INTEGER NOT NULL, ' .
-            'FOREIGN KEY(trophy_id) REFERENCES trophy(id))'
-        );
-
-        $this->psnpPlusClient = new TestPsnpPlusClient();
-        $this->service = new GameHeaderService($this->database, $this->psnpPlusClient);
-    }
-
-    public function testBuildHeaderDataIncludesParentStacksAndUnobtainableCount(): void
-    {
-        $this->insertTrophyTitle([
-            'id' => 100,
-            'np_communication_id' => 'PARENT-GAME',
-            'parent_np_communication_id' => null,
-            'name' => 'Parent Game',
-            'platform' => 'PS4',
-            'region' => 'US',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 101,
-            'np_communication_id' => 'STACK-1',
-            'parent_np_communication_id' => 'MERGE-123',
-            'name' => 'Stack Alpha',
-            'platform' => 'PS5',
-            'region' => 'NA',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 102,
-            'np_communication_id' => 'STACK-2',
-            'parent_np_communication_id' => 'MERGE-123',
-            'name' => 'Stack Beta',
-            'platform' => 'PS4',
-            'region' => '',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 201,
-            'np_communication_id' => 'REPL-1',
-            'parent_np_communication_id' => null,
-            'name' => 'Replacement One',
-            'platform' => 'PS5',
-            'region' => null,
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 301,
-            'np_communication_id' => 'OBSOLETE-1',
-            'parent_np_communication_id' => null,
-            'name' => 'Older Game',
-            'platform' => 'PS4',
-            'region' => 'EU',
-            'obsolete_ids' => '999, 1',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 302,
-            'np_communication_id' => 'OBSOLETE-OTHER',
-            'parent_np_communication_id' => null,
-            'name' => 'Unrelated Older Game',
-            'platform' => 'PS4',
-            'region' => null,
-            'obsolete_ids' => '11',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 202,
-            'np_communication_id' => 'REPL-2',
-            'parent_np_communication_id' => null,
-            'name' => 'Replacement Two',
-            'platform' => 'PS4',
-            'region' => null,
-        ]);
-
-        $this->insertTrophy([
-            'status' => 1,
-            'np_communication_id' => 'MERGE-123',
-        ]);
-
-        $this->insertTrophy([
-            'status' => 1,
-            'np_communication_id' => 'MERGE-123',
-        ]);
-
-        $this->insertTrophy([
-            'status' => 0,
-            'np_communication_id' => 'MERGE-123',
-        ]);
-
-        $headerData = $this->service->buildHeaderData(new GameDetails(
+        $headerData = new GameHeaderService($this->database)->buildHeaderData(new GameDetails(
             1,
             'Example Game',
-            'MERGE-123',
-            status: GameAvailabilityStatus::MERGED,
-            parentNpCommunicationId: 'PARENT-GAME',
+            self::MERGED,
             obsoleteGameIds: [202, 201],
         ));
 
-        $this->assertSame('Parent Game', $headerData->parentGame?->name);
+        $this->assertSame(null, $headerData->parentGame);
         $this->assertSame(
-            [[101, 'Stack Alpha', 'PS5', 'NA'], [102, 'Stack Beta', 'PS4', null]],
-            $this->summarize($headerData->stacks)
+            [[102, 'Version A', 'PS4', null], [103, 'Version B', 'PS5', 'EU'], [101, 'Version B', 'PS5', 'NA']],
+            self::summarize($headerData->stacks)
         );
         $this->assertSame(2, $headerData->unobtainableTrophyCount);
         $this->assertSame(
             [[202, 'Replacement Two', 'PS4', null], [201, 'Replacement One', 'PS5', null]],
-            $this->summarize($headerData->replacements),
+            self::summarize($headerData->replacements),
             'In the order of the ids.'
         );
-        $this->assertSame([[301, 'Older Game', 'PS4', 'EU']], $this->summarize($headerData->replacedGames));
+        $this->assertSame([[301, 'Older Game', 'PS4', 'EU']], self::summarize($headerData->replacedGames));
     }
 
-    public function testBuildHeaderDataOmitsOptionalDataWhenNotAvailable(): void
+    public function testAVersionLinksToTheMergedGame(): void
     {
-        $headerData = $this->service->buildHeaderData(new GameDetails(
+        $this->fixture->addGame(self::MERGED, ['id' => 100, 'name' => 'Merged Game']);
+        $version = static fn (GameAvailabilityStatus $status): GameDetails => new GameDetails(
             1,
             'Example Game',
-            'NPWR-1',
-            status: GameAvailabilityStatus::DELISTED,
-            parentNpCommunicationId: 'PARENT-GAME',
-        ));
-
-        $this->assertSame((array) new GameHeaderData(), (array) $headerData);
-    }
-
-    public function testBuildHeaderDataIncludesPsnpPlusNote(): void
-    {
-        $this->psnpPlusClient->withNotes([
-            321 => 'Servers were shutdown.',
-        ]);
-
-        $headerData = $this->service->buildHeaderData(
-            new GameDetails(1, 'Example Game', 'NPWR-1', psnprofilesId: 321)
+            'NPWR00001_00',
+            status: $status,
+            parentNpCommunicationId: self::MERGED,
         );
-
-        $this->assertSame('Servers were shutdown.', $headerData->psnpPlusNote);
-    }
-
-    public function testBuildHeaderDataConvertsPsnpPlusNoteMarkdownLinks(): void
-    {
-        $this->psnpPlusClient->withNotes([
-            555 => 'Server fix in progress. [More info](https://example.com/fix).',
-        ]);
-
-        $headerData = $this->service->buildHeaderData(
-            new GameDetails(1, 'Example Game', 'NPWR-1', psnprofilesId: 555)
-        );
+        $service = new GameHeaderService($this->database);
 
         $this->assertSame(
-            'Server fix in progress. <a href="https://example.com/fix" target="_blank" rel="noopener">More info</a>.',
-            $headerData->psnpPlusNote
+            'Merged Game',
+            $service->buildHeaderData($version(GameAvailabilityStatus::MERGED))->parentGame?->name
+        );
+        $this->assertSame(
+            (array) new GameHeaderData(),
+            (array) $service->buildHeaderData($version(GameAvailabilityStatus::DELISTED))
         );
     }
 
-    public function testBuildHeaderDataFallsBackToParentPsnprofilesNote(): void
+    public function testShowsTheNoteFromPsnpPlusWithItsLinks(): void
     {
-        $this->insertTrophyTitle([
-            'id' => 999,
-            'np_communication_id' => 'PARENT-GAME',
-            'parent_np_communication_id' => null,
-            'name' => 'Parent Game',
-            'platform' => 'PS4',
-            'region' => null,
-            'psnprofiles_id' => '654',
+        $service = $this->createService([
+            321 => 'Servers were shutdown.',
+            555 => 'Server fix in progress. [More info](https://example.com/fix).',
         ]);
+        $getNote = static fn (int $psnprofilesId): ?string => $service
+            ->buildHeaderData(new GameDetails(1, 'Example Game', 'NPWR00001_00', psnprofilesId: $psnprofilesId))
+            ->psnpPlusNote;
 
-        $this->psnpPlusClient->withNotes([
-            654 => 'See parent entry for details.',
-        ]);
+        $this->assertSame('Servers were shutdown.', $getNote(321));
+        $this->assertSame(
+            'Server fix in progress. <a href="https://example.com/fix" target="_blank" rel="noopener">More info</a>.',
+            $getNote(555)
+        );
+        $this->assertSame(null, $getNote(1));
+    }
 
-        $headerData = $this->service->buildHeaderData(
-            new GameDetails(1, 'Example Game', 'CHILD-GAME', parentNpCommunicationId: 'PARENT-GAME')
+    public function testAVersionWithoutANoteShowsThatOfTheMergedGame(): void
+    {
+        $this->addGame(999, 'Merged Game', meta: ['psnprofiles_id' => 654]);
+
+        $headerData = $this->createService([654 => 'See parent entry for details.'])->buildHeaderData(
+            new GameDetails(1, 'Example Game', 'NPWR00001_00', parentNpCommunicationId: 'NPWR00999_00')
         );
 
         $this->assertSame('See parent entry for details.', $headerData->psnpPlusNote);
     }
 
-    public function testBuildHeaderDataUsesChildNoteForMergeTitles(): void
+    public function testAMergedGameShowsTheNoteOfTheFirstVersionWithOneByRegion(): void
     {
-        $this->insertTrophyTitle([
-            'id' => 555,
-            'np_communication_id' => 'STACK-WITH-NOTE',
-            'parent_np_communication_id' => 'MERGE-555',
-            'name' => 'Stack With Note',
-            'platform' => 'PS5',
-            'region' => 'US',
-            'psnprofiles_id' => '888',
-        ]);
+        $versions = [601 => ['EU', 3001], 602 => ['NA', 3002], 603 => [null, 3003], 604 => ['HK', 3004], 605 => ['NA', null]];
+        foreach ($versions as $id => [$region, $psnprofilesId]) {
+            $this->addGame($id, 'Version', meta: [
+                'region' => $region,
+                'psnprofiles_id' => $psnprofilesId,
+                'parent_np_communication_id' => self::MERGED,
+            ]);
+        }
+        $notes = [3001 => 'EU note.', 3002 => 'NA note.', 3003 => 'No region note.', 3004 => 'HK note.'];
+        $expected = [
+            [$notes, 'NA note.'],
+            [[3001 => 'EU note.', 3004 => 'HK note.'], 'EU note.'],
+            [[3003 => 'No region note.'], 'No region note.'],
+            [[], null],
+        ];
 
-        $this->insertTrophyTitle([
-            'id' => 556,
-            'np_communication_id' => 'STACK-WITHOUT-NOTE',
-            'parent_np_communication_id' => 'MERGE-555',
-            'name' => 'Stack Without Note',
-            'platform' => 'PS4',
-            'region' => null,
-            'psnprofiles_id' => null,
-        ]);
+        foreach ($expected as [$available, $note]) {
+            $headerData = $this->createService($available)
+                ->buildHeaderData(new GameDetails(1, 'Example Game', self::MERGED));
 
-        $this->psnpPlusClient->withNotes([
-            888 => 'Child stack note.',
-        ]);
-
-        $headerData = $this->service->buildHeaderData(new GameDetails(1, 'Example Game', 'MERGE-555'));
-
-        $this->assertSame('Child stack note.', $headerData->psnpPlusNote);
-    }
-
-    public function testBuildHeaderDataPrefersRegionalOrderForMergePsnpPlusNotes(): void
-    {
-        $this->insertTrophyTitle([
-            'id' => 601,
-            'np_communication_id' => 'STACK-EU',
-            'parent_np_communication_id' => 'MERGE-600',
-            'name' => 'Stack EU',
-            'platform' => 'PS5',
-            'region' => 'EU',
-            'psnprofiles_id' => '3001',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 602,
-            'np_communication_id' => 'STACK-NA',
-            'parent_np_communication_id' => 'MERGE-600',
-            'name' => 'Stack NA',
-            'platform' => 'PS5',
-            'region' => 'NA',
-            'psnprofiles_id' => '3002',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 603,
-            'np_communication_id' => 'STACK-NO-REGION',
-            'parent_np_communication_id' => 'MERGE-600',
-            'name' => 'Stack Without Region',
-            'platform' => 'PS5',
-            'region' => null,
-            'psnprofiles_id' => '3003',
-        ]);
-
-        $this->insertTrophyTitle([
-            'id' => 604,
-            'np_communication_id' => 'STACK-HK',
-            'parent_np_communication_id' => 'MERGE-600',
-            'name' => 'Stack HK',
-            'platform' => 'PS5',
-            'region' => 'HK',
-            'psnprofiles_id' => '3004',
-        ]);
-
-        $this->psnpPlusClient->withNotes([
-            3001 => 'EU note.',
-            3002 => 'NA note.',
-            3003 => 'No region note.',
-            3004 => 'HK note.',
-        ]);
-
-        $headerData = $this->service->buildHeaderData(new GameDetails(1, 'Example Game', 'MERGE-600'));
-
-        $this->assertSame('NA note.', $headerData->psnpPlusNote);
+            $this->assertSame($note, $headerData->psnpPlusNote);
+        }
     }
 
     /**
-     * @param array{status:int,np_communication_id:string} $trophy
+     * @param array<int, string> $notes by PSNProfiles id
      */
-    private function insertTrophy(array $trophy): void
+    private function createService(array $notes): GameHeaderService
     {
-        $statement = $this->database->prepare(
-            'INSERT INTO trophy (np_communication_id) VALUES (:np_communication_id)'
-        );
-        $statement->bindValue(':np_communication_id', $trophy['np_communication_id'], PDO::PARAM_STR);
-        $statement->execute();
-
-        $trophyId = (int) $this->database->lastInsertId();
-
-        $metaStatement = $this->database->prepare(
-            'INSERT INTO trophy_meta (trophy_id, `status`) VALUES (:trophy_id, :status)'
-        );
-        $metaStatement->bindValue(':trophy_id', $trophyId, PDO::PARAM_INT);
-        $metaStatement->bindValue(':status', $trophy['status'], PDO::PARAM_INT);
-        $metaStatement->execute();
+        return new GameHeaderService($this->database, new TestPsnpPlusClient($notes));
     }
 
     /**
-     * @param array{id:int,np_communication_id:string,parent_np_communication_id:?string,name:string,platform:string,region:?string,obsolete_ids:?string} $row
+     * @param array<string, int|string|null> $columns of trophy_title
+     * @param array<string, int|string|null> $meta columns of trophy_title_meta
      */
-    private function insertTrophyTitle(array $row): void
+    private function addGame(int $id, string $name, array $columns = [], array $meta = []): void
     {
-        $statement = $this->database->prepare(
-            'INSERT INTO trophy_title (id, np_communication_id, `name`, platform) VALUES (:id, :np, :name, :platform)'
-        );
-        $statement->bindValue(':id', $row['id'], PDO::PARAM_INT);
-        $statement->bindValue(':np', $row['np_communication_id'], PDO::PARAM_STR);
-        $statement->bindValue(':name', $row['name'], PDO::PARAM_STR);
-        $statement->bindValue(':platform', $row['platform'], PDO::PARAM_STR);
-        $statement->execute();
-
-        $meta = $this->database->prepare(
-            'INSERT INTO trophy_title_meta (np_communication_id, parent_np_communication_id, region, obsolete_ids, psnprofiles_id) VALUES (:np, :parent, :region, :obsolete_ids, :psnprofiles_id)'
-        );
-        $meta->bindValue(':np', $row['np_communication_id'], PDO::PARAM_STR);
-        if ($row['parent_np_communication_id'] === null) {
-            $meta->bindValue(':parent', null, PDO::PARAM_NULL);
-        } else {
-            $meta->bindValue(':parent', $row['parent_np_communication_id'], PDO::PARAM_STR);
-        }
-        if ($row['region'] === null || $row['region'] === '') {
-            $meta->bindValue(':region', null, PDO::PARAM_NULL);
-        } else {
-            $meta->bindValue(':region', $row['region'], PDO::PARAM_STR);
-        }
-        if (isset($row['obsolete_ids']) && $row['obsolete_ids'] !== null && $row['obsolete_ids'] !== '') {
-            $meta->bindValue(':obsolete_ids', $row['obsolete_ids'], PDO::PARAM_STR);
-        } else {
-            $meta->bindValue(':obsolete_ids', null, PDO::PARAM_NULL);
-        }
-        if (isset($row['psnprofiles_id']) && $row['psnprofiles_id'] !== null && $row['psnprofiles_id'] !== '') {
-            $meta->bindValue(':psnprofiles_id', $row['psnprofiles_id'], PDO::PARAM_STR);
-        } else {
-            $meta->bindValue(':psnprofiles_id', null, PDO::PARAM_NULL);
-        }
-        $meta->execute();
+        $this->fixture->addGame(sprintf('NPWR%05d_00', $id), ['id' => $id, 'name' => $name, ...$columns], $meta);
     }
 
     /**
      * @param list<Game> $games
      * @return list<array{int, string, string, ?string}>
      */
-    private function summarize(array $games): array
+    private static function summarize(array $games): array
     {
         return array_map(
             static fn (Game $game): array => [$game->id, $game->name, $game->platform, $game->region],

@@ -13,7 +13,7 @@ final readonly class IgdbSyncService
         private IgdbGameFetcher $fetcher,
         private IgdbGameRepository $games,
         private IgdbLinkRepository $links,
-        private ?Psn100Logger $logger = null,
+        private Psn100Logger $logger,
     ) {
     }
 
@@ -70,7 +70,7 @@ final readonly class IgdbSyncService
 
         $missing = array_values(array_diff($ids, array_keys($fetched)));
         $newlyMissing = $this->links->markMissing($missing, new DateTimeImmutable('now'));
-        if ($newlyMissing !== [] && $this->logger !== null) {
+        if ($newlyMissing !== []) {
             $this->logger->log(sprintf(
                 'IGDB has no usable game with ID %s. Check the IGDB ID on the trophy lists linked to it.',
                 implode(', ', $newlyMissing)

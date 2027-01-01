@@ -9,8 +9,7 @@ use PSN100\Igdb\IgdbHttpResponse;
 use PSN100\Igdb\IgdbHttpTransport;
 use PSN100\Igdb\IgdbStateRepository;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 final class IgdbClientTestTransport implements IgdbHttpTransport
 {
@@ -38,7 +37,7 @@ final class IgdbClientTestTransport implements IgdbHttpTransport
     }
 }
 
-final class IgdbClientTest extends TestCase
+final class IgdbClientTest extends MysqlTestCase
 {
     private const string TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 
@@ -51,10 +50,12 @@ final class IgdbClientTest extends TestCase
 
     private float $now = 1_800_000_000.0;
 
+    #[\Override]
     protected function setUp(): void
     {
+        parent::setUp();
         $this->transport = new IgdbClientTestTransport();
-        $this->state = new IgdbStateRepository(IgdbTestDatabase::create());
+        $this->state = new IgdbStateRepository($this->database);
         $this->sleeps = [];
         $this->now = 1_800_000_000.0;
     }

@@ -6,9 +6,9 @@ use PSN100\FilterCheckbox;
 use PSN100\Platform;
 use PSN100\PlatformFilter;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class PlatformFilterTest extends TestCase
+final class PlatformFilterTest extends MysqlTestCase
 {
     public function testReadsThePlatformsFromTheAddress(): void
     {
@@ -32,12 +32,9 @@ final class PlatformFilterTest extends TestCase
 
     public function testFindsTheGamesOnAnyOfThePlatforms(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->exec(
-            "CREATE TABLE trophy_title (id INTEGER, platform TEXT);
-            INSERT INTO trophy_title VALUES (1, 'PS4'), (2, 'PS4,PS5'), (3, 'PSVITA'), (4, 'PSVR'), (5, 'PS4,PSVR'),
-                (6, 'PS5,PSVR2'), (7, 'PC'), (8, 'PS3')"
-        );
+        foreach (['PS4', 'PS4,PS5', 'PSVITA', 'PSVR', 'PS4,PSVR', 'PS5,PSVR2', 'PC', 'PS3'] as $index => $platform) {
+            $this->fixture->addGame("NPWR0000{$index}_00", ['id' => $index + 1, 'platform' => $platform]);
+        }
         $expected = [
             [[], [1, 2, 3, 4, 5, 6, 7, 8]],
             [[Platform::Ps4], [1, 2, 5]],
@@ -49,9 +46,11 @@ final class PlatformFilterTest extends TestCase
         foreach ($expected as [$platforms, $ids]) {
             $filter = new PlatformFilter($platforms);
             // The "AND" shows that the condition can stand next to others.
-            $found = $database->query("SELECT id FROM trophy_title tt WHERE id > 0 AND {$filter->toSql()} ORDER BY id");
+            $found = $this->fixture->execute(
+                "SELECT id FROM trophy_title tt WHERE id > 0 AND {$filter->toSql()} ORDER BY id"
+            );
 
-            $this->assertSame($ids, array_map(intval(...), $found->fetchAll(PDO::FETCH_COLUMN)));
+            $this->assertSame($ids, $found->fetchAll(PDO::FETCH_COLUMN));
         }
     }
 

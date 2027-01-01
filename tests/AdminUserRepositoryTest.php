@@ -4,27 +4,17 @@ declare(strict_types=1);
 
 use PSN100\Admin\AdminUserRepository;
 
-final class AdminUserRepositoryTest extends TestCase
-{
-    private PDO $pdo;
+require_once __DIR__ . '/MysqlTestCase.php';
 
+final class AdminUserRepositoryTest extends MysqlTestCase
+{
     private AdminUserRepository $repository;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec(
-            <<<'SQL'
-            CREATE TABLE admin_user (
-                username TEXT PRIMARY KEY,
-                password_hash TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )
-            SQL
-        );
-
-        $this->repository = new AdminUserRepository($this->pdo);
+        parent::setUp();
+        $this->repository = new AdminUserRepository($this->database);
     }
 
     public function testHasAnyAdminReturnsFalseWhenTableIsEmpty(): void
@@ -34,35 +24,32 @@ final class AdminUserRepositoryTest extends TestCase
 
     public function testHasAnyAdminReturnsTrueWhenAtLeastOneUserExists(): void
     {
-        $this->insertAdmin('admin', password_hash('secret', PASSWORD_DEFAULT));
+        $this->insertAdmin('admin', 'secret');
 
         $this->assertTrue($this->repository->hasAnyAdmin());
     }
 
     public function testVerifyCredentialsAcceptsMatchingPassword(): void
     {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
+        $this->insertAdmin('admin-user', 'secret-password');
 
         $this->assertTrue($this->repository->verifyCredentials('admin-user', 'secret-password'));
     }
 
     public function testVerifyCredentialsRejectsInvalidPasswordOrUnknownUser(): void
     {
-        $this->insertAdmin('admin-user', password_hash('secret-password', PASSWORD_DEFAULT));
+        $this->insertAdmin('admin-user', 'secret-password');
 
         $this->assertFalse($this->repository->verifyCredentials('admin-user', 'wrong-password'));
         $this->assertFalse($this->repository->verifyCredentials('missing-user', 'secret-password'));
         $this->assertFalse($this->repository->verifyCredentials('', 'secret-password'));
     }
 
-    private function insertAdmin(string $username, string $passwordHash): void
+    private function insertAdmin(string $username, string $password): void
     {
-        $statement = $this->pdo->prepare(
-            'INSERT INTO admin_user (username, password_hash) VALUES (:username, :password_hash)'
+        $this->fixture->insert(
+            'admin_user',
+            ['username' => $username, 'password_hash' => password_hash($password, PASSWORD_DEFAULT)]
         );
-        $statement->execute([
-            ':username' => $username,
-            ':password_hash' => $passwordHash,
-        ]);
     }
 }

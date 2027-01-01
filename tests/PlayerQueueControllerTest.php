@@ -8,14 +8,11 @@ use PSN100\Queue\PlayerQueueController;
 use PSN100\Queue\QueueReply;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 require_once __DIR__ . '/TestSession.php';
 
 final class PlayerQueueControllerTest extends MysqlTestCase
 {
     private const string IP_ADDRESS = '192.0.2.1';
-
-    private MysqlTrophyFixture $fixture;
 
     private PlayerQueueController $controller;
 
@@ -24,7 +21,6 @@ final class PlayerQueueControllerTest extends MysqlTestCase
     {
         parent::setUp();
         TestSession::start();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->fixture->execute("INSERT INTO setting (id, refresh_token, npsso, scanning) VALUES (1, '', '', '1')");
         $this->controller = new PlayerQueueController($this->database);
     }

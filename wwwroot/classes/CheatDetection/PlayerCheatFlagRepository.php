@@ -6,14 +6,13 @@ namespace PSN100\CheatDetection;
 
 use PDO;
 use PSN100\PlayerStatus;
+use PSN100\Queue\PlayerQueue;
 
 /**
  * Changes a player's cheater status and keeps track of manual flags.
  */
 final readonly class PlayerCheatFlagRepository
 {
-    private const string REQUEUE_IP_ADDRESS = '127.0.0.1';
-
     public function __construct(
         private PDO $database,
     ) {
@@ -95,8 +94,8 @@ final readonly class PlayerCheatFlagRepository
     /**
      * Unflags the player and queues a rescan so status and ranks are recalculated.
      * Never unflags a manually flagged player: the manual marker is re-checked in
-     * the same statement, which on MySQL also locks it against a concurrent
-     * manual flag. Returns true when the status changed.
+     * the same statement, which also locks it against a concurrent manual flag.
+     * Returns true when the status changed.
      */
     public function unflag(int $accountId, string $onlineId): bool
     {
@@ -122,33 +121,22 @@ final readonly class PlayerCheatFlagRepository
             return false;
         }
 
-        $queue = $this->database->prepare(
-            <<<'SQL'
-            INSERT INTO player_queue (online_id, ip_address)
-            SELECT :online_id, :ip_address
-            WHERE NOT EXISTS (SELECT 1 FROM player_queue WHERE online_id = :existing_online_id)
-            SQL
-        );
-        $queue->bindValue(':online_id', $onlineId, PDO::PARAM_STR);
-        $queue->bindValue(':ip_address', self::REQUEUE_IP_ADDRESS, PDO::PARAM_STR);
-        $queue->bindValue(':existing_online_id', $onlineId, PDO::PARAM_STR);
-        $queue->execute();
+        new PlayerQueue($this->database)->addForTheSite($onlineId);
 
         return true;
     }
 
+    /**
+     * A player who was flagged by hand before keeps the old note.
+     */
     public function markManual(int $accountId, string $note = ''): void
     {
         $statement = $this->database->prepare(
-            <<<'SQL'
-            INSERT INTO player_cheat_manual_flag (account_id, note)
-            SELECT :account_id, :note
-            WHERE NOT EXISTS (SELECT 1 FROM player_cheat_manual_flag WHERE account_id = :existing_account_id)
-            SQL
+            'INSERT INTO player_cheat_manual_flag (account_id, note) VALUES (:account_id, :note)
+            ON DUPLICATE KEY UPDATE account_id = player_cheat_manual_flag.account_id'
         );
         $statement->bindValue(':account_id', $accountId, PDO::PARAM_INT);
         $statement->bindValue(':note', $note, PDO::PARAM_STR);
-        $statement->bindValue(':existing_account_id', $accountId, PDO::PARAM_INT);
         $statement->execute();
     }
 

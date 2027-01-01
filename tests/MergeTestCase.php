@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 /**
  * Games with versions to merge, clone and copy.
@@ -14,15 +13,6 @@ abstract class MergeTestCase extends MysqlTestCase
     protected const string PS5 = 'NPWR00005_00';
     protected const string MERGED = 'MERGE_000001';
     protected const string OTHER_MERGED = 'MERGE_000002';
-
-    protected MysqlTrophyFixture $fixture;
-
-    #[\Override]
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
-    }
 
     /**
      * @param array<string, list<string|array<string, int|string>>> $groups the trophies by group id: their names, or

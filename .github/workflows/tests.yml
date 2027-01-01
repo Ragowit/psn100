@@ -21,11 +21,10 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        # Same release series as production, for the tests that need MySQL.
+        # Same release series as production.
         image: mysql:9.7
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: psn100
         ports:
           - 3306:3306
         options: >-
@@ -41,7 +40,7 @@ jobs:
         uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea # v2
         with:
           php-version: '8.6'
-          extensions: pdo, pdo_sqlite, sqlite3, pdo_mysql, mbstring, intl, curl, gd, bcmath, gmp, zip
+          extensions: pdo, pdo_mysql, mbstring, intl, curl, gd, bcmath, gmp, zip
           coverage: none
           tools: none
 
@@ -50,7 +49,6 @@ jobs:
         env:
           PSN100_INTEGRATION_TEST_DB: '1'
           DB_HOST: 127.0.0.1
-          DB_NAME: psn100
           DB_USER: root
           DB_PASSWORD: root
 
@@ -84,7 +82,7 @@ jobs:
         uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea # v2
         with:
           php-version: '8.6'
-          extensions: pdo, pdo_sqlite, pdo_mysql, mbstring, intl, curl, gd, bcmath, gmp, zip
+          extensions: pdo, pdo_mysql, mbstring, intl, curl, gd, bcmath, gmp, zip
           coverage: none
           tools: phpstan:2.4.0
 

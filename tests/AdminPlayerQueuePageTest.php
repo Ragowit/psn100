@@ -9,33 +9,33 @@ use PSN100\Admin\PlayerQueueAdminService;
 use PSN100\HttpMethod;
 use PSN100\PlayerStatus;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class AdminPlayerQueuePageTest extends TestCase
+final class AdminPlayerQueuePageTest extends MysqlTestCase
 {
-    private PDO $database;
-
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            'CREATE TABLE player_queue (online_id TEXT PRIMARY KEY, request_time TEXT NOT NULL, offset INTEGER NOT NULL DEFAULT 0, ip_address TEXT NOT NULL)'
-        );
-        $this->database->exec('CREATE TABLE player (account_id TEXT PRIMARY KEY, online_id TEXT UNIQUE, status INTEGER NOT NULL)');
-        $this->database->exec('CREATE TABLE setting (id INTEGER PRIMARY KEY, scanning TEXT NOT NULL UNIQUE)');
+        parent::setUp();
+        $queue = [
+            'Charlie' => ['2026-12-16 10:00:00', '203.0.113.5'],
+            'Alpha' => ['2026-12-16 09:00:00', '198.51.100.7'],
+            'Bravo' => ['2026-12-16 09:00:00', '203.0.113.5'],
+            'Delta' => ['2026-12-16 11:00:00', '127.0.0.1'],
+        ];
+        foreach ($queue as $onlineId => [$requestTime, $ipAddress]) {
+            $this->fixture->insert(
+                'player_queue',
+                ['online_id' => $onlineId, 'request_time' => $requestTime, 'ip_address' => $ipAddress]
+            );
+        }
 
-        $this->database->exec(
-            "INSERT INTO player_queue (online_id, request_time, ip_address) VALUES
-                ('Charlie', '2026-12-16 10:00:00', '203.0.113.5'),
-                ('Alpha', '2026-12-16 09:00:00', '198.51.100.7'),
-                ('Bravo', '2026-12-16 09:00:00', '203.0.113.5'),
-                ('Delta', '2026-12-16 11:00:00', '127.0.0.1')"
-        );
-        $this->database->exec(
-            "INSERT INTO player (account_id, online_id, status) VALUES ('1001', 'Bravo', 0), ('1002', 'Delta', 1)"
-        );
-        $this->database->exec("INSERT INTO setting (id, scanning) VALUES (1, '1'), (2, 'Alpha')");
+        $this->fixture->addPlayer('1001', ['online_id' => 'Bravo']);
+        $this->fixture->addPlayer('1002', ['online_id' => 'Delta', 'status' => PlayerStatus::FLAGGED->value]);
+
+        foreach (['1', 'Alpha'] as $index => $scanning) {
+            $this->fixture->insert('setting', ['id' => $index + 1, 'scanning' => $scanning]);
+        }
     }
 
     public function testGetListsQueueInScanOrderWithDetails(): void
@@ -187,9 +187,7 @@ final class AdminPlayerQueuePageTest extends TestCase
      */
     private function queuedNames(): array
     {
-        $names = $this->database->query('SELECT online_id FROM player_queue ORDER BY online_id')
+        return $this->fixture->execute('SELECT online_id FROM player_queue ORDER BY online_id')
             ->fetchAll(PDO::FETCH_COLUMN);
-
-        return array_map(static fn (mixed $name): string => (string) $name, $names);
     }
 }

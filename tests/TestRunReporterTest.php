@@ -53,6 +53,26 @@ final class TestRunReporterTest extends TestCase
         ], $output);
     }
 
+    public function testReportSaysHowManyClassesWereLeftOut(): void
+    {
+        $output = [];
+        $reporter = new TestRunReporter(static function (string $line) use (&$output): void {
+            $output[] = $line;
+        });
+
+        $exitCode = $reporter->report(
+            new TestSuiteResult([new TestResult('ExampleTest', 'testExample', TestStatus::PASSED)], ['First', 'Second'])
+        );
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame([
+            '[PASS] ExampleTest::testExample',
+            '',
+            '2 test classes need MySQL and were left out. AGENTS.md says how to run them.',
+            'All 1 tests passed.',
+        ], $output);
+    }
+
     public function testReportReturnsErrorCodeWhenNoTestsExecuted(): void
     {
         $output = [];

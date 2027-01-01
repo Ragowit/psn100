@@ -10,20 +10,16 @@ use PSN100\PlayStation\PsnHttpResponse;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 require_once __DIR__ . '/PsnTitleFixture.php';
 
 final class PsnGameLookupServiceTest extends MysqlTestCase
 {
-    private MysqlTrophyFixture $fixture;
-
     private FakePsnHttpTransport $transport;
 
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->fixture->addTitle('NPWR10000_00', []);
         $this->fixture->addTitle('MERGE_000001', []);
         $this->transport = new FakePsnHttpTransport([]);

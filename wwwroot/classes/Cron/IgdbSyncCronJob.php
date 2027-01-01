@@ -7,9 +7,17 @@ namespace PSN100\Cron;
 use Closure;
 use DateInterval;
 use DateTimeImmutable;
+use PDO;
 use PSN100\Igdb\IgdbAutoMatcher;
+use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbFilterOptionRepository;
+use PSN100\Igdb\IgdbGameFetcher;
+use PSN100\Igdb\IgdbGameRepository;
+use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbMatchRepository;
+use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbStateRepository;
+use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
@@ -19,11 +27,11 @@ use PSN100\Psn100Logger;
  *
  * Every run links unlinked trophy lists that have a safe IGDB match, fetches
  * games that were linked since the last run and looks up the IGDB games
- * visitors suggested. Once a day it
- * refetches linked games that changed on IGDB, and once a week it refetches
- * every linked game (company renames and similar edits don't always touch the
- * game's own updated_at) and drops games nothing links to any more. Last, it
- * counts the genres, themes and so on that the filter on /game lists.
+ * visitors suggested. Once a day it refetches linked games that changed on
+ * IGDB, and once a week it refetches every linked game (company renames and
+ * similar edits don't always touch the game's own updated_at) and drops games
+ * nothing links to any more. Last, it counts the genres, themes and so on that
+ * the filter on /game lists.
  *
  * Like the other cron jobs it retries failed steps until they succeed, with a
  * growing pause so an IGDB outage doesn't hammer the API.
@@ -41,6 +49,16 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
 
     private CronJobSteps $steps;
 
+    private IgdbStateRepository $state;
+
+    private IgdbAutoMatcher $autoMatcher;
+
+    private IgdbSyncService $syncService;
+
+    private IgdbSubmissionResolver $submissionResolver;
+
+    private IgdbFilterOptionRepository $filterOptions;
+
     /** @var Closure(): DateTimeImmutable */
     private Closure $clock;
 
@@ -49,15 +67,13 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
      * @param (Closure(): DateTimeImmutable)|null $clock
      */
     public function __construct(
-        private IgdbSyncService $syncService,
-        private IgdbStateRepository $state,
-        Psn100Logger $logger,
+        PDO $database,
+        IgdbClient $client,
         Closure $sleeper = sleep(...),
         ?Closure $clock = null,
-        private ?IgdbSubmissionResolver $submissionResolver = null,
-        private ?IgdbAutoMatcher $autoMatcher = null,
-        private ?IgdbFilterOptionRepository $filterOptions = null,
     ) {
+        $logger = new Psn100Logger($database);
+        $links = new IgdbLinkRepository($database);
         $this->steps = new CronJobSteps(
             'IGDB sync',
             $logger,
@@ -65,30 +81,33 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
             self::FIRST_PAUSE_SECONDS,
             self::LONGEST_PAUSE_SECONDS
         );
+        $this->state = new IgdbStateRepository($database);
+        $this->autoMatcher = new IgdbAutoMatcher(
+            $client,
+            new IgdbMatchRepository($database),
+            $links,
+            new IgdbRejectionRepository($database),
+            $logger
+        );
+        $this->syncService = new IgdbSyncService(
+            new IgdbGameFetcher($client),
+            new IgdbGameRepository($database),
+            $links,
+            $logger
+        );
+        $this->submissionResolver = new IgdbSubmissionResolver($client, new IgdbSubmissionRepository($database));
+        $this->filterOptions = new IgdbFilterOptionRepository($database, $this->state);
         $this->clock = $clock ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now');
     }
 
     #[\Override]
     public function run(): void
     {
-        if ($this->autoMatcher !== null) {
-            $matcher = $this->autoMatcher;
-            $this->steps->run('automatic matches', fn(): int => $matcher->matchDue());
-        }
-
+        $this->steps->run('automatic matches', fn(): int => $this->autoMatcher->matchDue());
         $this->steps->run('new links', fn(): int => $this->syncService->syncUnfetched());
-
-        if ($this->submissionResolver !== null) {
-            $resolver = $this->submissionResolver;
-            $this->steps->run('visitor submissions', fn(): int => $resolver->resolvePending());
-        }
-
+        $this->steps->run('visitor submissions', fn(): int => $this->submissionResolver->resolvePending());
         $this->refreshLinkedGames();
-
-        if ($this->filterOptions !== null) {
-            $filterOptions = $this->filterOptions;
-            $this->steps->run('filter options', fn(): int => $filterOptions->refreshListedOptions());
-        }
+        $this->steps->run('filter options', fn(): int => $this->filterOptions->refreshListedOptions());
     }
 
     private function refreshLinkedGames(): void

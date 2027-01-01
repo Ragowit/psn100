@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 require_once __DIR__ . '/PageProcess.php';
 
 /**
@@ -14,14 +13,11 @@ final class StreamOverlayTest extends MysqlTestCase
     private const string ACCOUNT_ID = '1000000000000000001';
     private const string ONLINE_ID = 'p000000000000001';
 
-    private MysqlTrophyFixture $fixture;
-
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->fixture->addPlayer(self::ACCOUNT_ID);
         $this->fixture->execute('UPDATE player SET bronze = 4321');
         $this->fixture->addTitle('NPWR00001_00', ['default' => ['bronze', 'gold']]);

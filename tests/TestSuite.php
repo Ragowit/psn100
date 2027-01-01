@@ -63,9 +63,16 @@ final readonly class TestSuite implements TestSuiteInterface
     public function run(): TestSuiteResult
     {
         $results = [];
+        $leftOutClasses = [];
 
         foreach ($this->testClasses as $testClass) {
             $testCase = new $testClass();
+
+            if (!$testCase->canRun()) {
+                $leftOutClasses[] = $testClass;
+
+                continue;
+            }
 
             foreach ($testCase->runTests() as $result) {
                 if (!$result instanceof TestResult) {
@@ -76,7 +83,7 @@ final readonly class TestSuite implements TestSuiteInterface
             }
         }
 
-        return new TestSuiteResult($results);
+        return new TestSuiteResult($results, $leftOutClasses);
     }
 
     /**

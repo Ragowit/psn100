@@ -23,9 +23,8 @@ final readonly class IgdbMergedReleaseDate
         }
 
         // One correlated subquery driven by the list's own link, so lists without a link cost one
-        // primary-key lookup and the merge children are only read for linked lists. CASE instead of
-        // LEAST so the same SQL runs on SQLite in the tests; with no dated child, MIN() is NULL, the
-        // comparison is NULL and the list keeps its own date.
+        // primary-key lookup and the merge children are only read for linked lists. With no dated
+        // child, MIN() is NULL, the comparison is NULL and the list keeps its own date.
         return sprintf(
             '(SELECT CASE WHEN MIN(child_game.first_release_date) < own_game.first_release_date'
                 . ' THEN MIN(child_game.first_release_date) ELSE own_game.first_release_date END'

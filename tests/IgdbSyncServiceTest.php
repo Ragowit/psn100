@@ -14,8 +14,8 @@ use PSN100\Igdb\IgdbStateRepository;
 use PSN100\Igdb\IgdbSyncService;
 use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/IgdbApiGame.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 /**
  * Answers IGDB queries from an in-memory list of game rows.
@@ -77,22 +77,25 @@ final class IgdbSyncServiceTestTransport implements IgdbHttpTransport
     }
 }
 
-final class IgdbSyncServiceTest extends TestCase
+final class IgdbSyncServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbLinkRepository $links;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
+        parent::setUp();
         $this->links = new IgdbLinkRepository($this->database);
+
+        foreach (['NPWR00001_00', 'NPWR00002_00', 'NPWR05974_00', 'NPWR07897_00'] as $npCommunicationId) {
+            $this->fixture->addGame($npCommunicationId);
+        }
     }
 
     public function testSyncUnfetchedStoresNewlyLinkedGames(): void
     {
         $this->links->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
-        $transport = new IgdbSyncServiceTestTransport([7334 => IgdbTestDatabase::apiGameRow(7334)]);
+        $transport = new IgdbSyncServiceTestTransport([7334 => IgdbApiGame::row(7334)]);
 
         $this->assertSame(1, $this->createService($transport)->syncUnfetched());
 
@@ -115,10 +118,10 @@ final class IgdbSyncServiceTest extends TestCase
     {
         $this->links->save('NPWR05974_00', 90628, IgdbLinkSource::Admin);
         $this->links->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
-        $bundle = IgdbTestDatabase::apiGameRow(90628, 'Diablo III: Eternal Collection');
+        $bundle = IgdbApiGame::row(90628, 'Diablo III: Eternal Collection');
         $bundle['game_type'] = ['id' => 3, 'type' => 'Bundle'];
         $bundle['first_release_date'] = 1498521600; // 2017-06-27
-        $transport = new IgdbSyncServiceTestTransport([90628 => $bundle, 7334 => IgdbTestDatabase::apiGameRow(7334)]);
+        $transport = new IgdbSyncServiceTestTransport([90628 => $bundle, 7334 => IgdbApiGame::row(7334)]);
         $transport->bundleContents = [
             ['bundles' => [90628, 5], 'first_release_date' => 1408406400], // 2014-08-19
             ['bundles' => [90628], 'first_release_date' => 1498521600], // 2017-06-27
@@ -135,7 +138,7 @@ final class IgdbSyncServiceTest extends TestCase
     public function testBundleCountsContainedGamesWithTheirOriginalsDate(): void
     {
         $this->links->save('NPWR05974_00', 23954, IgdbLinkSource::Admin);
-        $bundle = IgdbTestDatabase::apiGameRow(23954, "Assassin's Creed: The Ezio Collection");
+        $bundle = IgdbApiGame::row(23954, "Assassin's Creed: The Ezio Collection");
         $bundle['game_type'] = ['type' => 'Bundle'];
         $bundle['first_release_date'] = 1479168000; // 2016-11-15
         $transport = new IgdbSyncServiceTestTransport([23954 => $bundle]);
@@ -158,7 +161,7 @@ final class IgdbSyncServiceTest extends TestCase
     public function testBundleKeepsItsOwnDateWhenItsGamesAreLater(): void
     {
         $this->links->save('NPWR05974_00', 90628, IgdbLinkSource::Admin);
-        $bundle = IgdbTestDatabase::apiGameRow(90628, 'Later bundle');
+        $bundle = IgdbApiGame::row(90628, 'Later bundle');
         $bundle['game_type'] = ['type' => 'Bundle'];
         $transport = new IgdbSyncServiceTestTransport([90628 => $bundle]);
         $transport->bundleContents = [['bundles' => [90628], 'first_release_date' => 1498521600]];
@@ -170,10 +173,10 @@ final class IgdbSyncServiceTest extends TestCase
     public function testResavingReplacesOldRelations(): void
     {
         $this->links->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
-        $transport = new IgdbSyncServiceTestTransport([7334 => IgdbTestDatabase::apiGameRow(7334)]);
+        $transport = new IgdbSyncServiceTestTransport([7334 => IgdbApiGame::row(7334)]);
         $this->createService($transport)->syncAll();
 
-        $row = IgdbTestDatabase::apiGameRow(7334, 'Bloodborne (renamed)');
+        $row = IgdbApiGame::row(7334, 'Bloodborne (renamed)');
         $row['genres'] = [['id' => 12, 'name' => 'RPG']];
         $transport->games[7334] = $row;
         $this->createService($transport)->syncAll();
@@ -201,7 +204,7 @@ final class IgdbSyncServiceTest extends TestCase
         $this->assertSame([], $this->links->findUnfetchedGameIds(), 'Missing games are not retried every run.');
         $this->assertSame('1', (string) $this->database->query('SELECT COUNT(*) FROM log')->fetchColumn());
 
-        $transport->games[999] = IgdbTestDatabase::apiGameRow(999, 'Now on IGDB');
+        $transport->games[999] = IgdbApiGame::row(999, 'Now on IGDB');
         $this->createService($transport)->syncAll();
 
         $this->assertFalse($this->links->find('NPWR00001_00')?->missingOnIgdb ?? true);
@@ -212,7 +215,7 @@ final class IgdbSyncServiceTest extends TestCase
         $this->links->save('NPWR00001_00', 7334, IgdbLinkSource::Admin);
         $this->links->save('NPWR00002_00', 999, IgdbLinkSource::Admin);
         $transport = new IgdbSyncServiceTestTransport([
-            7334 => IgdbTestDatabase::apiGameRow(7334),
+            7334 => IgdbApiGame::row(7334),
             999 => ['id' => 999, 'name' => ''],
         ]);
 
@@ -231,12 +234,12 @@ final class IgdbSyncServiceTest extends TestCase
         $this->links->save('NPWR00001_00', 1, IgdbLinkSource::Admin);
         $this->links->save('NPWR00002_00', 2, IgdbLinkSource::Admin);
         $transport = new IgdbSyncServiceTestTransport(
-            [1 => IgdbTestDatabase::apiGameRow(1, 'One'), 2 => IgdbTestDatabase::apiGameRow(2, 'Two')],
+            [1 => IgdbApiGame::row(1, 'One'), 2 => IgdbApiGame::row(2, 'Two')],
             [2]
         );
         $this->createService($transport)->syncUnfetched();
-        $transport->games[1] = IgdbTestDatabase::apiGameRow(1, 'One changed');
-        $transport->games[2] = IgdbTestDatabase::apiGameRow(2, 'Two changed');
+        $transport->games[1] = IgdbApiGame::row(1, 'One changed');
+        $transport->games[2] = IgdbApiGame::row(2, 'Two changed');
 
         $this->assertSame(1, $this->createService($transport)->syncChanged(new DateTimeImmutable('-1 day')));
 
@@ -247,7 +250,7 @@ final class IgdbSyncServiceTest extends TestCase
     public function testSyncAllRemovesGamesNoLongerLinked(): void
     {
         $this->links->save('NPWR00001_00', 1, IgdbLinkSource::Admin);
-        $transport = new IgdbSyncServiceTestTransport([1 => IgdbTestDatabase::apiGameRow(1)]);
+        $transport = new IgdbSyncServiceTestTransport([1 => IgdbApiGame::row(1)]);
         $this->createService($transport)->syncUnfetched();
 
         $this->links->remove('NPWR00001_00');

@@ -6,19 +6,15 @@ use PSN100\Cron\PlayerScanQueueSelector;
 use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanQueueSelectorTest extends MysqlTestCase
 {
-    private MysqlTrophyFixture $fixture;
-
     private int $lastAccountId = 0;
 
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->lastAccountId = 0;
         $this->database->exec(
             "INSERT INTO setting (id, refresh_token, npsso, scanning) VALUES (1, '', '', '1'), (2, '', '', '2')"

@@ -2,43 +2,41 @@
 
 declare(strict_types=1);
 
+use PSN100\GameAvailabilityStatus;
 use PSN100\Paginator;
 use PSN100\PlayerTrophy;
 use PSN100\TrophyListService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class TrophyListServiceTest extends TestCase
+final class TrophyListServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            'CREATE TABLE trophy (id INTEGER PRIMARY KEY, np_communication_id TEXT, type TEXT, name TEXT, '
-            . 'detail TEXT, icon_url TEXT, progress_target_value INTEGER, reward_name TEXT, reward_image_url TEXT)'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_meta (trophy_id INTEGER PRIMARY KEY, rarity_percent REAL, '
-            . 'in_game_rarity_percent REAL, status INTEGER)'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT, '
-            . 'icon_url TEXT, platform TEXT)'
-        );
-        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER, region TEXT)');
-
-        $this->insertGame(1, 'NPWR00001_00', 0);
-        $this->insertGame(2, 'NPWR00002_00', 1);
-        $this->insertTrophy(1, 'NPWR00001_00', 12.5);
-        $this->insertTrophy(2, 'NPWR00001_00', 90.0);
-        $this->insertTrophy(3, 'NPWR00001_00', 50.0);
-        $this->insertTrophy(4, 'NPWR00001_00', 50.0);
-        $this->insertTrophy(5, 'NPWR00001_00', 99.0, 1);
-        $this->insertTrophy(6, 'NPWR00002_00', 95.0);
-        $this->insertTrophy(7, 'NPWR00002_00', 96.0, 1);
+        parent::setUp();
+        $this->fixture->addGame('NPWR00001_00', ['id' => 1, 'name' => 'Game 1']);
+        $this->fixture->addGame('NPWR00002_00', ['id' => 2], ['status' => GameAvailabilityStatus::DELISTED->value]);
+        // Game, rarity, and whether it can't be earned anymore.
+        $trophies = [
+            1 => ['NPWR00001_00', 12.5, 0],
+            2 => ['NPWR00001_00', 90.0, 0],
+            3 => ['NPWR00001_00', 50.0, 0],
+            4 => ['NPWR00001_00', 50.0, 0],
+            5 => ['NPWR00001_00', 99.0, 1],
+            6 => ['NPWR00002_00', 95.0, 0],
+            7 => ['NPWR00002_00', 96.0, 1],
+        ];
+        foreach ($trophies as $id => [$npCommunicationId, $rarity, $status]) {
+            $this->fixture->addTrophy(
+                $npCommunicationId,
+                'default',
+                $id,
+                'bronze',
+                ['id' => $id, 'name' => 'Trophy ' . $id],
+                ['rarity_percent' => $rarity, 'status' => $status]
+            );
+        }
     }
 
     public function testCountsOnlyObtainableTrophiesInNormalGames(): void
@@ -76,21 +74,5 @@ final class TrophyListServiceTest extends TestCase
     private function trophyIds(array $trophies): array
     {
         return array_map(static fn (PlayerTrophy $trophy): int => $trophy->trophy->id, $trophies);
-    }
-
-    private function insertGame(int $id, string $npCommunicationId, int $status): void
-    {
-        $this->database->prepare('INSERT INTO trophy_title VALUES (?, ?, ?, ?, ?)')
-            ->execute([$id, $npCommunicationId, 'Game ' . $id, 'game.png', 'PS5']);
-        $this->database->prepare('INSERT INTO trophy_title_meta VALUES (?, ?, NULL)')
-            ->execute([$npCommunicationId, $status]);
-    }
-
-    private function insertTrophy(int $id, string $npCommunicationId, float $rarity, int $status = 0): void
-    {
-        $this->database->prepare('INSERT INTO trophy VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL)')
-            ->execute([$id, $npCommunicationId, 'bronze', 'Trophy ' . $id, 'Detail', 'trophy.png']);
-        $this->database->prepare('INSERT INTO trophy_meta VALUES (?, ?, ?, ?)')
-            ->execute([$id, $rarity, $rarity, $status]);
     }
 }
