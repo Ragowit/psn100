@@ -23,12 +23,19 @@ final class PsnpPlusClientTest extends TestCase
         $games = new PsnpPlusClient($this->createList([
             12 => ['trophies' => [1, 5], 'note' => " The servers are closed.\n"],
             345 => ['trophies' => ['0']],
+            9 => ['note' => 'It&#39;s &#34;closed&#34; &amp; &lt;b&gt;gone&lt;/b&gt;.'],
             6 => ['note' => ' '],
             78 => null,
         ]))->fetchList();
 
         $this->assertSame(
-            [[12, [1, 5], 'The servers are closed.'], [345, [0], null], [6, [], null], [78, [], null]],
+            [
+                [12, [1, 5], 'The servers are closed.'],
+                [345, [0], null],
+                [9, [], 'It\'s "closed" & <b>gone</b>.'],
+                [6, [], null],
+                [78, [], null],
+            ],
             array_map(
                 static fn (PsnpPlusGame $game): array => [$game->psnprofilesId, $game->trophies, $game->note],
                 $games

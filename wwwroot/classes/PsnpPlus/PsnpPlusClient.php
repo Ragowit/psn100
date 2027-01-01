@@ -45,7 +45,8 @@ final readonly class PsnpPlusClient
         foreach ($list as $psnprofilesId => $entry) {
             $trophies = $entry['trophies'] ?? null;
             $note = $entry['note'] ?? null;
-            $note = is_string($note) ? trim($note) : '';
+            // The list has HTML entities, such as &#34; for a quotation mark.
+            $note = is_string($note) ? trim(html_entity_decode($note, ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
             $games[] = new PsnpPlusGame(
                 (int) $psnprofilesId,
                 is_array($trophies) ? array_map(intval(...), array_values($trophies)) : [],
