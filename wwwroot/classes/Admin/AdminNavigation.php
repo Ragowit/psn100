@@ -54,7 +54,7 @@ final readonly class AdminNavigation
             new AdminNavigationItem('PSNP+', '/admin/psnp-plus.php', AdminPendingTask::PsnpPlusDifference),
             new AdminNavigationItem('Reported Players', '/admin/report.php', AdminPendingTask::PlayerReport),
             new AdminNavigationItem('Rescan Game', '/admin/rescan.php'),
-            new AdminNavigationItem('Reset Trophy Data or Delete Merged Game', '/admin/reset.php'),
+            new AdminNavigationItem('Split, Reset or Delete Merged Game', '/admin/split.php'),
             new AdminNavigationItem('Unobtainable trophy', '/admin/unobtainable.php'),
             new AdminNavigationItem('Workers', '/admin/workers.php'),
         ];

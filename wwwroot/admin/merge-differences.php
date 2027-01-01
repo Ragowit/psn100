@@ -52,18 +52,23 @@ $renderStep = static function (
             'parent' => $game->gameId,
         ]),
         MergeDifferenceStep::Rescan => '/admin/rescan.php?game=' . $version?->gameId,
-        MergeDifferenceStep::Split, MergeDifferenceStep::CloneAgain => '/admin/reset.php?game=' . $game->gameId,
+        MergeDifferenceStep::Split => '/admin/split.php?' . http_build_query([
+            'version' => $version?->gameId,
+            'obsolete' => $version?->splitOutcome?->value,
+        ]),
+        MergeDifferenceStep::CloneAgain => '/admin/split.php?game=' . $game->gameId . '#delete',
     };
 
     return '<a href="' . Html::escape($url) . '">' . Html::escape($step->label()) . '</a>';
 };
 
-$renderTrophies = static function (array $namesByGroup): string {
+$renderTrophies = static function (array $namesByGroup, string $note = ''): string {
     if ($namesByGroup === []) {
         return '';
     }
 
-    $html = '<details><summary>' . number_format(array_sum(array_map(count(...), $namesByGroup))) . '</summary>';
+    $html = '<details><summary>' . number_format(array_sum(array_map(count(...), $namesByGroup)))
+        . Html::escape($note) . '</summary>';
 
     foreach ($namesByGroup as $group => $names) {
         $html .= '<strong>' . Html::escape((string) $group) . ':</strong> ' . Html::escape(implode(', ', $names))
@@ -153,7 +158,10 @@ $renderDate = static fn(?DateTimeImmutable $time): string => $time === null
                                 <td class="text-nowrap"><?= $game->trophies->render(); ?></td>
                                 <td class="text-end"><?= number_format($game->owners); ?></td>
                                 <td></td>
-                                <td class="small"><?= $renderTrophies($game->unusedTrophies); ?></td>
+                                <td class="small">
+                                    <?= $renderTrophies($game->unusedTrophies); ?>
+                                    <?= $renderTrophies($game->duplicateTrophies, ' twice'); ?>
+                                </td>
                                 <td></td>
                                 <td></td>
                                 <td>
@@ -181,6 +189,7 @@ $renderDate = static fn(?DateTimeImmutable $time): string => $time === null
                                     <td class="small"><?= $renderTrophies($version->newTrophies); ?></td>
                                     <td class="small">
                                         <?= $renderTrophies($version->missingTrophies); ?>
+                                        <?= $renderTrophies($version->doubledTrophies, ' merged into one'); ?>
                                         <?= $version->lacksNewTrophies ? 'the new trophies' : ''; ?>
                                     </td>
                                     <td class="small"><?= $renderDate($version->changedAt); ?></td>

@@ -7,6 +7,7 @@ namespace PSN100;
 use Closure;
 use PDO;
 use PDOStatement;
+use PSN100\Merge\MergedGameLock;
 
 /**
  * Keeps the stored trophy totals in line with the trophies. trophy_group and trophy_title hold what
@@ -49,23 +50,23 @@ final readonly class TrophyCalculator
         string $accountId,
         string $lastUpdatedDate,
     ): void {
-        $parents = $this->fetchMergeParents($npCommunicationId);
+        $mergedTitles = MergedGameLock::findMergedGames($this->database, $npCommunicationId);
 
-        foreach ([...$parents, $npCommunicationId] as $title) {
+        foreach ([...$mergedTitles, $npCommunicationId] as $title) {
             $this->recalculateTitle($title);
         }
 
-        // The title gets exactly the date Sony gave, because that date tells the next scan that the title is
-        // done. After an interruption the next scan starts over with this title.
-        $this->saveScannedPlayer(
-            [...array_fill_keys($parents, self::LATEST_DATE), $npCommunicationId => self::GIVEN_DATE],
-            $accountId,
-            $lastUpdatedDate
-        );
+        $player = [$accountId => $lastUpdatedDate];
+        $savePlayer = function (array $mergedTitles) use ($npCommunicationId, $player): void {
+            foreach ($mergedTitles as $mergedTitle) {
+                $this->savePlayers($mergedTitle, $player, self::LATEST_DATE);
+            }
 
-        // A merge that came in between has not seen the row that was just saved.
-        $newParents = array_diff($this->fetchMergeParents($npCommunicationId), $parents);
-        $this->saveScannedPlayer(array_fill_keys($newParents, self::LATEST_DATE), $accountId, $lastUpdatedDate);
+            // The title gets exactly the date Sony gave, because that date tells the next scan that the title is
+            // done. After an interruption the next scan starts over with this title.
+            $this->savePlayers($npCommunicationId, $player, self::GIVEN_DATE);
+        };
+        MergedGameLock::runForVersion($this->database, $npCommunicationId, $savePlayer);
     }
 
     /**
@@ -97,12 +98,18 @@ final readonly class TrophyCalculator
     }
 
     /**
-     * After a player has deleted one of the titles in a merged title: recalculates what they have earned
-     * of the merged title, with exactly the given date.
+     * After players have lost one of the titles in a merged title: recalculates what they have earned of the merged
+     * title, with exactly the given dates.
+     *
+     * @param array<int|string, string> $lastUpdatedDates by account id
+     * @param (Closure(int, int): void)|null $onProgress receives the number of players done and in total
      */
-    public function recalculatePlayer(string $npCommunicationId, string $accountId, string $lastUpdatedDate): void
-    {
-        $this->saveScannedPlayer([$npCommunicationId => self::GIVEN_DATE], $accountId, $lastUpdatedDate);
+    public function recalculatePlayers(
+        string $npCommunicationId,
+        array $lastUpdatedDates,
+        ?Closure $onProgress = null,
+    ): void {
+        $this->savePlayers($npCommunicationId, $lastUpdatedDates, self::GIVEN_DATE, $onProgress);
     }
 
     /**
@@ -280,51 +287,6 @@ final readonly class TrophyCalculator
     }
 
     /**
-     * Saves what one player has earned of titles that belong together, all or nothing.
-     *
-     * A merge begins with a lock on the merged title, see MergedGames::claim(). It has to wait until the player's
-     * trophies there are counted and the result is saved. Otherwise it could change them in between, and the old
-     * numbers would be saved last.
-     *
-     * @param array<string, string> $dates GIVEN_DATE or LATEST_DATE by title
-     */
-    private function saveScannedPlayer(array $dates, string $accountId, string $lastUpdatedDate): void
-    {
-        if ($dates === []) {
-            return;
-        }
-
-        DatabaseTransaction::run($this->database, function () use ($dates, $accountId, $lastUpdatedDate): void {
-            $this->waitForMerges(array_filter(array_keys($dates), MergeNpCommunicationId::matches(...)));
-
-            foreach ($dates as $npCommunicationId => $date) {
-                $this->savePlayers($npCommunicationId, [$accountId => $lastUpdatedDate], $date);
-            }
-        });
-    }
-
-    /**
-     * @param array<int, string> $mergedTitles
-     */
-    private function waitForMerges(array $mergedTitles): void
-    {
-        if ($mergedTitles === []) {
-            return;
-        }
-
-        $placeholders = implode(', ', array_fill(0, count($mergedTitles), '?'));
-        $query = $this->database->prepare(
-            "SELECT np_communication_id
-            FROM trophy_title_meta
-            WHERE np_communication_id IN ({$placeholders})
-            ORDER BY np_communication_id
-            FOR SHARE"
-        );
-        $query->execute(array_values($mergedTitles));
-        $query->fetchAll();
-    }
-
-    /**
      * Counts what the given players have earned in a title. The first and last trophy dates also
      * include unobtainable trophies: the player did earn them.
      *
@@ -432,25 +394,6 @@ final readonly class TrophyCalculator
             SQL
         );
         $query->execute(array_merge(...$rows));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function fetchMergeParents(string $npCommunicationId): array
-    {
-        $query = $this->database->prepare(
-            'SELECT DISTINCT parent_np_communication_id
-            FROM trophy_merge
-            WHERE child_np_communication_id = :np_communication_id'
-        );
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-
-        /** @var list<string> $parents */
-        $parents = $query->fetchAll(PDO::FETCH_COLUMN);
-
-        return $parents;
     }
 
     private function bindCounts(PDOStatement $statement, TrophyCounts $counts): void

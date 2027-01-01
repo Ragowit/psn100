@@ -84,10 +84,16 @@ final readonly class ChangelogEntryPresenter
                 'The game %s have been rescanned for updated/new trophy data and game details.',
                 $this->formatGameReference($param1Link, $param1RegionBadge, $param1PlatformBadges)
             ),
-            ChangelogEntryType::GAME_RESET => sprintf(
-                'Merged trophies have been reset for %s.',
-                $this->formatGameReference($param1Link, '', $param1PlatformBadges)
-            ),
+            ChangelogEntryType::GAME_RESET => $this->entry->getParam2Id() === null
+                ? sprintf(
+                    'Merged trophies have been reset for %s.',
+                    $this->formatGameReference($param1Link, '', $param1PlatformBadges)
+                )
+                : sprintf(
+                    '%s is no longer merged into %s',
+                    $this->formatGameReference($param1Link, $param1RegionBadge, $param1PlatformBadges),
+                    $this->formatGameReference($param2Link, '', $param2PlatformBadges)
+                ),
             ChangelogEntryType::GAME_UNOBTAINABLE => sprintf(
                 'Trophies have been tagged as unobtainable for %s.',
                 $this->formatGameReference($param1Link, $param1RegionBadge, $param1PlatformBadges)
@@ -141,7 +147,9 @@ final readonly class ChangelogEntryPresenter
 
     private function buildGameLink(?int $id, ?string $name): string
     {
-        $name ??= '';
+        if ($name === null) {
+            return 'a game that has been deleted';
+        }
 
         return sprintf(
             '<a href="%s">%s</a>',
@@ -152,17 +160,7 @@ final readonly class ChangelogEntryPresenter
 
     private function formatGameReference(string $link, string $regionBadge, string $platformBadges): string
     {
-        return sprintf(
-            '%s%s %s',
-            $link,
-            $regionBadge,
-            $this->wrapWithParentheses($platformBadges)
-        );
-    }
-
-    private function wrapWithParentheses(string $content): string
-    {
-        return sprintf('(%s)', $content);
+        return $link . $regionBadge . ($platformBadges === '' ? '' : " ({$platformBadges})");
     }
 
     private function escape(?string $value): string

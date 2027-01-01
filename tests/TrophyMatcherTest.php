@@ -48,6 +48,25 @@ final class TrophyMatcherTest extends TestCase
         );
     }
 
+    public function testTrophiesThatLookTheSameArePairedOnce(): void
+    {
+        $child = self::trophies([
+            ['default', 'Boat', 'a.png', 'Buy a boat'],
+            ['default', 'Auto', 'b.png', 'Buy a car'],
+            ['default', 'Flugzeug', 'c.png', 'Flugzeug kaufen'],
+            ['default', 'Zug', 'd.png', 'Zug kaufen'],
+        ]);
+        $parent = self::trophies([
+            ['default', 'Train', 'e.png', 'Buy a train'],
+            ['default', 'Plane', 'c.png', 'Buy a plane'],
+            ['default', 'Car', 'a.png', 'Buy a car'],
+            // It has the picture of the train, but its name comes first.
+            ['default', 'Boat', 'd.png', 'Buy a boat'],
+        ]);
+
+        $this->assertSame([0 => 3, 1 => 2, 2 => 1], TrophyMatcher::pairAlike($child, $parent));
+    }
+
     public function testPairsWithoutAnythingInCommonAreDoubtfulWhenOthersHaveIt(): void
     {
         $child = self::trophies([

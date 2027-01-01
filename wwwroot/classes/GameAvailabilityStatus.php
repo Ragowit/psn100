@@ -31,6 +31,27 @@ enum GameAvailabilityStatus: int
     }
 
     #[\NoDiscard]
+    public function isObsolete(): bool
+    {
+        return $this === self::OBSOLETE || $this === self::DELISTED_AND_OBSOLETE;
+    }
+
+    /**
+     * The status of the same game when another one replaces it.
+     */
+    #[\NoDiscard]
+    public function asObsolete(): self
+    {
+        return match ($this) {
+            self::DELISTED,
+            self::DELISTED_AND_OBSOLETE => self::DELISTED_AND_OBSOLETE,
+            self::NORMAL,
+            self::MERGED,
+            self::OBSOLETE => self::OBSOLETE,
+        };
+    }
+
+    #[\NoDiscard]
     public function changeType(): ChangelogEntryType
     {
         return match ($this) {

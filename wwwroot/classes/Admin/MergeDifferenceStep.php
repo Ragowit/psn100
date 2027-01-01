@@ -33,15 +33,15 @@ enum MergeDifferenceStep
     public function explanation(): string
     {
         return match ($this) {
-            self::MergeAgain => 'The merged game has the new trophies already, from another version.',
+            self::MergeAgain => 'The version has the missing trophies, but they aren\'t merged yet.',
             self::Copy => 'Every version has new trophies. Copy one of them, and merge the others again.',
             self::Rescan => 'Another version has changed since this one was compared with Sony.',
-            self::Compare => 'It isn\'t certain that the new trophies are the missing ones. Merge the version again if '
-                . 'they are, or merge them as single trophies. Split the game if they are others.',
-            self::Split => 'Sony hasn\'t given this version the same trophies. Delete the merged game if it only has '
-                . 'two versions. Otherwise reset it, and merge those that are the same again. Then make the version '
-                . 'with fewer trophies obsolete, with the other one as its replacement.',
-            self::CloneAgain => 'No version has these trophies. Delete the merged game, and clone one of its versions.',
+            self::Compare => 'The missing trophies may be the new ones, or among those that are merged into one. Merge '
+                . 'the version again if they are, or merge them as single trophies. Split the game if they are others.',
+            self::Split => 'Sony hasn\'t given the versions the same trophies. Take this one out of the merged game. '
+                . 'The list with fewer trophies becomes obsolete, and the other one replaces it.',
+            self::CloneAgain => 'No version has these trophies, or the merged game has them twice. Delete the merged '
+                . 'game, clone one of its versions, and merge all of them into the clone.',
         };
     }
 }

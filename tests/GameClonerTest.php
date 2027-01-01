@@ -59,15 +59,15 @@ final class GameClonerTest extends MergeTestCase
         $this->assertSame(
             [[
                 $cloneId, 'Example Game', 'A game.', 'title.png', 'PS4', 1, 2, 3, 4, '01.00',
-                1, '2.00', 'A message.', 1, 3, 4, 5, 6,
+                1, '2.00', 'A message.', 1, '8', 3, 4, 5, 6,
                 // These say something about the version only.
-                null, null, null, null,
+                null, null, null,
             ]],
             $this->rows(
                 'SELECT tt.id, tt.name, tt.detail, tt.icon_url, tt.platform, tt.bronze, tt.silver, tt.gold,
                     tt.platinum, tt.set_version, ttm.owners, ttm.difficulty, ttm.message, ttm.status,
-                    ttm.recent_players, ttm.owners_completed, ttm.rarity_points, ttm.in_game_rarity_points,
-                    ttm.parent_np_communication_id, ttm.region, ttm.psnprofiles_id, ttm.obsolete_ids
+                    ttm.obsolete_ids, ttm.recent_players, ttm.owners_completed, ttm.rarity_points,
+                    ttm.in_game_rarity_points, ttm.parent_np_communication_id, ttm.region, ttm.psnprofiles_id
                 FROM trophy_title tt JOIN trophy_title_meta ttm USING (np_communication_id)
                 WHERE np_communication_id = ?',
                 $np
@@ -110,7 +110,8 @@ final class GameClonerTest extends MergeTestCase
     {
         $other = MysqlTestDatabase::openSecondConnection();
         $other->beginTransaction();
-        new MysqlTrophyFixture($other)->addTitle(self::PS4, []);
+        // MySQL would lock more than the row if another test had just deleted a game with the same id.
+        new MysqlTrophyFixture($other)->addTitle('NPWR99999_00', []);
         $lastId = (int) $other->query('SELECT MAX(id) FROM trophy_title')->fetchColumn();
 
         $first = $this->cloner->clone($this->gameId);

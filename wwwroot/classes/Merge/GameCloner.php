@@ -99,10 +99,10 @@ final readonly class GameCloner
         $query = $this->database->prepare(
             'INSERT INTO trophy_title_meta (
                 np_communication_id, owners, difficulty, message, status, recent_players, owners_completed,
-                rarity_points, in_game_rarity_points
+                obsolete_ids, rarity_points, in_game_rarity_points
             )
-            SELECT :clone, owners, difficulty, message, status, recent_players, owners_completed, rarity_points,
-                in_game_rarity_points
+            SELECT :clone, owners, difficulty, message, status, recent_players, owners_completed, obsolete_ids,
+                rarity_points, in_game_rarity_points
             FROM trophy_title_meta
             WHERE np_communication_id = :original'
         );

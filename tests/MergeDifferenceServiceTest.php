@@ -6,7 +6,9 @@ use PSN100\Admin\MergeDifference;
 use PSN100\Admin\MergeDifferenceService;
 use PSN100\Admin\MergeDifferenceStep;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Merge\GameMerger;
 use PSN100\Merge\MergeMethod;
+use PSN100\Merge\SplitOutcome;
 use PSN100\Merge\VersionDifferenceFinder;
 
 require_once __DIR__ . '/MergeTestCase.php';
@@ -92,6 +94,32 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         $this->assertSame(null, $game->step);
         $this->assertSame(['Add-on' => self::ADD_ON], $game->versions[0]->missingTrophies);
         $this->assertFalse($game->versions[0]->lacksNewTrophies);
+        $this->assertSame([SplitOutcome::VersionIsObsolete, null], array_column($game->versions, 'splitOutcome'));
+    }
+
+    public function testTakesOutTheOnlyCompleteVersionSoThatTheOthersStayTogether(): void
+    {
+        $this->addVersion(self::PS4, '2026-12-04 10:00:00');
+        $this->addVersion(self::PS5, '2026-12-04 10:00:00');
+        $this->addVersion(self::PSVITA, addOn: self::ADD_ON);
+        $game = $this->describe();
+        $this->assertSteps([null, null, MergeDifferenceStep::Split], $game);
+        $this->assertSame([null, null, SplitOutcome::OthersAreObsolete], array_column($game->versions, 'splitOutcome'));
+
+        // PS5 can have got the add-on too.
+        $this->change('trophy_title', ['verified_at' => null], ['np_communication_id' => self::PS5]);
+        $game = $this->describe();
+        $this->assertSteps([null, MergeDifferenceStep::Rescan, null], $game);
+        $this->assertSame([null, null, null], array_column($game->versions, 'splitOutcome'));
+
+        $this->addAddOn(self::PS5, self::ADD_ON);
+        $this->addVersion('NPWR00007_00', '2026-12-04 10:00:00');
+        $game = $this->describe();
+        $this->assertSteps([MergeDifferenceStep::Split, null, null, MergeDifferenceStep::Split], $game);
+        $this->assertSame(
+            [SplitOutcome::VersionIsObsolete, null, null, SplitOutcome::VersionIsObsolete],
+            array_column($game->versions, 'splitOutcome')
+        );
     }
 
     public function testCopiesWhenEveryVersionHasNewTrophies(): void
@@ -111,15 +139,7 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         $this->addVersion(self::PS4);
         $this->addAddOn(self::MERGED, self::ADD_ON);
         $this->addGame(self::PSVITA, ['default' => [...self::ADD_ON, 'Snow Day']]);
-
-        foreach ([0, 1] as $orderId) {
-            $this->fixture->execute(
-                'INSERT INTO trophy_merge (
-                    child_np_communication_id, child_order_id, parent_np_communication_id, parent_order_id
-                ) VALUES (?, ?, ?, ?)',
-                [self::PSVITA, $orderId, self::MERGED, 2 + $orderId]
-            );
-        }
+        $this->connect(self::PSVITA, [0 => 2, 1 => 3]);
 
         $this->assertSteps([null, MergeDifferenceStep::Copy]);
     }
@@ -136,6 +156,7 @@ final class MergeDifferenceServiceTest extends MergeTestCase
 
         $this->assertSteps([MergeDifferenceStep::MergeAgain, null, null], $game);
         $this->assertSame([MergeMethod::Order, null, null], array_column($game->versions, 'mergeMethod'));
+        $this->assertSame([null, null, null], array_column($game->versions, 'splitOutcome'));
         $this->assertSame([false, false, false], array_column($game->versions, 'lacksNewTrophies'));
         $this->assertSame(['Add-on' => self::ADD_ON], $game->versions[0]->newTrophies);
         $this->assertSame(['Add-on' => self::ADD_ON], $game->versions[0]->missingTrophies);
@@ -182,6 +203,115 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         );
     }
 
+    public function testMergesAgainWhenTwoTrophiesWereMergedIntoTheSameOne(): void
+    {
+        $this->addAddOn(self::MERGED, self::ADD_ON);
+        $this->addVersion(self::PS4, addOn: self::ADD_ON);
+        $this->addVersion(self::PS5, addOn: self::ADD_ON);
+        $this->connect(self::PS4, [3 => 2]);
+
+        $game = $this->describe();
+
+        $this->assertSteps([MergeDifferenceStep::MergeAgain, null], $game);
+        $this->assertSame([MergeMethod::Order, null], array_column($game->versions, 'mergeMethod'));
+        $this->assertSame(['Add-on' => ['Rain Dance']], $game->versions[0]->missingTrophies);
+        $this->assertSame(['Add-on' => self::ADD_ON], $game->versions[0]->doubledTrophies);
+        $this->assertSame([], $game->versions[1]->doubledTrophies);
+
+        new GameMerger($this->database)->merge(
+            $this->gameId(self::PS4),
+            $this->gameId(self::MERGED),
+            MergeMethod::Order
+        );
+        $this->assertSame([], new VersionDifferenceFinder($this->database)->find());
+    }
+
+    public function testLetsAPersonFindOutWhichOfTwoTrophiesIsTheMissingOne(): void
+    {
+        $this->addAddOn(self::MERGED, self::ADD_ON);
+        $this->addVersion(self::PS4, '2026-12-04 10:00:00', ['Nachtfahrer', 'Regentanz']);
+        $this->addVersion(self::PS5, addOn: self::ADD_ON);
+        $this->connect(self::PS4, [3 => 2]);
+
+        $game = $this->describe();
+
+        $this->assertSteps([MergeDifferenceStep::Compare, null], $game);
+        $this->assertSame(
+            ['Add-on' => [$this->describeWithIds(self::MERGED, self::ADD_ON)[1]]],
+            $game->versions[0]->missingTrophies
+        );
+        $this->assertSame(
+            ['Add-on' => $this->describeWithIds(self::PS4, ['Nachtfahrer', 'Regentanz'])],
+            $game->versions[0]->doubledTrophies
+        );
+
+        new GameMerger($this->database)->connectTrophies(
+            $this->fixture->trophyId(self::MERGED, 3),
+            [$this->fixture->trophyId(self::PS4, 3)]
+        );
+        $this->assertSame([], new VersionDifferenceFinder($this->database)->find());
+    }
+
+    public function testSaysNothingAboutTwoTrophiesInTheSameOneWhenNoneIsMissing(): void
+    {
+        $this->addAddOn(self::MERGED, ['Night Rider']);
+        $this->addVersion(self::PS4, addOn: self::ADD_ON);
+        $this->addVersion(self::PS5, '2026-12-04 10:00:00');
+        $this->connect(self::PS4, [3 => 2]);
+
+        $game = $this->describe();
+
+        $this->assertSteps([null, MergeDifferenceStep::Split], $game);
+        $this->assertSame([[], []], array_column($game->versions, 'doubledTrophies'));
+
+        // But one of them can be the one that is new in the other version.
+        $this->addAddOn(self::PS5, self::ADD_ON);
+        $this->connect(self::PS5, [2 => 2]);
+        $this->assertSteps([null, MergeDifferenceStep::Copy]);
+    }
+
+    public function testClonesAgainWhenTheMergedGameHasTheSameTrophiesTwice(): void
+    {
+        $this->addAddOn(self::MERGED, [...self::ADD_ON, ...self::ADD_ON]);
+        $this->addVersion(self::PS4, addOn: self::ADD_ON);
+        $this->addVersion(self::PS5, addOn: self::ADD_ON);
+        $this->addVersion(self::PSVITA, addOn: self::ADD_ON);
+        $this->connect(self::PS4, [2 => 4, 3 => 5]);
+        // Only the picture tells that it is the same as the first one, and only the text for the next one.
+        $this->change('trophy', ['icon_url' => 'night.png'], ['np_communication_id' => self::MERGED, 'order_id' => 2]);
+        $this->change('trophy', ['name' => 'Nachtfahrer', 'detail' => '', 'icon_url' => 'night.png'], [
+            'np_communication_id' => self::MERGED,
+            'order_id' => 4,
+        ]);
+        $this->change('trophy', ['name' => 'Regentanz'], ['np_communication_id' => self::MERGED, 'order_id' => 5]);
+
+        $game = $this->describe();
+
+        $this->assertSame(MergeDifferenceStep::CloneAgain, $game->step);
+        $this->assertSame([[], ['Add-on' => self::ADD_ON]], [$game->unusedTrophies, $game->duplicateTrophies]);
+        $this->assertSteps([null, null, null], $game);
+
+        // What is new has to be merged first.
+        $this->fixture->addTrophy(self::PSVITA, '001', 4, 'silver');
+        $game = $this->describe();
+        $this->assertSame([null, []], [$game->step, $game->duplicateTrophies]);
+        $this->assertSteps([null, null, MergeDifferenceStep::Rescan], $game);
+    }
+
+    public function testLetsAPersonDecideWhichListIsTheBetterOneWhenNoneHasEverything(): void
+    {
+        $this->addAddOn(self::MERGED, [...self::ADD_ON, 'Boat', 'Car']);
+        $this->addVersion(self::PS4, '2026-12-04 10:00:00', self::ADD_ON);
+        $this->addVersion(self::PS5, '2026-12-04 10:00:00', ['Boat', 'Car']);
+        $this->connect(self::PS5, [2 => 4, 3 => 5]);
+
+        $game = $this->describe();
+
+        $this->assertSame([null, []], [$game->step, $game->duplicateTrophies]);
+        $this->assertSteps([MergeDifferenceStep::Split, MergeDifferenceStep::Split], $game);
+        $this->assertSame([null, null], array_column($game->versions, 'splitOutcome'));
+    }
+
     public function testNamesTheTrophiesThatNoVersionHas(): void
     {
         $this->addVersion(self::PS4);
@@ -189,7 +319,7 @@ final class MergeDifferenceServiceTest extends MergeTestCase
 
         $game = $this->describe();
 
-        $this->assertSame(['Add-on' => self::ADD_ON], $game->unusedTrophies);
+        $this->assertSame([['Add-on' => self::ADD_ON], []], [$game->unusedTrophies, $game->duplicateTrophies]);
         $this->assertSame(MergeDifferenceStep::CloneAgain, $game->step);
         $this->assertSteps([null], $game);
 
@@ -245,6 +375,22 @@ final class MergeDifferenceServiceTest extends MergeTestCase
             array_keys($names),
             $names
         );
+    }
+
+    /**
+     * @param array<int, int> $connections the order ids of the merged game's trophies by those of the version
+     */
+    private function connect(string $npCommunicationId, array $connections): void
+    {
+        foreach ($connections as $orderId => $parentOrderId) {
+            $this->fixture->execute(
+                'INSERT INTO trophy_merge (
+                    child_np_communication_id, child_order_id, parent_np_communication_id, parent_order_id
+                ) VALUES (?, ?, ?, ?) AS new
+                ON DUPLICATE KEY UPDATE parent_order_id = new.parent_order_id',
+                [$npCommunicationId, $orderId, self::MERGED, $parentOrderId]
+            );
+        }
     }
 
     /**

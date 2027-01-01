@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
+use PSN100\Merge\MergedGameLock;
 use PSN100\Merge\MergedTrophyCopier;
 use PSN100\TrophyCalculator;
 
@@ -23,41 +24,22 @@ final readonly class PlayerScanStaleGameDeletionService
     }
 
     /**
-     * The game's row goes last. It is what makes the next scan delete the game again if this one is
-     * interrupted; without it, whatever is left would stay for good.
-     *
      * @param list<string> $games
      */
     public function deleteGames(string $accountId, array $games): void
     {
         foreach ($games as $game) {
-            $this->deleteTrophies($accountId, $game);
+            $deleteGame = function (array $mergedGames) use ($accountId, $game): void {
+                $this->deleteTrophies($accountId, $game);
 
-            foreach ($this->findMergedGames($game) as $mergedGame) {
-                $this->updateMergedGame($accountId, $mergedGame, $game);
-            }
+                foreach ($mergedGames as $mergedGame) {
+                    $this->updateMergedGame($accountId, $mergedGame, $game);
+                }
 
-            $this->deleteGameRow($accountId, $game);
+                $this->deleteGameRow($accountId, $game);
+            };
+            MergedGameLock::runForVersion($this->database, $game, $deleteGame);
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function findMergedGames(string $game): array
-    {
-        $query = $this->database->prepare(
-            'SELECT DISTINCT parent_np_communication_id
-            FROM trophy_merge
-            WHERE child_np_communication_id = :np_communication_id'
-        );
-        $query->bindValue(':np_communication_id', $game, PDO::PARAM_STR);
-        $query->execute();
-
-        /** @var list<string> $mergedGames */
-        $mergedGames = $query->fetchAll(PDO::FETCH_COLUMN);
-
-        return $mergedGames;
     }
 
     /**
@@ -75,7 +57,7 @@ final readonly class PlayerScanStaleGameDeletionService
         }
 
         $this->trophyCopier->replacePlayerTrophies($mergedGame, $accountId);
-        $this->trophyCalculator->recalculatePlayer($mergedGame, $accountId, $lastUpdatedDate);
+        $this->trophyCalculator->recalculatePlayers($mergedGame, [$accountId => $lastUpdatedDate]);
     }
 
     private function findLastUpdatedDateOfRemainingGames(
