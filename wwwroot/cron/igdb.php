@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use PSN100\Cron\CronJobEntryPoint;
 use PSN100\Cron\CronJobInterface;
+use PSN100\Cron\CronJobRunner;
 use PSN100\Cron\IgdbSyncCronJob;
 use PSN100\Igdb\CurlIgdbHttpTransport;
 use PSN100\Igdb\IgdbAutoMatcher;
@@ -23,13 +23,12 @@ use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$entryPoint = CronJobEntryPoint::create(dirname(__DIR__));
-$entryPoint->runWithFactory(static function (\PDO $database): CronJobInterface {
-    $config = IgdbConfig::fromEnvironment();
-    if (!$config->isComplete()) {
-        throw new RuntimeException('IGDB_CLIENT_ID and IGDB_CLIENT_SECRET must be set to run the IGDB sync.');
-    }
+$config = IgdbConfig::fromEnvironment();
+if (!$config->isComplete()) {
+    throw new RuntimeException('IGDB_CLIENT_ID and IGDB_CLIENT_SECRET must be set to run the IGDB sync.');
+}
 
+new CronJobRunner()->runAlone(__FILE__, static function (PDO $database) use ($config): CronJobInterface {
     $state = new IgdbStateRepository($database);
     $logger = new Psn100Logger($database);
     $client = new IgdbClient($config, new CurlIgdbHttpTransport(), $state);

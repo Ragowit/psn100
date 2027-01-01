@@ -64,8 +64,8 @@ The application login lets an IP address try five times in 15 minutes (`ip_rate_
 
 ## Cron
 
-Cron scripts must run from the CLI. `CronCliAccessGuard` returns 403 for any HTTP request
-under `/cron/`, and nginx blocks the path as well.
+Cron scripts must run from the CLI. They answer 403 to any HTTP request, and nginx blocks
+`/cron/` as well.
 
 | Script | Schedule |
 |--------|----------|
@@ -74,10 +74,11 @@ under `/cron/`, and nginx blocks the path as well.
 | `wwwroot/cron/hourly.php` | Hourly |
 | `wwwroot/cron/daily.php` | Daily |
 | `wwwroot/cron/weekly.php` | Weekly |
-| `wwwroot/cron/igdb.php` | Every 10 minutes, wrapped in `flock -n` |
+| `wwwroot/cron/igdb.php` | Every 10 minutes |
 
-Cron jobs retry forever on purpose (see [AGENTS.md](AGENTS.md)), so use `flock` or similar
-to avoid overlapping runs.
+Cron jobs retry forever on purpose (see [AGENTS.md](AGENTS.md)), so one can still be running
+when it is time for the next. Every script but `30th_minute.php` then ends at once, and says so
+in the PHP error log. The scan workers need `flock -n` with a lock file each.
 
 ## Database credentials
 
@@ -164,5 +165,5 @@ Then log in to `/admin/` in a browser and check that a CSRF-protected action wor
 ## Development
 
 The PHP built-in server reads no nginx config: `/admin` is reachable without HTTP Basic
-(application login still applies), and `/cron` is still blocked by `CronCliAccessGuard`.
+(application login still applies). The scripts in `/cron` answer 403 there too.
 See [AGENTS.md](AGENTS.md) for local setup.

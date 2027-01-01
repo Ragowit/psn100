@@ -64,6 +64,23 @@ final class MysqlTestDatabase
     }
 
     /**
+     * What a PHP process needs to have in its environment to use the database that connect() returned.
+     *
+     * @return array<string, string>
+     */
+    #[\NoDiscard]
+    public static function processEnvironment(): array
+    {
+        return [
+            ...getenv(),
+            'DB_HOST' => self::environment('DB_HOST', '127.0.0.1'),
+            'DB_USER' => self::environment('DB_USER', 'psn100'),
+            'DB_PASSWORD' => self::environment('DB_PASSWORD', 'psn100'),
+            'DB_NAME' => (string) self::$connection?->query('SELECT DATABASE()')->fetchColumn(),
+        ];
+    }
+
+    /**
      * @template T of PDO
      * @param class-string<T> $class
      * @return T

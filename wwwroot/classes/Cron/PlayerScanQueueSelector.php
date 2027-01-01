@@ -302,7 +302,7 @@ final readonly class PlayerScanQueueSelector
     }
 
     /**
-     * player_ranking only holds NORMAL players (PlayerRankingUpdater rebuilds
+     * player_ranking only holds NORMAL players (PlayerRankingCronJob rebuilds
      * it from status = NORMAL every few minutes), so filtering on that status
      * lets the branch walk player_idx_status_last_date_online_id in order and
      * stop at the first ranked player. JOIN_ORDER keeps MySQL from driving the

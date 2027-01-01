@@ -6,7 +6,6 @@ namespace PSN100\Cron;
 
 use DateTimeImmutable;
 use PDO;
-use PDOException;
 use PSN100\GameAvailabilityStatus;
 use PSN100\PlayerStatus;
 use PSN100\PlayStationTrophyLevelCalculator;
@@ -65,8 +64,7 @@ final readonly class PlayerScanCompletionService
             return;
         }
 
-        $totals = $this->fetchRarityTotals($accountId);
-        $this->executeWithDeadlockRetry(fn () => $this->saveRarityTotals($accountId, $totals));
+        $this->saveRarityTotals($accountId, $this->fetchRarityTotals($accountId));
     }
 
     /**
@@ -240,33 +238,5 @@ final readonly class PlayerScanCompletionService
 
         $query->bindValue(':account_id', $accountId, PDO::PARAM_STR);
         $query->execute();
-    }
-
-    /**
-     * @param \Closure(): void $operation
-     */
-    private function executeWithDeadlockRetry(\Closure $operation, int $maxAttempts = 3): void
-    {
-        $attempt = 0;
-
-        while (true) {
-            try {
-                $operation();
-                return;
-            } catch (PDOException $exception) {
-                if (!$this->isDeadlockException($exception) || $attempt >= $maxAttempts) {
-                    throw $exception;
-                }
-
-                $attempt++;
-                usleep(200000);
-            }
-        }
-    }
-
-    private function isDeadlockException(PDOException $exception): bool
-    {
-        return $exception->getCode() === '40001'
-            || (($exception->errorInfo[1] ?? null) === 1213);
     }
 }

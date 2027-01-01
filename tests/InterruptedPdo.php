@@ -31,13 +31,26 @@ final class InterruptedPdo extends PDO
     #[\Override]
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
+        $this->interruptIfNext($query);
+
+        return parent::prepare($query, $options);
+    }
+
+    #[\Override]
+    public function exec(string $statement): int|false
+    {
+        $this->interruptIfNext($statement);
+
+        return parent::exec($statement);
+    }
+
+    private function interruptIfNext(string $statement): void
+    {
         $interruption = $this->interruption;
 
-        if ($interruption !== null && str_contains($query, $this->statement) && --$this->number === 0) {
+        if ($interruption !== null && str_contains($statement, $this->statement) && --$this->number === 0) {
             $this->interruption = null;
             $interruption();
         }
-
-        return parent::prepare($query, $options);
     }
 }

@@ -3,14 +3,13 @@
 -- AUTO UPDATE keeps histograms current when ANALYZE TABLE runs or InnoDB
 -- recalculates persistent statistics.
 --
--- player_ranking is intentionally omitted: the table is fully rebuilt and
--- swapped every 5 minutes (see PlayerRankingUpdater), so histograms would be
--- stale immediately and AUTO UPDATE would rebuild them on every stats refresh.
+-- player_ranking is intentionally omitted: PlayerRankingCronJob changes most of
+-- it every 5 minutes, and AUTO UPDATE would rebuild the histograms each time.
 --
 -- trophy_earned is intentionally omitted: the table is billions of rows and
 -- hundreds of GiB. ANALYZE TABLE would run for hours and AUTO UPDATE would
 -- rebuild histograms on every InnoDB stats refresh. Queries already filter by
--- account_id (partition key) or np_communication_id (leading PK column).
+-- trophy_id or account_id, which are the first columns of its two keys.
 
 ANALYZE TABLE player
     UPDATE HISTOGRAM ON status, last_updated_date, country, points, rarity_points, in_game_rarity_points

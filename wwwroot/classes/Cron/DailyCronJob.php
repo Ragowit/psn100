@@ -5,353 +5,151 @@ declare(strict_types=1);
 namespace PSN100\Cron;
 
 use PDO;
-use PSN100\DatabaseConnectionLoss;
+use PSN100\DatabaseTransaction;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Psn100Logger;
 use PSN100\RarityScale;
 use PSN100\TrophyMetaStatus;
 use PSN100\TrophyRarityName;
-use Throwable;
 
+/**
+ * Calculates how rare every trophy is among the 10,000 highest ranked players, and how many points that gives.
+ *
+ * Everything is done a little at a time, so that the scans and the visitors don't have to wait.
+ */
 final readonly class DailyCronJob implements CronJobInterface
 {
-    /**
-     * Account-window size for scanning trophy_earned from the frozen snapshot.
-     *
-     * Each batch drives a fixed number of snapshot rows into trophy_earned by
-     * account_id through idx_te_account_trophy. Batching by
-     * synthetic batch_position (not RANK() values) keeps each statement bounded
-     * even when many players share the same ranking, so daily cron cannot
-     * saturate MySQL/IO and take the public site offline (Cloudflare 525).
-     */
-    private const int RANKED_OWNER_SNAPSHOT_BATCH_SIZE = 100;
+    private const int PLAYERS_PER_BATCH = 100;
 
-    private const int TOP_RANKED_PLAYERS = 10000;
+    private CronJobSteps $steps;
 
     /**
-     * Pause between snapshot batches so web traffic can use MySQL while daily
-     * rarity recalculation is in progress.
+     * @param \Closure(int): mixed $sleeper
      */
-    private const int RANKED_OWNER_BATCH_DELAY_SECONDS = 1;
-
-    private const \Closure DEFAULT_SLEEPER = sleep(...);
-
-    private const string CREATE_RANKED_PLAYER_SNAPSHOT_QUERY = <<<'SQL'
-        CREATE TEMPORARY TABLE tmp_daily_ranked_players (
-            batch_position INT UNSIGNED NOT NULL,
-            ranking MEDIUMINT UNSIGNED NOT NULL,
-            account_id BIGINT UNSIGNED NOT NULL,
-            PRIMARY KEY (batch_position),
-            UNIQUE KEY u_tmp_daily_ranked_players_account (account_id)
-        )
-        SQL;
-
-    /**
-     * Freeze the top-10k account set once so later player_ranking updates cannot
-     * move an account into another batch window and double-count owners.
-     *
-     * batch_position is a dense ROW_NUMBER() so later trophy_earned scans can
-     * batch by account count. account_id stays unique because PlayerRankingUpdater
-     * uses RANK(), so tied leaderboard scores share the same ranking value.
-     */
-    private const string POPULATE_RANKED_PLAYER_SNAPSHOT_QUERY = <<<'SQL'
-        INSERT INTO tmp_daily_ranked_players (batch_position, ranking, account_id)
-        SELECT
-            ROW_NUMBER() OVER (ORDER BY pr.ranking, pr.account_id) AS batch_position,
-            pr.ranking,
-            pr.account_id
-        FROM player_ranking pr FORCE INDEX (idx_pr_ranking_account)
-        WHERE pr.ranking <= 10000
-        SQL;
-
-    private const string COUNT_RANKED_PLAYER_SNAPSHOT_QUERY = <<<'SQL'
-        SELECT COUNT(*) FROM tmp_daily_ranked_players
-        SQL;
-
-    private const string CREATE_RANKED_OWNER_TEMP_TABLE_QUERY = <<<'SQL'
-        CREATE TEMPORARY TABLE tmp_daily_ranked_trophy_owners (
-            trophy_id INT UNSIGNED NOT NULL,
-            trophy_owners INT UNSIGNED NOT NULL,
-            PRIMARY KEY (trophy_id)
-        )
-        SQL;
-
-    /**
-     * Count earned trophies for one account window of the frozen top players.
-     *
-     * Driving from tmp_daily_ranked_players into trophy_earned on account_id
-     * reads each player's earned trophies from idx_te_account_trophy. Batches
-     * accumulate into the temp table
-     * via ON DUPLICATE KEY UPDATE so the full top-10k pass never runs as one
-     * long, site-blocking statement. This replaces the previous per-title (or
-     * title-batch × 10k) probes that re-scanned the same accounts for every
-     * game and made daily cron take 10+ hours.
-     */
-    private const string POPULATE_RANKED_OWNER_COUNTS_QUERY = <<<'SQL'
-        INSERT INTO tmp_daily_ranked_trophy_owners (trophy_id, trophy_owners)
-        SELECT batch.trophy_id, batch.owners FROM (
-            SELECT /*+ JOIN_ORDER(rp, te) */
-                te.trophy_id,
-                COUNT(*) AS owners
-            FROM tmp_daily_ranked_players rp
-            STRAIGHT_JOIN trophy_earned te FORCE INDEX (idx_te_account_trophy)
-                ON te.account_id = rp.account_id
-                AND te.earned = 1
-            WHERE rp.batch_position BETWEEN :min_position AND :max_position
-            GROUP BY te.trophy_id
-        ) AS batch
-        ON DUPLICATE KEY UPDATE
-            trophy_owners = trophy_owners + batch.owners
-        SQL;
-
-    /**
-     * Apply rarity for every trophy from the once-built top-10k owner counts.
-     *
-     * trophy / trophy_meta are small enough for a single UPDATE. Titles never
-     * earned by a top-10k player get zero owners via LEFT JOIN + IFNULL, matching
-     * the previous zero-owner fast path (10000 / LEGENDARY when obtainable).
-     *
-     * The in-game points come from the owners, not from the percentage: MySQL
-     * rounds a quotient to four decimals, so 1 of 6,600 would count as 0.02%.
-     */
-    private function buildApplyTrophyRarityQuery(): string
+    public function __construct(private PDO $database, private \Closure $sleeper = sleep(...))
     {
-        $obtainableStatus = TrophyMetaStatus::Obtainable->value;
-        $normalTitleStatus = GameAvailabilityStatus::NORMAL->value;
-        $none = TrophyRarityName::None->toSqlLiteral();
-        $rarityName = RarityScale::Rarity->toSqlCase('r.rarity_percent');
-        $inGameRarityName = RarityScale::Difficulty->toSqlCase('r.in_game_rarity_percent');
-
-        return <<<SQL
-        WITH rarity AS (
-            SELECT
-                t.id AS trophy_id,
-                tm.status AS meta_status,
-                ttm.status AS title_status,
-                ttm.owners AS title_owners,
-                IFNULL(owners.trophy_owners, 0) AS trophy_owners,
-                (IFNULL(owners.trophy_owners, 0) / 10000.0) * 100 AS rarity_percent,
-                CASE
-                    WHEN ttm.owners = 0 THEN 0
-                    ELSE LEAST((IFNULL(owners.trophy_owners, 0) / ttm.owners) * 100, 100.0)
-                END AS in_game_rarity_percent
-            FROM trophy t
-            JOIN trophy_meta tm ON tm.trophy_id = t.id
-            JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
-            LEFT JOIN tmp_daily_ranked_trophy_owners owners ON owners.trophy_id = t.id
-        )
-        UPDATE trophy_meta tm
-        JOIN rarity r ON tm.trophy_id = r.trophy_id
-        SET
-            tm.rarity_percent = r.rarity_percent,
-            tm.owners = r.trophy_owners,
-            tm.rarity_point = IF(
-                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus},
-                IF(r.rarity_percent = 0, 10000, FLOOR(1 / (r.rarity_percent / 100) - 1)),
-                0
-            ),
-            tm.rarity_name = IF(
-                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus},
-                {$rarityName},
-                {$none}
-            ),
-            tm.in_game_rarity_percent = r.in_game_rarity_percent,
-            tm.in_game_rarity_point = IF(
-                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus} AND r.trophy_owners > 0,
-                GREATEST(r.title_owners DIV r.trophy_owners, 1) - 1,
-                0
-            ),
-            tm.in_game_rarity_name = IF(
-                r.meta_status = {$obtainableStatus} AND r.title_status = {$normalTitleStatus},
-                {$inGameRarityName},
-                {$none}
-            )
-        SQL;
-    }
-
-    private const string UPDATE_TITLE_RARITY_POINTS_QUERY = <<<'SQL'
-        WITH rarity AS (
-            SELECT
-                t.np_communication_id,
-                IFNULL(SUM(tm.rarity_point), 0) AS rarity_sum,
-                IFNULL(SUM(tm.in_game_rarity_point), 0) AS in_game_rarity_sum
-            FROM trophy t
-            JOIN trophy_meta tm ON tm.trophy_id = t.id
-            GROUP BY t.np_communication_id
-        )
-        UPDATE trophy_title_meta ttm
-        JOIN rarity r USING (np_communication_id)
-        SET
-            ttm.rarity_points = r.rarity_sum,
-            ttm.in_game_rarity_points = r.in_game_rarity_sum
-        SQL;
-
-    public function __construct(
-        private PDO $database,
-        private int $retryDelaySeconds = 3,
-        private \Closure $sleeper = self::DEFAULT_SLEEPER,
-        private int $rankedOwnerSnapshotBatchSize = self::RANKED_OWNER_SNAPSHOT_BATCH_SIZE,
-        private int $batchDelaySeconds = self::RANKED_OWNER_BATCH_DELAY_SECONDS,
-    ) {
+        $this->steps = new CronJobSteps('Daily job', new Psn100Logger($database), $sleeper);
     }
 
     #[\Override]
     public function run(): void
     {
-        $this->recalculateTrophyRarity();
-        $this->recalculateTitleRarityPoints();
+        // The scans must not have to wait for what the job reads.
+        $this->database->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
+
+        $this->steps->run('counting owners', $this->countOwners(...));
+        $this->steps->runInRanges(
+            'saving the rarity',
+            fn (): array => KeyRanges::ofGames($this->database),
+            fn (string $firstGame, string $lastGame) => DatabaseTransaction::run(
+                $this->database,
+                fn () => $this->saveRarity($firstGame, $lastGame)
+            )
+        );
     }
 
-    private function recalculateTrophyRarity(): void
+    private function countOwners(): void
     {
-        try {
-            // Populate and apply retry independently so a trophy_meta lock/timeout
-            // does not force another full scan of top-10k trophy_earned rows.
-            $this->executeWithRetry($this->prepareAndPopulateRankedOwnerCounts(...));
-            $this->executeWithRetry($this->applyTrophyRarityFromTemporaryTableWithRecovery(...));
-        } finally {
-            // Best-effort: a transient DROP failure must not abort run() before
-            // title rarity points. The tables are TEMPORARY/session-scoped anyway.
-            try {
-                $this->dropRankedOwnerTempTables();
-            } catch (Throwable) {
-            }
-        }
-    }
+        $this->database->exec('DROP TEMPORARY TABLE IF EXISTS tmp_trophy_owners');
+        $this->database->exec(
+            'CREATE TEMPORARY TABLE tmp_trophy_owners (
+                trophy_id BIGINT UNSIGNED PRIMARY KEY,
+                owners INT UNSIGNED NOT NULL
+            )'
+        );
 
-    private function prepareAndPopulateRankedOwnerCounts(): void
-    {
-        try {
-            $this->prepareRankedOwnerTempTables();
-            $this->populateRankedOwnerCounts();
-        } catch (Throwable $exception) {
-            // Do not leave an empty/partial temp table behind. A later apply retry
-            // would otherwise see the table exist and write zero/stale rarities.
-            try {
-                $this->dropRankedOwnerTempTables();
-            } catch (Throwable) {
-            }
-
-            throw $exception;
-        }
-    }
-
-    private function prepareRankedOwnerTempTables(): void
-    {
-        $this->dropRankedOwnerTempTables();
-        $this->database->exec(self::CREATE_RANKED_PLAYER_SNAPSHOT_QUERY);
-        $this->database->exec(self::CREATE_RANKED_OWNER_TEMP_TABLE_QUERY);
-
-        $snapshot = $this->database->prepare(self::POPULATE_RANKED_PLAYER_SNAPSHOT_QUERY);
-        $snapshot->execute();
-    }
-
-    private function populateRankedOwnerCounts(): void
-    {
-        $totalPlayers = $this->countRankedPlayerSnapshot();
-        if ($totalPlayers === 0) {
-            return;
-        }
-
-        $batchSize = max(1, $this->rankedOwnerSnapshotBatchSize);
-        $query = $this->database->prepare(self::POPULATE_RANKED_OWNER_COUNTS_QUERY);
-
-        for ($minPosition = 1; $minPosition <= $totalPlayers; $minPosition += $batchSize) {
-            if ($minPosition > 1 && $this->batchDelaySeconds > 0) {
-                ($this->sleeper)($this->batchDelaySeconds);
-            }
-
-            $maxPosition = min($minPosition + $batchSize - 1, $totalPlayers);
-            $query->bindValue(':min_position', $minPosition, PDO::PARAM_INT);
-            $query->bindValue(':max_position', $maxPosition, PDO::PARAM_INT);
-            $query->execute();
-        }
-    }
-
-    private function countRankedPlayerSnapshot(): int
-    {
-        $query = $this->database->prepare(self::COUNT_RANKED_PLAYER_SNAPSHOT_QUERY);
+        $query = $this->database->prepare('SELECT account_id FROM player_ranking WHERE ranking <= 10000');
         $query->execute();
+        /** @var list<int> $accountIds */
+        $accountIds = $query->fetchAll(PDO::FETCH_COLUMN);
 
-        return max(0, (int) $query->fetchColumn());
+        foreach (array_chunk($accountIds, self::PLAYERS_PER_BATCH) as $batch) {
+            $this->addOwners($batch);
+            ($this->sleeper)(1);
+        }
     }
 
     /**
-     * Apply rarity from the temp table, rebuilding counts if the session-scoped
-     * table disappeared (e.g. MySQL session reset after populate succeeded).
+     * @param non-empty-list<int> $accountIds
      */
-    private function applyTrophyRarityFromTemporaryTableWithRecovery(): void
+    private function addOwners(array $accountIds): void
     {
-        try {
-            $this->applyTrophyRarityFromTemporaryTable();
-        } catch (Throwable $exception) {
-            if (!$this->isMissingRankedOwnerTempTableError($exception)) {
-                throw $exception;
-            }
+        $placeholders = implode(', ', array_fill(0, count($accountIds), '?'));
 
-            // Missing-table recovery must populate+apply as one retry unit.
-            // Otherwise a failed rebuild can leave an empty temp table (if DROP
-            // cleanup also fails) and the next apply-first attempt would write
-            // zero owners / LEGENDARY-style rarities for every trophy.
-            $this->executeWithRetry($this->preparePopulateAndApplyRankedOwnerRarity(...));
-        }
+        $query = $this->database->prepare(
+            <<<SQL
+            INSERT INTO tmp_trophy_owners (trophy_id, owners)
+            SELECT * FROM (
+                SELECT trophy_id, COUNT(*) AS owners
+                FROM trophy_earned FORCE INDEX (idx_te_account_trophy)
+                WHERE account_id IN ({$placeholders}) AND earned = 1
+                GROUP BY trophy_id
+            ) batch
+            ON DUPLICATE KEY UPDATE owners = tmp_trophy_owners.owners + batch.owners
+            SQL
+        );
+        $query->execute($accountIds);
     }
 
-    private function preparePopulateAndApplyRankedOwnerRarity(): void
+    /**
+     * Trophies that can't be earned any longer, and those in games that don't count, have no name for their rarity and
+     * give no points.
+     *
+     * The points come from the number of owners, because MySQL rounds a percentage: 1 of 6,600 would count as 0.02%.
+     */
+    private function saveRarity(string $firstGame, string $lastGame): void
     {
-        $this->prepareAndPopulateRankedOwnerCounts();
-        $this->applyTrophyRarityFromTemporaryTable();
-    }
+        $counts = 'ttm.status = ' . GameAvailabilityStatus::NORMAL->value
+            . ' AND tm.status = ' . TrophyMetaStatus::Obtainable->value;
+        $none = TrophyRarityName::None->toSqlLiteral();
+        $percent = 'IFNULL(o.owners, 0) / 100';
+        $name = RarityScale::Rarity->toSqlCase($percent);
+        $inGamePercent = 'IFNULL(LEAST(o.owners / NULLIF(ttm.owners, 0) * 100, 100), 0)';
+        $inGameName = RarityScale::Difficulty->toSqlCase($inGamePercent);
 
-    private function applyTrophyRarityFromTemporaryTable(): void
-    {
-        $query = $this->database->prepare($this->buildApplyTrophyRarityQuery());
-        $query->execute();
-    }
+        $query = $this->database->prepare(
+            <<<SQL
+            UPDATE
+                trophy_title_meta ttm
+                JOIN trophy t ON t.np_communication_id = ttm.np_communication_id
+                JOIN trophy_meta tm ON tm.trophy_id = t.id
+                LEFT JOIN tmp_trophy_owners o ON o.trophy_id = t.id
+            SET
+                tm.owners = IFNULL(o.owners, 0),
+                tm.rarity_percent = {$percent},
+                tm.rarity_name = IF({$counts}, {$name}, {$none}),
+                tm.rarity_point = IF({$counts}, IFNULL(GREATEST(10000 DIV o.owners, 1) - 1, 10000), 0),
+                tm.in_game_rarity_percent = {$inGamePercent},
+                tm.in_game_rarity_name = IF({$counts}, {$inGameName}, {$none}),
+                tm.in_game_rarity_point = IF({$counts}, IFNULL(GREATEST(ttm.owners DIV o.owners, 1) - 1, 0), 0)
+            WHERE
+                ttm.np_communication_id BETWEEN :first_game AND :last_game
+            SQL
+        );
+        $query->execute(['first_game' => $firstGame, 'last_game' => $lastGame]);
 
-    private function isMissingRankedOwnerTempTableError(Throwable $exception): bool
-    {
-        $message = $exception->getMessage();
-        $mentionsTempTable = str_contains($message, 'tmp_daily_ranked_trophy_owners')
-            || str_contains($message, 'tmp_daily_ranked_players');
-
-        return $mentionsTempTable
-            && (
-                str_contains($message, "doesn't exist")
-                || str_contains($message, 'does not exist')
-                || str_contains($message, 'Base table or view not found')
-            );
-    }
-
-    private function dropRankedOwnerTempTables(): void
-    {
-        $this->database->exec('DROP TEMPORARY TABLE IF EXISTS tmp_daily_ranked_trophy_owners');
-        $this->database->exec('DROP TEMPORARY TABLE IF EXISTS tmp_daily_ranked_players');
-    }
-
-    private function recalculateTitleRarityPoints(): void
-    {
-        $this->executeWithRetry($this->updateTrophyTitleRarityPoints(...));
-    }
-
-    private function updateTrophyTitleRarityPoints(): void
-    {
-        $query = $this->database->prepare(self::UPDATE_TITLE_RARITY_POINTS_QUERY);
-        $query->execute();
-    }
-
-    private function executeWithRetry(\Closure $operation, mixed ...$arguments): mixed
-    {
-        while (true) {
-            try {
-                return $operation(...$arguments);
-            } catch (Throwable $exception) {
-                if (DatabaseConnectionLoss::isCause($exception)) {
-                    // Retrying on a dead handle can never succeed; the bootstrapper reconnects and reruns the job.
-                    throw $exception;
-                }
-
-                ($this->sleeper)($this->retryDelaySeconds);
-            }
-        }
+        $query = $this->database->prepare(
+            <<<'SQL'
+            UPDATE
+                trophy_title_meta ttm
+                JOIN (
+                    SELECT
+                        t.np_communication_id,
+                        SUM(tm.rarity_point) AS rarity_points,
+                        SUM(tm.in_game_rarity_point) AS in_game_rarity_points
+                    FROM
+                        trophy t
+                        JOIN trophy_meta tm ON tm.trophy_id = t.id
+                    WHERE
+                        t.np_communication_id BETWEEN :first_game AND :last_game
+                    GROUP BY
+                        t.np_communication_id
+                ) total ON total.np_communication_id = ttm.np_communication_id
+            SET
+                ttm.rarity_points = total.rarity_points,
+                ttm.in_game_rarity_points = total.in_game_rarity_points
+            SQL
+        );
+        $query->execute(['first_game' => $firstGame, 'last_game' => $lastGame]);
     }
 }

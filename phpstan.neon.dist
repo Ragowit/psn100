@@ -29,13 +29,3 @@ parameters:
             identifier: deadCode.unreachable
             path: wwwroot/classes/GameHistoryRenderer.php
             count: 1
-        # The constant names the "top 10000" literal in the snapshot SQL and is
-        # asserted by HourlyCronJobTest.
-        -
-            identifier: classConstant.unused
-            path: wwwroot/classes/Cron/HourlyCronJob.php
-            count: 1
-        -
-            identifier: classConstant.unused
-            path: wwwroot/classes/Cron/DailyCronJob.php
-            count: 1

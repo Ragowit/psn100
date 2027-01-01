@@ -174,14 +174,6 @@ final class IgdbSyncCronJobTest extends TestCase
         $this->assertTrue($this->state->get('filter_options:genre') !== null, 'Stored after an ordinary run.');
     }
 
-    public function testRetryLoopHasNoAttemptCap(): void
-    {
-        $source = (string) file_get_contents(__DIR__ . '/../wwwroot/classes/Cron/IgdbSyncCronJob.php');
-
-        $this->assertStringContainsString('while (true)', $source);
-        $this->assertFalse(str_contains(strtolower($source), 'maxattempt'));
-    }
-
     private function countChangedQueries(IgdbSyncCronJobTestTransport $transport): int
     {
         return count(array_filter($transport->bodies, static fn(string $b): bool => str_contains($b, 'updated_at >')));

@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 use PSN100\ApplicationBootstrapper;
 use PSN100\ContentSecurityPolicy;
-use PSN100\Cron\CronCliAccessGuard;
 
 require_once __DIR__ . '/autoload.php';
-
-CronCliAccessGuard::denyWebCronScriptAccess($_SERVER ?? []);
 
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");

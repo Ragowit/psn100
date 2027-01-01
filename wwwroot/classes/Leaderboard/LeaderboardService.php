@@ -33,7 +33,7 @@ final readonly class LeaderboardService
     }
 
     /**
-     * PlayerRankingUpdater stores the number of ranked players per country each time it updates the rankings,
+     * PlayerRankingCronJob stores the number of ranked players per country each time it updates the rankings,
      * so only the players with a certain avatar have to be counted.
      */
     public function countPlayers(PlayerListFilter $filter): int

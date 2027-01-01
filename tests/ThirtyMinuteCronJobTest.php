@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use PSN100\Cron\CodeChangeWatcher;
-use PSN100\Cron\ThirtyMinuteCronJobApplication;
 use PSN100\DatabaseConnectionLoss;
 use PSN100\PlayerStatus;
 use PSN100\PlayStation\PsnConnectionException;
@@ -244,23 +243,5 @@ final class ThirtyMinuteCronJobTest extends ScanTestCase
 
         $this->assertSame(['Trader'], $this->queue());
         $this->assertSame(['1', null], $this->worker());
-    }
-
-    public function testTheWorkerNumberIsCheckedBeforeAnythingElse(): void
-    {
-        $application = ThirtyMinuteCronJobApplication::fromGlobals(
-            __DIR__ . '/../wwwroot',
-            ['30th_minute.php', 'worker=0']
-        );
-
-        try {
-            $application->run();
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame('Worker ID must be greater than zero. Received: 0', $exception->getMessage());
-
-            return;
-        }
-
-        $this->fail('Expected worker 0 to be refused.');
     }
 }

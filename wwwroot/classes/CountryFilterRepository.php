@@ -16,7 +16,7 @@ final readonly class CountryFilterRepository
     }
 
     /**
-     * Reads player_ranking_total, which PlayerRankingUpdater refreshes after each update of the rankings.
+     * Reads player_ranking_total, which PlayerRankingCronJob refreshes after each update of the rankings.
      *
      * @return list<string>
      */

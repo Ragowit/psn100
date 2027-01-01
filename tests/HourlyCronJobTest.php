@@ -3,219 +3,164 @@
 declare(strict_types=1);
 
 use PSN100\Cron\HourlyCronJob;
+use PSN100\IpRateLimitBucket;
+use PSN100\IpRateLimitService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/CronJobTestCase.php';
 
-final class HourlyCronJobTest extends TestCase
+final class HourlyCronJobTest extends CronJobTestCase
 {
-    public function testPrecomputesAllStatisticsOnceBeforeBatchUpdates(): void
+    private const string GAME = 'NPWR00001_00';
+    private const string POPULAR_GAME = 'NPWR00002_00';
+    private const string GAME_THAT_NOBODY_HAS = 'NPWR00003_00';
+
+    #[\Override]
+    protected function setUp(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $createBatchTableQuery = $this->readPrivateConstantValue($class, 'CREATE_BATCH_TEMP_TABLE_QUERY');
-        $createStatsTableQuery = $this->readPrivateConstantValue($class, 'CREATE_STATS_TEMP_TABLE_QUERY');
-        $populateAllStatsQuery = $this->readPrivateConstantValue($class, 'POPULATE_ALL_STATS_QUERY');
-        $updateMetaQuery = $this->readPrivateConstantValue($class, 'UPDATE_META_QUERY');
+        parent::setUp();
 
-        $this->assertStringContainsString('COLLATE utf8mb4_0900_ai_ci', $createBatchTableQuery);
-        $this->assertStringContainsString('COLLATE utf8mb4_0900_ai_ci', $createStatsTableQuery);
-        $this->assertStringContainsString('INSERT INTO tmp_hourly_stats', $populateAllStatsQuery);
-        $this->assertStringContainsString('FROM trophy_title_player ttp', $populateAllStatsQuery);
-        $this->assertStringContainsString('JOIN tmp_hourly_ranked_players rp ON rp.account_id = ttp.account_id', $populateAllStatsQuery);
-        $this->assertFalse(str_contains($populateAllStatsQuery, 'tmp_hourly_batch'));
-        $this->assertFalse(str_contains($populateAllStatsQuery, 'player_ranking'));
-        $this->assertStringContainsString('COUNT(*) AS owners', $populateAllStatsQuery);
-        $this->assertStringContainsString('SUM(ttp.progress = 100) AS owners_completed', $populateAllStatsQuery);
-        $this->assertStringContainsString('SUM(ttp.last_updated_date >= (UTC_TIMESTAMP() - INTERVAL 7 DAY)) AS recent_players', $populateAllStatsQuery);
+        foreach ([self::GAME, self::POPULAR_GAME, self::GAME_THAT_NOBODY_HAS] as $npCommunicationId) {
+            $this->fixture->addTitle($npCommunicationId, []);
+        }
 
-        $this->assertStringContainsString('UPDATE trophy_title_meta ttm', $updateMetaQuery);
-        $this->assertStringContainsString('JOIN tmp_hourly_batch b ON b.np_communication_id = ttm.np_communication_id', $updateMetaQuery);
+        $this->addRankedPlayers(107);
+        $this->addPlayersToGame(self::POPULAR_GAME, 'IF(account_id <= 12, 100, 99)', '30');
     }
 
-    public function testRankedPlayerSnapshotFreezesTopTenThousandFromPlayerRanking(): void
+    public function testEveryGameIsCountedForThePlayersInTheTopTenThousand(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $create = $this->readPrivateConstantValue($class, 'CREATE_RANKED_PLAYER_SNAPSHOT_QUERY');
-        $populate = $this->readPrivateConstantValue($class, 'POPULATE_RANKED_PLAYER_SNAPSHOT_QUERY');
-        $source = file_get_contents((string) $class->getFileName());
-        $this->assertTrue(is_string($source));
-
-        $this->assertStringContainsString('CREATE TEMPORARY TABLE tmp_hourly_ranked_players', $create);
-        $this->assertStringContainsString('PRIMARY KEY (account_id)', $create);
-        $this->assertStringContainsString('KEY idx_tmp_hourly_ranked_players_ranking (ranking, account_id)', $create);
-        $this->assertStringContainsString(
-            'INSERT INTO tmp_hourly_ranked_players (account_id, ranking)',
-            $populate,
+        $this->database->exec(
+            'UPDATE trophy_title_meta SET owners = 9, owners_completed = 9, recent_players = 9, difficulty = 100'
         );
-        $this->assertStringContainsString('FROM player_ranking pr FORCE INDEX (idx_pr_ranking_account)', $populate);
-        $this->assertStringContainsString('WHERE pr.ranking <= 10000', $populate);
-        $this->assertSame(10000, $this->readPrivateConstantInt($class, 'TOP_RANKED_PLAYERS'));
-
-        $initSource = $this->readMethodSource($class, 'initializeTemporaryTables');
-        $this->assertStringContainsString('prepareRankedPlayerSnapshot', $initSource);
-
-        $prepareSource = $this->readMethodSource($class, 'prepareRankedPlayerSnapshot');
-        $this->assertStringContainsString('DROP TEMPORARY TABLE IF EXISTS tmp_hourly_ranked_players', $prepareSource);
-        $this->assertStringContainsString('CREATE_RANKED_PLAYER_SNAPSHOT_QUERY', $prepareSource);
-        $this->assertStringContainsString('POPULATE_RANKED_PLAYER_SNAPSHOT_QUERY', $prepareSource);
-
-        $this->assertStringContainsString('DROP TEMPORARY TABLE IF EXISTS tmp_hourly_ranked_players', $source);
-    }
-
-    public function testResetsBatchTitlesWithoutQualifyingPlayersToZeroValues(): void
-    {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $updateMetaQuery = $this->readPrivateConstantValue($class, 'UPDATE_META_QUERY');
-
-        $this->assertStringContainsString('LEFT JOIN tmp_hourly_stats s ON s.np_communication_id = ttm.np_communication_id', $updateMetaQuery);
-        $this->assertStringContainsString('ttm.owners = COALESCE(s.owners, 0)', $updateMetaQuery);
-        $this->assertStringContainsString('ttm.owners_completed = COALESCE(s.owners_completed, 0)', $updateMetaQuery);
-        $this->assertStringContainsString('ttm.recent_players = COALESCE(s.recent_players, 0)', $updateMetaQuery);
-        $this->assertStringContainsString('COALESCE(s.owners, 0) = 0', $updateMetaQuery);
-        $this->assertStringContainsString('(COALESCE(s.owners_completed, 0) / COALESCE(s.owners, 0)) * 100', $updateMetaQuery);
-    }
-
-    public function testUsesDeleteInsteadOfTruncateInBatchUpdateFlow(): void
-    {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $source = file_get_contents((string) $class->getFileName());
-        $this->assertTrue(is_string($source));
-
-        $this->assertStringContainsString('DELETE FROM tmp_hourly_batch', $source);
-        $this->assertFalse(str_contains($source, 'DELETE FROM tmp_hourly_stats'));
-        $this->assertFalse(str_contains($source, 'TRUNCATE TABLE tmp_hourly_batch'));
-        $this->assertFalse(str_contains($source, 'TRUNCATE TABLE tmp_hourly_stats'));
-    }
-
-    public function testPopulatesAllStatisticsOnceBeforeBatchUpdates(): void
-    {
-        $class = new ReflectionClass(HourlyCronJob::class);
-
-        $this->assertTrue($class->hasMethod('populateAllStatistics'));
-        $this->assertFalse($class->hasConstant('POPULATE_BATCH_STATS_QUERY'));
-
-        $batchSource = $this->readMethodSource($class, 'updateStatisticsForBatch');
-        $this->assertFalse(str_contains($batchSource, 'POPULATE_ALL_STATS_QUERY'));
-        $this->assertFalse(str_contains($batchSource, 'DELETE FROM tmp_hourly_stats'));
-
-        $runSource = $this->readMethodSource($class, 'run');
-        $this->assertStringContainsString('prepareAndPopulateStatistics', $runSource);
-        $this->assertStringContainsString('applyStatisticsInBatchesWithRecovery', $runSource);
-
-        $prepareSource = $this->readMethodSource($class, 'prepareAndPopulateStatistics');
-        $this->assertStringContainsString('populateAllStatistics', $prepareSource);
-
-        $applySource = $this->readMethodSource($class, 'applyStatisticsInBatches');
-        $this->assertStringContainsString('while (true)', $applySource);
-        $this->assertFalse(str_contains($applySource, 'populateAllStatistics'));
-    }
-
-    public function testPopulateAndApplyRetryIndependently(): void
-    {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $runSource = $this->readMethodSource($class, 'run');
-
-        $this->assertStringContainsString(
-            '$this->executeWithRetry($this->prepareAndPopulateStatistics(...));',
-            $runSource,
+        // Several players can share the last place.
+        $this->database->exec(
+            'UPDATE player_ranking SET ranking = CASE account_id WHEN 4 THEN 10001 ELSE 10000 END
+            WHERE account_id IN (2, 3, 4)'
         );
-        $this->assertStringContainsString(
-            '$this->executeWithRetry($this->applyStatisticsInBatchesWithRecovery(...));',
-            $runSource,
+        $this->addPlayersToGame(
+            self::GAME,
+            'ELT(account_id, 100, 99, 0, 100)',
+            'ELT(account_id, 1, 6, 8, 1)',
+            'account_id <= 4'
         );
 
-        $recoverySource = $this->readMethodSource($class, 'applyStatisticsInBatchesWithRecovery');
-        $this->assertStringContainsString('isMissingTempTableError', $recoverySource);
-        $this->assertStringContainsString('preparePopulateAndApplyStatistics', $recoverySource);
+        new HourlyCronJob($this->jobDatabase, $this->neverWait())->run();
+
+        $this->assertSame(
+            [
+                [self::GAME, 3, 1, 2, '33.33'],
+                [self::POPULAR_GAME, 106, 11, 0, '10.38'],
+                [self::GAME_THAT_NOBODY_HAS, 0, 0, 0, '0.00'],
+            ],
+            $this->fetchCounts()
+        );
     }
 
-    public function testIsMissingTempTableErrorDetectsHourlyTempTables(): void
+    public function testAGameIsCountedAgainWhenNobodyHasItAnyLonger(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $method = $class->getMethod('isMissingTempTableError');
-        $job = $class->newInstanceWithoutConstructor();
+        $job = new HourlyCronJob($this->jobDatabase, $this->neverWait());
+        $job->run();
+        $this->database->exec('DELETE FROM trophy_title_player');
 
-        $this->assertTrue($method->invoke(
-            $job,
-            new RuntimeException("Table 'psn100.tmp_hourly_stats' doesn't exist")
-        ));
-        $this->assertTrue($method->invoke(
-            $job,
-            new RuntimeException('Base table or view not found: tmp_hourly_batch')
-        ));
-        $this->assertTrue($method->invoke(
-            $job,
-            new RuntimeException("Temporary table tmp_hourly_ranked_players does not exist")
-        ));
-        $this->assertFalse($method->invoke(
-            $job,
-            new RuntimeException('Lock wait timeout exceeded; try restarting transaction')
-        ));
-        $this->assertFalse($method->invoke(
-            $job,
-            new RuntimeException("Table 'psn100.trophy_title_meta' doesn't exist")
-        ));
+        $job->run();
+
+        $this->assertSame([self::POPULAR_GAME, 0, 0, 0, '0.00'], $this->fetchCounts()[1]);
     }
 
-    public function testNoDynamicUnionAllSelectBatchPathExists(): void
+    public function testTheShareOfThePlayersWhoHaveCompletedAGameIsRoundedOnce(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $source = file_get_contents((string) $class->getFileName());
-        $this->assertTrue(is_string($source));
+        new HourlyCronJob($this->jobDatabase, $this->neverWait())->run();
 
-        $this->assertFalse($class->hasMethod('buildBatchUnionQuery'));
-        $this->assertFalse(str_contains($source, 'UNION ALL'));
-        $this->assertFalse(str_contains($source, 'SELECT ? AS np_communication_id'));
+        // MySQL gives the quotient 1200 / 107 four decimals: 11.2150. That would be rounded to 11.22.
+        $this->assertSame([self::POPULAR_GAME, 107, 12, 0, '11.21'], $this->fetchCounts()[1]);
     }
 
-    public function testDoesNotUseSingleSetBasedUpdateForAllTitles(): void
+    public function testTheJobDoesNotWaitForAScan(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $source = file_get_contents((string) $class->getFileName());
-        $this->assertTrue(is_string($source));
+        $this->database->beginTransaction();
+        $this->database->exec('UPDATE trophy_title_player SET progress = 100');
+        $this->database->exec('UPDATE player_ranking SET ranking = 10001');
 
-        $this->assertFalse($class->hasConstant('UPDATE_ALL_META_QUERY'));
-        $this->assertStringContainsString('BATCH_SIZE', $source);
+        new HourlyCronJob($this->jobDatabase, $this->neverWait())->run();
+
+        $this->database->rollBack();
+        $this->assertSame([self::POPULAR_GAME, 107, 12, 0, '11.21'], $this->fetchCounts()[1]);
     }
 
-    public function testFailedPopulateDropsTempTablesBeforeRethrow(): void
+    public function testSavingStartsOverWhenSomebodyElseIsChangingAGame(): void
     {
-        $class = new ReflectionClass(HourlyCronJob::class);
-        $prepareSource = $this->readMethodSource($class, 'prepareAndPopulateStatistics');
+        $sleeper = $this->standInTheWay(
+            fn (): int|false => $this->database->exec("UPDATE trophy_title_meta SET message = 'Changed'")
+        );
 
-        $this->assertStringContainsString('dropTemporaryTables', $prepareSource);
-        $this->assertStringContainsString('throw $exception', $prepareSource);
+        new HourlyCronJob($this->jobDatabase, $sleeper)->run();
+
+        $this->assertSame([3], $this->pauses);
+        $this->assertSame([self::POPULAR_GAME, 107, 12, 0, '11.21'], $this->fetchCounts()[1]);
+        $this->assertCount(1, $this->fetchLog());
+        $this->assertStringContainsString(
+            'Hourly job (saving the counts) failed, retrying in 3 s: SQLSTATE[HY000]: General error: 1205',
+            $this->fetchLog()[0]
+        );
     }
 
-    private function readPrivateConstantValue(ReflectionClass $class, string $name): string
+    public function testAGameThatSomebodyElseIsChangingDoesNotHoldUpTheOthers(): void
     {
-        $constant = $class->getReflectionConstant($name);
-        $this->assertTrue($constant instanceof ReflectionClassConstant);
-        $value = $constant->getValue();
-        $this->assertTrue(is_string($value));
+        for ($number = 1; $number <= 100; $number++) {
+            $this->fixture->addTitle(sprintf('NPWR1%04d_00', $number), []);
+        }
 
-        return $value;
+        $this->addPlayersToGame('NPWR10100_00', '100', '1');
+        $this->database->beginTransaction();
+        $this->database->exec(
+            "UPDATE trophy_title_meta SET message = 'Changed' WHERE np_communication_id = 'NPWR10100_00'"
+        );
+        $savedSoFar = [];
+
+        new HourlyCronJob($this->jobDatabase, function () use (&$savedSoFar): void {
+            $savedSoFar = $this->fetchCounts();
+            $this->database->rollBack();
+        })->run();
+
+        $this->assertSame([self::POPULAR_GAME, 107, 12, 0, '11.21'], $savedSoFar[1]);
+        $this->assertSame(['NPWR10100_00', 107, 107, 107, '100.00'], array_last($this->fetchCounts()));
     }
 
-    private function readPrivateConstantInt(ReflectionClass $class, string $name): int
+    public function testCountsOfRequestsAreDeletedWhenTheyAreOld(): void
     {
-        $constant = $class->getReflectionConstant($name);
-        $this->assertTrue($constant instanceof ReflectionClassConstant);
-        $value = $constant->getValue();
-        $this->assertTrue(is_int($value));
+        $rateLimits = new IpRateLimitService($this->database);
+        (void) $rateLimits->checkAndRecord('192.0.2.1', IpRateLimitBucket::QueuePoll);
+        $this->database->exec('UPDATE ip_rate_limit SET window_start = NOW() - INTERVAL 2 HOUR');
+        (void) $rateLimits->checkAndRecord('192.0.2.2', IpRateLimitBucket::QueuePoll);
 
-        return $value;
+        new HourlyCronJob($this->jobDatabase, $this->neverWait())->run();
+
+        $this->assertSame([[1]], $this->fetchRows('SELECT window_start > NOW() - INTERVAL 1 HOUR FROM ip_rate_limit'));
     }
 
-    private function readMethodSource(ReflectionClass $class, string $methodName): string
+    private function addPlayersToGame(
+        string $npCommunicationId,
+        string $progress,
+        string $daysSinceLastTrophy,
+        string $players = 'TRUE',
+    ): void {
+        $this->fixture->execute(
+            "INSERT INTO trophy_title_player (np_communication_id, account_id, bronze, silver, gold, platinum, progress,
+                last_updated_date)
+            SELECT ?, account_id, 0, 0, 0, 0, {$progress}, UTC_TIMESTAMP() - INTERVAL {$daysSinceLastTrophy} DAY
+            FROM player WHERE {$players}",
+            [$npCommunicationId]
+        );
+    }
+
+    /**
+     * @return list<list<int|string|null>>
+     */
+    private function fetchCounts(): array
     {
-        $method = $class->getMethod($methodName);
-        $source = file_get_contents((string) $class->getFileName());
-        $this->assertTrue(is_string($source));
-
-        $lines = explode("\n", $source);
-        $startLine = $method->getStartLine() - 1;
-        $lineCount = $method->getEndLine() - $method->getStartLine() + 1;
-
-        return implode("\n", array_slice($lines, $startLine, $lineCount));
+        return $this->fetchRows(
+            'SELECT np_communication_id, owners, owners_completed, recent_players, difficulty
+            FROM trophy_title_meta ORDER BY np_communication_id'
+        );
     }
 }
