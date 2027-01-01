@@ -81,6 +81,25 @@ final class CronJobStepsTest extends MysqlTestCase
         $this->assertSame([3], $this->pauses);
     }
 
+    public function testAStepStartsOverWhenItsRangesCanNotBeListed(): void
+    {
+        $attempts = 0;
+        $ranges = [];
+
+        $this->createSteps($this->database)->runInRanges(
+            'saving',
+            static function () use (&$attempts): array {
+                return ++$attempts === 1 ? throw new RuntimeException('Too many connections') : [[1, 2]];
+            },
+            static function (int $first, int $last) use (&$ranges): void {
+                $ranges[] = [$first, $last];
+            }
+        );
+
+        $this->assertSame([[1, 2]], $ranges);
+        $this->assertSame([3], $this->pauses);
+    }
+
     public function testAStepStartsOverAlsoWhenTheFailureCanNotBeLogged(): void
     {
         $connection = MysqlTestDatabase::openSecondConnection();
