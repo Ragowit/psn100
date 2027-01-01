@@ -52,6 +52,15 @@ final class AdminMergePagesTest extends MergeTestCase
             ],
             $this->findSteps(PageProcess::open(self::LIST, [], true))
         );
+
+        $this->change('trophy', ['name' => 'Sunrise', 'detail' => ''], ['np_communication_id' => self::MERGED, 'order_id' => 1]);
+        $this->assertSame(
+            [
+                $this->step("merge.php?parent={$game}&amp;child={$ps4}#merge", 'Compare'),
+                $this->step("merge.php?parent={$game}&amp;child={$ps5}#merge", 'Compare'),
+            ],
+            $this->findSteps(PageProcess::open(self::LIST, [], true))
+        );
     }
 
     public function testShowsTheGamesWithMissingTrophiesInAListOfTheirOwn(): void

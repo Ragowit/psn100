@@ -53,6 +53,19 @@ final class VersionComparisonTest extends TestCase
 
         $this->assertVersions(['PS4' => [[102], [], false], 'PS5' => [[202], [], false]], $comparison);
         $this->assertTrue($comparison->everyVersionHasNewTrophies());
+        $this->assertSame([], $comparison->findVersionsToConnect());
+    }
+
+    public function testFindsTheVersionsWhoseNewTrophiesTheMergedGameMayHave(): void
+    {
+        $versions = ['PS4' => [101 => 1, 102 => 2], 'PS5' => [201 => 1, 202 => null], 'PSVITA' => [301 => 1]];
+
+        // Another version has the second one.
+        $this->assertSame(['PS5'], VersionComparison::compare([1, 2], $versions)->findVersionsToConnect());
+
+        // No version has the third one.
+        unset($versions['PS4']);
+        $this->assertSame(['PS5'], VersionComparison::compare([1, 3], $versions)->findVersionsToConnect());
     }
 
     public function testFindsTheTrophiesThatAnotherVersionHas(): void

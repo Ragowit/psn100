@@ -12,6 +12,7 @@ enum MergeDifferenceStep
     case MergeAgain;
     case Copy;
     case Rescan;
+    case Compare;
     case Split;
     case CloneAgain;
 
@@ -22,6 +23,7 @@ enum MergeDifferenceStep
             self::MergeAgain => 'Merge again',
             self::Copy => 'Copy',
             self::Rescan => 'Rescan',
+            self::Compare => 'Compare',
             self::Split => 'Split',
             self::CloneAgain => 'Clone again',
         };
@@ -34,6 +36,8 @@ enum MergeDifferenceStep
             self::MergeAgain => 'The merged game has the new trophies already, from another version.',
             self::Copy => 'Every version has new trophies. Copy one of them, and merge the others again.',
             self::Rescan => 'Another version has changed since this one was compared with Sony.',
+            self::Compare => 'It isn\'t certain that the new trophies are the missing ones. Merge the version again if '
+                . 'they are, or merge them as single trophies. Split the game if they are others.',
             self::Split => 'Sony hasn\'t given this version the same trophies. Delete the merged game if it only has '
                 . 'two versions. Otherwise reset it, and merge those that are the same again. Then make the version '
                 . 'with fewer trophies obsolete, with the other one as its replacement.',

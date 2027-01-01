@@ -42,7 +42,7 @@ $renderStep = static function (
     ?MergeDifferenceVersion $version = null,
 ): string {
     $url = match ($step) {
-        MergeDifferenceStep::MergeAgain => '/admin/merge.php?' . http_build_query([
+        MergeDifferenceStep::MergeAgain, MergeDifferenceStep::Compare => '/admin/merge.php?' . http_build_query([
             'parent' => $game->gameId,
             'child' => $version?->gameId,
             'method' => $version?->mergeMethod?->value,

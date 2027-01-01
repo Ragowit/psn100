@@ -89,6 +89,7 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         $game = $this->describe();
 
         $this->assertSteps([MergeDifferenceStep::Split, null], $game);
+        $this->assertSame(null, $game->step);
         $this->assertSame(['Add-on' => self::ADD_ON], $game->versions[0]->missingTrophies);
         $this->assertFalse($game->versions[0]->lacksNewTrophies);
     }
@@ -156,6 +157,31 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         $this->assertSame(MergeMethod::Icon, $this->describe()->versions[0]->mergeMethod);
     }
 
+    public function testLetsAPersonCompareWhatNoMethodIsSureOf(): void
+    {
+        $this->addAddOn(self::MERGED, self::ADD_ON);
+        $this->addVersion(self::PS4, addOn: self::ADD_ON);
+        $this->addVersion(self::PS5, '2026-12-01 09:00:00');
+        // Both have the name and text of a trophy that is connected already.
+        $this->addAddOn(self::PS5, ['Collector', 'First Win'], '2026-11-30 10:00:00');
+        $this->assertSteps([null, MergeDifferenceStep::Rescan]);
+
+        $this->change('trophy_title', ['verified_at' => '2026-12-04 10:00:00'], ['np_communication_id' => self::PS5]);
+        $game = $this->describe();
+
+        $this->assertSteps([null, MergeDifferenceStep::Compare], $game);
+        $this->assertSame([false, false], array_column($game->versions, 'lacksNewTrophies'));
+        $this->assertSame(null, $game->versions[1]->mergeMethod);
+        $this->assertSame(
+            ['Add-on' => $this->describeWithIds(self::PS5, ['Collector', 'First Win'])],
+            $game->versions[1]->newTrophies
+        );
+        $this->assertSame(
+            ['Add-on' => $this->describeWithIds(self::MERGED, self::ADD_ON)],
+            $game->versions[1]->missingTrophies
+        );
+    }
+
     public function testNamesTheTrophiesThatNoVersionHas(): void
     {
         $this->addVersion(self::PS4);
@@ -172,6 +198,13 @@ final class MergeDifferenceServiceTest extends MergeTestCase
         $game = $this->describe();
         $this->assertSame(null, $game->step);
         $this->assertSteps([MergeDifferenceStep::MergeAgain], $game);
+
+        // Or it has others.
+        $this->change('trophy', ['name' => 'Boat', 'detail' => ''], ['np_communication_id' => self::PS4, 'order_id' => 2]);
+        $this->change('trophy', ['name' => 'Car', 'detail' => ''], ['np_communication_id' => self::PS4, 'order_id' => 3]);
+        $game = $this->describe();
+        $this->assertSame(null, $game->step);
+        $this->assertSteps([MergeDifferenceStep::Compare], $game);
     }
 
     public function testDescribesNothingWhenThereIsNoDifference(): void
@@ -195,6 +228,23 @@ final class MergeDifferenceServiceTest extends MergeTestCase
     private function assertSteps(array $expected, ?MergeDifference $game = null): void
     {
         $this->assertSame($expected, array_column(($game ?? $this->describe())->versions, 'step'));
+    }
+
+    /**
+     * @param list<string> $names of the trophies in the add-on
+     * @return list<string>
+     */
+    private function describeWithIds(string $npCommunicationId, array $names): array
+    {
+        return array_map(
+            fn (int $index, string $name): string => sprintf(
+                '%s (trophy %d)',
+                $name,
+                $this->fixture->trophyId($npCommunicationId, 2 + $index)
+            ),
+            array_keys($names),
+            $names
+        );
     }
 
     /**

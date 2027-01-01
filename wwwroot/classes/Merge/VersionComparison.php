@@ -73,6 +73,20 @@ final readonly class VersionComparison
     }
 
     /**
+     * The versions whose new trophies the merged game may have already, because there are others that they lack.
+     *
+     * @return list<string> their np communication ids
+     */
+    public function findVersionsToConnect(): array
+    {
+        return array_keys(array_filter(
+            $this->versions,
+            fn (VersionDifference $version): bool => $version->newTrophies !== []
+                && ($version->missingTrophies !== [] || $this->unusedTrophies !== [])
+        ));
+    }
+
+    /**
      * @return list<int> the ids of the trophies that not all have
      */
     public function findTrophies(): array

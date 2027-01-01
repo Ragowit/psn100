@@ -7,9 +7,10 @@ namespace PSN100\Admin;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use PSN100\Catalog\StoredTitle;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Merge\MergedGames;
 use PSN100\Merge\MergeMethod;
-use PSN100\Merge\TrophyMatcher;
 use PSN100\Merge\VersionComparison;
 use PSN100\TrophyCounts;
 
@@ -44,7 +45,6 @@ final readonly class MergeDifferenceService
 
         foreach ($comparisons as $npCommunicationId => $comparison) {
             $game = $titles[$npCommunicationId];
-            $mergeMethods = self::findMergeMethods($comparison, $trophies);
             $differences[] = new MergeDifference(
                 (int) $game['id'],
                 (string) $game['name'],
@@ -52,9 +52,11 @@ final readonly class MergeDifferenceService
                 GameAvailabilityStatus::fromInt((int) $game['status']),
                 TrophyCounts::fromRow($game),
                 (int) $game['owners'],
-                self::listNames(self::pick($trophies, $comparison->unusedTrophies)),
-                $comparison->unusedTrophies !== [] && $mergeMethods === [] ? MergeDifferenceStep::CloneAgain : null,
-                self::describeVersions($comparison, $titles, $trophies, $mergeMethods)
+                self::listNames($trophies, $comparison->unusedTrophies, false),
+                $comparison->unusedTrophies !== [] && !$comparison->hasNewTrophies()
+                    ? MergeDifferenceStep::CloneAgain
+                    : null,
+                $this->describeVersions($npCommunicationId, $comparison, $titles, $trophies)
             );
         }
 
@@ -64,22 +66,34 @@ final readonly class MergeDifferenceService
     /**
      * @param array<string, array<string, int|string|null>> $titles
      * @param array<int, array<string, int|string|null>> $trophies
-     * @param array<string, MergeMethod> $mergeMethods
      * @return list<MergeDifferenceVersion>
      */
-    private static function describeVersions(
+    private function describeVersions(
+        string $game,
         VersionComparison $comparison,
         array $titles,
         array $trophies,
-        array $mergeMethods,
     ): array {
         $titles = array_intersect_key($titles, $comparison->versions);
+        $toConnect = $comparison->findVersionsToConnect();
+        $mergeMethods = $this->findMergeMethods($game, $toConnect);
         $versions = [];
 
         foreach ($titles as $npCommunicationId => $title) {
             $difference = $comparison->versions[$npCommunicationId];
-            $newTrophies = self::pick($trophies, $difference->newTrophies);
-            $missingTrophies = self::pick($trophies, $difference->missingTrophies);
+            $isIncomplete = $difference->missingTrophies !== [] || $difference->lacksNewTrophies;
+            $step = match (true) {
+                isset($mergeMethods[$npCommunicationId]) => MergeDifferenceStep::MergeAgain,
+                // What the others lack is known when those are connected.
+                $toConnect !== [] && !in_array($npCommunicationId, $toConnect, true) => null,
+                $isIncomplete && !self::isVerified($title, array_diff_key($titles, [$npCommunicationId => true]))
+                    => MergeDifferenceStep::Rescan,
+                $toConnect !== [] => MergeDifferenceStep::Compare,
+                $isIncomplete => MergeDifferenceStep::Split,
+                $difference->newTrophies !== [] && $comparison->everyVersionHasNewTrophies()
+                    => MergeDifferenceStep::Copy,
+                default => null,
+            };
             $versions[] = new MergeDifferenceVersion(
                 (int) $title['id'],
                 (string) $title['name'],
@@ -87,22 +101,12 @@ final readonly class MergeDifferenceService
                 $title['region'] === null ? null : (string) $title['region'],
                 TrophyCounts::fromRow($title),
                 (int) $title['owners'],
-                self::listNames($newTrophies),
-                self::listNames($missingTrophies),
-                $difference->lacksNewTrophies && $mergeMethods === [],
+                self::listNames($trophies, $difference->newTrophies, $step === MergeDifferenceStep::Compare),
+                self::listNames($trophies, $difference->missingTrophies, $step === MergeDifferenceStep::Compare),
+                $difference->lacksNewTrophies && $toConnect === [],
                 self::parseTime($title['changed_at']),
                 self::parseTime($title['verified_at']),
-                match (true) {
-                    isset($mergeMethods[$npCommunicationId]) => MergeDifferenceStep::MergeAgain,
-                    // What the others lack is known when those are merged.
-                    $mergeMethods !== [] => null,
-                    $missingTrophies !== [], $difference->lacksNewTrophies
-                        => self::isVerified($title, array_diff_key($titles, [$npCommunicationId => true]))
-                            ? MergeDifferenceStep::Split
-                            : MergeDifferenceStep::Rescan,
-                    $newTrophies !== [] && $comparison->everyVersionHasNewTrophies() => MergeDifferenceStep::Copy,
-                    default => null,
-                },
+                $step,
                 $mergeMethods[$npCommunicationId] ?? null
             );
         }
@@ -111,31 +115,27 @@ final readonly class MergeDifferenceService
     }
 
     /**
-     * Finds the versions whose new trophies are in the merged game already, from another version.
+     * Finds the versions whose new trophies the merged game certainly has, by comparing them as a merge does.
      *
-     * @param array<int, array<string, int|string|null>> $trophies
-     * @return array<string, MergeMethod> what pairs most of the new trophies, by np communication id
+     * @param list<string> $versions
+     * @return array<string, MergeMethod|null> what connects most of the new trophies, by np communication id
      */
-    private static function findMergeMethods(VersionComparison $comparison, array $trophies): array
+    private function findMergeMethods(string $game, array $versions): array
     {
+        if ($versions === []) {
+            return [];
+        }
+
+        $mergedGames = new MergedGames($this->database);
+        $gameTrophies = StoredTitle::load($this->database, $game)->trophies;
         $mergeMethods = [];
 
-        foreach ($comparison->versions as $npCommunicationId => $version) {
-            $newTrophies = self::pick($trophies, $version->newTrophies);
-            $gameTrophies = self::pick($trophies, [...$version->missingTrophies, ...$comparison->unusedTrophies]);
-            $mostPairs = 0;
-
-            foreach (MergeMethod::cases() as $method) {
-                $pairs = $method->pair($newTrophies, $gameTrophies);
-
-                if (
-                    count($pairs) > $mostPairs
-                    && TrophyMatcher::findDoubtfulPairs($newTrophies, $gameTrophies, $pairs) === []
-                ) {
-                    $mergeMethods[$npCommunicationId] = $method;
-                    $mostPairs = count($pairs);
-                }
-            }
+        foreach ($versions as $version) {
+            $mergeMethods[$version] = MergeMethod::findCertain(
+                StoredTitle::load($this->database, $version)->trophies,
+                $gameTrophies,
+                $mergedGames->fetchConnections($version)
+            );
         }
 
         return $mergeMethods;
@@ -155,30 +155,16 @@ final readonly class MergeDifferenceService
 
     /**
      * @param array<int, array<string, int|string|null>> $trophies by id
-     * @param list<int> $trophyIds of the same title
-     * @return array<int, array<string, int|string|null>> by order id
-     */
-    private static function pick(array $trophies, array $trophyIds): array
-    {
-        $picked = [];
-
-        foreach (array_intersect_key($trophies, array_flip($trophyIds)) as $trophy) {
-            $picked[(int) $trophy['order_id']] = $trophy;
-        }
-
-        return $picked;
-    }
-
-    /**
-     * @param array<int, array<string, int|string|null>> $trophies
+     * @param list<int> $trophyIds
+     * @param bool $showsIds for a person who is going to merge them as single trophies
      * @return array<array-key, list<string>> by the name of the group
      */
-    private static function listNames(array $trophies): array
+    private static function listNames(array $trophies, array $trophyIds, bool $showsIds): array
     {
         $names = [];
 
-        foreach ($trophies as $trophy) {
-            $names[(string) $trophy['group_name']][] = (string) $trophy['name'];
+        foreach (array_intersect_key($trophies, array_flip($trophyIds)) as $id => $trophy) {
+            $names[(string) $trophy['group_name']][] = $trophy['name'] . ($showsIds ? " (trophy {$id})" : '');
         }
 
         return $names;
@@ -229,7 +215,7 @@ final readonly class MergeDifferenceService
 
         $placeholders = implode(', ', array_fill(0, count($trophyIds), '?'));
         $query = $this->database->prepare(
-            "SELECT t.id, t.order_id, t.group_id, t.type, t.name, t.detail, t.icon_url, tg.name AS group_name
+            "SELECT t.id, t.name, tg.name AS group_name
             FROM trophy t
             LEFT JOIN trophy_group tg ON tg.np_communication_id = t.np_communication_id AND tg.group_id = t.group_id
             WHERE t.id IN ({$placeholders})
