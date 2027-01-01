@@ -49,6 +49,25 @@ final readonly class TrophyMatcher
     }
 
     /**
+     * Pairs the trophies that have the same name, or else the same text or picture, see pair().
+     *
+     * @param array<int, array<string, int|string|null>> $child
+     * @param array<int, array<string, int|string|null>> $parent
+     * @return array<int, int>
+     */
+    #[\NoDiscard]
+    public static function pairAlike(array $child, array $parent): array
+    {
+        $pairs = [];
+
+        foreach (TrophyKey::SIGNS as $keyOf) {
+            $pairs += self::pairRest($child, $parent, $pairs, $keyOf);
+        }
+
+        return $pairs;
+    }
+
+    /**
      * Whether two trophies have the same name, text or picture.
      *
      * @param array<string, int|string|null> $child
@@ -58,7 +77,7 @@ final readonly class TrophyMatcher
     public static function areAlike(array $child, array $parent): bool
     {
         return array_any(
-            [TrophyKey::name(...), TrophyKey::detail(...), TrophyKey::icon(...)],
+            TrophyKey::SIGNS,
             static fn (\Closure $keyOf): bool => $keyOf(0, $child) !== null && $keyOf(0, $child) === $keyOf(0, $parent)
         );
     }
@@ -76,11 +95,10 @@ final readonly class TrophyMatcher
     #[\NoDiscard]
     public static function findDoubtfulPairs(array $child, array $parent, array $pairs): array
     {
-        $parentSigns = [
-            self::pair($child, $parent, TrophyKey::name(...)),
-            self::pair($child, $parent, TrophyKey::detail(...)),
-            self::pair($child, $parent, TrophyKey::icon(...)),
-        ];
+        $parentSigns = array_map(
+            static fn (\Closure $keyOf): array => self::pair($child, $parent, $keyOf),
+            TrophyKey::SIGNS
+        );
         $childSigns = array_map(array_flip(...), $parentSigns);
         $doubtful = [];
 

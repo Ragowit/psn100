@@ -45,10 +45,20 @@ final readonly class MergedGames
             : throw new MergeException(sprintf('There is no game with id %d.', $gameId));
     }
 
+    public function findGameId(string $npCommunicationId): int
+    {
+        $query = $this->database->prepare(
+            'SELECT id FROM trophy_title WHERE np_communication_id = :np_communication_id'
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
+
+        return (int) $query->fetchColumn();
+    }
+
     /**
      * Keeps everybody else from merging or copying the same games until the transaction is done. The scans of their
-     * players wait with the totals of the parent. This has to be the first thing in the transaction. What is read
-     * afterwards is then no older than the last merge.
+     * players wait too. This has to be the first thing in the transaction, see MergedGameLock.
      *
      * @throws MergeException when the children can't be versions of the parent
      */
@@ -62,30 +72,12 @@ final readonly class MergedGames
             throw new MergeException("Child can't be a merge title.");
         }
 
-        $placeholders = implode(', ', array_fill(0, count($children), '?'));
-        $lock = $this->database->prepare(
-            "SELECT np_communication_id
-            FROM trophy_title_meta
-            WHERE np_communication_id IN (?, {$placeholders})
-            ORDER BY np_communication_id
-            FOR UPDATE"
-        );
-        $lock->execute([$parent, ...$children]);
-        $lock->fetchAll();
+        MergedGameLock::claim($this->database, $parent, ...$children);
 
-        $query = $this->database->prepare(
-            "SELECT np_communication_id, parent_np_communication_id
-            FROM trophy_title_meta
-            WHERE np_communication_id IN ({$placeholders}) AND parent_np_communication_id <> ''
-            UNION
-            SELECT child_np_communication_id, parent_np_communication_id
-            FROM trophy_merge
-            WHERE child_np_communication_id IN ({$placeholders})"
-        );
-        $query->execute([...$children, ...$children]);
+        foreach ($children as $child) {
+            $otherParent = $this->findParent($child);
 
-        foreach ($query->fetchAll(PDO::FETCH_NUM) as [$child, $otherParent]) {
-            if ($otherParent !== $parent) {
+            if ($otherParent !== null && $otherParent !== $parent) {
                 throw new MergeException(sprintf(
                     'A child game can only have one parent. %s is already merged into %s.',
                     $child,
@@ -93,6 +85,49 @@ final readonly class MergedGames
                 ));
             }
         }
+    }
+
+    /**
+     * @return string|null the merged game that a child is a version of
+     */
+    public function findParent(string $child): ?string
+    {
+        $query = $this->database->prepare(
+            "SELECT parent_np_communication_id
+            FROM trophy_title_meta
+            WHERE np_communication_id = :child AND parent_np_communication_id <> ''
+            UNION
+            SELECT parent_np_communication_id
+            FROM trophy_merge
+            WHERE child_np_communication_id = :child"
+        );
+        $query->bindValue(':child', $child, PDO::PARAM_STR);
+        $query->execute();
+        $parent = $query->fetchColumn();
+
+        return is_string($parent) ? $parent : null;
+    }
+
+    /**
+     * @return list<string> the versions of a merged game
+     */
+    public function findChildren(string $parent): array
+    {
+        $query = $this->database->prepare(
+            'SELECT np_communication_id
+            FROM trophy_title_meta
+            WHERE parent_np_communication_id = :parent
+            UNION
+            SELECT child_np_communication_id
+            FROM trophy_merge
+            WHERE parent_np_communication_id = :parent'
+        );
+        $query->bindValue(':parent', $parent, PDO::PARAM_STR);
+        $query->execute();
+        /** @var list<string> $children */
+        $children = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return $children;
     }
 
     /**
@@ -110,6 +145,20 @@ final readonly class MergedGames
         $query->execute();
 
         return array_map(intval(...), $query->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    /**
+     * @return list<int> the order ids of the parent's trophies that a child has
+     */
+    public function findConnectedTrophies(string $parent): array
+    {
+        $query = $this->database->prepare(
+            'SELECT DISTINCT parent_order_id FROM trophy_merge WHERE parent_np_communication_id = :parent'
+        );
+        $query->bindValue(':parent', $parent, PDO::PARAM_STR);
+        $query->execute();
+
+        return array_values(array_map(intval(...), $query->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     /**
@@ -150,6 +199,34 @@ final readonly class MergedGames
             $npCommunicationId,
             $progress->countSteps(60, 95, 'Updating the players…')
         );
+    }
+
+    /**
+     * Makes a claimed child a game of its own again, the opposite of connect(). What its players have in the parent
+     * stays there, see MergedTrophyCopier::takeBack().
+     *
+     * @return array<int, int> its connections until now: the parent's order ids by the child's
+     */
+    public function disconnect(string $child): array
+    {
+        $connections = $this->fetchConnections($child);
+        $this->deleteConnections($child, array_keys($connections));
+        $query = $this->database->prepare(
+            'UPDATE trophy_title_meta SET parent_np_communication_id = NULL WHERE np_communication_id = :child'
+        );
+        $query->bindValue(':child', $child, PDO::PARAM_STR);
+        $query->execute();
+
+        return $connections;
+    }
+
+    /**
+     * Takes away the platforms that the parent only had because of a child that isn't connected anymore.
+     */
+    public function removePlatforms(string $child, string $parent): void
+    {
+        $platforms = array_diff($this->fetchPlatforms($child), $this->fetchPlatforms(...$this->findChildren($parent)));
+        $this->savePlatforms($parent, array_diff($this->fetchPlatforms($parent), $platforms));
     }
 
     /**
@@ -212,23 +289,35 @@ final readonly class MergedGames
         $query->bindValue(':parent', $parent, PDO::PARAM_STR);
         $query->execute();
 
+        $this->savePlatforms($parent, $this->fetchPlatforms($parent, $child));
+    }
+
+    /**
+     * @return array<string> the platforms of all the games together
+     */
+    private function fetchPlatforms(string ...$npCommunicationIds): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($npCommunicationIds), '?'));
         $query = $this->database->prepare(
-            'SELECT platform FROM trophy_title WHERE np_communication_id IN (:parent, :child)'
+            "SELECT platform FROM trophy_title WHERE np_communication_id IN ({$placeholders})"
         );
-        $query->bindValue(':parent', $parent, PDO::PARAM_STR);
-        $query->bindValue(':child', $child, PDO::PARAM_STR);
-        $query->execute();
-        $platforms = array_unique(CommaSeparatedValues::parseTrimmed(
-            implode(',', $query->fetchAll(PDO::FETCH_COLUMN))
-        ));
+        $query->execute($npCommunicationIds);
+
+        return array_unique(CommaSeparatedValues::parseTrimmed(implode(',', $query->fetchAll(PDO::FETCH_COLUMN))));
+    }
+
+    /**
+     * @param array<string> $platforms
+     */
+    private function savePlatforms(string $npCommunicationId, array $platforms): void
+    {
         $labels = Platform::labelOrder();
         $sortedPlatforms = [...array_intersect($labels, $platforms), ...array_diff($platforms, $labels)];
-
         $query = $this->database->prepare(
-            'UPDATE trophy_title SET platform = :platform WHERE np_communication_id = :parent'
+            'UPDATE trophy_title SET platform = :platform WHERE np_communication_id = :np_communication_id'
         );
         $query->bindValue(':platform', implode(',', $sortedPlatforms), PDO::PARAM_STR);
-        $query->bindValue(':parent', $parent, PDO::PARAM_STR);
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
         $query->execute();
     }
 

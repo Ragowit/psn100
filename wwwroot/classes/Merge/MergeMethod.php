@@ -60,8 +60,9 @@ enum MergeMethod: string
     }
 
     /**
-     * Finds the method that connects most of the trophies that aren't connected yet, and only with trophies that have
-     * the same name, text or picture. It may not change a connection, or make a doubtful one.
+     * Finds the method that connects the version to most of the trophies that it isn't connected to yet, and only
+     * with trophies that have the same name, text or picture. It may not make a doubtful connection, or change one,
+     * except when two of the version's trophies are connected to the same one.
      *
      * @param array<int, array<string, int|string|null>> $child rows from StoredTitle by order id
      * @param array<int, array<string, int|string|null>> $parent
@@ -75,8 +76,9 @@ enum MergeMethod: string
 
         foreach (self::cases() as $method) {
             $result = $method->connect($child, $parent, $connections);
-            $added = array_diff_key($result, $connections);
-            $isCertain = array_diff_assoc($connections, $result) === []
+            $added = array_diff_assoc($result, $connections);
+            $isCertain = array_diff_key($connections, $result) === []
+                && array_diff($connections, array_intersect_assoc($connections, $result)) === []
                 && array_all(
                     $added,
                     static fn (int $parentOrderId, int $childOrderId): bool

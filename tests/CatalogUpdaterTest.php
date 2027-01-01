@@ -326,7 +326,7 @@ final class CatalogUpdaterTest extends CatalogTestCase
         $this->save($this->sony);
         $this->fixture->addPlayer(self::PLAYER);
         $this->fixture->earn(self::NP, self::PLAYER, [1 => '2026-01-01 00:00:00', 2 => '2026-01-02 00:00:00']);
-        new TrophyCalculator($this->database)->recalculatePlayer(self::NP, self::PLAYER, '2026-01-02 00:00:00');
+        new TrophyCalculator($this->database)->recalculatePlayers(self::NP, [self::PLAYER => '2026-01-02 00:00:00']);
         $this->sony->trophies['trophies'][2]['trophyType'] = 'silver';
 
         $this->updater->update($this->sony->read());

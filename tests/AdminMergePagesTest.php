@@ -31,7 +31,7 @@ final class AdminMergePagesTest extends MergeTestCase
 
         $this->change('trophy_title', ['verified_at' => '2026-12-31 10:00:00'], ['np_communication_id' => self::PS5]);
         $this->assertSame(
-            [$this->step("reset.php?game={$game}", 'Split')],
+            [$this->step("split.php?version={$ps5}&amp;obsolete=version", 'Split')],
             $this->findSteps(PageProcess::open(self::LIST, [], true))
         );
 
@@ -76,7 +76,46 @@ final class AdminMergePagesTest extends MergeTestCase
         $this->assertStringContainsString('Missing trophies (1)', $html);
         $this->assertStringContainsString('Forgotten', $html);
         $this->assertSame(
-            [$this->step('reset.php?game=' . $this->gameId(self::MERGED), 'Clone again')],
+            [$this->step('split.php?game=' . $this->gameId(self::MERGED) . '#delete', 'Clone again')],
+            $this->findSteps($html)
+        );
+    }
+
+    public function testShowsWhatIsMergedIntoTheWrongTrophy(): void
+    {
+        $this->addMergedGame(['First Win', 'Night Rider'], ['First Win', 'Nachtfahrer'], ['First Win', 'Night Rider']);
+        [$game, $ps4] = array_map($this->gameId(...), [self::MERGED, self::PS4]);
+        $this->change('trophy_title', ['verified_at' => '2026-12-31 10:00:00'], ['np_communication_id' => self::PS4]);
+        $this->change('trophy', ['detail' => ''], ['np_communication_id' => self::PS4]);
+        $this->change('trophy_merge', ['parent_order_id' => 0], ['child_np_communication_id' => self::PS4]);
+
+        $html = PageProcess::open(self::LIST, ['show' => 'missing'], true);
+        $this->assertStringContainsString('<summary>2 merged into one</summary>', $html);
+        $this->assertStringContainsString(
+            'Nachtfahrer (trophy ' . $this->fixture->trophyId(self::PS4, 1) . ')',
+            $html
+        );
+        $this->assertSame(
+            [$this->step("merge.php?parent={$game}&amp;child={$ps4}#merge", 'Compare')],
+            $this->findSteps($html)
+        );
+    }
+
+    public function testShowsWhatTheMergedGameHasTwice(): void
+    {
+        $this->addMergedGame(['First Win', 'Night Rider', 'Night Rider'], ['First Win', 'Night Rider'], [
+            'First Win',
+            'Night Rider',
+        ]);
+        $this->change('trophy_merge', ['parent_order_id' => 2], [
+            'child_np_communication_id' => self::PS5,
+            'child_order_id' => 1,
+        ]);
+
+        $html = PageProcess::open(self::LIST, ['show' => 'missing'], true);
+        $this->assertStringContainsString('<summary>1 twice</summary>', $html);
+        $this->assertSame(
+            [$this->step('split.php?game=' . $this->gameId(self::MERGED) . '#delete', 'Clone again')],
             $this->findSteps($html)
         );
     }
@@ -131,20 +170,37 @@ final class AdminMergePagesTest extends MergeTestCase
         $this->assertSame(['game' => '7'], $this->findValues(
             PageProcess::open('admin/rescan.php', ['game' => '7'], true)
         ));
-        $this->assertSame(['game' => '7'], $this->findValues(
-            PageProcess::open('admin/reset.php', ['game' => '7'], true)
-        ));
 
         $html = PageProcess::open('admin/merge.php', ['parent' => '9', 'child' => '7', 'method' => 'icon'], true);
         $this->assertSame(['parent' => '9', 'child' => '7'], $this->findValues($html));
-        $this->assertSame(1, preg_match_all('/<option value="(\w+)" selected>/', $html, $selected));
-        $this->assertSame(['icon'], $selected[1]);
+        $this->assertSame(['icon'], $this->findSelected($html));
+
+        $html = PageProcess::open('admin/split.php', ['version' => '7', 'obsolete' => 'others'], true);
+        $this->assertSame(['version' => '7', 'game' => ''], $this->findValues($html));
+        $this->assertSame(['others'], $this->findSelected($html));
+
+        // Only the form for deleting a game can be filled in with one.
+        $html = PageProcess::open('admin/split.php', ['game' => '9'], true);
+        $this->assertSame(['version' => '', 'game' => '9'], $this->findValues($html));
+        $this->assertSame([], $this->findSelected($html));
     }
 
     public function testLeavesTheFormsEmptyWhenTheLinkIsWrong(): void
     {
-        $query = ['parent' => '"><b>', 'child' => ['7'], 'game' => '-1', 'method' => '"><b>'];
-        $expected = ['copy' => ['child', 'parent'], 'merge' => ['parent', 'child'], 'rescan' => ['game'], 'reset' => ['game']];
+        $query = [
+            'parent' => '"><b>',
+            'child' => ['7'],
+            'game' => '-1',
+            'version' => '"><b>',
+            'method' => '"><b>',
+            'obsolete' => ['others'],
+        ];
+        $expected = [
+            'copy' => ['child', 'parent'],
+            'merge' => ['parent', 'child'],
+            'rescan' => ['game'],
+            'split' => ['version', 'game'],
+        ];
 
         foreach ($expected as $page => $fields) {
             $html = PageProcess::open("admin/{$page}.php", $query, true);
@@ -185,7 +241,7 @@ final class AdminMergePagesTest extends MergeTestCase
      */
     private function findSteps(string $html): array
     {
-        preg_match_all('~<a href="/admin/(?:copy|merge|rescan|reset)\.php[^>]*>[^<]*</a>~', $html, $links);
+        preg_match_all('~<a href="/admin/(?:copy|merge|rescan|split)\.php[^>]*>[^<]*</a>~', $html, $links);
 
         return $links[0];
     }
@@ -198,5 +254,15 @@ final class AdminMergePagesTest extends MergeTestCase
         preg_match_all('/<input type="number"[^>]* name="(\w+)"[^>]* value="([^"]*)">/', $html, $fields);
 
         return array_combine($fields[1], $fields[2]);
+    }
+
+    /**
+     * @return list<string> the chosen options
+     */
+    private function findSelected(string $html): array
+    {
+        preg_match_all('/<option value="(\w*)" selected>/', $html, $options);
+
+        return $options[1];
     }
 }

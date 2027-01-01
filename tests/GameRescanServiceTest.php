@@ -78,7 +78,7 @@ final class GameRescanServiceTest extends CatalogTestCase
         $this->fixture->earn(self::NP, self::PLAYER, [1 => '2026-01-01 00:00:00']);
         $calculator = new TrophyCalculator($this->database);
         $calculator->recalculateTitle(self::NP);
-        $calculator->recalculatePlayer(self::NP, self::PLAYER, '2026-01-01 00:00:00');
+        $calculator->recalculatePlayers(self::NP, [self::PLAYER => '2026-01-01 00:00:00']);
         $progress = $this->rows('SELECT progress FROM trophy_title_player');
         $this->database->exec('UPDATE trophy_title_player SET progress = 99');
         $this->database->exec('UPDATE trophy_title SET gold = 7');

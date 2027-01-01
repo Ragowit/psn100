@@ -74,6 +74,37 @@ final class MergeMethodTest extends TestCase
         $this->assertSame(MergeMethod::Order, self::findCertain($child, $parent, [0 => 0, 1 => 1, 2 => 2]));
     }
 
+    public function testOneOfTwoTrophiesWithTheSameConnectionCanBeMoved(): void
+    {
+        $this->assertSame(MergeMethod::Order, self::findCertain(
+            ['Start', 'Boat', 'Car'],
+            ['Start', 'Boat', 'Car'],
+            [0 => 0, 1 => 1, 2 => 1]
+        ));
+        $this->assertSame(MergeMethod::Name, self::findCertain(
+            ['Start', 'Car', 'Boat'],
+            ['Start', 'Boat', 'Car'],
+            [0 => 0, 1 => 1, 2 => 1]
+        ));
+
+        // Nothing tells which one it is.
+        $this->assertSame(null, self::findCertain(
+            ['Start', 'Boot', 'Auto'],
+            ['Start', 'Boat', 'Car'],
+            [0 => 0, 1 => 1, 2 => 1]
+        ));
+    }
+
+    public function testNoTrophyLosesItsConnection(): void
+    {
+        // Merging by name connects the plane, but nothing else tells that the car isn't a boat then.
+        $this->assertSame(MergeMethod::Icon, self::findCertain(
+            ['Start', 'Boat', ['Auto', '', 'car.png'], 'Plane'],
+            ['Start', 'Boat', ['Car', '', 'car.png'], 'Train', 'Plane'],
+            [0 => 0, 1 => 1, 2 => 1]
+        ));
+    }
+
     public function testATrophyThatAnotherOneIsConnectedToIsTaken(): void
     {
         $this->assertSame([1 => 0], MergeMethod::Order->connect(

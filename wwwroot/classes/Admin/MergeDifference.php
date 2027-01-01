@@ -15,6 +15,7 @@ final readonly class MergeDifference
     /**
      * @param array<array-key, list<string>> $unusedTrophies the names of the trophies that no version has, by the name
      *     of their group
+     * @param array<array-key, list<string>> $duplicateTrophies the same for the trophies that it has twice
      * @param list<MergeDifferenceVersion> $versions
      */
     public function __construct(
@@ -25,6 +26,7 @@ final readonly class MergeDifference
         public TrophyCounts $trophies,
         public int $owners,
         public array $unusedTrophies,
+        public array $duplicateTrophies,
         public ?MergeDifferenceStep $step,
         public array $versions,
     ) {

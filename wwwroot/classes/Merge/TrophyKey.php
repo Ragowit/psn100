@@ -12,6 +12,9 @@ use PSN100\Image\PsnImageType;
  */
 final readonly class TrophyKey
 {
+    /** What tells that two trophies are the same, even if it is the only thing that they have in common. */
+    public const array SIGNS = [self::name(...), self::detail(...), self::icon(...)];
+
     /**
      * @param array<string, int|string|null> $trophy
      */

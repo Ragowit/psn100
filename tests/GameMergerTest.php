@@ -277,7 +277,7 @@ final class GameMergerTest extends MergeTestCase
             'trophy_id' => $this->fixture->trophyId(self::MERGED, 0),
             'account_id' => '8',
         ]);
-        new TrophyCalculator($this->database)->recalculatePlayer(self::MERGED, '8', '2024-06-06 00:00:00');
+        new TrophyCalculator($this->database)->recalculatePlayers(self::MERGED, ['8' => '2024-06-06 00:00:00']);
         $others = $this->fixture->fetchTitlePlayer(self::MERGED, '8');
 
         $this->merger->connectTrophies(

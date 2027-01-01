@@ -11,6 +11,7 @@ use PSN100\Catalog\StoredTitle;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Merge\MergedGames;
 use PSN100\Merge\MergeMethod;
+use PSN100\Merge\SplitOutcome;
 use PSN100\Merge\VersionComparison;
 use PSN100\TrophyCounts;
 
@@ -36,7 +37,11 @@ final readonly class MergeDifferenceService
 
         foreach ($comparisons as $comparison) {
             $npCommunicationIds = [...$npCommunicationIds, ...array_keys($comparison->versions)];
-            $trophyIds = [...$trophyIds, ...$comparison->findTrophies()];
+            $trophyIds = [
+                ...$trophyIds,
+                ...$comparison->findTrophies(),
+                ...array_merge(...array_column($comparison->versions, 'doubledTrophies')),
+            ];
         }
 
         $titles = $this->fetchTitles($npCommunicationIds);
@@ -45,6 +50,9 @@ final readonly class MergeDifferenceService
 
         foreach ($comparisons as $npCommunicationId => $comparison) {
             $game = $titles[$npCommunicationId];
+            $toConnect = $comparison->findVersionsToConnect();
+            // What the merged game has too much of is known when the versions are connected to what they have.
+            $duplicates = $toConnect === [] ? $comparison->findDuplicates($trophies) : [];
             $differences[] = new MergeDifference(
                 (int) $game['id'],
                 (string) $game['name'],
@@ -53,10 +61,11 @@ final readonly class MergeDifferenceService
                 TrophyCounts::fromRow($game),
                 (int) $game['owners'],
                 self::listNames($trophies, $comparison->unusedTrophies, false),
-                $comparison->unusedTrophies !== [] && !$comparison->hasNewTrophies()
+                self::listNames($trophies, $duplicates, false),
+                $toConnect === [] && [...$comparison->unusedTrophies, ...$duplicates] !== []
                     ? MergeDifferenceStep::CloneAgain
                     : null,
-                $this->describeVersions($npCommunicationId, $comparison, $titles, $trophies)
+                $this->describeVersions($npCommunicationId, $comparison, $duplicates !== [], $titles, $trophies)
             );
         }
 
@@ -64,6 +73,7 @@ final readonly class MergeDifferenceService
     }
 
     /**
+     * @param bool $hasDuplicates whether the merged game has the same trophy twice
      * @param array<string, array<string, int|string|null>> $titles
      * @param array<int, array<string, int|string|null>> $trophies
      * @return list<MergeDifferenceVersion>
@@ -71,25 +81,27 @@ final readonly class MergeDifferenceService
     private function describeVersions(
         string $game,
         VersionComparison $comparison,
+        bool $hasDuplicates,
         array $titles,
         array $trophies,
     ): array {
         $titles = array_intersect_key($titles, $comparison->versions);
         $toConnect = $comparison->findVersionsToConnect();
         $mergeMethods = $this->findMergeMethods($game, $toConnect);
+        $unverified = self::findUnverified($comparison, $titles);
+        $splitOutcomes = self::findSplitOutcomes($comparison, $unverified);
         $versions = [];
 
         foreach ($titles as $npCommunicationId => $title) {
             $difference = $comparison->versions[$npCommunicationId];
-            $isIncomplete = $difference->missingTrophies !== [] || $difference->lacksNewTrophies;
+            $mayHaveMissing = in_array($npCommunicationId, $toConnect, true);
             $step = match (true) {
                 isset($mergeMethods[$npCommunicationId]) => MergeDifferenceStep::MergeAgain,
-                // What the others lack is known when those are connected.
-                $toConnect !== [] && !in_array($npCommunicationId, $toConnect, true) => null,
-                $isIncomplete && !self::isVerified($title, array_diff_key($titles, [$npCommunicationId => true]))
-                    => MergeDifferenceStep::Rescan,
-                $toConnect !== [] => MergeDifferenceStep::Compare,
-                $isIncomplete => MergeDifferenceStep::Split,
+                // What it lacks is known when the others are connected, and the merged game has every trophy once.
+                !$mayHaveMissing && ($toConnect !== [] || $hasDuplicates) => null,
+                in_array($npCommunicationId, $unverified, true) => MergeDifferenceStep::Rescan,
+                $mayHaveMissing => MergeDifferenceStep::Compare,
+                array_key_exists($npCommunicationId, $splitOutcomes) => MergeDifferenceStep::Split,
                 $difference->newTrophies !== [] && $comparison->everyVersionHasNewTrophies()
                     => MergeDifferenceStep::Copy,
                 default => null,
@@ -103,11 +115,17 @@ final readonly class MergeDifferenceService
                 (int) $title['owners'],
                 self::listNames($trophies, $difference->newTrophies, $step === MergeDifferenceStep::Compare),
                 self::listNames($trophies, $difference->missingTrophies, $step === MergeDifferenceStep::Compare),
+                self::listNames(
+                    $trophies,
+                    $mayHaveMissing ? $difference->doubledTrophies : [],
+                    $step === MergeDifferenceStep::Compare
+                ),
                 $difference->lacksNewTrophies && $toConnect === [],
                 self::parseTime($title['changed_at']),
                 self::parseTime($title['verified_at']),
                 $step,
-                $mergeMethods[$npCommunicationId] ?? null
+                $mergeMethods[$npCommunicationId] ?? null,
+                $splitOutcomes[$npCommunicationId] ?? null
             );
         }
 
@@ -115,10 +133,10 @@ final readonly class MergeDifferenceService
     }
 
     /**
-     * Finds the versions whose new trophies the merged game certainly has, by comparing them as a merge does.
+     * Finds the versions that certainly have trophies that they aren't connected to, by comparing them as a merge does.
      *
      * @param list<string> $versions
-     * @return array<string, MergeMethod|null> what connects most of the new trophies, by np communication id
+     * @return array<string, MergeMethod|null> what connects them to most of those trophies, by np communication id
      */
     private function findMergeMethods(string $game, array $versions): array
     {
@@ -142,8 +160,23 @@ final readonly class MergeDifferenceService
     }
 
     /**
-     * Whether a version has been compared with Sony since the last time that another one changed.
+     * Finds the incomplete versions that haven't been compared with Sony since the last time that another one changed.
      *
+     * @param array<string, array<string, int|string|null>> $titles
+     * @return list<string> their np communication ids
+     */
+    private static function findUnverified(VersionComparison $comparison, array $titles): array
+    {
+        return array_values(array_filter(
+            $comparison->findIncompleteVersions(),
+            static fn (string $npCommunicationId): bool => !self::isVerified(
+                $titles[$npCommunicationId],
+                array_diff_key($titles, [$npCommunicationId => true])
+            )
+        ));
+    }
+
+    /**
      * @param array<string, int|string|null> $title
      * @param array<string, array<string, int|string|null>> $otherTitles
      */
@@ -151,6 +184,31 @@ final readonly class MergeDifferenceService
     {
         return $title['verified_at'] !== null
             && $title['verified_at'] >= max(['', ...array_values(array_column($otherTitles, 'changed_at'))]);
+    }
+
+    /**
+     * Finds the versions to take out, and which list is the worse one then. Usually it is the version, because it is
+     * incomplete. But when only one version is complete, the others stay together if that one is taken out instead.
+     *
+     * @param list<string> $unverified
+     * @return array<string, SplitOutcome|null> By np communication id. Null when a person has to compare the lists,
+     *     because all of them have something that another one lacks.
+     */
+    private static function findSplitOutcomes(VersionComparison $comparison, array $unverified): array
+    {
+        $incomplete = $comparison->findIncompleteVersions();
+        $complete = array_values(array_diff(array_keys($comparison->versions), $incomplete));
+
+        if ($complete === []) {
+            return array_fill_keys($incomplete, null);
+        }
+
+        if (count($complete) !== 1 || count($incomplete) < 2) {
+            return array_fill_keys($incomplete, SplitOutcome::VersionIsObsolete);
+        }
+
+        // Another one can turn out to be complete too.
+        return $unverified === [] ? [$complete[0] => SplitOutcome::OthersAreObsolete] : [];
     }
 
     /**
@@ -215,7 +273,7 @@ final readonly class MergeDifferenceService
 
         $placeholders = implode(', ', array_fill(0, count($trophyIds), '?'));
         $query = $this->database->prepare(
-            "SELECT t.id, t.name, tg.name AS group_name
+            "SELECT t.id, t.name, t.detail, t.icon_url, tg.name AS group_name
             FROM trophy t
             LEFT JOIN trophy_group tg ON tg.np_communication_id = t.np_communication_id AND tg.group_id = t.group_id
             WHERE t.id IN ({$placeholders})
