@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PDO;
 use PSN100\Igdb\IgdbLinkManager;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbSubmissionRepository;
+use RuntimeException;
 
 /**
  * Handles the actions on the admin IGDB submission queue.
@@ -19,71 +21,56 @@ final readonly class IgdbSubmissionAdminPage
     ) {
     }
 
-    /**
-     * @param array<string, mixed> $postData
-     * @return array{success: ?string, error: ?string}
-     */
-    public function handlePost(array $postData): array
+    #[\NoDiscard]
+    public static function fromDatabase(PDO $database): self
     {
-        $action = is_string($postData['action'] ?? null)
-            ? IgdbSubmissionAdminAction::tryFrom($postData['action'])
+        return new self(IgdbLinkManager::create($database), new IgdbSubmissionRepository($database));
+    }
+
+    public function handle(AdminRequest $request): ?AdminNotice
+    {
+        return $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => AdminNotice::success($this->handleAction($request)))
             : null;
-        $np = is_string($postData['np_communication_id'] ?? null) ? trim($postData['np_communication_id']) : '';
+    }
+
+    private function handleAction(AdminRequest $request): string
+    {
+        $action = IgdbSubmissionAdminAction::tryFrom($request->getPostString('action'));
+        $np = $request->getPostString('np_communication_id');
 
         if ($action === null || preg_match('/^[A-Z0-9_]{1,12}$/', $np) !== 1) {
-            return ['success' => null, 'error' => 'Invalid request.'];
+            throw new RuntimeException('Invalid request.');
         }
-
-        $igdbGameId = $this->parseId($postData['igdb_game_id'] ?? null);
 
         switch ($action) {
             case IgdbSubmissionAdminAction::Accept:
-                if ($igdbGameId === null) {
-                    return ['success' => null, 'error' => 'Invalid IGDB ID.'];
-                }
-
+                $igdbGameId = $request->requirePostId('igdb_game_id', 'IGDB ID');
                 $this->linkManager->link($np, $igdbGameId, IgdbLinkSource::Suggestion);
 
-                return [
-                    'success' => sprintf(
-                        '%s is linked to IGDB ID %d. The data appears after the next IGDB sync.',
-                        $np,
-                        $igdbGameId
-                    ),
-                    'error' => null,
-                ];
+                return sprintf(
+                    '%s is linked to IGDB ID %d. The data appears after the next IGDB sync.',
+                    $np,
+                    $igdbGameId
+                );
             case IgdbSubmissionAdminAction::Reject:
-                if ($igdbGameId === null) {
-                    return ['success' => null, 'error' => 'Invalid IGDB ID.'];
-                }
-
+                $igdbGameId = $request->requirePostId('igdb_game_id', 'IGDB ID');
                 $this->linkManager->rejectProposal($np, $igdbGameId);
 
-                return ['success' => sprintf('IGDB ID %d rejected for %s.', $igdbGameId, $np), 'error' => null];
+                return sprintf('IGDB ID %d rejected for %s.', $igdbGameId, $np);
             case IgdbSubmissionAdminAction::Unlink:
                 $this->linkManager->unlink($np);
                 $this->submissions->deleteForTrophyTitle($np);
 
-                return ['success' => sprintf('IGDB link removed from %s.', $np), 'error' => null];
+                return sprintf('IGDB link removed from %s.', $np);
             case IgdbSubmissionAdminAction::Dismiss:
                 $this->submissions->deleteForTrophyTitle($np);
 
-                return ['success' => sprintf('Submissions for %s dismissed.', $np), 'error' => null];
+                return sprintf('Submissions for %s dismissed.', $np);
             case IgdbSubmissionAdminAction::DiscardNotFound:
                 $this->submissions->deleteNotFound($np);
 
-                return ['success' => sprintf('Unknown IGDB games discarded for %s.', $np), 'error' => null];
+                return sprintf('Unknown IGDB games discarded for %s.', $np);
         }
-    }
-
-    private function parseId(mixed $value): ?int
-    {
-        if (!is_string($value) || !ctype_digit($value) || strlen($value) > 10) {
-            return null;
-        }
-
-        $id = (int) $value;
-
-        return $id > 0 && $id <= 4294967295 ? $id : null;
     }
 }

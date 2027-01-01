@@ -9,7 +9,6 @@ use PSN100\Admin\WorkerCredentialField;
 use PSN100\Admin\WorkerCredentialMasker;
 use PSN100\Admin\WorkerPage;
 use PSN100\Admin\WorkerService;
-use PSN100\Admin\WorkerSortField;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\RouteName;
@@ -17,24 +16,11 @@ use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$workerService = new WorkerService($database);
-$request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);
-
-$workerPage = new WorkerPage($workerService);
-$pageResult = $workerPage->handle($_GET ?? [], $request);
-
-$workers = $pageResult->getWorkers();
-$successMessage = $pageResult->getSuccessMessage();
-$errorMessage = $pageResult->getErrorMessage();
-
-$idSortLink = $pageResult->getSortLink(WorkerSortField::Id);
-$scanStartSortLink = $pageResult->getSortLink(WorkerSortField::ScanStart);
-
-$idSortUrl = $idSortLink?->getUrl() ?? '?sort=id&direction=asc';
-$scanStartSortUrl = $scanStartSortLink?->getUrl() ?? '?sort=scan_start&direction=asc';
-
-$idSortIndicator = $idSortLink?->getIndicator() ?? '';
-$scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
+$result = new WorkerPage(new WorkerService($database))
+    ->handle($_GET, AdminRequest::fromGlobals($_SERVER, $_POST));
+$workers = $result->workers;
+$idSortIndicator = $result->idSortLink->getIndicator();
+$scanStartSortIndicator = $result->scanStartSortLink->getIndicator();
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -66,17 +52,7 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                 </form>
             </div>
 
-            <?php if ($successMessage !== null) { ?>
-                <div class="alert alert-success" role="alert">
-                    <?= Html::escape($successMessage); ?>
-                </div>
-            <?php } ?>
-
-            <?php if ($errorMessage !== null) { ?>
-                <div class="alert alert-danger" role="alert">
-                    <?= Html::escape($errorMessage); ?>
-                </div>
-            <?php } ?>
+            <?= $result->notice?->render(); ?>
 
             <?php if ($workers === []) { ?>
                 <div class="alert alert-info" role="alert">No workers were found.</div>
@@ -86,7 +62,8 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                         <thead>
                             <tr>
                                 <th scope="col" style="width: 4rem;">
-                                    <a class="text-decoration-none text-reset" href="<?= Html::escape($idSortUrl); ?>">
+                                    <a class="text-decoration-none text-reset"
+                                        href="<?= Html::escape($result->idSortLink->getUrl()); ?>">
                                         ID
                                         <?php if ($idSortIndicator !== '') { ?>
                                             <span class="ms-1"><?=
@@ -99,7 +76,7 @@ $scanStartSortIndicator = $scanStartSortLink?->getIndicator() ?? '';
                                 <th scope="col" style="width: 16rem;">Scanning</th>
                                 <th scope="col" style="width: 16rem;">
                                     <a class="text-decoration-none text-reset"
-                                        href="<?= Html::escape($scanStartSortUrl); ?>">
+                                        href="<?= Html::escape($result->scanStartSortLink->getUrl()); ?>">
                                         Scan Start
                                         <?php if ($scanStartSortIndicator !== '') { ?>
                                             <span class="ms-1"><?=

@@ -109,10 +109,7 @@ final class AdminWorkerServiceTest extends MysqlTestCase
         $result = $service->restartWorker(3);
         (void) $service->restartAllWorkers();
 
-        $this->assertSame(
-            [false, 1, 'No process found'],
-            [$result->isSuccessful(), $result->getExitCode(), $result->getOutput()]
-        );
+        $this->assertSame([1, 'No process found'], [$result->getExitCode(), $result->getOutput()]);
         $this->assertSame(
             [
                 ['pkill', '-u', 'psn100', '-f', 'worker=3([^0-9]|$)'],

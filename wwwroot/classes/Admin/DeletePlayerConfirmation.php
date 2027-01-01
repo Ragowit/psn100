@@ -4,19 +4,12 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+/**
+ * The player that the admin is asked about before anything is deleted.
+ */
 final readonly class DeletePlayerConfirmation
 {
-    public function __construct(private string $accountId, private string $onlineId)
+    public function __construct(public string $accountId, public string $onlineId)
     {
-    }
-
-    public function getAccountId(): string
-    {
-        return $this->accountId;
-    }
-
-    public function getOnlineId(): string
-    {
-        return $this->onlineId;
     }
 }

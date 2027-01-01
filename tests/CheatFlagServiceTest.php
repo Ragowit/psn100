@@ -536,8 +536,8 @@ final class CheatFlagServiceTest extends CheatTestCase
 
         try {
             $cheaterService->markPlayerAsCheater('Nobody');
-            $this->fail('Expected InvalidArgumentException.');
-        } catch (InvalidArgumentException $exception) {
+            $this->fail('There is no such player.');
+        } catch (RuntimeException $exception) {
             $this->assertSame('Player not found.', $exception->getMessage());
         }
     }

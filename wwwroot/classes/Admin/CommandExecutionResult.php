@@ -13,12 +13,6 @@ final readonly class CommandExecutionResult
     }
 
     #[\NoDiscard]
-    public function isSuccessful(): bool
-    {
-        return $this->exitCode === 0;
-    }
-
-    #[\NoDiscard]
     public function getExitCode(): int
     {
         return $this->exitCode;

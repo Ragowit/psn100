@@ -3,37 +3,22 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
-use PSN100\Admin\GameDetailAction;
+use PSN100\Admin\AdminRequest;
 use PSN100\Admin\GameDetailPage;
-use PSN100\Admin\GameDetailService;
 use PSN100\BootstrapAssets;
 use PSN100\CommaSeparatedValues;
-use PSN100\GameMessageSanitizer;
-use PSN100\GameStatusService;
+use PSN100\GameAvailabilityStatus;
 use PSN100\Html;
-use PSN100\Igdb\IgdbLinkManager;
+use PSN100\Platform;
+use PSN100\RequestParameter;
 use PSN100\RouteName;
 use PSN100\Slug;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$gameDetailService = new GameDetailService($database);
-$gameStatusService = new GameStatusService($database);
-$igdbLinkManager = IgdbLinkManager::create($database);
-$gameDetailPage = new GameDetailPage($gameDetailService, $gameStatusService, igdbLinkManager: $igdbLinkManager);
-$statusOptions = $gameDetailPage->getStatusOptions();
-$platformOptions = $gameDetailPage->getPlatformOptions();
-$pageResult = $gameDetailPage->handle($_SERVER ?? [], $_GET ?? [], $_POST ?? []);
-
-$gameDetail = $pageResult->getGameDetail();
-$success = $pageResult->getSuccessMessage();
-$error = $pageResult->getErrorMessage();
-
-$gameNpCommunicationId = $gameDetail?->getNpCommunicationId();
-$igdbLink = $gameNpCommunicationId === null ? null : $igdbLinkManager->findLink($gameNpCommunicationId);
-
-$requestedGameId = (string) ($_GET['game'] ?? '');
-$requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
+$result = GameDetailPage::fromDatabase($database)->handle(AdminRequest::fromGlobals($_SERVER, $_POST), $_GET);
+$game = $result->game;
+$igdbLink = $result->igdbLink;
 
 ?>
 <!doctype html>
@@ -49,96 +34,88 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
     <body>
         <div class="p-4">
             <a href="/admin/">Back</a><br><br>
+            <?= $result->notice?->render(); ?>
             <form method="get" autocomplete="off">
                 Game ID:<br>
-                <input type="number" name="game" value="<?= Html::escape($requestedGameId); ?>"><br>
+                <input type="number" name="game"
+                    value="<?= Html::escape(RequestParameter::toText($_GET['game'] ?? null)); ?>"><br>
                 NP Communication ID:<br>
                 <input type="text" name="np_communication_id" style="width: 300px;"
-                    value="<?= Html::escape($requestedNpCommunicationId); ?>"><br>
+                    value="<?= Html::escape(RequestParameter::toText($_GET['np_communication_id'] ?? null)); ?>"><br>
                 <small>Examples: NPWR10853_00, MERGE_048500</small><br>
                 <input type="submit" value="Fetch">
             </form>
 
-            <?php if ($gameDetail !== null) { ?>
+            <?php if ($game !== null) { ?>
                 <?php
-                $gameUrl = RouteName::Game->getPath(Slug::create($gameDetail->getId(), $gameDetail->getName()));
+                $gameUrl = RouteName::Game->getPath(Slug::create($game->id, $game->name));
+                $statuses = array_filter(GameAvailabilityStatus::cases(), $game->canHave(...));
                 ?>
                 <p>
                     Game page:
                     <a href="<?= Html::escape($gameUrl); ?>" target="_blank" rel="noopener">
                         <?= Html::escape($gameUrl); ?>
                     </a>
+                    <?php if ($game->mergedGameId !== null) { ?>
+                        <br>
+                        Version of:
+                        <a href="?game=<?= $game->mergedGameId; ?>">game <?= $game->mergedGameId; ?></a>
+                    <?php } ?>
                 </p>
                 <form method="post" autocomplete="off">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="action"
-                        value="<?= Html::escape(GameDetailAction::UpdateDetail->value); ?>">
-                    <input type="hidden" name="game" value="<?= $gameDetail->getId(); ?>"><br>
+                    <input type="hidden" name="task" value="save">
+                    <input type="hidden" name="game" value="<?= $game->id; ?>"><br>
                     Name:<br>
-                    <input type="text" name="name" style="width: 859px;"
-                        value="<?= Html::escape($gameDetail->getName()); ?>"><br>
+                    <input type="text" name="name" style="width: 859px;" required
+                        value="<?= Html::escape($game->name); ?>"><br>
                     Icon URL:<br>
-                    <input type="text" name="icon_url" style="width: 859px;"
-                        value="<?= Html::escape($gameDetail->getIconUrl()); ?>"><br>
-                    <?php
-                    $selectedPlatforms = [];
-                    foreach (
-                        CommaSeparatedValues::parseUppercaseTrimmed(
-                            $gameDetail->getPlatform()
-                        ) as $normalizedPlatform
-                    ) {
-                        $selectedPlatforms[$normalizedPlatform] = true;
-                    }
-                    ?>
+                    <input type="text" name="icon_url" style="width: 859px;" maxlength="36"
+                        value="<?= Html::escape($game->iconUrl); ?>"><br>
+                    <?php $selectedPlatforms = CommaSeparatedValues::parseUppercaseTrimmed($game->platform); ?>
                     <fieldset class="mb-3">
                         <legend class="col-form-label pt-0">Platform:</legend>
-                        <?php foreach ($platformOptions as $platformOption) { ?>
-                            <?php
-                            $lowerCasePlatform = strtolower($platformOption);
-                            $isChecked = isset($selectedPlatforms[$platformOption]) ? 'checked' : '';
-                            ?>
+                        <?php foreach (Platform::labelOrder() as $platform) { ?>
+                            <?php $fieldId = 'platform-' . strtolower($platform); ?>
                             <div class="form-check form-check-inline">
                                 <input
                                     class="form-check-input"
                                     type="checkbox"
-                                    id="platform-<?= $lowerCasePlatform; ?>"
+                                    id="<?= Html::escape($fieldId); ?>"
                                     name="platform[]"
-                                    value="<?= Html::escape($platformOption); ?>"
-                                    <?= $isChecked; ?>
+                                    value="<?= Html::escape($platform); ?>"
+                                    <?= in_array($platform, $selectedPlatforms, true) ? 'checked' : ''; ?>
                                 >
-                                <label class="form-check-label" for="platform-<?= $lowerCasePlatform; ?>">
-                                    <?= Html::escape($platformOption); ?>
+                                <label class="form-check-label" for="<?= Html::escape($fieldId); ?>">
+                                    <?= Html::escape($platform); ?>
                                 </label>
                             </div>
                         <?php } ?>
                     </fieldset>
                     Set Version:<br>
                     <input type="text" name="set_version" style="width: 859px;"
-                        value="<?= Html::escape($gameDetail->getSetVersion()); ?>"><br>
+                        value="<?= Html::escape($game->setVersion); ?>"><br>
                     Region:<br>
-                    <input type="text" name="region" style="width: 859px;"
-                        value="<?= Html::escape((string) ($gameDetail->getRegion() ?? '')); ?>"><br>
+                    <input type="text" name="region" style="width: 859px;" maxlength="2"
+                        value="<?= Html::escape($game->region); ?>"><br>
                     NP Communication ID:<br>
-                    <input type="text" name="np_communication_id" style="width: 859px;"
-                        value="<?= Html::escape((string) ($gameDetail->getNpCommunicationId() ?? '')); ?>" readonly><br>
+                    <input type="text" style="width: 859px;"
+                        value="<?= Html::escape($game->npCommunicationId); ?>" readonly><br>
                     PSNProfiles ID:<br>
-                    <input type="text" name="psnprofiles_id" style="width: 859px;"
-                        value="<?= Html::escape((string) ($gameDetail->getPsnprofilesId() ?? '')); ?>"><br>
+                    <input type="text" name="psnprofiles_id" style="width: 859px;" inputmode="numeric"
+                        value="<?= Html::escape($game->psnprofilesId); ?>"><br>
                     Obsolete Game IDs:<br>
-                    <input type="text" name="obsolete_ids" style="width: 859px;"
-                        value="<?= Html::escape((string) ($gameDetail->getObsoleteIds() ?? '')); ?>"><br>
-                    <small>Comma separated trophy_title.id values.</small><br>
+                    <input type="text" name="obsolete_ids" style="width: 859px;" maxlength="255"
+                        value="<?= Html::escape($game->obsoleteIds); ?>"><br>
+                    <small>Comma separated IDs of the games that replace this one.</small><br>
                     Message:<br>
                     <textarea name="message" rows="6"
-                        cols="120"><?=
-                            GameMessageSanitizer::escapeTextareaContent($gameDetail->getMessage());
-                        ?></textarea><br><br>
+                        cols="120"><?= Html::escape($game->message); ?></textarea><br><br>
                     <label for="status">Status:</label><br>
                     <select id="status" name="status" class="form-select" style="max-width: 300px;">
-                        <?php foreach ($statusOptions as $value => $label) { ?>
-                            <?php $selected = $gameDetail->getStatus()->value === $value ? 'selected' : ''; ?>
-                            <option value="<?= Html::escape((string) $value); ?>" <?= $selected; ?>>
-                                <?= Html::escape($label); ?>
+                        <?php foreach ($statuses as $status) { ?>
+                            <option value="<?= $status->value; ?>" <?= $status === $game->status ? 'selected' : ''; ?>>
+                                <?= Html::escape($status->label()); ?>
                             </option>
                         <?php } ?>
                     </select><br><br>
@@ -148,12 +125,11 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                 <h2 class="h5 mt-4">IGDB</h2>
                 <form method="post" autocomplete="off">
                     <?php AdminBootstrap::renderCsrfField(); ?>
-                    <input type="hidden" name="action"
-                        value="<?= Html::escape(GameDetailAction::UpdateIgdbLink->value); ?>">
-                    <input type="hidden" name="game" value="<?= $gameDetail->getId(); ?>">
+                    <input type="hidden" name="task" value="link">
+                    <input type="hidden" name="game" value="<?= $game->id; ?>">
                     <label for="igdb_id">IGDB ID:</label><br>
                     <input type="text" id="igdb_id" name="igdb_id" inputmode="numeric" style="width: 200px;"
-                        value="<?= $igdbLink === null ? '' : $igdbLink->igdbGameId; ?>">
+                        value="<?= $igdbLink?->igdbGameId; ?>">
                     <input type="submit" value="Save IGDB ID"><br>
                     <small>The number shown as "IGDB ID" on the game's page at igdb.com. Leave empty to remove the
                         link. A removed or replaced IGDB ID is remembered as rejected for this game.</small>
@@ -178,16 +154,6 @@ $requestedNpCommunicationId = (string) ($_GET['np_communication_id'] ?? '');
                     </p>
                 <?php } ?>
             <?php } ?>
-
-            <?php
-            if ($error !== null) {
-                echo $error;
-            }
-
-            if ($success !== null) {
-                echo $success;
-            }
-            ?>
         </div>
     </body>
 </html>

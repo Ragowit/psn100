@@ -4,27 +4,17 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
+use PSN100\Igdb\IgdbLink;
+
 final readonly class GameDetailPageResult
 {
+    /**
+     * @param ?GameDetail $game what the form says: what is saved, or what couldn't be
+     */
     public function __construct(
-        private ?GameDetail $gameDetail,
-        private ?string $successMessage,
-        private ?string $errorMessage,
+        public ?GameDetail $game,
+        public ?IgdbLink $igdbLink,
+        public ?AdminNotice $notice,
     ) {
-    }
-
-    public function getGameDetail(): ?GameDetail
-    {
-        return $this->gameDetail;
-    }
-
-    public function getSuccessMessage(): ?string
-    {
-        return $this->successMessage;
-    }
-
-    public function getErrorMessage(): ?string
-    {
-        return $this->errorMessage;
     }
 }

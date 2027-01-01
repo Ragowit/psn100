@@ -3,14 +3,20 @@
 declare(strict_types=1);
 
 use PSN100\Admin\TrophyStatusService;
+use PSN100\Catalog\CatalogChange;
+use PSN100\Merge\MergeProgress;
+use PSN100\TrophyCalculator;
 use PSN100\TrophyMetaStatus;
 
+require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
 
 final class TrophyStatusServiceTest extends MysqlTestCase
 {
     private const string TITLE = 'NPWR00001_00';
     private const string OTHER_TITLE = 'NPWR00002_00';
+    private const string PLAYER = '100';
+    private const string OTHER_PLAYER = '200';
 
     #[\Override]
     protected function setUp(): void
@@ -20,30 +26,20 @@ final class TrophyStatusServiceTest extends MysqlTestCase
         $this->fixture->addTitle(self::OTHER_TITLE, ['default' => ['bronze', 'bronze']]);
     }
 
-    public function testRejectsAnEmptyTrophyList(): void
-    {
-        try {
-            new TrophyStatusService($this->database)->updateTrophies([], TrophyMetaStatus::Unobtainable);
-            $this->fail('Expected InvalidArgumentException for an empty trophy list.');
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame('No trophies were provided.', $exception->getMessage());
-        }
-    }
-
-    public function testChangesTheStatusTheTotalsAndTheChangelogOfEachTitle(): void
+    public function testChangesTheStatusTheTotalsAndTheChangelogOfEachGame(): void
     {
         $silver = $this->fixture->trophyId(self::TITLE, 1);
         $gold = $this->fixture->trophyId(self::TITLE, 3);
         $bronze = $this->fixture->trophyId(self::OTHER_TITLE, 0);
 
-        $result = new TrophyStatusService($this->database)
-            ->updateTrophies([$silver, $silver, $gold, $bronze], TrophyMetaStatus::Unobtainable);
-
         $this->assertSame(
-            ["{$silver} (silver 1)", "{$gold} (gold 3)", "{$bronze} (bronze 0)"],
-            $result->getTrophyNames()
+            [
+                [self::TITLE, "silver 1 (trophy {$silver})", 'obtainable', 'unobtainable'],
+                [self::TITLE, "gold 3 (trophy {$gold})", 'obtainable', 'unobtainable'],
+                [self::OTHER_TITLE, "bronze 0 (trophy {$bronze})", 'obtainable', 'unobtainable'],
+            ],
+            $this->save([$bronze, $gold, $silver], TrophyMetaStatus::Unobtainable)
         );
-        $this->assertSame('unobtainable', $result->getStatusText());
         $this->assertSame([$silver, $gold, $bronze], $this->fetchUnobtainable());
         $this->assertSame([[2, 0, 0], [1, 0, 0]], $this->fetchTitles());
         $this->assertSame(
@@ -51,28 +47,161 @@ final class TrophyStatusServiceTest extends MysqlTestCase
             $this->fetchChanges()
         );
 
-        $result = new TrophyStatusService($this->database)->updateTrophies([$gold], 0);
-
-        $this->assertSame('obtainable', $result->getStatusText());
+        $this->assertSame(
+            [[self::TITLE, "gold 3 (trophy {$gold})", 'unobtainable', 'obtainable']],
+            $this->save([$gold], TrophyMetaStatus::Obtainable)
+        );
         $this->assertSame([$silver, $bronze], $this->fetchUnobtainable());
         $this->assertSame([[2, 0, 1], [1, 0, 0]], $this->fetchTitles());
         $this->assertSame(['GAME_OBTAINABLE', self::TITLE], $this->fetchChanges()[2]);
     }
 
-    public function testChangesNothingWhenOneOfTheTrophiesIsMissing(): void
+    public function testChangesNothingForTheTrophiesThatAlreadyHaveTheStatus(): void
     {
-        try {
-            new TrophyStatusService($this->database)->updateTrophies(
-                [$this->fixture->trophyId(self::TITLE, 0), 999999999],
-                TrophyMetaStatus::Unobtainable
-            );
-            $this->fail('Expected RuntimeException for a missing trophy.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Trophy not found: 999999999', $exception->getMessage());
+        $bronze = $this->fixture->trophyId(self::TITLE, 0);
+        $gold = $this->fixture->trophyId(self::TITLE, 3);
+        $other = $this->fixture->trophyId(self::OTHER_TITLE, 0);
+        $this->save([$gold, $other], TrophyMetaStatus::Unobtainable);
+
+        $this->assertSame(
+            [[self::TITLE, "bronze 0 (trophy {$bronze})", 'obtainable', 'unobtainable']],
+            $this->save([$bronze, $gold, $other], TrophyMetaStatus::Unobtainable)
+        );
+        $this->assertSame([], $this->save([$bronze, $gold], TrophyMetaStatus::Unobtainable));
+        $this->assertSame(
+            [
+                ['GAME_UNOBTAINABLE', self::TITLE],
+                ['GAME_UNOBTAINABLE', self::OTHER_TITLE],
+                ['GAME_UNOBTAINABLE', self::TITLE],
+            ],
+            $this->fetchChanges()
+        );
+    }
+
+    public function testCountsAgainWhatThePlayersHaveEarned(): void
+    {
+        foreach ([self::PLAYER => [0, 3], self::OTHER_PLAYER => [0]] as $player => $orderIds) {
+            $this->fixture->earn(self::TITLE, (string) $player, array_fill_keys($orderIds, '2026-01-01 00:00:00'));
+            new TrophyCalculator($this->database)
+                ->recalculateScannedTitle(self::TITLE, (string) $player, '2026-01-02 00:00:00');
         }
 
+        $progress = [];
+        new TrophyStatusService($this->database)->save(
+            [$this->fixture->trophyId(self::TITLE, 3)],
+            TrophyMetaStatus::Unobtainable,
+            new MergeProgress(static function (int $percent, string $message) use (&$progress): void {
+                $progress[] = [$percent, $message];
+            })
+        );
+
+        // Without the gold trophy there are 15 + 30 + 15 points in the game.
+        $this->assertSame([1, 0, 25], $this->fetchPlayer(self::PLAYER));
+        $this->assertSame([1, 0, 25], $this->fetchPlayer(self::OTHER_PLAYER));
+        $this->assertSame(
+            [[5, 'Waiting for the scans of the game…'], [95, 'Updating the players… (1/1)']],
+            $progress
+        );
+    }
+
+    public function testChangesNothingWhenOneOfTheTrophiesIsMissing(): void
+    {
+        $this->assertFails('There is no trophy with id 999999998 or 999999999.', fn () => $this->save(
+            [$this->fixture->trophyId(self::TITLE, 0), 999999998, 999999999],
+            TrophyMetaStatus::Unobtainable
+        ));
         $this->assertSame([], $this->fetchUnobtainable());
         $this->assertSame([], $this->fetchChanges());
+    }
+
+    public function testSavesNothingWhenSomethingFails(): void
+    {
+        $connection = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $connection->interruptBefore('psn100_change', static fn () => throw new PDOException('Lost connection'), 2);
+        $trophyIds = [$this->fixture->trophyId(self::TITLE, 0), $this->fixture->trophyId(self::OTHER_TITLE, 0)];
+
+        $this->assertFails('Lost connection', static fn () => new TrophyStatusService($connection)->save(
+            $trophyIds,
+            TrophyMetaStatus::Unobtainable,
+            new MergeProgress()
+        ));
+        $this->assertSame([], $this->fetchUnobtainable());
+        $this->assertSame([[0, 0, 0], [0, 0, 0]], $this->fetchTitles());
+        $this->assertSame([], $this->fetchChanges());
+    }
+
+    public function testWaitsForAScanOfTheGame(): void
+    {
+        $connection = MysqlTestDatabase::openSecondConnection();
+        $connection->exec('SET SESSION innodb_lock_wait_timeout = 1');
+        $this->database->beginTransaction();
+        $this->fixture->execute('SELECT 1 FROM trophy_title_meta WHERE np_communication_id = ? FOR SHARE', [self::TITLE]);
+        $waits = [];
+        $service = new TrophyStatusService($connection, function (int $seconds) use (&$waits): void {
+            $waits[] = $seconds;
+            $this->database->commit();
+        });
+
+        $trophyId = $this->fixture->trophyId(self::TITLE, 0);
+        $this->assertCount(1, $service->save([$trophyId], TrophyMetaStatus::Unobtainable, new MergeProgress()));
+        $this->assertSame([5], $waits);
+        $this->assertCount(1, $this->fetchChanges());
+    }
+
+    public function testFindsTheTrophiesInAGame(): void
+    {
+        $service = new TrophyStatusService($this->database);
+        $gameId = $this->fixture->fetchValue(
+            'SELECT id FROM trophy_title WHERE np_communication_id = ?',
+            [self::OTHER_TITLE]
+        );
+
+        $this->assertSame(
+            [$this->fixture->trophyId(self::OTHER_TITLE, 0), $this->fixture->trophyId(self::OTHER_TITLE, 1)],
+            $service->findTrophyIds($gameId)
+        );
+        $this->assertFails(
+            'There is no game with id 999999999 that has trophies.',
+            static fn () => $service->findTrophyIds(999999999)
+        );
+    }
+
+    /**
+     * @param non-empty-list<int> $trophyIds
+     * @return list<list<?string>>
+     */
+    private function save(array $trophyIds, TrophyMetaStatus $status): array
+    {
+        return array_map(
+            static fn (CatalogChange $change): array => array_values(get_object_vars($change)),
+            new TrophyStatusService($this->database)->save($trophyIds, $status, new MergeProgress())
+        );
+    }
+
+    private function assertFails(string $message, Closure $work): void
+    {
+        try {
+            $work();
+        } catch (RuntimeException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+
+            return;
+        }
+
+        $this->fail("It didn't fail: {$message}");
+    }
+
+    /**
+     * @return array{int, int, int} bronze, gold and progress
+     */
+    private function fetchPlayer(string $accountId): array
+    {
+        return $this->fixture->execute(
+            'SELECT bronze, gold, progress
+            FROM trophy_title_player
+            WHERE np_communication_id = ? AND account_id = ?',
+            [self::TITLE, $accountId]
+        )->fetch(PDO::FETCH_NUM);
     }
 
     /**

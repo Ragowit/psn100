@@ -7,9 +7,8 @@ use PSN100\Admin\CommandExecutionResult;
 use PSN100\Admin\CommandExecutorInterface;
 use PSN100\Admin\Worker;
 use PSN100\Admin\WorkerPage;
-use PSN100\Admin\WorkerPageResult;
+use PSN100\Admin\WorkerPageSortLink;
 use PSN100\Admin\WorkerService;
-use PSN100\Admin\WorkerSortField;
 
 require_once __DIR__ . '/MysqlTestCase.php';
 
@@ -49,13 +48,12 @@ final class AdminWorkerPageTest extends MysqlTestCase
             $result = $this->createPage()->handle($query, new AdminRequest('GET', []));
 
             $this->assertSame(
-                [$workerIds, $idLink, $scanStartLink, null, null],
+                [$workerIds, $idLink, $scanStartLink, null],
                 [
-                    array_map(static fn (Worker $worker): int => $worker->getId(), $result->getWorkers()),
-                    self::describeLink($result, WorkerSortField::Id),
-                    self::describeLink($result, WorkerSortField::ScanStart),
-                    $result->getSuccessMessage(),
-                    $result->getErrorMessage(),
+                    array_map(static fn (Worker $worker): int => $worker->getId(), $result->workers),
+                    self::describeLink($result->idSortLink),
+                    self::describeLink($result->scanStartSortLink),
+                    $result->notice,
                 ]
             );
         }
@@ -144,8 +142,11 @@ final class AdminWorkerPageTest extends MysqlTestCase
     ): void {
         $result = $this->createPage($exitCode, $output)->handle([], new AdminRequest('POST', $fields));
 
-        $this->assertSame([$successMessage, $errorMessage], [$result->getSuccessMessage(), $result->getErrorMessage()]);
-        $this->assertCount(2, $result->getWorkers());
+        $this->assertSame(
+            [$successMessage ?? $errorMessage, $errorMessage !== null],
+            [$result->notice?->text, $result->notice?->isError]
+        );
+        $this->assertCount(2, $result->workers);
     }
 
     private function createPage(int $exitCode = 0, string $output = ''): WorkerPage
@@ -166,12 +167,10 @@ final class AdminWorkerPageTest extends MysqlTestCase
     }
 
     /**
-     * @return array{string|null, string|null} the address, and the arrow
+     * @return array{string, string} the address, and the arrow
      */
-    private static function describeLink(WorkerPageResult $result, WorkerSortField $field): array
+    private static function describeLink(WorkerPageSortLink $link): array
     {
-        $link = $result->getSortLink($field);
-
-        return [$link?->getUrl(), $link?->getIndicator()];
+        return [$link->getUrl(), $link->getIndicator()];
     }
 }

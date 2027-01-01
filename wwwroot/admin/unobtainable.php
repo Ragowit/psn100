@@ -3,40 +3,16 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
-use PSN100\Admin\TrophyStatusInputParser;
-use PSN100\Admin\TrophyStatusPage;
-use PSN100\Admin\TrophyStatusService;
 use PSN100\BootstrapAssets;
-use PSN100\ExecutionEnvironmentConfigurator;
 use PSN100\Html;
-use PSN100\HttpMethod;
+use PSN100\RequestParameter;
+use PSN100\StaticAsset;
 use PSN100\TrophyMetaStatus;
-
-// bootstrap.php connects to the database, so load the autoloader here to apply these limits first.
-require_once __DIR__ . '/../autoload.php';
-
-ExecutionEnvironmentConfigurator::create()
-    ->addIniSetting('max_execution_time', '0')
-    ->addIniSetting('mysql.connect_timeout', '0')
-    ->addIniSetting('default_socket_timeout', '6000')
-    ->enableUnlimitedExecution()
-    ->configure();
 
 require_once __DIR__ . '/bootstrap.php';
 
-$trophyStatusInputParser = new TrophyStatusInputParser($database);
-$trophyStatusService = new TrophyStatusService($database);
-$trophyStatusPage = new TrophyStatusPage($trophyStatusInputParser, $trophyStatusService);
-
-$requestMethod = $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value;
-$postData = $_POST ?? [];
-$queryData = $_GET ?? [];
-
-$pageResult = $trophyStatusPage->handleRequest($requestMethod, $postData, $queryData);
-$trophyInput = $pageResult->getTrophyInput();
-$statusInput = $pageResult->getStatusInput();
-$status = TrophyMetaStatus::fromMixed($statusInput);
-
+$trophyIds = str_replace(',', "\n", RequestParameter::toText($_GET['trophy'] ?? null));
+$selectedStatus = TrophyMetaStatus::tryFrom((int) RequestParameter::toText($_GET['status'] ?? '1'));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -47,35 +23,44 @@ $status = TrophyMetaStatus::fromMixed($statusInput);
         <link rel="icon" href="/img/favicon-admin.ico">
         <link href="<?= Html::escape(BootstrapAssets::stylesheetUrl()); ?>" rel="stylesheet">
         <title>Admin ~ Unobtainable Trophy</title>
+        <script src="<?= Html::escape(StaticAsset::url('/js/admin-task-form.js')); ?>" defer></script>
     </head>
     <body>
         <div class="p-4">
-            <a href="/admin/">Back</a><br><br>
-            <form method="post" autocomplete="off">
-                    <?php AdminBootstrap::renderCsrfField(); ?>
-                Game ID:<br>
-                <input type="text" name="game" /><br>
-                Trophy ID:<br>
-                <textarea name="trophy" rows="10"
-                    cols="30"><?= str_replace(",", PHP_EOL, $trophyInput) |> Html::escape(...); ?></textarea>
-                <br>
-                Status:<br>
-                <select name="status">
-                    <option value="<?= TrophyMetaStatus::Unobtainable->value ?>" <?=
-                        ($status === TrophyMetaStatus::Unobtainable ? "selected" : "");
-                    ?>>Unobtainable</option>
-                    <option value="<?= TrophyMetaStatus::Obtainable->value ?>" <?=
-                        ($status === TrophyMetaStatus::Obtainable ? "selected" : "");
-                    ?>>Obtainable</option>
-                </select><br><br>
-                <input type="submit" value="Submit">
+            <a href="/admin/">Back</a>
+
+            <h1 class="h4 mt-3">Unobtainable trophies</h1>
+            <p class="text-body-secondary">
+                An unobtainable trophy doesn't count, neither in its game nor for the players who have earned it. Fill
+                in a game for all of its trophies, or the trophies one by one.
+            </p>
+            <form class="row g-3" method="post" action="unobtainable_process.php" autocomplete="off" data-task-form>
+                <?php AdminBootstrap::renderCsrfField(); ?>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label class="form-label" for="game">Game ID</label>
+                    <input type="number" class="form-control" id="game" name="game" min="1">
+                </div>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label class="form-label" for="trophy">Trophy ID</label>
+                    <textarea class="form-control" id="trophy" name="trophy"
+                        rows="10"><?= Html::escape($trophyIds); ?></textarea>
+                </div>
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label class="form-label" for="status">Status</label>
+                    <select class="form-select" id="status" name="status">
+                        <?php foreach ([TrophyMetaStatus::Unobtainable, TrophyMetaStatus::Obtainable] as $status) { ?>
+                            <option value="<?= $status->value; ?>"<?=
+                                $status === $selectedStatus ? ' selected' : '';
+                            ?>><?= Html::escape(ucfirst($status->label())); ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
             </form>
 
-            <?php
-            if ($pageResult->hasMessage()) {
-                echo $pageResult->getMessage();
-            }
-            ?>
+            <div id="task-status" class="mt-4"></div>
         </div>
     </body>
 </html>

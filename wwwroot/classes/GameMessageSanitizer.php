@@ -50,12 +50,6 @@ final readonly class GameMessageSanitizer
         return $sanitized;
     }
 
-    #[\NoDiscard]
-    public static function escapeTextareaContent(string $message): string
-    {
-        return preg_replace('/<\/textarea/i', '&lt;/textarea', $message) ?? $message;
-    }
-
     private static function sanitizePlainText(string $text): string
     {
         if ($text === '') {

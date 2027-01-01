@@ -4,48 +4,26 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use InvalidArgumentException;
-use PSN100\Html;
-use Throwable;
-
+/**
+ * Flags a player as a cheater for the page that asks for it.
+ */
 final readonly class CheaterRequestHandler
 {
     public function __construct(private CheaterService $cheaterService)
     {
     }
 
-    public function handle(AdminRequest $request): CheaterRequestResult
+    public function handle(AdminRequest $request): ?AdminNotice
     {
-        if (!$request->isPost()) {
-            return CheaterRequestResult::empty();
-        }
-
-        $onlineId = $request->getPostString('player');
-
-        if ($onlineId === '') {
-            return CheaterRequestResult::error('<p class="text-danger">Online ID cannot be empty.</p>');
-        }
-
-        try {
-            $this->cheaterService->markPlayerAsCheater($onlineId);
-        } catch (InvalidArgumentException $exception) {
-            $message = $this->escapeHtml($exception->getMessage());
-
-            return CheaterRequestResult::error('<p class="text-danger">' . $message . '</p>');
-        } catch (Throwable $exception) {
-            return CheaterRequestResult::error(
-                '<p class="text-danger">An unexpected error occurred while updating the player.</p>'
-            );
-        }
-
-        $player = $this->escapeHtml($onlineId);
-        $message = sprintf('<p>Player %s is now tagged as a cheater.</p>', $player);
-
-        return CheaterRequestResult::success($message);
+        return $request->isPost()
+            ? AdminNotice::of(fn (): AdminNotice => $this->flagPlayer($request->getPostString('player')))
+            : null;
     }
 
-    private function escapeHtml(string $value): string
+    private function flagPlayer(string $onlineId): AdminNotice
     {
-        return Html::escape($value);
+        $this->cheaterService->markPlayerAsCheater($onlineId);
+
+        return AdminNotice::success(sprintf('Player %s is now tagged as a cheater.', $onlineId));
     }
 }

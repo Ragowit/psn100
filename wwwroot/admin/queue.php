@@ -15,14 +15,11 @@ use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$playerQueuePage = new PlayerQueueAdminPage(new PlayerQueueAdminService($database));
-$pageResult = $playerQueuePage->handle(AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []));
-
-$entries = $pageResult->getEntries();
-$summary = $pageResult->getSummary();
+$result = new PlayerQueueAdminPage(new PlayerQueueAdminService($database))
+    ->handle(AdminRequest::fromGlobals($_SERVER, $_POST));
+$entries = $result->entries;
+$summary = $result->summary;
 $oldestRequestTime = $summary->getOldestRequestTime();
-$successMessage = $pageResult->getSuccessMessage();
-$errorMessage = $pageResult->getErrorMessage();
 $ipLimit = PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS;
 ?>
 <!doctype html>
@@ -43,17 +40,7 @@ $ipLimit = PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS;
                 <a href="/admin/queue.php">Refresh</a>
             </div>
 
-            <?php if ($successMessage !== null) { ?>
-                <div class="alert alert-success" role="alert">
-                    <?= Html::escape($successMessage); ?>
-                </div>
-            <?php } ?>
-
-            <?php if ($errorMessage !== null) { ?>
-                <div class="alert alert-warning" role="alert">
-                    <?= Html::escape($errorMessage); ?>
-                </div>
-            <?php } ?>
+            <?= $result->notice?->render(); ?>
 
             <p>
                 <strong><?= Html::escape((string) $summary->getTotalEntries()); ?></strong>
@@ -69,7 +56,7 @@ $ipLimit = PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS;
                 <?php } ?>
             </p>
 
-            <?php if ($pageResult->isTruncated()) { ?>
+            <?php if ($result->isTruncated()) { ?>
                 <div class="alert alert-info" role="alert">
                     Showing the first <?= Html::escape((string) count($entries)); ?> entries.
                 </div>

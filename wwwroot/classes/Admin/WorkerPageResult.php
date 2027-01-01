@@ -8,36 +8,12 @@ final readonly class WorkerPageResult
 {
     /**
      * @param list<Worker> $workers
-     * @param array<string, WorkerPageSortLink> $sortLinks by the value of the field
      */
     public function __construct(
-        private array $workers,
-        private ?string $successMessage,
-        private ?string $errorMessage,
-        private array $sortLinks,
+        public array $workers,
+        public ?AdminNotice $notice,
+        public WorkerPageSortLink $idSortLink,
+        public WorkerPageSortLink $scanStartSortLink,
     ) {
-    }
-
-    /**
-     * @return list<Worker>
-     */
-    public function getWorkers(): array
-    {
-        return $this->workers;
-    }
-
-    public function getSuccessMessage(): ?string
-    {
-        return $this->successMessage;
-    }
-
-    public function getErrorMessage(): ?string
-    {
-        return $this->errorMessage;
-    }
-
-    public function getSortLink(WorkerSortField $field): ?WorkerPageSortLink
-    {
-        return $this->sortLinks[$field->value] ?? null;
     }
 }

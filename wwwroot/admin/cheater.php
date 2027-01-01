@@ -11,14 +11,8 @@ use PSN100\Html;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$cheaterService = new CheaterService($database);
-$requestHandler = new CheaterRequestHandler($cheaterService);
-
-$request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);
-$result = $requestHandler->handle($request);
-$successMessage = $result->getSuccessMessage();
-$errorMessage = $result->getErrorMessage();
-
+$notice = new CheaterRequestHandler(new CheaterService($database))
+    ->handle(AdminRequest::fromGlobals($_SERVER, $_POST));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -33,22 +27,13 @@ $errorMessage = $result->getErrorMessage();
     <body>
         <div class="p-4">
             <a href="/admin/">Back</a><br><br>
+            <?= $notice?->render(); ?>
             <form method="post" autocomplete="off">
-                    <?php AdminBootstrap::renderCsrfField(); ?>
+                <?php AdminBootstrap::renderCsrfField(); ?>
                 Player:<br>
-                <input type="text" name="player"><br><br>
+                <input type="text" name="player" required><br><br>
                 <input type="submit" value="Submit">
             </form>
-
-            <?php
-            if ($successMessage !== null) {
-                echo $successMessage;
-            }
-
-            if ($errorMessage !== null) {
-                echo $errorMessage;
-            }
-            ?>
         </div>
     </body>
 </html>

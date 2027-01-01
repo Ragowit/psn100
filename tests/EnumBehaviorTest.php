@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use PSN100\Admin\WorkerAction;
 use PSN100\Admin\WorkerSortDirection;
 use PSN100\Admin\WorkerSortField;
 use PSN100\AvatarSize;
@@ -45,14 +44,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(HttpMethod::Post, HttpMethod::fromServer(['REQUEST_METHOD' => 'post']));
         $this->assertTrue(HttpMethod::fromMixed('POST')->isPost());
         $this->assertTrue(HttpMethod::fromMixed('GET')->isGet());
-    }
-
-    public function testWorkerActionTryFromMixedNormalizesValues(): void
-    {
-        $this->assertSame(WorkerAction::UpdateNpsso, WorkerAction::tryFromMixed(' UPDATE_NPSSO '));
-        $this->assertSame(WorkerAction::RestartAllWorkers, WorkerAction::tryFromMixed('restart_all_workers'));
-        $this->assertSame(null, WorkerAction::tryFromMixed('unknown'));
-        $this->assertSame(null, WorkerAction::tryFromMixed(null));
     }
 
     public function testWorkerSortFieldAndDirectionFromMixed(): void

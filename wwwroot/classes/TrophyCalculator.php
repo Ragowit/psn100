@@ -117,9 +117,13 @@ final readonly class TrophyCalculator
      * title, and what the players who have earned any of them have earned of it.
      *
      * @param list<int> $trophyIds
+     * @param (Closure(int, int): void)|null $onProgress receives the number of players done and in total
      */
-    public function recalculateChangedTrophies(string $npCommunicationId, array $trophyIds): void
-    {
+    public function recalculateChangedTrophies(
+        string $npCommunicationId,
+        array $trophyIds,
+        ?Closure $onProgress = null,
+    ): void {
         $this->recalculateTitle($npCommunicationId);
 
         if ($trophyIds === []) {
@@ -143,7 +147,7 @@ final readonly class TrophyCalculator
 
         /** @var array<int|string, string> $players */
         $players = $query->fetchAll(PDO::FETCH_KEY_PAIR);
-        $this->savePlayers($npCommunicationId, $players, self::LATEST_DATE);
+        $this->savePlayers($npCommunicationId, $players, self::LATEST_DATE, $onProgress);
     }
 
     /**

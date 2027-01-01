@@ -4,88 +4,68 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\Html;
-use Throwable;
+use RuntimeException;
 
+/**
+ * Deletes a player for the page that asks for it. The admin has to confirm which player it is first.
+ */
 final readonly class DeletePlayerRequestHandler
 {
     public function __construct(private DeletePlayerService $service)
     {
     }
 
-    public function handleRequest(AdminRequest $request): DeletePlayerRequestResult
+    /**
+     * @return DeletePlayerConfirmation|AdminNotice|null the player to confirm, or how it went
+     */
+    public function handle(AdminRequest $request): DeletePlayerConfirmation|AdminNotice|null
     {
         if (!$request->isPost()) {
-            return DeletePlayerRequestResult::empty();
-        }
-
-        $isConfirmed = $request->getPostString('confirm_delete') === '1';
-        $isOptOut = $request->getPostString('opt_out') === '1';
-        $accountIdInput = $request->getPostString('account_id');
-        $onlineId = $request->getPostString('online_id');
-
-        if ($accountIdInput === '' && $onlineId === '') {
-            return DeletePlayerRequestResult::error('<p>Please provide an account ID or an online ID.</p>');
-        }
-
-        $player = null;
-
-        if ($accountIdInput !== '') {
-            if (!$this->isValidAccountId($accountIdInput)) {
-                return DeletePlayerRequestResult::error('<p>Please provide a numeric account ID.</p>');
-            }
-
-            $player = $this->service->findPlayerByAccountId($accountIdInput);
-
-            if ($player === null) {
-                return DeletePlayerRequestResult::error('<p>No player was found with that account ID.</p>');
-            }
-        } else {
-            $player = $this->service->findPlayerByOnlineId($onlineId);
-
-            if ($player === null) {
-                return DeletePlayerRequestResult::error('<p>No player was found with that online ID.</p>');
-            }
-        }
-
-        $accountId = $player['account_id'];
-
-        if (!$isConfirmed) {
-            return DeletePlayerRequestResult::confirmation(
-                new DeletePlayerConfirmation($accountId, $player['online_id'])
-            );
+            return null;
         }
 
         try {
-            $counts = $this->service->deletePlayerByAccountId($accountId, $isOptOut);
-        } catch (Throwable $exception) {
-            return DeletePlayerRequestResult::error('<p>Failed to delete player data. Please try again.</p>');
+            $player = $this->findPlayer($request->getPostString('account_id'), $request->getPostString('online_id'));
+
+            return $request->getPostString('confirm_delete') === '1'
+                ? $this->deletePlayer($player->accountId, $request->getPostString('opt_out') === '1')
+                : $player;
+        } catch (\Throwable $exception) {
+            return AdminNotice::error($exception);
+        }
+    }
+
+    private function findPlayer(string $accountId, string $onlineId): DeletePlayerConfirmation
+    {
+        if ($accountId === '' && $onlineId === '') {
+            throw new RuntimeException('Please provide an account ID or an online ID.');
         }
 
-        $escapedAccountId = $this->escape($accountId);
-        $items = '';
-
-        foreach ($counts as $table => $count) {
-            $items .= sprintf('<li>%s: %d rows deleted</li>', $this->escape((string) $table), $count);
+        if ($accountId === '') {
+            $player = $this->service->findPlayerByOnlineId($onlineId)
+                ?? throw new RuntimeException('No player was found with that online ID.');
+        } elseif (!ctype_digit($accountId)) {
+            throw new RuntimeException('Please provide a numeric account ID.');
+        } else {
+            $player = $this->service->findPlayerByAccountId($accountId)
+                ?? throw new RuntimeException('No player was found with that account ID.');
         }
 
-        $message = sprintf(
-            '<p>Deleted data for account ID %s.%s</p><ul>%s</ul>',
-            $escapedAccountId,
-            $isOptOut ? ' The player is opted out and won\'t be added again.' : '',
-            $items
+        return new DeletePlayerConfirmation($player['account_id'], $player['online_id']);
+    }
+
+    private function deletePlayer(string $accountId, bool $optOut): AdminNotice
+    {
+        $counts = $this->service->deletePlayerByAccountId($accountId, $optOut);
+
+        return AdminNotice::success(
+            "Deleted data for account ID {$accountId}."
+                . ($optOut ? " The player is opted out and won't be added again." : ''),
+            array_map(
+                static fn (string $table, int $count): string => "{$table}: {$count} rows deleted",
+                array_keys($counts),
+                $counts
+            )
         );
-
-        return DeletePlayerRequestResult::success($message);
-    }
-
-    private function isValidAccountId(string $accountId): bool
-    {
-        return $accountId !== '' && preg_match('/^\\d+$/', $accountId) === 1;
-    }
-
-    private function escape(string $value): string
-    {
-        return Html::escape($value);
     }
 }

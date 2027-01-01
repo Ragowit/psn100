@@ -34,10 +34,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
 
     public function testGetRequestDoesNothing(): void
     {
-        $result = $this->handler->handle(new AdminRequest('GET', []));
-
-        $this->assertSame(null, $result->successMessage);
-        $this->assertSame(null, $result->errorMessage);
+        $this->assertSame(null, $this->handler->handle(new AdminRequest('GET', ['action' => 'add'])));
     }
 
     public function testAddPairRuleStoresAndAppliesIt(): void
@@ -62,11 +59,9 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
             'note' => 'Community thread',
         ]));
 
-        $this->assertSame(null, $result->errorMessage);
-        $this->assertStringContainsString('1 player(s) newly flagged', (string) $result->successMessage);
-        $this->assertSame(['FastPlayer'], $result->players);
-
         $rule = $this->rules->findAll()[0];
+        $this->assertSame("Rule #{$rule->id} added and applied. 1 player(s) newly flagged.", $result?->text);
+        $this->assertSame([['FastPlayer'], false], [$result->details, $result->isError]);
         $this->assertSame(CheatRuleType::PAIR_TIMING, $rule->type);
         $this->assertSame('NPWR00481_00', $rule->npCommunicationId);
         $this->assertSame(33, $rule->orderId);
@@ -93,7 +88,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
             'earned_before' => '2020-01-01 12:30:00',
         ]));
 
-        $this->assertSame(null, $result->errorMessage);
+        $this->assertSame([[], false], [$result?->details, $result?->isError]);
         $rule = $this->rules->findAll()[0];
         $this->assertSame(CheatRuleMode::REVIEW, $rule->mode);
         $this->assertSame('FUEL', $rule->label, 'An empty label falls back to the game name.');
@@ -141,7 +136,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
 
         foreach ($cases as $expected => $override) {
             $result = $this->handler->handle(new AdminRequest('POST', array_replace($valid, $override)));
-            $this->assertSame($expected, $result->errorMessage);
+            $this->assertSame([$expected, true], [$result?->text, $result?->isError]);
         }
 
         $this->assertSame([], $this->rules->findAll());
@@ -175,13 +170,12 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
             'note' => 'Fixed',
         ]));
 
-        $this->assertSame(null, $result->errorMessage);
         $this->assertSame(
             'Rule #' . $id . ' updated and applied again. 1 player(s) newly flagged. '
                 . '1 player(s) unflagged and queued for a rescan.',
-            $result->successMessage
+            $result?->text
         );
-        $this->assertSame(['NewMatch', 'OldMatch'], $result->players);
+        $this->assertSame([['NewMatch, OldMatch'], false], [$result->details, $result->isError]);
 
         $rule = $this->rules->findById($id);
         $this->assertSame(3, $rule?->orderId);
@@ -209,7 +203,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
             'trophy_id' => '123456789',
         ]));
 
-        $this->assertSame('No trophy with ID 123456789 exists.', $result->errorMessage);
+        $this->assertSame('No trophy with ID 123456789 exists.', $result?->text);
         $this->assertSame(2, $this->rules->findById($id)?->orderId);
     }
 
@@ -228,8 +222,8 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
 
         $result = $this->handler->handle(new AdminRequest('POST', ['action' => 'delete', 'rule_id' => (string) $id]));
 
-        $this->assertSame('Rule #' . $id . ' deleted. 1 player(s) unflagged and queued for a rescan.', $result->successMessage);
-        $this->assertSame(['Player'], $result->players);
+        $this->assertSame('Rule #' . $id . ' deleted. 1 player(s) unflagged and queued for a rescan.', $result?->text);
+        $this->assertSame(['Player'], $result->details);
         $this->assertSame(null, $this->rules->findById($id));
         $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
         $this->assertSame(PlayerStatus::NORMAL, $this->fetchStatus(1));
@@ -239,7 +233,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
     {
         $result = $this->handler->handle(new AdminRequest('POST', ['action' => 'deactivate', 'rule_id' => '42']));
 
-        $this->assertSame('Rule #42 not found.', $result->errorMessage);
+        $this->assertSame(['Rule #42 not found.', true], [$result?->text, $result?->isError]);
     }
 
     public function testDeactivateAndRerunInactiveRule(): void
@@ -254,7 +248,7 @@ final class CheatRuleRequestHandlerTest extends CheatTestCase
         $off = $this->handler->handle(new AdminRequest('POST', ['action' => 'deactivate', 'rule_id' => (string) $id]));
         $rerun = $this->handler->handle(new AdminRequest('POST', ['action' => 'rerun', 'rule_id' => (string) $id]));
 
-        $this->assertSame('Rule #' . $id . ' turned off. 0 player(s) unflagged and queued for a rescan.', $off->successMessage);
-        $this->assertSame('Rule ' . $id . ' is not active.', $rerun->errorMessage);
+        $this->assertSame('Rule #' . $id . ' turned off. 0 player(s) unflagged and queued for a rescan.', $off?->text);
+        $this->assertSame(['Rule ' . $id . ' is not active.', true], [$rerun?->text, $rerun?->isError]);
     }
 }

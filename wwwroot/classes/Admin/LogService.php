@@ -11,10 +11,11 @@ use PSN100\Paginator;
 
 final readonly class LogService
 {
-    public function __construct(
-        private PDO $database,
-        private LogEntryFormatter $formatter,
-    ) {
+    private LogMessageRenderer $renderer;
+
+    public function __construct(private PDO $database)
+    {
+        $this->renderer = new LogMessageRenderer($database);
     }
 
     public function countEntries(): int
@@ -36,38 +37,30 @@ final readonly class LogService
         $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $statement->execute();
-
-        /** @var list<array{id: int|string, time: string, message: string}> $rows */
+        /** @var list<array{id: int, time: string, message: string}> $rows */
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
         $timeZone = new DateTimeZone('UTC');
 
         return array_map(
-            fn (array $row): LogEntry => new LogEntry(
-                (int) $row['id'],
+            static fn (array $row, string $messageHtml): LogEntry => new LogEntry(
+                $row['id'],
                 new DateTimeImmutable($row['time'], $timeZone),
-                $this->formatter->format($row['message'])
+                $messageHtml
             ),
-            $rows
+            $rows,
+            $this->renderer->render(array_column($rows, 'message'))
         );
     }
 
-    public function deleteLogById(int $logId): bool
-    {
-        return $this->deleteLogsByIds([$logId]) > 0;
-    }
-
     /**
-     * @param list<int> $logIds
+     * @param non-empty-list<int> $ids
+     * @return int how many of them there were
      */
-    public function deleteLogsByIds(array $logIds): int
+    public function deleteEntries(array $ids): int
     {
-        if ($logIds === []) {
-            return 0;
-        }
-
-        $placeholders = implode(', ', array_fill(0, count($logIds), '?'));
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
         $statement = $this->database->prepare("DELETE FROM log WHERE id IN ({$placeholders})");
-        $statement->execute($logIds);
+        $statement->execute($ids);
 
         return $statement->rowCount();
     }

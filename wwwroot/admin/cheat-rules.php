@@ -26,10 +26,10 @@ $findingRepository = new CheatFindingRepository($database);
 $flagService = new CheatFlagService($database, new Psn100Logger($database));
 $requestHandler = new CheatRuleRequestHandler($database, $ruleRepository, $flagService);
 
-$request = AdminRequest::fromGlobals($_SERVER ?? [], $_POST ?? []);
-$result = $requestHandler->handle($request);
+$request = AdminRequest::fromGlobals($_SERVER, $_POST);
+$notice = $requestHandler->handle($request);
 $postedAction = $request->isPost() ? $request->getPostString('action') : '';
-$formFailed = $result->errorMessage !== null && in_array($postedAction, ['add', 'edit'], true);
+$formFailed = $notice?->isError === true && in_array($postedAction, ['add', 'edit'], true);
 
 $previewRule = null;
 $previewChange = null;
@@ -201,17 +201,7 @@ $renderRuleForm = static function (CheatRuleFormValues $values, ?CheatRule $edit
                 unless they were flagged by hand.
             </p>
 
-            <?php if ($result->successMessage !== null) : ?>
-                <div class="alert alert-success">
-                    <?= Html::escape($result->successMessage); ?>
-                    <?php if ($result->players !== []) : ?>
-                        <br><?= Html::escape(implode(', ', $result->players)); ?>
-                    <?php endif; ?>
-                </div>
-            <?php endif; ?>
-            <?php if ($result->errorMessage !== null) : ?>
-                <div class="alert alert-danger"><?= Html::escape($result->errorMessage); ?></div>
-            <?php endif; ?>
+            <?= $notice?->render(); ?>
 
             <?php if ($previewRule !== null) : ?>
                 <div class="border border-warning rounded p-3 mb-4">

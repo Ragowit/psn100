@@ -3,26 +3,16 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminRequest;
 use PSN100\Admin\PlayerReportAdminPage;
-use PSN100\Admin\PlayerReportAdminService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
-use PSN100\HttpMethod;
 use PSN100\RouteName;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
 
-$playerReportAdminService = new PlayerReportAdminService($database);
-$playerReportAdminPage = new PlayerReportAdminPage($playerReportAdminService);
-$pageResult = $playerReportAdminPage->handle(
-    $_POST ?? [],
-    $_SERVER['REQUEST_METHOD'] ?? HttpMethod::Get->value
-);
-
-$reportedPlayers = $pageResult->getReportedPlayers();
-$successMessage = $pageResult->getSuccessMessage();
-$errorMessage = $pageResult->getErrorMessage();
+$result = PlayerReportAdminPage::fromDatabase($database)->handle(AdminRequest::fromGlobals($_SERVER, $_POST));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -38,28 +28,19 @@ $errorMessage = $pageResult->getErrorMessage();
     <body>
         <div class="p-4">
             <a href="/admin/">Back</a><br><br>
-            <?php if ($successMessage !== null) { ?>
-                <div class="alert alert-success" role="alert">
-                    <?= Html::escape($successMessage); ?>
-                </div>
-            <?php } ?>
-            <?php if ($errorMessage !== null) { ?>
-                <div class="alert alert-warning" role="alert">
-                    <?= Html::escape($errorMessage); ?>
-                </div>
-            <?php } ?>
-            <?php foreach ($reportedPlayers as $reportedPlayer) { ?>
+            <?= $result->notice?->render(); ?>
+            <?php foreach ($result->reportedPlayers as $reportedPlayer) { ?>
                 <div class="mb-3">
-                    <a href="<?= Html::escape(RouteName::Player->getPath($reportedPlayer->getOnlineId())); ?>">
-                        <?= Html::escape($reportedPlayer->getOnlineId()); ?>
+                    <a href="<?= Html::escape(RouteName::Player->getPath($reportedPlayer->onlineId)); ?>">
+                        <?= Html::escape($reportedPlayer->onlineId); ?>
                     </a>
                     <div class="mt-2">
-                        <?= $reportedPlayer->getExplanation() |> Html::escape(...) |> nl2br(...); ?>
+                        <?= $reportedPlayer->explanation |> Html::escape(...) |> nl2br(...); ?>
                     </div>
                     <div class="mt-2">
                         <form method="post" class="d-inline js-report-delete-form">
                             <?php AdminBootstrap::renderCsrfField(); ?>
-                            <input type="hidden" name="delete_id" value="<?= (int) $reportedPlayer->getReportId(); ?>">
+                            <input type="hidden" name="delete_id" value="<?= $reportedPlayer->reportId; ?>">
                             <button type="submit" class="btn btn-link p-0">Delete</button>
                         </form>
                     </div>

@@ -13,13 +13,16 @@ final readonly class PlayerReportAdminService
     ) {
     }
 
-    public function deleteReportById(int $reportId): void
+    /**
+     * @return bool whether there was such a report
+     */
+    public function deleteReport(int $reportId): bool
     {
-        $query = $this->database->prepare(
-            'DELETE FROM player_report WHERE report_id = :report_id'
-        );
+        $query = $this->database->prepare('DELETE FROM player_report WHERE report_id = :report_id');
         $query->bindValue(':report_id', $reportId, PDO::PARAM_INT);
         $query->execute();
+
+        return $query->rowCount() > 0;
     }
 
     #[\NoDiscard]
@@ -32,7 +35,7 @@ final readonly class PlayerReportAdminService
     }
 
     /**
-     * @return ReportedPlayer[]
+     * @return list<ReportedPlayer>
      */
     public function getReportedPlayers(): array
     {
@@ -44,15 +47,13 @@ final readonly class PlayerReportAdminService
         );
         $query->execute();
 
-        $reportedPlayers = [];
-        while (($row = $query->fetch(PDO::FETCH_ASSOC)) !== false) {
-            $reportId = isset($row['report_id']) ? (int) $row['report_id'] : 0;
-            $onlineId = isset($row['online_id']) ? (string) $row['online_id'] : '';
-            $explanation = isset($row['explanation']) ? (string) $row['explanation'] : '';
-
-            $reportedPlayers[] = new ReportedPlayer($reportId, $onlineId, $explanation);
-        }
-
-        return $reportedPlayers;
+        return array_values(array_map(
+            static fn (array $report): ReportedPlayer => new ReportedPlayer(
+                (int) $report['report_id'],
+                (string) $report['online_id'],
+                (string) $report['explanation']
+            ),
+            $query->fetchAll(PDO::FETCH_ASSOC)
+        ));
     }
 }

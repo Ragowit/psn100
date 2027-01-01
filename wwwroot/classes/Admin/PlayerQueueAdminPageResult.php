@@ -10,24 +10,10 @@ final readonly class PlayerQueueAdminPageResult
      * @param list<PlayerQueueEntry> $entries
      */
     public function __construct(
-        private array $entries,
-        private PlayerQueueSummary $summary,
-        private ?string $successMessage,
-        private ?string $errorMessage,
+        public array $entries,
+        public PlayerQueueSummary $summary,
+        public ?AdminNotice $notice,
     ) {
-    }
-
-    /**
-     * @return list<PlayerQueueEntry>
-     */
-    public function getEntries(): array
-    {
-        return $this->entries;
-    }
-
-    public function getSummary(): PlayerQueueSummary
-    {
-        return $this->summary;
     }
 
     /**
@@ -36,15 +22,5 @@ final readonly class PlayerQueueAdminPageResult
     public function isTruncated(): bool
     {
         return count($this->entries) < $this->summary->getTotalEntries();
-    }
-
-    public function getSuccessMessage(): ?string
-    {
-        return $this->successMessage;
-    }
-
-    public function getErrorMessage(): ?string
-    {
-        return $this->errorMessage;
     }
 }

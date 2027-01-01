@@ -70,7 +70,7 @@ final readonly class ObsoleteGames
         $status = GameAvailabilityStatus::fromInt((int) $games[$mergedGame]['status']);
         $this->save(
             $version,
-            // The details page lets an admin choose any status, but nobody would find the version if it stayed merged.
+            // An admin could once choose any status, but nobody would find the version if it stayed merged.
             $status === GameAvailabilityStatus::MERGED ? GameAvailabilityStatus::NORMAL : $status,
             $status->isObsolete() ? self::parseIds($games[$mergedGame]['obsolete_ids']) : []
         );
