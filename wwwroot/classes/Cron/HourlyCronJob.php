@@ -7,6 +7,7 @@ namespace PSN100\Cron;
 use Exception;
 use PDO;
 use PSN100\DatabaseConnectionLoss;
+use PSN100\IpRateLimitService;
 use Throwable;
 
 final readonly class HourlyCronJob implements CronJobInterface
@@ -114,6 +115,8 @@ final readonly class HourlyCronJob implements CronJobInterface
             } catch (Throwable) {
             }
         }
+
+        $this->executeWithRetry(new IpRateLimitService($this->database)->deleteOld(...));
     }
 
     private function prepareAndPopulateStatistics(): void

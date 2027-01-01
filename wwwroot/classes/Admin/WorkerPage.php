@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use Throwable;
-
 final readonly class WorkerPage
 {
     public function __construct(private WorkerService $workerService)
@@ -39,9 +37,7 @@ final readonly class WorkerPage
             $workers,
             $successMessage,
             $errorMessage,
-            $sortLinks,
-            $sortField,
-            $sortDirection
+            $sortLinks
         );
     }
 
@@ -53,8 +49,8 @@ final readonly class WorkerPage
         $action = WorkerAction::tryFromMixed($request->getPostString('action'));
 
         return match ($action) {
-            WorkerAction::UpdateNpsso => $this->processUpdateNpsso($request),
-            WorkerAction::UpdateRefreshToken => $this->processUpdateRefreshToken($request),
+            WorkerAction::UpdateNpsso => $this->processCredential($request, WorkerCredentialField::Npsso),
+            WorkerAction::UpdateRefreshToken => $this->processCredential($request, WorkerCredentialField::RefreshToken),
             WorkerAction::RestartWorker => $this->processRestartWorker($request),
             WorkerAction::RestartAllWorkers => $this->processRestartAllWorkers(),
             null => [null, 'Unsupported action requested.'],
@@ -64,7 +60,7 @@ final readonly class WorkerPage
     /**
      * @return array{0: ?string, 1: ?string}
      */
-    private function processUpdateNpsso(AdminRequest $request): array
+    private function processCredential(AdminRequest $request, WorkerCredentialField $field): array
     {
         $workerId = $request->getPostPositiveInt('worker_id');
 
@@ -72,61 +68,19 @@ final readonly class WorkerPage
             return [null, 'Invalid worker selected.'];
         }
 
-        $npsso = $request->getPostString(WorkerCredentialField::Npsso->value);
+        $credential = $request->getPostString($field->value);
 
-        if ($npsso === '') {
-            return [null, 'The NPSSO value cannot be empty.'];
+        if ($credential === '') {
+            return [null, sprintf('The %s cannot be empty.', $field->label())];
         }
 
-        if (strlen($npsso) > 64) {
-            return [null, 'The NPSSO value must be 64 characters or fewer.'];
+        if (strlen($credential) > $field->maxLength()) {
+            return [null, sprintf('The %s must be %d characters or fewer.', $field->label(), $field->maxLength())];
         }
 
-        try {
-            $updated = $this->workerService->updateWorkerNpsso($workerId, $npsso);
-        } catch (Throwable $exception) {
-            return [null, 'An unexpected error occurred while updating the NPSSO value.'];
-        }
-
-        if ($updated) {
-            return ['Worker NPSSO updated successfully.', null];
-        }
-
-        return [null, 'Unable to update NPSSO. Please verify the worker still exists.'];
-    }
-
-    /**
-     * @return array{0: ?string, 1: ?string}
-     */
-    private function processUpdateRefreshToken(AdminRequest $request): array
-    {
-        $workerId = $request->getPostPositiveInt('worker_id');
-
-        if ($workerId === null) {
-            return [null, 'Invalid worker selected.'];
-        }
-
-        $refreshToken = $request->getPostString(WorkerCredentialField::RefreshToken->value);
-
-        if ($refreshToken === '') {
-            return [null, 'The refresh token cannot be empty.'];
-        }
-
-        if (strlen($refreshToken) > 36) {
-            return [null, 'The refresh token must be 36 characters or fewer.'];
-        }
-
-        try {
-            $updated = $this->workerService->updateWorkerRefreshToken($workerId, $refreshToken);
-        } catch (Throwable $exception) {
-            return [null, 'An unexpected error occurred while updating the refresh token.'];
-        }
-
-        if ($updated) {
-            return ['Worker refresh token updated successfully.', null];
-        }
-
-        return [null, 'Unable to update refresh token. Please verify the worker still exists.'];
+        return $this->workerService->saveWorkerCredential($workerId, $field, $credential)
+            ? [sprintf('Worker %s updated successfully.', $field->label()), null]
+            : [null, sprintf('There is no worker #%d.', $workerId)];
     }
 
     /**
@@ -208,6 +162,6 @@ final readonly class WorkerPage
             'direction' => $nextDirection->value,
         ];
 
-        return new WorkerPageSortLink($field, '?' . http_build_query($query), $indicator);
+        return new WorkerPageSortLink('?' . http_build_query($query), $indicator);
     }
 }

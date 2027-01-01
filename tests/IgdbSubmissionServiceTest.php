@@ -10,42 +10,46 @@ use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionRequest;
 use PSN100\Igdb\IgdbSubmissionService;
+use PSN100\IpRateLimitService;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
+require_once __DIR__ . '/TestSession.php';
 
-final class IgdbSubmissionServiceTest extends TestCase
+final class IgdbSubmissionServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbLinkRepository $links;
 
     private IgdbSubmissionService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_destroy();
+        parent::setUp();
+        TestSession::start();
+        $fixture = new MysqlTrophyFixture($this->database);
+
+        foreach (['MERGE_000001', 'MERGE_000002'] as $npCommunicationId) {
+            $fixture->addTitle($npCommunicationId, []);
         }
 
-        session_start();
-        $_SESSION = [];
+        for ($number = 1; $number <= 6; $number++) {
+            $fixture->addTitle("NPWR0000{$number}_00", []);
+        }
 
-        $this->database = IgdbTestDatabase::create();
         $this->links = new IgdbLinkRepository($this->database);
         $this->service = new IgdbSubmissionService(
             $this->links,
             new IgdbRejectionRepository($this->database),
             new IgdbSubmissionRepository($this->database),
+            new IpRateLimitService($this->database),
         );
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION = [];
-            session_destroy();
-        }
+        TestSession::end();
     }
 
     public function testNothingHappensWithoutSubmission(): void
@@ -128,6 +132,16 @@ final class IgdbSubmissionServiceTest extends TestCase
 
         $this->links->save('NPWR00003_00', 5, IgdbLinkSource::Admin);
         $this->assertSame('NPWR00003_00', $this->service->resolveTarget('NPWR00003_00', 'MERGE_000001')->npCommunicationId);
+    }
+
+    public function testAnAddressCannotSendTooManySubmissions(): void
+    {
+        for ($number = 1; $number <= 5; $number++) {
+            $this->assertTrue($this->submit("NPWR0000{$number}_00", '7334')?->success === true);
+        }
+
+        $this->assertStringContainsString('Too many submissions', (string) $this->submit('NPWR00006_00', '7334')?->message);
+        $this->assertTrue($this->submit('NPWR00006_00', '7334', '192.0.2.2')?->success === true);
     }
 
     public function testInvalidCsrfTokenIsRejected(): void

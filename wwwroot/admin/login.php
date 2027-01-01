@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Admin\AdminBootstrap;
+use PSN100\Admin\AdminLoginResult;
 use PSN100\BootstrapAssets;
 use PSN100\CsrfTokenManager;
 use PSN100\Html;
@@ -36,18 +37,17 @@ if (HttpMethod::fromServer($_SERVER)->isPost()) {
 
     if (!$authService->isConfigured()) {
         $errorMessage = 'Admin access is not configured. Add at least one row to the admin_user table.';
-    } elseif ($authService->isLoginLocked($ipAddress)) {
-        $remainingMinutes = (int) ceil($authService->getLoginLockoutRemainingSeconds($ipAddress) / 60);
-        $errorMessage = sprintf(
-            'Too many failed login attempts. Please try again in %d minute%s.',
-            max($remainingMinutes, 1),
-            $remainingMinutes === 1 ? '' : 's'
-        );
-    } elseif ($authService->login($username, $password, $ipAddress)) {
-        header('Location: /admin/', true, 303);
-        exit;
     } else {
-        $errorMessage = 'Invalid username or password.';
+        $result = $authService->login($username, $password, $ipAddress);
+
+        if ($result === AdminLoginResult::LoggedIn) {
+            header('Location: /admin/', true, 303);
+            exit;
+        }
+
+        $errorMessage = $result === AdminLoginResult::TooManyAttempts
+            ? 'Too many login attempts. Please try again in 15 minutes.'
+            : 'Invalid username or password.';
     }
 }
 

@@ -9,9 +9,9 @@ use PSN100\JsonResponseEmitter;
 
 require_once __DIR__ . '/init.php';
 
-$aboutPageService = new AboutPageService($database);
-$jsonResponder = new JsonResponseEmitter();
-$rateLimitService = new IpRateLimitService($database);
-$controller = AboutPageScanLogController::create($aboutPageService, $jsonResponder, $rateLimitService);
-
-$controller->handle($_GET ?? [], $_SERVER ?? []);
+$controller = new AboutPageScanLogController(
+    new AboutPageService($database),
+    new JsonResponseEmitter(),
+    new IpRateLimitService($database)
+);
+$controller->handle($_GET, $_SERVER);

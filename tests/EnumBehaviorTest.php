@@ -15,7 +15,6 @@ use PSN100\JsonResponseStatus;
 use PSN100\NpServiceName;
 use PSN100\Platform;
 use PSN100\PlayerCountryCode;
-use PSN100\PlayerQueueMessagePartType;
 use PSN100\PlayerTimelineEntry;
 use PSN100\PlayerTimelineStatus;
 use PSN100\RouteName;
@@ -63,14 +62,6 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(WorkerSortDirection::Asc, WorkerSortDirection::fromMixed(null));
         $this->assertSame(WorkerSortDirection::Desc, WorkerSortDirection::fromMixed(' DESC '));
         $this->assertSame(WorkerSortDirection::Asc, WorkerSortDirection::Desc->toggled());
-    }
-
-    public function testPlayerQueueMessagePartTypeTryFromMixed(): void
-    {
-        $this->assertSame(PlayerQueueMessagePartType::Text, PlayerQueueMessagePartType::tryFromMixed(' TEXT '));
-        $this->assertSame(PlayerQueueMessagePartType::Progress, PlayerQueueMessagePartType::tryFromMixed('progress'));
-        $this->assertSame(null, PlayerQueueMessagePartType::tryFromMixed('unknown'));
-        $this->assertSame(null, PlayerQueueMessagePartType::tryFromMixed(null));
     }
 
     public function testJsonResponseStatusValues(): void

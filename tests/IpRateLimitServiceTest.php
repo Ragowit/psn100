@@ -5,143 +5,101 @@ declare(strict_types=1);
 use PSN100\IpRateLimitBucket;
 use PSN100\IpRateLimitService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class IpRateLimitServiceTest extends TestCase
+final class IpRateLimitServiceTest extends MysqlTestCase
 {
-    private PDO $pdo;
+    private const string IP_ADDRESS = '192.0.2.1';
 
     private IpRateLimitService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec(
-            <<<'SQL'
-            CREATE TABLE ip_rate_limit (
-                bucket_key TEXT PRIMARY KEY,
-                window_start TEXT NOT NULL,
-                request_count INTEGER NOT NULL
-            )
-            SQL
-        );
-
-        $this->service = new IpRateLimitService($this->pdo);
+        parent::setUp();
+        $this->service = new IpRateLimitService($this->database);
     }
 
-    public function testCheckAndRecordAllowsRequestsWithinLimit(): void
+    public function testEverythingHasItsOwnLimit(): void
     {
-        for ($index = 0; $index < 60; $index++) {
-            $this->assertTrue(
-                $this->service->checkAndRecord('192.0.2.10', IpRateLimitBucket::QueuePoll)
-            );
+        foreach (IpRateLimitBucket::cases() as $bucket) {
+            $this->assertSame($bucket->limits()[0], $this->countAllowed($bucket, 125), $bucket->name);
         }
     }
 
-    public function testCheckAndRecordBlocksRequestsAboveLimit(): void
+    public function testEveryAddressIsCountedForItself(): void
     {
-        for ($index = 0; $index < 120; $index++) {
-            (void) $this->service->checkAndRecord('192.0.2.11', IpRateLimitBucket::QueuePoll);
+        // An unknown address is empty.
+        foreach ([self::IP_ADDRESS, '192.0.2.2', '2001:db8::1', ''] as $ipAddress) {
+            $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::AdminLogin, 7, $ipAddress));
         }
-
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.11', IpRateLimitBucket::QueuePoll)
-        );
     }
 
-    public function testDifferentBucketsTrackSeparately(): void
+    public function testTheCountStartsOverWhenTheTimeHasPassed(): void
     {
-        for ($index = 0; $index < 30; $index++) {
-            (void) $this->service->checkAndRecord('192.0.2.12', IpRateLimitBucket::ScanLogPoll);
-        }
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::PlayerReport, 7));
 
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.12', IpRateLimitBucket::ScanLogPoll)
-        );
-        $this->assertTrue(
-            $this->service->checkAndRecord('192.0.2.12', IpRateLimitBucket::QueuePoll)
-        );
+        $this->letTimePass(50);
+        $this->assertSame(0, $this->countAllowed(IpRateLimitBucket::PlayerReport, 1));
+
+        // The minute is counted from the first request, and not from the last one.
+        $this->letTimePass(10);
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::PlayerReport, 7));
+
+        $this->letTimePass(50);
+        $this->assertSame(0, $this->countAllowed(IpRateLimitBucket::PlayerReport, 1));
     }
 
-    public function testQueueSubmitBucketAllowsTenRequestsPerMinute(): void
+    public function testAnAddressCanBeForgiven(): void
     {
-        for ($index = 0; $index < 10; $index++) {
-            $this->assertTrue(
-                $this->service->checkAndRecord('192.0.2.13', IpRateLimitBucket::QueueSubmit)
-            );
-        }
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::AdminLogin, 7));
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::PlayerReport, 7));
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::AdminLogin, 7, '192.0.2.2'));
 
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.13', IpRateLimitBucket::QueueSubmit)
-        );
+        $this->service->forget(self::IP_ADDRESS, IpRateLimitBucket::AdminLogin);
+
+        $this->assertSame(0, $this->countAllowed(IpRateLimitBucket::PlayerReport, 1));
+        $this->assertSame(0, $this->countAllowed(IpRateLimitBucket::AdminLogin, 1, '192.0.2.2'));
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::AdminLogin, 7));
     }
 
-    public function testQueueSubmitBucketTracksSeparatelyFromQueuePoll(): void
+    public function testOnlyOldCountsAreDeleted(): void
     {
-        for ($index = 0; $index < 10; $index++) {
-            (void) $this->service->checkAndRecord('192.0.2.14', IpRateLimitBucket::QueueSubmit);
-        }
+        // More than what is deleted at a time.
+        $rows = implode(', ', array_map(static fn (int $number): string => "('{$number}', NOW(), 1)", range(1, 2001)));
+        $this->database->exec("INSERT INTO ip_rate_limit (bucket_key, window_start, request_count) VALUES {$rows}");
+        $this->letTimePass(3000);
+        $this->assertSame(5, $this->countAllowed(IpRateLimitBucket::AdminLogin, 7));
 
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.14', IpRateLimitBucket::QueueSubmit)
-        );
-        $this->assertTrue(
-            $this->service->checkAndRecord('192.0.2.14', IpRateLimitBucket::QueuePoll)
-        );
+        $this->service->deleteOld();
+        $this->assertSame(2002, $this->countRows());
+
+        $this->letTimePass(601);
+        $this->service->deleteOld();
+
+        // The longest limit is shorter than an hour, so the address is still stopped.
+        $this->assertSame(1, $this->countRows());
+        $this->assertSame(0, $this->countAllowed(IpRateLimitBucket::AdminLogin, 1));
     }
 
-    public function testEmptyIpSharesUnknownClientRateLimitBucket(): void
+    private function countAllowed(IpRateLimitBucket $bucket, int $attempts, string $ipAddress = self::IP_ADDRESS): int
     {
-        for ($index = 0; $index < 10; $index++) {
-            $this->assertTrue(
-                $this->service->checkAndRecord('', IpRateLimitBucket::QueueSubmit)
-            );
+        $allowed = 0;
+
+        for ($attempt = 0; $attempt < $attempts; $attempt++) {
+            $allowed += $this->service->checkAndRecord($ipAddress, $bucket) ? 1 : 0;
         }
 
-        $this->assertFalse(
-            $this->service->checkAndRecord('', IpRateLimitBucket::QueueSubmit)
-        );
+        return $allowed;
     }
 
-    public function testUnknownClientBucketIsSeparateFromKnownIp(): void
+    private function letTimePass(int $seconds): void
     {
-        for ($index = 0; $index < 10; $index++) {
-            (void) $this->service->checkAndRecord('', IpRateLimitBucket::QueueSubmit);
-        }
-
-        $this->assertFalse(
-            $this->service->checkAndRecord('', IpRateLimitBucket::QueueSubmit)
-        );
-        $this->assertTrue(
-            $this->service->checkAndRecord('192.0.2.15', IpRateLimitBucket::QueueSubmit)
-        );
+        $this->database->exec("UPDATE ip_rate_limit SET window_start = window_start - INTERVAL {$seconds} SECOND");
     }
 
-    public function testPlayerReportBucketAllowsFiveRequestsPerMinute(): void
+    private function countRows(): int
     {
-        for ($index = 0; $index < 5; $index++) {
-            $this->assertTrue(
-                $this->service->checkAndRecord('192.0.2.16', IpRateLimitBucket::PlayerReport)
-            );
-        }
-
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.16', IpRateLimitBucket::PlayerReport)
-        );
-    }
-
-    public function testPlayerReportBucketTracksSeparatelyFromQueueSubmit(): void
-    {
-        for ($index = 0; $index < 5; $index++) {
-            (void) $this->service->checkAndRecord('192.0.2.17', IpRateLimitBucket::PlayerReport);
-        }
-
-        $this->assertFalse(
-            $this->service->checkAndRecord('192.0.2.17', IpRateLimitBucket::PlayerReport)
-        );
-        $this->assertTrue(
-            $this->service->checkAndRecord('192.0.2.17', IpRateLimitBucket::QueueSubmit)
-        );
+        return (int) $this->database->query('SELECT COUNT(*) FROM ip_rate_limit')->fetchColumn();
     }
 }

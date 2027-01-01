@@ -6,30 +6,19 @@ use PSN100\Admin\AdminRequest;
 use PSN100\Admin\WorkerCredentialRevealHandler;
 use PSN100\Admin\WorkerService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class WorkerCredentialRevealHandlerTest extends TestCase
+final class WorkerCredentialRevealHandlerTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private WorkerCredentialRevealHandler $handler;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        parent::setUp();
         $this->database->exec(
-            'CREATE TABLE setting (
-                id INTEGER PRIMARY KEY,
-                refresh_token TEXT NOT NULL,
-                npsso TEXT NOT NULL,
-                scanning TEXT NOT NULL DEFAULT \'\',
-                scan_start TEXT NOT NULL DEFAULT \'1970-01-01 00:00:00\',
-                scan_progress TEXT
-            )'
-        );
-        $this->database->exec(
-            "INSERT INTO setting (id, refresh_token, npsso) VALUES (1, 'refresh-secret-token', 'npsso-secret-value')"
+            "INSERT INTO setting (id, refresh_token, npsso, scanning)
+            VALUES (1, 'refresh-secret-token', 'npsso-secret-value', '1')"
         );
 
         $this->handler = new WorkerCredentialRevealHandler(new WorkerService($this->database));
@@ -43,7 +32,6 @@ final class WorkerCredentialRevealHandlerTest extends TestCase
         ]));
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame('refresh-secret-token', $result->getCredential());
         $this->assertSame([
             'status' => 'ok',
             'credential' => 'refresh-secret-token',
@@ -58,7 +46,7 @@ final class WorkerCredentialRevealHandlerTest extends TestCase
         ]));
 
         $this->assertTrue($result->isSuccess());
-        $this->assertSame('npsso-secret-value', $result->getCredential());
+        $this->assertSame(['status' => 'ok', 'credential' => 'npsso-secret-value'], $result->toPayload());
     }
 
     public function testHandleRejectsInvalidCredentialField(): void

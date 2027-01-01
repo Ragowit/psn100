@@ -11,7 +11,7 @@ use PSN100\IpRateLimitService;
 use PSN100\JsonResponseEmitter;
 use PSN100\PlayerStatus;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 final class FakeAboutPageService implements AboutPageDataProviderInterface
 {
@@ -71,7 +71,7 @@ final class FailingAboutPageService implements AboutPageDataProviderInterface
     }
 }
 
-final class AboutPageScanLogControllerTest extends TestCase
+final class AboutPageScanLogControllerTest extends MysqlTestCase
 {
     public function testHandleRespondsWithSerializedPlayersAndSummary(): void
     {
@@ -81,7 +81,7 @@ final class AboutPageScanLogControllerTest extends TestCase
         ];
         $summary = new AboutPageScanSummary(25, 7);
         $service = new FakeAboutPageService($summary, $players);
-        $controller = AboutPageScanLogController::create($service, new JsonResponseEmitter());
+        $controller = $this->createController($service);
 
         header_remove();
         ob_start();
@@ -113,7 +113,7 @@ final class AboutPageScanLogControllerTest extends TestCase
         ];
         $summary = new AboutPageScanSummary(3, 1);
         $service = new FakeAboutPageService($summary, $players);
-        $controller = new AboutPageScanLogController($service, new JsonResponseEmitter());
+        $controller = $this->createController($service);
 
         header_remove();
         ob_start();
@@ -127,28 +127,12 @@ final class AboutPageScanLogControllerTest extends TestCase
 
     public function testHandleRespondsWithErrorWhenRateLimitExceeded(): void
     {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec(
-            <<<'SQL'
-            CREATE TABLE ip_rate_limit (
-                bucket_key TEXT PRIMARY KEY,
-                window_start TEXT NOT NULL,
-                request_count INTEGER NOT NULL
-            )
-            SQL
-        );
-
         $players = [
             new AboutPagePlayer('SoloPlayer', 'gb', 'avatar3.png', '2024-01-03 08:30:00', 75, '90', 0, PlayerStatus::NORMAL, 1, 1, 5),
         ];
         $summary = new AboutPageScanSummary(3, 1);
         $service = new FakeAboutPageService($summary, $players);
-        $controller = new AboutPageScanLogController(
-            $service,
-            new JsonResponseEmitter(),
-            new IpRateLimitService($pdo)
-        );
+        $controller = $this->createController($service);
 
         for ($index = 0; $index < 30; $index++) {
             header_remove();
@@ -170,7 +154,7 @@ final class AboutPageScanLogControllerTest extends TestCase
 
     public function testHandleRespondsWithErrorWhenExceptionThrown(): void
     {
-        $controller = AboutPageScanLogController::create(new FailingAboutPageService(), new JsonResponseEmitter());
+        $controller = $this->createController(new FailingAboutPageService());
 
         header_remove();
         ob_start();
@@ -185,5 +169,14 @@ final class AboutPageScanLogControllerTest extends TestCase
         $this->assertTrue(is_array($decodedOutput));
         $this->assertSame('error', $decodedOutput['status'] ?? null);
         $this->assertSame('Unable to load scan log data at this time.', $decodedOutput['message'] ?? null);
+    }
+
+    private function createController(AboutPageDataProviderInterface $service): AboutPageScanLogController
+    {
+        return new AboutPageScanLogController(
+            $service,
+            new JsonResponseEmitter(),
+            new IpRateLimitService($this->database)
+        );
     }
 }

@@ -4,24 +4,21 @@ declare(strict_types=1);
 
 use PSN100\CsrfTokenManager;
 
+require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/TestSession.php';
+
 final class CsrfTokenManagerTest extends TestCase
 {
+    #[\Override]
     protected function setUp(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_destroy();
-        }
-
-        session_start();
-        $_SESSION = [];
+        TestSession::start();
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION = [];
-            session_destroy();
-        }
+        TestSession::end();
     }
 
     public function testGetTokenReturnsStableValueForScope(): void

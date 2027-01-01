@@ -17,18 +17,6 @@ START TRANSACTION;
 -- --------------------------------------------------------
 
 --
--- Table structure for table `admin_login_throttle`
---
-CREATE TABLE `admin_login_throttle` (
-  `ip_address` varchar(45) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
-  `failure_count` smallint UNSIGNED NOT NULL DEFAULT '0',
-  `locked_until` timestamp NULL DEFAULT NULL,
-  `last_attempt_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
--- --------------------------------------------------------
-
---
 -- Table structure for table `admin_user`
 --
 CREATE TABLE `admin_user` (
@@ -590,12 +578,6 @@ CREATE TABLE `trophy_title_player` (
 --
 -- Indexes for dumped tables
 --
-
---
--- Indexes for table `admin_login_throttle`
---
-ALTER TABLE `admin_login_throttle`
-  ADD PRIMARY KEY (`ip_address`);
 
 --
 -- Indexes for table `admin_user`

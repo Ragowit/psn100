@@ -47,7 +47,8 @@ final readonly class PlayStationWorkerAuthenticator
     ): self {
         return new self(
             static fn (): array => $workerService->fetchWorkers(),
-            $workerService->updateWorkerRefreshToken(...),
+            static fn (int $workerId, string $refreshToken): bool
+                => $workerService->saveWorkerCredential($workerId, WorkerCredentialField::RefreshToken, $refreshToken),
             $saveFailureHandler,
             $loginFactory,
         );

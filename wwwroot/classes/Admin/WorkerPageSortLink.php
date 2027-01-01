@@ -7,15 +7,9 @@ namespace PSN100\Admin;
 final readonly class WorkerPageSortLink
 {
     public function __construct(
-        private WorkerSortField $field,
         private string $url,
         private string $indicator,
     ) {
-    }
-
-    public function getField(): WorkerSortField
-    {
-        return $this->field;
     }
 
     public function getUrl(): string

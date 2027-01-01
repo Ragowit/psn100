@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-use PSN100\PlayerQueueEndpoint;
+use PSN100\JsonResponseEmitter;
+use PSN100\Queue\PlayerQueueController;
 
-require_once 'init.php';
+require_once __DIR__ . '/init.php';
 
-$endpoint = PlayerQueueEndpoint::fromDatabase($database);
-$endpoint->handleQueuePosition($_GET ?? [], $_SERVER ?? []);
+$reply = new PlayerQueueController($database)->follow($_GET, $_SERVER);
+new JsonResponseEmitter()->respond($reply, $reply->httpStatus);

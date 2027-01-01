@@ -62,7 +62,7 @@ final readonly class PlayerTrophyScanner
      */
     public function scan(PsnClient $client, TrophyUser $user, TrophySummary $summary): bool
     {
-        $this->status->showMessage(sprintf('Fetching game list for %s.', $user->onlineId()));
+        $this->status->showMessage('Fetching the game list.');
         $savedDates = $this->fetchSavedDates($user->accountId());
         $titles = self::fetchTitles($user);
         $changedTitles = self::selectChangedTitles($titles, $savedDates);

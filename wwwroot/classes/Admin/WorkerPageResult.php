@@ -7,23 +7,15 @@ namespace PSN100\Admin;
 final readonly class WorkerPageResult
 {
     /**
-     * @var list<Worker>
-     */
-    private array $workers;
-
-    /**
      * @param list<Worker> $workers
-     * @param array<string, WorkerPageSortLink> $sortLinks
+     * @param array<string, WorkerPageSortLink> $sortLinks by the value of the field
      */
     public function __construct(
-        array $workers,
+        private array $workers,
         private ?string $successMessage,
         private ?string $errorMessage,
         private array $sortLinks,
-        private WorkerSortField $sortField,
-        private WorkerSortDirection $sortDirection,
     ) {
-        $this->workers = array_values($workers);
     }
 
     /**
@@ -44,20 +36,8 @@ final readonly class WorkerPageResult
         return $this->errorMessage;
     }
 
-    public function getSortLink(WorkerSortField|string $field): ?WorkerPageSortLink
+    public function getSortLink(WorkerSortField $field): ?WorkerPageSortLink
     {
-        $key = $field instanceof WorkerSortField ? $field->value : $field;
-
-        return $this->sortLinks[$key] ?? null;
-    }
-
-    public function getSortField(): WorkerSortField
-    {
-        return $this->sortField;
-    }
-
-    public function getSortDirection(): WorkerSortDirection
-    {
-        return $this->sortDirection;
+        return $this->sortLinks[$field->value] ?? null;
     }
 }

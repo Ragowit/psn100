@@ -9,7 +9,7 @@ use PSN100\Admin\PlayerQueueAdminPage;
 use PSN100\Admin\PlayerQueueAdminService;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
-use PSN100\PlayerQueueService;
+use PSN100\Queue\PlayerQueue;
 use PSN100\RouteName;
 use PSN100\StaticAsset;
 
@@ -23,7 +23,7 @@ $summary = $pageResult->getSummary();
 $oldestRequestTime = $summary->getOldestRequestTime();
 $successMessage = $pageResult->getSuccessMessage();
 $errorMessage = $pageResult->getErrorMessage();
-$ipLimit = PlayerQueueService::MAX_QUEUE_SUBMISSIONS_PER_IP;
+$ipLimit = PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS;
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">

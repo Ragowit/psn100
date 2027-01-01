@@ -2,203 +2,254 @@
 
 declare(strict_types=1);
 
-use PSN100\IpRateLimitService;
-use PSN100\PlayerQueueController;
-use PSN100\PlayerQueueHandler;
-use PSN100\PlayerQueueRequest;
-use PSN100\PlayerQueueResponse;
+use PSN100\CsrfTokenManager;
+use PSN100\Queue\PlayerQueue;
+use PSN100\Queue\PlayerQueueController;
+use PSN100\Queue\QueueReply;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
+require_once __DIR__ . '/TestSession.php';
 
-final class PlayerQueueHandlerSpy extends PlayerQueueHandler
+final class PlayerQueueControllerTest extends MysqlTestCase
 {
-    private PlayerQueueResponse $response;
+    private const string IP_ADDRESS = '192.0.2.1';
 
-    private ?PlayerQueueRequest $capturedRequest = null;
+    private MysqlTrophyFixture $fixture;
 
-    private ?string $handledMethod = null;
+    private PlayerQueueController $controller;
 
-    public function __construct(PlayerQueueResponse $response)
+    #[\Override]
+    protected function setUp(): void
     {
-        // Parent constructor is intentionally not called because the spy does not
-        // need the real service dependencies. The parent defines private
-        // properties so skipping the constructor is safe as they are unused.
-        $this->response = $response;
+        parent::setUp();
+        TestSession::start();
+        $this->fixture = new MysqlTrophyFixture($this->database);
+        $this->fixture->execute("INSERT INTO setting (id, refresh_token, npsso, scanning) VALUES (1, '', '', '1')");
+        $this->controller = new PlayerQueueController($this->database);
     }
 
-    public function getCapturedRequest(): ?PlayerQueueRequest
+    #[\Override]
+    protected function tearDown(): void
     {
-        return $this->capturedRequest;
+        TestSession::end();
     }
 
-    public function getHandledMethod(): ?string
+    public function testThePlayerCanBeFollowedUntilTheScanIsDone(): void
     {
-        return $this->handledMethod;
-    }
-
-    public function resetCapturedState(): void
-    {
-        $this->capturedRequest = null;
-        $this->handledMethod = null;
-    }
-
-    public function handleAddToQueueRequest(PlayerQueueRequest $request): PlayerQueueResponse
-    {
-        $this->capturedRequest = $request;
-        $this->handledMethod = __FUNCTION__;
-
-        return $this->response;
-    }
-
-    public function handleQueuePositionRequest(PlayerQueueRequest $request): PlayerQueueResponse
-    {
-        $this->capturedRequest = $request;
-        $this->handledMethod = __FUNCTION__;
-
-        return $this->response;
-    }
-}
-
-final class PlayerQueueControllerTest extends TestCase
-{
-    public function testHandleAddToQueueBuildsRequestFromArrayData(): void
-    {
-        $response = PlayerQueueResponse::queued('queued response');
-        $handler = new PlayerQueueHandlerSpy($response);
-        $controller = new PlayerQueueController($handler);
-
-        $requestData = ['q' => ['  ExampleUser  ', 'OtherValue']];
-        $serverData = ['REMOTE_ADDR' => ['  192.0.2.10  ']];
-
-        $result = $controller->handleAddToQueue($requestData, $serverData);
-
-        $this->assertSame($response, $result);
-        $this->assertSame('handleAddToQueueRequest', $handler->getHandledMethod());
-
-        $capturedRequest = $handler->getCapturedRequest();
-        $this->assertTrue($capturedRequest instanceof PlayerQueueRequest);
-        $this->assertSame('ExampleUser', $capturedRequest->getPlayerName());
-        $this->assertSame('192.0.2.10', $capturedRequest->getIpAddress());
-    }
-
-    public function testHandleQueuePositionBuildsRequestUsingSanitizedValues(): void
-    {
-        $response = PlayerQueueResponse::complete('complete response');
-        $handler = new PlayerQueueHandlerSpy($response);
-        $controller = new PlayerQueueController($handler);
-
-        $requestData = ['q' => new class {
-            public function __toString(): string
-            {
-                return 'QueueUser';
-            }
-        }];
-        $serverData = ['REMOTE_ADDR' => new class {
-            public function __toString(): string
-            {
-                return '198.51.100.23';
-            }
-        }];
-
-        $result = $controller->handleQueuePosition($requestData, $serverData);
-
-        $this->assertSame($response, $result);
-        $this->assertSame('handleQueuePositionRequest', $handler->getHandledMethod());
-
-        $capturedRequest = $handler->getCapturedRequest();
-        $this->assertTrue($capturedRequest instanceof PlayerQueueRequest);
-        $this->assertSame('QueueUser', $capturedRequest->getPlayerName());
-        $this->assertSame('198.51.100.23', $capturedRequest->getIpAddress());
-    }
-
-    public function testHandleQueuePositionReturnsRateLimitedResponseWhenIpLimitExceeded(): void
-    {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec(
-            <<<'SQL'
-            CREATE TABLE ip_rate_limit (
-                bucket_key TEXT PRIMARY KEY,
-                window_start TEXT NOT NULL,
-                request_count INTEGER NOT NULL
-            )
-            SQL
+        $this->fixture->execute(
+            "INSERT INTO player_queue (online_id, ip_address, request_time)
+            VALUES ('Another', '', '2026-12-31 12:00:00')"
         );
 
-        $rateLimitService = new IpRateLimitService($pdo);
-        $handler = new PlayerQueueHandlerSpy(PlayerQueueResponse::complete('unused'));
-        $controller = new PlayerQueueController($handler, $rateLimitService);
+        $this->assertReply('Hunter is in the update queue, currently in position 2.', $this->add(' Hunter '), true);
 
-        for ($index = 0; $index < 120; $index++) {
-            $controller->handleQueuePosition(['q' => 'QueueUser', 'poll_token' => 'token'], ['REMOTE_ADDR' => '192.0.2.44']);
-        }
+        $this->fixture->execute("DELETE FROM player_queue WHERE online_id = 'Another'");
+        $this->assertReply('Hunter is in the update queue, currently in position 1.', $this->follow('Hunter'), true);
 
-        $handler->resetCapturedState();
-        $result = $controller->handleQueuePosition(['q' => 'QueueUser', 'poll_token' => 'token'], ['REMOTE_ADDR' => '192.0.2.44']);
+        $this->fixture->execute("UPDATE setting SET scanning = 'Hunter'");
+        $this->assertReply('Hunter is currently being scanned.', $this->follow('Hunter'), true);
 
-        $this->assertSame(429, $result->getHttpStatusCode());
-        $this->assertSame(null, $handler->getHandledMethod());
+        $this->showProgress(['title' => 'Reading the profile.']);
+        $this->assertReply('Hunter is currently being scanned. Reading the profile.', $this->follow('Hunter'), true);
+
+        $this->fixture->execute("DELETE FROM player_queue");
+        $this->fixture->execute("UPDATE setting SET scanning = '1'");
+        $this->addPlayer('Hunter', 0);
+        $this->assertReply('Hunter has been updated!', $this->follow('Hunter'), false);
     }
 
-    public function testHandleAddToQueueReturnsRateLimitedResponseWhenIpLimitExceeded(): void
+    public function testTheGameThatIsScannedIsShownWithAProgressBar(): void
     {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec(
-            <<<'SQL'
-            CREATE TABLE ip_rate_limit (
-                bucket_key TEXT PRIMARY KEY,
-                window_start TEXT NOT NULL,
-                request_count INTEGER NOT NULL
-            )
-            SQL
-        );
+        (void) $this->add('Hunter');
+        $this->fixture->execute("UPDATE setting SET scanning = 'Hunter'");
+        $this->showProgress([
+            'title' => 'ASTRO BOT™',
+            'npCommunicationId' => 'NPWR33010_00',
+            'current' => 2,
+            'total' => 3,
+        ]);
 
-        $rateLimitService = new IpRateLimitService($pdo);
-        $handler = new PlayerQueueHandlerSpy(PlayerQueueResponse::queued('unused'));
-        $controller = new PlayerQueueController($handler, $rateLimitService);
-
-        for ($index = 0; $index < 10; $index++) {
-            $controller->handleAddToQueue(['q' => 'QueueUser'], ['REMOTE_ADDR' => '192.0.2.55']);
-        }
-
-        $handler->resetCapturedState();
-        $result = $controller->handleAddToQueue(['q' => 'QueueUser'], ['REMOTE_ADDR' => '192.0.2.55']);
-
-        $this->assertSame(429, $result->getHttpStatusCode());
         $this->assertSame(
-            'Too many queue submissions. Please wait a moment and try again.',
-            $result->getMessage()
+            [
+                'messageParts' => [
+                    ['type' => 'link', 'href' => '/player/Hunter', 'label' => 'Hunter'],
+                    ['type' => 'text', 'value' => ' is currently being scanned. Working on '],
+                    ['type' => 'emphasis', 'value' => 'ASTRO BOT™'],
+                    ['type' => 'text', 'value' => ' (2/3).'],
+                    ['type' => 'progress', 'percentage' => 67],
+                ],
+                'shouldPoll' => true,
+            ],
+            self::decode($this->follow('Hunter'))
         );
-        $this->assertSame(null, $handler->getHandledMethod());
     }
 
-    public function testHandleAddToQueueRateLimitsSharedUnknownIpSubmissions(): void
+    public function testAPlayerWhomSonyDoesNotKnowIsNotFound(): void
     {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec(
-            <<<'SQL'
-            CREATE TABLE ip_rate_limit (
-                bucket_key TEXT PRIMARY KEY,
-                window_start TEXT NOT NULL,
-                request_count INTEGER NOT NULL
-            )
-            SQL
+        (void) $this->add('Nobody');
+        $this->fixture->execute('DELETE FROM player_queue');
+
+        $this->assertReply(
+            'Nobody was not found or has opted out. Please check the spelling and try again.',
+            $this->follow('Nobody'),
+            false
         );
+    }
 
-        $rateLimitService = new IpRateLimitService($pdo);
-        $handler = new PlayerQueueHandlerSpy(PlayerQueueResponse::queued('unused'));
-        $controller = new PlayerQueueController($handler, $rateLimitService);
+    public function testACheaterIsNotScanned(): void
+    {
+        $this->addPlayer('Cheater', 1);
 
-        for ($index = 0; $index < 10; $index++) {
-            $controller->handleAddToQueue(['q' => 'QueueUser'], ['REMOTE_ADDR' => '']);
+        $reply = $this->add('cheater');
+
+        $this->assertReply("Player 'Cheater' is tagged as a cheater and won't be scanned. Dispute?", $reply, false);
+        $this->assertStringContainsString('github.com', self::decode($reply)['messageParts'][3]['href']);
+        $this->assertSame(0, $this->countQueued());
+
+        // The scan can also be what finds it out.
+        (void) $this->add('Hunter');
+        $this->fixture->execute('DELETE FROM player_queue');
+        $this->addPlayer('Hunter', 1);
+        $this->assertReply(
+            "Player 'Hunter' is tagged as a cheater and won't be scanned. Dispute?",
+            $this->follow('Hunter'),
+            false
+        );
+    }
+
+    public function testNamesThatNobodyCanHaveAreNotQueued(): void
+    {
+        foreach (['', 'ab', '1Hunter', 'Hunter!', str_repeat('a', 17), ['Hunter', 'Trader']] as $name) {
+            $this->assertStringContainsString('PSN name', self::read($this->add($name, '192.0.2.' . random_int(2, 254))));
         }
 
-        $handler->resetCapturedState();
-        $result = $controller->handleAddToQueue(['q' => 'QueueUser'], ['REMOTE_ADDR' => '']);
+        $this->assertSame(0, $this->countQueued());
+    }
 
-        $this->assertSame(429, $result->getHttpStatusCode());
-        $this->assertSame(null, $handler->getHandledMethod());
+    public function testAnAddressWithTooManyPlayersInTheQueueHasToWait(): void
+    {
+        for ($number = 1; $number <= PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS; $number++) {
+            $this->fixture->execute(
+                'INSERT INTO player_queue (online_id, ip_address) VALUES (?, ?)',
+                ["Player{$number}", self::IP_ADDRESS]
+            );
+        }
+
+        $this->assertReply(
+            'You have already entered 10 players into the queue. Please wait a while.',
+            $this->add('Hunter'),
+            false
+        );
+    }
+
+    public function testOnlyTheFormCanAddPlayers(): void
+    {
+        $token = CsrfTokenManager::getToken('public');
+        $attempts = [
+            [405, ['q' => 'Hunter', '_csrf_token' => $token], 'GET'],
+            [403, ['q' => 'Hunter', '_csrf_token' => 'wrong'], 'POST'],
+            [403, ['q' => 'Hunter'], 'POST'],
+        ];
+
+        foreach ($attempts as [$httpStatus, $post, $method]) {
+            $reply = $this->controller->add($post, ['REQUEST_METHOD' => $method, 'REMOTE_ADDR' => self::IP_ADDRESS]);
+
+            $this->assertSame([$httpStatus, false], [$reply->httpStatus, self::decode($reply)['shouldPoll']]);
+        }
+
+        $this->assertSame(0, $this->countQueued());
+    }
+
+    public function testOnlyPlayersWhomTheVisitorHasAddedCanBeFollowed(): void
+    {
+        $this->fixture->execute("INSERT INTO player_queue (online_id, ip_address) VALUES ('Another', '')");
+        (void) $this->add('Hunter');
+
+        foreach (['Another', '', ['Hunter']] as $name) {
+            $reply = $this->controller->follow(['q' => $name], ['REMOTE_ADDR' => self::IP_ADDRESS]);
+
+            $this->assertSame(403, $reply->httpStatus);
+            $this->assertReply('Your session has expired. Please reload the page and try again.', $reply, false);
+        }
+    }
+
+    public function testAnAddressCannotAskTooOften(): void
+    {
+        for ($number = 1; $number <= 10; $number++) {
+            $this->assertSame(200, $this->add('Hunter')->httpStatus);
+        }
+
+        $reply = $this->add('Hunter');
+        $this->assertSame(429, $reply->httpStatus);
+        $this->assertReply('Too many queue submissions. Please wait a moment and try again.', $reply, false);
+
+        for ($number = 1; $number <= 120; $number++) {
+            $this->assertSame(200, $this->follow('Hunter')->httpStatus);
+        }
+
+        $reply = $this->follow('Hunter');
+        $this->assertSame(429, $reply->httpStatus);
+        $this->assertReply('Too many queue status requests. Please wait a moment and try again.', $reply, false);
+    }
+
+    private function add(mixed $name, string $ipAddress = self::IP_ADDRESS): QueueReply
+    {
+        return $this->controller->add(
+            ['q' => $name, '_csrf_token' => CsrfTokenManager::getToken('public')],
+            ['REQUEST_METHOD' => 'POST', 'REMOTE_ADDR' => $ipAddress]
+        );
+    }
+
+    private function follow(string $name): QueueReply
+    {
+        return $this->controller->follow(['q' => $name], ['REMOTE_ADDR' => self::IP_ADDRESS]);
+    }
+
+    private function assertReply(string $text, QueueReply $reply, bool $shouldPoll): void
+    {
+        $this->assertSame([$text, $shouldPoll], [self::read($reply), self::decode($reply)['shouldPoll']]);
+    }
+
+    /**
+     * The message as the visitor reads it.
+     */
+    private static function read(QueueReply $reply): string
+    {
+        return implode('', array_map(
+            static fn (array $part): string => $part['value'] ?? $part['label'] ?? '',
+            self::decode($reply)['messageParts']
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function decode(QueueReply $reply): array
+    {
+        return json_decode(json_encode($reply, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<string, int|string> $progress
+     */
+    private function showProgress(array $progress): void
+    {
+        $this->fixture->execute('UPDATE setting SET scan_progress = ?', [json_encode($progress, JSON_THROW_ON_ERROR)]);
+    }
+
+    private function addPlayer(string $onlineId, int $status): void
+    {
+        $accountId = (string) random_int(1, 999_999);
+        $this->fixture->addPlayer($accountId);
+        $this->fixture->execute(
+            'UPDATE player SET online_id = ?, status = ? WHERE account_id = ?',
+            [$onlineId, $status, $accountId]
+        );
+    }
+
+    private function countQueued(): int
+    {
+        return (int) $this->fixture->fetchValue('SELECT COUNT(*) FROM player_queue');
     }
 }
