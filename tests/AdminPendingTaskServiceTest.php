@@ -7,32 +7,14 @@ use PSN100\Admin\AdminNavigationItem;
 use PSN100\Admin\AdminPendingTask;
 use PSN100\Admin\AdminPendingTaskService;
 use PSN100\PlayerStatus;
-use PSN100\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusGame;
+use PSN100\PsnpPlus\PsnpPlusList;
 
 require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
 
 final class AdminPendingTaskServiceTest extends MysqlTestCase
 {
-    private string $cacheFile;
-
-    #[\Override]
-    protected function setUp(): void
-    {
-        parent::setUp();
-        PsnpPlusClient::clearCachedList();
-        $this->cacheFile = sys_get_temp_dir() . '/admin-pending-' . uniqid('', true) . '.json';
-    }
-
-    #[\Override]
-    protected function tearDown(): void
-    {
-        PsnpPlusClient::clearCachedList();
-        if (is_file($this->cacheFile)) {
-            unlink($this->cacheFile);
-        }
-    }
-
     public function testCountsAreZeroWhenNothingWaits(): void
     {
         $this->assertSame(0, $this->count(AdminPendingTask::CheatReview));
@@ -126,34 +108,22 @@ final class AdminPendingTaskServiceTest extends MysqlTestCase
                 [100 + $id, $np]
             );
         }
-        $this->writeCache([101 => ['trophies' => [1]], 102 => ['trophies' => [2]], 999 => ['trophies' => [1]]]);
+        $this->assertSame(null, $this->count(AdminPendingTask::PsnpPlusDifference), 'Unknown without a list.');
+
+        new PsnpPlusList($this->database)->replace([
+            new PsnpPlusGame(101, [1]),
+            new PsnpPlusGame(102, [2]),
+            new PsnpPlusGame(999, [1]),
+        ]);
 
         $this->assertSame(3, $this->count(AdminPendingTask::PsnpPlusDifference));
-    }
-
-    public function testPsnpPlusIsUnknownWithoutCachedListAndNothingIsDownloaded(): void
-    {
-        $client = new class ($this->cacheFile, false) extends PsnpPlusClient {
-            public int $downloadCalls = 0;
-
-            protected function downloadListJson(): string
-            {
-                $this->downloadCalls++;
-
-                return '{"list":{}}';
-            }
-        };
-        $service = new AdminPendingTaskService($this->database, $client);
-
-        $this->assertSame(null, $service->count(AdminPendingTask::PsnpPlusDifference));
-        $this->assertSame(0, $client->downloadCalls);
     }
 
     public function testFailingCountIsUnknownAndLogged(): void
     {
         $database = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
         $database->interruptBefore('FROM log', static fn (): never => throw new PDOException('The table is broken.'));
-        $errorLog = $this->cacheFile . '.log';
+        $errorLog = sys_get_temp_dir() . '/admin-pending-' . uniqid('', true) . '.log';
         $previous = ini_set('error_log', $errorLog);
 
         try {
@@ -198,8 +168,7 @@ final class AdminPendingTaskServiceTest extends MysqlTestCase
 
     private function count(AdminPendingTask $task): ?int
     {
-        return new AdminPendingTaskService($this->database, new PsnpPlusClient($this->cacheFile, false))
-            ->count($task);
+        return new AdminPendingTaskService($this->database)->count($task);
     }
 
     private function insertRule(string $mode, int $isActive): int
@@ -211,13 +180,5 @@ final class AdminPendingTaskServiceTest extends MysqlTestCase
         );
 
         return (int) $this->database->lastInsertId();
-    }
-
-    /**
-     * @param array<int, array{trophies: list<int>}> $list
-     */
-    private function writeCache(array $list): void
-    {
-        file_put_contents($this->cacheFile, json_encode(['list' => $list], JSON_THROW_ON_ERROR));
     }
 }

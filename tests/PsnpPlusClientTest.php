@@ -2,176 +2,122 @@
 
 declare(strict_types=1);
 
-use PSN100\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusGame;
 
 require_once __DIR__ . '/TestCase.php';
 
 final class PsnpPlusClientTest extends TestCase
 {
-    private string $temporaryDirectory;
+    /** Answers one request with its argument, and tells at which address. */
+    private const string SERVER = <<<'PHP'
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        echo stream_socket_get_name($server, false), "\n";
+        $client = stream_socket_accept($server);
+        fread($client, 8192);
+        fwrite($client, $argv[1]);
+        PHP;
 
-    protected function setUp(): void
+    public function testReadsWhatTheListSaysAboutEachGame(): void
     {
-        PsnpPlusClient::clearCachedList();
+        $games = new PsnpPlusClient($this->createList([
+            12 => ['trophies' => [1, 5], 'note' => " The servers are closed.\n"],
+            345 => ['trophies' => ['0']],
+            6 => ['note' => ' '],
+            78 => null,
+        ]))->fetchList();
 
-        $this->temporaryDirectory = sys_get_temp_dir() . '/psnp-plus-client-' . uniqid('', true);
-        if (!is_dir($this->temporaryDirectory)) {
-            mkdir($this->temporaryDirectory, 0777, true);
+        $this->assertSame(
+            [[12, [1, 5], 'The servers are closed.'], [345, [0], null], [6, [], null], [78, [], null]],
+            array_map(
+                static fn (PsnpPlusGame $game): array => [$game->psnprofilesId, $game->trophies, $game->note],
+                $games
+            )
+        );
+    }
+
+    public function testSaysWhatIsWrongWithTheList(): void
+    {
+        $answers = [
+            '{"list":' => "PSNP+ didn't send JSON: Syntax error",
+            '{"list":{}}' => 'PSNP+ sent a list without games.',
+            '{"games":{"1":{}}}' => 'PSNP+ sent a list without games.',
+            '"list"' => 'PSNP+ sent a list without games.',
+        ];
+
+        foreach ($answers as $answer => $message) {
+            $this->assertStringContainsString($message, $this->findError('data:application/json,' . $answer));
         }
+
+        $this->assertStringContainsString(
+            'Unable to download the list: file_get_contents(',
+            $this->findError('/there/is/no/such/list.json')
+        );
     }
 
-    protected function tearDown(): void
+    public function testDownloadsTheListUnlessTheServerAnswersWithAnError(): void
     {
-        if (!is_dir($this->temporaryDirectory)) {
-            return;
-        }
+        $list = '{"list":{"12":{"trophies":[1]}}}';
+        $fetch = fn (string $status): array => $this->request(
+            "HTTP/1.1 {$status}\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{$list}",
+            static fn (string $url): array => new PsnpPlusClient($url)->fetchList()
+        );
 
-        $files = glob($this->temporaryDirectory . '/*');
-        if ($files !== false) {
-            foreach ($files as $file) {
-                if (is_file($file)) {
-                    unlink($file);
-                }
-            }
-        }
-
-        rmdir($this->temporaryDirectory);
-    }
-
-    public function testFetchListPrefersCachedFile(): void
-    {
-        $cacheFile = $this->temporaryDirectory . '/cache.json';
-        file_put_contents($cacheFile, json_encode(['list' => [123 => ['trophies' => [1, 2, 3]]]], JSON_THROW_ON_ERROR));
-
-        $client = new class ($cacheFile) extends PsnpPlusClient {
-            public int $downloadCalls = 0;
-
-            protected function downloadListJson(): string
-            {
-                $this->downloadCalls++;
-
-                return json_encode(['list' => [456 => ['trophies' => [9]]]], JSON_THROW_ON_ERROR);
-            }
-        };
-
-        $result = $client->getTrophiesByPsnprofilesId();
-
-        $this->assertSame([123 => [1, 2, 3]], $result);
-        $this->assertSame(0, $client->downloadCalls);
-    }
-
-    public function testDownloadToPathWritesNormalizedCache(): void
-    {
-        $cacheFile = $this->temporaryDirectory . '/cache.json';
-
-        $client = new class ($cacheFile) extends PsnpPlusClient {
-            protected function downloadListJson(): string
-            {
-                return json_encode(['list' => ['789' => ['trophies' => [5], 'note' => 'Test']]], JSON_THROW_ON_ERROR);
-            }
-        };
-
-        $client->downloadToPath($cacheFile);
-
-        $contents = file_get_contents($cacheFile);
-        $this->assertTrue($contents !== false, 'Cache file should be readable.');
-
-        $decoded = json_decode($contents === false ? '' : $contents, true);
-        $this->assertSame(['list' => [789 => ['trophies' => [5], 'note' => 'Test']]], $decoded);
-
-        $this->assertSame([789 => [5]], $client->getTrophiesByPsnprofilesId());
-    }
-
-    public function testDownloadToPathReportsWhyTheCacheCouldNotBeReplaced(): void
-    {
-        // Renaming a file onto an existing directory fails with a PHP warning.
-        $cachePath = $this->temporaryDirectory . '/cache.json';
-        mkdir($cachePath);
-
-        $client = new class ($cachePath) extends PsnpPlusClient {
-            protected function downloadListJson(): string
-            {
-                return json_encode(['list' => []], JSON_THROW_ON_ERROR);
-            }
-        };
+        $this->assertSame([1], $fetch('200 OK')[0]->trophies);
 
         try {
-            $client->downloadToPath($cachePath);
-            $this->fail('Expected RuntimeException.');
+            $fetch('503 Service Unavailable');
+            $this->fail('The server answered with an error.');
         } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('Unable to write PSNP+ cache file: rename(', $exception->getMessage());
-            $this->assertTrue($exception->getPrevious() instanceof ErrorException);
-        } finally {
-            rmdir($cachePath);
+            $this->assertSame(
+                'Unable to download the list: PSNP+ answered HTTP/1.1 503 Service Unavailable.',
+                $exception->getMessage()
+            );
         }
 
-        $leftovers = glob($this->temporaryDirectory . '/psnp-plus-cache-*');
-        $this->assertSame([], $leftovers === false ? [] : $leftovers, 'Temporary file should be removed.');
+        $this->assertCount(
+            1,
+            new PsnpPlusClient($this->createList([12 => []]))->fetchList(),
+            'The error was the answer to another request.'
+        );
     }
 
-    public function testCacheOnlyClientDoesNotDownloadWhenCacheIsMissing(): void
+    /**
+     * @param array<int, mixed> $games by their PSNProfiles ids
+     * @return string a URL
+     */
+    private function createList(array $games): string
     {
-        $client = new class ($this->temporaryDirectory . '/missing.json', false) extends PsnpPlusClient {
-            public int $downloadCalls = 0;
-
-            protected function downloadListJson(): string
-            {
-                $this->downloadCalls++;
-
-                return json_encode(['list' => [123 => ['note' => 'Live note']]], JSON_THROW_ON_ERROR);
-            }
-        };
-
-        $this->assertSame(null, $client->getNote(123));
-        $this->assertSame([], $client->getTrophiesByPsnprofilesId());
-        $this->assertSame(0, $client->downloadCalls);
+        return 'data:application/json;base64,' . base64_encode(json_encode(['list' => $games], JSON_THROW_ON_ERROR));
     }
 
-    public function testCacheOnlyClientDoesNotDownloadWhenCacheIsCorrupt(): void
+    private function findError(string $url): string
     {
-        $cacheFile = $this->temporaryDirectory . '/cache.json';
-        file_put_contents($cacheFile, '{not json');
-
-        $client = new class ($cacheFile, false) extends PsnpPlusClient {
-            public int $downloadCalls = 0;
-
-            protected function downloadListJson(): string
-            {
-                $this->downloadCalls++;
-
-                return json_encode(['list' => []], JSON_THROW_ON_ERROR);
-            }
-        };
-
-        $this->assertSame(null, $client->getNote(123));
-        $this->assertSame(0, $client->downloadCalls);
+        try {
+            $this->fail(sprintf('%d games were read from %s.', count(new PsnpPlusClient($url)->fetchList()), $url));
+        } catch (RuntimeException $exception) {
+            return $exception->getMessage();
+        }
     }
 
-    public function testCacheOnlyClientReadsNoteFromCache(): void
+    /**
+     * @template T
+     * @param Closure(string): T $request gets the URL of a server that gives the answer
+     * @return T
+     */
+    private function request(string $answer, Closure $request): mixed
     {
-        $cacheFile = $this->temporaryDirectory . '/cache.json';
-        $cacheContents = json_encode(['list' => [123 => ['note' => ' Cached note ']]], JSON_THROW_ON_ERROR);
-        file_put_contents($cacheFile, $cacheContents);
+        $process = proc_open([PHP_BINARY, '-r', self::SERVER, $answer], [1 => ['pipe', 'w']], $pipes);
 
-        $client = new PsnpPlusClient($cacheFile, false);
+        if (!is_resource($process)) {
+            throw new RuntimeException('PHP could not be started.');
+        }
 
-        $this->assertSame('Cached note', $client->getNote(123));
-    }
-
-    public function testDefaultClientDownloadsWhenCacheIsMissing(): void
-    {
-        $client = new class ($this->temporaryDirectory . '/missing.json') extends PsnpPlusClient {
-            public int $downloadCalls = 0;
-
-            protected function downloadListJson(): string
-            {
-                $this->downloadCalls++;
-
-                return json_encode(['list' => [123 => ['note' => 'Live note']]], JSON_THROW_ON_ERROR);
-            }
-        };
-
-        $this->assertSame('Live note', $client->getNote(123));
-        $this->assertSame(1, $client->downloadCalls);
+        try {
+            return $request('http://' . trim((string) fgets($pipes[1])) . '/list.json');
+        } finally {
+            fclose($pipes[1]);
+            proc_close($process);
+        }
     }
 }

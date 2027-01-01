@@ -29,6 +29,16 @@ final readonly class PageProcess
     }
 
     /**
+     * Opens an address of the site, such as /game/123.
+     *
+     * @return string the HTML, and what PHP has to complain about
+     */
+    public static function visit(string $path): string
+    {
+        return self::run('index.php', sprintf('$_SERVER["REQUEST_URI"] = %s;', var_export($path, true)));
+    }
+
+    /**
      * Sends a form to an admin page.
      *
      * @param array<string, string|list<string>> $fields
@@ -45,16 +55,17 @@ final readonly class PageProcess
 
     private static function run(string $page, string $request): string
     {
+        $file = dirname(__DIR__) . '/wwwroot/' . $page;
         $code = sprintf(
             '$_SERVER["REMOTE_ADDR"] = "192.0.2.1"; %s require %s;',
             $request,
-            var_export(dirname(__DIR__) . '/wwwroot/' . $page, true)
+            var_export($file, true)
         );
         $process = proc_open(
             [PHP_BINARY, '-d', 'display_errors=stderr', '-r', $code],
             [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
             $pipes,
-            null,
+            dirname($file),
             MysqlTestDatabase::processEnvironment()
         );
 

@@ -25,11 +25,20 @@ $gameHeaderService = new GameHeaderService($database, igdbGameInfoService: new I
 $gameHeaderData = $gameHeaderService->buildHeaderData($game);
 $playerOnlineId = $gamePlayer?->onlineId;
 $playerProgress = $gamePlayer?->progress;
-$renderGameLink = static fn (Game $other): string => sprintf(
+$renderGameLink = static fn (Game $other, ?string $text = null): string => sprintf(
     '<a href="%s">%s</a>',
     Html::escape($other->getPath($playerOnlineId)),
-    Html::escape($other->name)
+    Html::escape($text ?? $other->name)
 );
+$joinLinks = static function (array $links): string {
+    $lastLink = array_pop($links);
+
+    return match (count($links)) {
+        0 => $lastLink,
+        1 => "{$links[0]} and {$lastLink}",
+        default => implode(', ', $links) . ", and {$lastLink}",
+    };
+};
 
 // Each alert is [its kind, its text as HTML].
 $alerts = [];
@@ -44,8 +53,13 @@ if ($gameHeaderData->unobtainableTrophyCount > 0) {
         . ($gameHeaderData->unobtainableTrophyCount === 1 ? 'trophy' : 'trophies') . '.'];
 }
 
-if ($gameHeaderData->psnpPlusNote !== null) {
-    $alerts[] = ['info', "<strong>PSNP+ note:</strong> {$gameHeaderData->psnpPlusNote}"];
+foreach ($gameHeaderData->psnpPlusNotes as $note) {
+    $versionLinks = array_map(
+        static fn (Game $version): string => $renderGameLink($version, $version->getVersionLabel()),
+        $note->versions
+    );
+    $about = $versionLinks === [] ? '' : " for {$joinLinks($versionLinks)}";
+    $alerts[] = ['info', "<strong>PSNP+ note{$about}:</strong> {$note->render()}"];
 }
 
 $statusWarning = $game->status->warningMessage();
@@ -53,13 +67,8 @@ if ($statusWarning !== null) {
     $statusWarning = Html::escape($statusWarning);
 
     if ($gameHeaderData->replacements !== []) {
-        $replacementLinks = array_map($renderGameLink, $gameHeaderData->replacements);
-        $lastLink = array_pop($replacementLinks);
-        $statusWarning .= ' Please play ' . match (count($replacementLinks)) {
-            0 => $lastLink,
-            1 => "{$replacementLinks[0]} and {$lastLink}",
-            default => implode(', ', $replacementLinks) . ", and {$lastLink}",
-        } . ' instead.';
+        $replacementLinks = $joinLinks(array_map($renderGameLink, $gameHeaderData->replacements));
+        $statusWarning .= " Please play {$replacementLinks} instead.";
     }
 
     $alerts[] = ['warning', $statusWarning];

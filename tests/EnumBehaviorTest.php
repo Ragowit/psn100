@@ -6,7 +6,6 @@ use PSN100\Admin\WorkerSortDirection;
 use PSN100\Admin\WorkerSortField;
 use PSN100\AvatarSize;
 use PSN100\Game\GamePlayer;
-use PSN100\GameRegion;
 use PSN100\GameTrophySort;
 use PSN100\HistoryDiffTokenState;
 use PSN100\HttpMethod;
@@ -162,18 +161,6 @@ final class EnumBehaviorTest extends TestCase
             AvatarSize::preferenceOrder()
         );
         $this->assertSame('xl', AvatarSize::Xl->value);
-    }
-
-    public function testGameRegionSqlSortCaseExpression(): void
-    {
-        $this->assertSame(0, GameRegion::Na->sortRank());
-        $this->assertSame(3, GameRegion::Hk->sortRank());
-
-        $expression = GameRegion::sqlSortCaseExpression('region');
-        $this->assertStringContainsString("WHEN region = 'NA' THEN 0", $expression);
-        $this->assertStringContainsString('WHEN region IS NULL THEN 2', $expression);
-        $this->assertStringContainsString("WHEN region = 'AS' THEN 5", $expression);
-        $this->assertStringContainsString('ELSE 6', $expression);
     }
 
     public function testNpServiceNamePreferForPlatformLabels(): void

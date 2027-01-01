@@ -18,7 +18,7 @@ final readonly class GameDetails extends Game
      * What fromRow() reads, from trophy_title tt and trophy_title_meta ttm.
      */
     public const string COLUMNS = parent::COLUMNS . ', tt.np_communication_id, tt.set_version, tt.bronze, tt.silver,'
-        . ' tt.gold, tt.platinum, ttm.parent_np_communication_id, ttm.psnprofiles_id, ttm.message,'
+        . ' tt.gold, tt.platinum, ttm.parent_np_communication_id, ttm.message,'
         . ' ttm.owners_completed, ttm.owners, ttm.difficulty, ttm.rarity_points, ttm.in_game_rarity_points,'
         . ' ttm.obsolete_ids';
 
@@ -34,7 +34,6 @@ final readonly class GameDetails extends Game
         GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
         ?string $region = null,
         public ?string $parentNpCommunicationId = null,
-        public ?int $psnprofilesId = null,
         public string $setVersion = '',
         public string $message = '',
         public TrophyCounts $trophies = new TrophyCounts(),
@@ -66,7 +65,6 @@ final readonly class GameDetails extends Game
             $game->status,
             $game->region,
             (string) $row['parent_np_communication_id'] ?: null,
-            $row['psnprofiles_id'] === null ? null : (int) $row['psnprofiles_id'],
             (string) $row['set_version'],
             (string) $row['message'],
             TrophyCounts::fromRow($row),

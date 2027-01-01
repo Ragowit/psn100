@@ -8,7 +8,7 @@ use PDO;
 use PSN100\CheatDetection\CheatFindingRepository;
 use PSN100\Igdb\IgdbSubmissionQueue;
 use PSN100\Merge\VersionDifferenceFinder;
-use PSN100\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusList;
 use Throwable;
 
 /**
@@ -16,17 +16,8 @@ use Throwable;
  */
 final readonly class AdminPendingTaskService
 {
-    private PsnpPlusClient $psnpPlusClient;
-
-    /**
-     * @param PsnpPlusClient|null $psnpPlusClient Must not download anything, so that a slow PSNP+
-     *     server can never delay the admin start page.
-     */
-    public function __construct(
-        private PDO $database,
-        ?PsnpPlusClient $psnpPlusClient = null,
-    ) {
-        $this->psnpPlusClient = $psnpPlusClient ?? new PsnpPlusClient(allowRemoteFetch: false);
+    public function __construct(private PDO $database)
+    {
     }
 
     /**
@@ -46,7 +37,7 @@ final readonly class AdminPendingTaskService
                     ->countGamesWithNewTrophies(),
                 AdminPendingTask::PlayerReport => new PlayerReportAdminService($this->database)
                     ->countReportedPlayers(),
-                AdminPendingTask::PsnpPlusDifference => $this->countPsnpPlusDifferences(),
+                AdminPendingTask::PsnpPlusDifference => new PsnpPlusList($this->database)->compare()?->countGames(),
             };
         } catch (Throwable $exception) {
             error_log(sprintf('Unable to count pending admin task %s: %s', $task->name, $exception->getMessage()));
@@ -61,15 +52,5 @@ final readonly class AdminPendingTaskService
         $query->execute();
 
         return (int) $query->fetchColumn();
-    }
-
-    private function countPsnpPlusDifferences(): ?int
-    {
-        if ($this->psnpPlusClient->getTrophiesByPsnprofilesId() === []) {
-            // Without a cached list every game with unobtainable trophies would look like a difference.
-            return null;
-        }
-
-        return new PsnpPlusService($this->database, $this->psnpPlusClient)->buildReport()->countEntries();
     }
 }
