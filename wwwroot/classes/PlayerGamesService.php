@@ -232,17 +232,21 @@ final readonly class PlayerGamesService
         return implode(' AND ', $conditions);
     }
 
+    /**
+     * Games that are otherwise the same are ordered by their ids, so that each of them is on one page only.
+     */
     private function buildOrderByClause(PlayerGamesFilter $filter): string
     {
         return match ($filter->sort) {
-            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name',
+            PlayerGamesSort::MaxDifficulty => 'ORDER BY max_in_game_rarity_points DESC, tt.name, tt.id',
             PlayerGamesSort::Difficulty =>
-                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name",
-            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, tt.name',
-            PlayerGamesSort::Name => 'ORDER BY tt.name',
-            PlayerGamesSort::Rarity => "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name",
+                "ORDER BY {$this->buildPointsExpression('in_game_rarity_point')} DESC, tt.name, tt.id",
+            PlayerGamesSort::MaxRarity => 'ORDER BY max_rarity_points DESC, tt.name, tt.id',
+            PlayerGamesSort::Name => 'ORDER BY tt.name, tt.id',
+            PlayerGamesSort::Rarity =>
+                "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name, tt.id",
             PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
-            PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC',
+            PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC, tt.id',
         };
     }
 
