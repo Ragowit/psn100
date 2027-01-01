@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Game;
 
 use PSN100\Igdb\IgdbGameInfo;
+use PSN100\PsnpPlus\PsnpPlusNote;
 
 /**
  * What the header of a game's pages shows besides the game itself.
@@ -16,7 +17,7 @@ final readonly class GameHeaderData
      * @param list<Game> $stacks the games that are merged into this one
      * @param list<Game> $replacements the games to play instead of this one
      * @param list<Game> $replacedGames the games that this one replaces
-     * @param ?string $psnpPlusNote as HTML
+     * @param list<PsnpPlusNote> $psnpPlusNotes
      */
     public function __construct(
         public ?Game $parentGame = null,
@@ -24,7 +25,7 @@ final readonly class GameHeaderData
         public array $replacements = [],
         public array $replacedGames = [],
         public int $unobtainableTrophyCount = 0,
-        public ?string $psnpPlusNote = null,
+        public array $psnpPlusNotes = [],
         public ?IgdbGameInfo $igdbGameInfo = null,
     ) {
     }

@@ -4,37 +4,35 @@ declare(strict_types=1);
 
 namespace PSN100;
 
-use Generator;
 use PDO;
 use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\Igdb\IgdbGameInfoService;
-use RuntimeException;
+use PSN100\PsnpPlus\PsnpPlusNotes;
 
-readonly class GameHeaderService
+final readonly class GameHeaderService
 {
-    public function __construct(
-        private PDO $database,
-        private PsnpPlusClient $psnpPlusClient = new PsnpPlusClient(allowRemoteFetch: false),
-        private ?IgdbGameInfoService $igdbGameInfoService = null,
-    ) {
+    public function __construct(private PDO $database, private ?IgdbGameInfoService $igdbGameInfoService = null)
+    {
     }
 
     #[\NoDiscard]
     public function buildHeaderData(GameDetails $game): GameHeaderData
     {
+        $stacks = MergeNpCommunicationId::matches($game->npCommunicationId)
+            ? $this->fetchStacks($game->npCommunicationId)
+            : [];
+
         return new GameHeaderData(
             parentGame: $game->status === GameAvailabilityStatus::MERGED && $game->parentNpCommunicationId !== null
                 ? $this->findParentGame($game->parentNpCommunicationId)
                 : null,
-            stacks: MergeNpCommunicationId::matches($game->npCommunicationId)
-                ? $this->fetchStacks($game->npCommunicationId)
-                : [],
+            stacks: $stacks,
             replacements: $this->fetchReplacements($game->obsoleteGameIds),
             replacedGames: $this->fetchReplacedGames($game->id),
             unobtainableTrophyCount: $this->countUnobtainableTrophies($game->npCommunicationId),
-            psnpPlusNote: $this->findPsnpPlusNote($game),
+            psnpPlusNotes: new PsnpPlusNotes($this->database)->find($game, $stacks),
             igdbGameInfo: $this->igdbGameInfoService?->findForTrophyTitle(
                 $game->npCommunicationId,
                 $game->parentNpCommunicationId,
@@ -135,108 +133,5 @@ readonly class GameHeaderService
         $query->execute();
 
         return (int) $query->fetchColumn();
-    }
-
-    private function findPsnpPlusNote(GameDetails $game): ?string
-    {
-        foreach ($this->findPsnprofilesIds($game) as $psnprofilesId) {
-            $note = $this->getPsnpPlusNote($psnprofilesId);
-
-            if ($note !== null) {
-                return $this->formatPsnpPlusNote($note);
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The game's own id, and then that of the merged game it belongs to or those of its versions.
-     *
-     * @return Generator<int>
-     */
-    private function findPsnprofilesIds(GameDetails $game): Generator
-    {
-        if ($game->psnprofilesId !== null) {
-            yield $game->psnprofilesId;
-        }
-
-        if ($game->parentNpCommunicationId !== null) {
-            yield from $this->fetchPsnprofilesIds('np_communication_id = ?', $game->parentNpCommunicationId);
-        }
-
-        if (MergeNpCommunicationId::matches($game->npCommunicationId)) {
-            yield from $this->fetchPsnprofilesIds('parent_np_communication_id = ?', $game->npCommunicationId);
-        }
-    }
-
-    /**
-     * @return list<int> in the order of the regions
-     */
-    private function fetchPsnprofilesIds(string $condition, string $npCommunicationId): array
-    {
-        $regionOrder = GameRegion::sqlSortCaseExpression('region');
-        $query = $this->database->prepare(
-            <<<SQL
-            SELECT
-                psnprofiles_id
-            FROM
-                trophy_title_meta
-            WHERE
-                {$condition}
-                AND psnprofiles_id IS NOT NULL
-            ORDER BY
-                {$regionOrder},
-                region,
-                psnprofiles_id
-            SQL
-        );
-        $query->execute([$npCommunicationId]);
-
-        return array_map(intval(...), array_values($query->fetchAll(PDO::FETCH_COLUMN)));
-    }
-
-    private function getPsnpPlusNote(int $psnprofilesId): ?string
-    {
-        try {
-            return $this->psnpPlusClient->getNote($psnprofilesId);
-        } catch (RuntimeException) {
-            return null;
-        }
-    }
-
-    private function formatPsnpPlusNote(string $note): string
-    {
-        $pattern = '/\[(?<text>[^\]]+)]\((?<url>[^)]+)\)/';
-
-        $offset = 0;
-        $formatted = '';
-
-        while (preg_match($pattern, $note, $matches, PREG_OFFSET_CAPTURE, $offset) === 1) {
-            $matchText = $matches[0][0];
-            $matchPosition = $matches[0][1];
-
-            $formatted .= substr($note, $offset, $matchPosition - $offset) |> Html::escape(...);
-
-            $url = trim($matches['url'][0]);
-            $linkText = $matches['text'][0];
-            $scheme = \Uri\WhatWg\Url::parse($url)?->getScheme();
-
-            if ($scheme === 'http' || $scheme === 'https') {
-                $formatted .= sprintf(
-                    '<a href="%s" target="_blank" rel="noopener">%s</a>',
-                    Html::escape($url),
-                    Html::escape($linkText)
-                );
-            } else {
-                $formatted .= Html::escape($matchText);
-            }
-
-            $offset = $matchPosition + strlen($matchText);
-        }
-
-        $formatted .= substr($note, $offset) |> Html::escape(...);
-
-        return $formatted;
     }
 }

@@ -379,6 +379,27 @@ CREATE TABLE `psn100_change` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `psnp_plus_game`
+--
+CREATE TABLE `psnp_plus_game` (
+  `psnprofiles_id` int UNSIGNED NOT NULL,
+  `trophies` json NOT NULL,
+  `note` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+  `saved_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `psnp_plus_hidden_game`
+--
+CREATE TABLE `psnp_plus_hidden_game` (
+  `psnprofiles_id` int UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `setting`
 --
 CREATE TABLE `setting` (
@@ -753,6 +774,18 @@ ALTER TABLE `psn100_image_variant`
 ALTER TABLE `psn100_change`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_change_type_time` (`change_type`,`time` DESC);
+
+--
+-- Indexes for table `psnp_plus_game`
+--
+ALTER TABLE `psnp_plus_game`
+  ADD PRIMARY KEY (`psnprofiles_id`);
+
+--
+-- Indexes for table `psnp_plus_hidden_game`
+--
+ALTER TABLE `psnp_plus_hidden_game`
+  ADD PRIMARY KEY (`psnprofiles_id`);
 
 --
 -- Indexes for table `setting`

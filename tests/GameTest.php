@@ -69,6 +69,12 @@ final class GameTest extends TestCase
         $this->assertSame('', new Game(1, 'Merged', status: GameAvailabilityStatus::MERGED)->renderStatus());
     }
 
+    public function testAVersionIsToldFromTheOthersByItsPlatformsAndRegion(): void
+    {
+        $this->assertSame('PS4', new Game(1, 'Game', platform: 'PS4')->getVersionLabel());
+        $this->assertSame('PS3/PSVITA (EU)', new Game(1, 'Game', platform: 'PS3,PSVITA', region: 'EU')->getVersionLabel());
+    }
+
     public function testEmptyColumnsAreMissingValues(): void
     {
         $game = GameDetails::fromRow(self::ROW + [
@@ -79,7 +85,6 @@ final class GameTest extends TestCase
             'gold' => 3,
             'platinum' => 1,
             'parent_np_communication_id' => null,
-            'psnprofiles_id' => null,
             'message' => null,
             'owners_completed' => 5,
             'owners' => 10,
@@ -89,7 +94,7 @@ final class GameTest extends TestCase
             'obsolete_ids' => null,
         ]);
 
-        $this->assertSame([null, null, null], [$game->region, $game->parentNpCommunicationId, $game->psnprofilesId]);
+        $this->assertSame([null, null], [$game->region, $game->parentNpCommunicationId]);
         $this->assertSame(['', []], [$game->message, $game->obsoleteGameIds]);
         $this->assertTrue($game->trophies->equals(new TrophyCounts(1, 2, 3, 1)));
         $this->assertSame('/game/987-ratchet-and-clank-rift-apart', $game->getPath());

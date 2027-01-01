@@ -70,6 +70,15 @@ readonly class Game
     }
 
     /**
+     * What tells it from the other versions of a merged game, such as "PS4 (EU)".
+     */
+    #[\NoDiscard]
+    public function getVersionLabel(): string
+    {
+        return str_replace(',', '/', $this->platform) . ($this->region === null ? '' : " ({$this->region})");
+    }
+
+    /**
      * Whether the trophies count on the leaderboards.
      */
     public function isCounted(): bool

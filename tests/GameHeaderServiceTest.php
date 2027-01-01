@@ -7,25 +7,11 @@ use PSN100\Game\GameDetails;
 use PSN100\Game\GameHeaderData;
 use PSN100\GameAvailabilityStatus;
 use PSN100\GameHeaderService;
-use PSN100\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusGame;
+use PSN100\PsnpPlus\PsnpPlusList;
+use PSN100\PsnpPlus\PsnpPlusNote;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-
-final class TestPsnpPlusClient extends PsnpPlusClient
-{
-    /**
-     * @param array<int, string> $notes
-     */
-    public function __construct(private readonly array $notes)
-    {
-    }
-
-    #[\Override]
-    public function getNote(int $psnprofilesId): ?string
-    {
-        return $this->notes[$psnprofilesId] ?? null;
-    }
-}
 
 final class GameHeaderServiceTest extends MysqlTestCase
 {
@@ -86,67 +72,25 @@ final class GameHeaderServiceTest extends MysqlTestCase
         );
     }
 
-    public function testShowsTheNoteFromPsnpPlusWithItsLinks(): void
+    public function testAMergedGameHasTheDifferentNotesOfItsVersions(): void
     {
-        $service = $this->createService([
-            321 => 'Servers were shutdown.',
-            555 => 'Server fix in progress. [More info](https://example.com/fix).',
+        $this->addGame(101, 'Version', ['platform' => 'PS5'], ['psnprofiles_id' => 1, 'parent_np_communication_id' => self::MERGED]);
+        $this->addGame(102, 'Version', ['platform' => 'PS4'], ['psnprofiles_id' => 2, 'parent_np_communication_id' => self::MERGED]);
+        new PsnpPlusList($this->database)->replace([
+            new PsnpPlusGame(1, [0], 'Closed in June.'),
+            new PsnpPlusGame(2, [0], 'Closed in May.'),
         ]);
-        $getNote = static fn (int $psnprofilesId): ?string => $service
-            ->buildHeaderData(new GameDetails(1, 'Example Game', 'NPWR00001_00', psnprofilesId: $psnprofilesId))
-            ->psnpPlusNote;
+        $notes = new GameHeaderService($this->database)
+            ->buildHeaderData(new GameDetails(1, 'Example Game', self::MERGED))
+            ->psnpPlusNotes;
 
-        $this->assertSame('Servers were shutdown.', $getNote(321));
         $this->assertSame(
-            'Server fix in progress. <a href="https://example.com/fix" target="_blank" rel="noopener">More info</a>.',
-            $getNote(555)
+            [['PS4', 'Closed in May.'], ['PS5', 'Closed in June.']],
+            array_map(
+                static fn (PsnpPlusNote $note): array => [$note->versions[0]->getVersionLabel(), $note->render()],
+                $notes
+            )
         );
-        $this->assertSame(null, $getNote(1));
-    }
-
-    public function testAVersionWithoutANoteShowsThatOfTheMergedGame(): void
-    {
-        $this->addGame(999, 'Merged Game', meta: ['psnprofiles_id' => 654]);
-
-        $headerData = $this->createService([654 => 'See parent entry for details.'])->buildHeaderData(
-            new GameDetails(1, 'Example Game', 'NPWR00001_00', parentNpCommunicationId: 'NPWR00999_00')
-        );
-
-        $this->assertSame('See parent entry for details.', $headerData->psnpPlusNote);
-    }
-
-    public function testAMergedGameShowsTheNoteOfTheFirstVersionWithOneByRegion(): void
-    {
-        $versions = [601 => ['EU', 3001], 602 => ['NA', 3002], 603 => [null, 3003], 604 => ['HK', 3004], 605 => ['NA', null]];
-        foreach ($versions as $id => [$region, $psnprofilesId]) {
-            $this->addGame($id, 'Version', meta: [
-                'region' => $region,
-                'psnprofiles_id' => $psnprofilesId,
-                'parent_np_communication_id' => self::MERGED,
-            ]);
-        }
-        $notes = [3001 => 'EU note.', 3002 => 'NA note.', 3003 => 'No region note.', 3004 => 'HK note.'];
-        $expected = [
-            [$notes, 'NA note.'],
-            [[3001 => 'EU note.', 3004 => 'HK note.'], 'EU note.'],
-            [[3003 => 'No region note.'], 'No region note.'],
-            [[], null],
-        ];
-
-        foreach ($expected as [$available, $note]) {
-            $headerData = $this->createService($available)
-                ->buildHeaderData(new GameDetails(1, 'Example Game', self::MERGED));
-
-            $this->assertSame($note, $headerData->psnpPlusNote);
-        }
-    }
-
-    /**
-     * @param array<int, string> $notes by PSNProfiles id
-     */
-    private function createService(array $notes): GameHeaderService
-    {
-        return new GameHeaderService($this->database, new TestPsnpPlusClient($notes));
     }
 
     /**
