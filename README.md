@@ -12,7 +12,7 @@ PSN 100% is not a community for discussion (forum), gaming/boosting sessions or 
 
 ## Requirements
 
-- PHP 8.6 (`pdo_mysql`, `sqlite3`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
+- PHP 8.6 (`pdo_mysql`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
 - MySQL 9.7 LTS
 
 ## Local setup
@@ -38,9 +38,9 @@ real client IP from `X-Forwarded-For`.
 php tests/run.php
 ```
 
-Custom runner, no PHPUnit. Most tests use in-memory SQLite and need no MySQL. The MySQL
-tests run when `PSN100_INTEGRATION_TEST_DB=1` and `DB_*` point at a MySQL 9.7 server, as in
-CI. [AGENTS.md](AGENTS.md) has the commands.
+Custom runner, no PHPUnit. The tests that use the database need a MySQL 9.7 server and
+`PSN100_INTEGRATION_TEST_DB=1`, as in CI, and are left out otherwise.
+[AGENTS.md](AGENTS.md) has the commands.
 
 ## Merge guideline priorities
 

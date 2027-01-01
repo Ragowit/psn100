@@ -4,79 +4,70 @@ declare(strict_types=1);
 
 use PSN100\Admin\LogEntryFormatter;
 
-final class AdminLogEntryFormatterTest extends TestCase
+require_once __DIR__ . '/MysqlTestCase.php';
+
+final class AdminLogEntryFormatterTest extends MysqlTestCase
 {
-    private PDO $database;
-
-    private LogEntryFormatter $formatter;
-
-    protected function setUp(): void
+    public function testLinksTheGameOfANewHistoryEntry(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
+        $this->addGame(42, 'NPWR00042_00', 'Example Game');
 
-        $this->formatter = new LogEntryFormatter($this->database);
+        $this->assertFormatted(
+            'Recorded new trophy_title_history entry 123 for trophy_title.id '
+                . '<a href="/game-history/42-example-game">42</a>',
+            'Recorded new trophy_title_history entry 123 for trophy_title.id 42'
+        );
     }
 
-    public function testFormatsTrophyHistoryMessageWithGameHistoryLink(): void
+    public function testLinksTheGameAndTheGroupThatAreUpdated(): void
     {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (42, 'NPWR00042_00', 'Example Game')");
+        $this->addGame(59688, 'NPWR47160_00', 'Food Truck Kingdom');
+        $this->addGame(7777, 'NPWR53360_00', 'Cazzarion: Shellfish Frenzy');
+        $link = '/game/59688-food-truck-kingdom';
+        $otherLink = '/game/7777-cazzarion-shellfish-frenzy';
 
-        $message = 'Recorded new trophy_title_history entry 123 for trophy_title.id 42';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertStringContainsString('/game-history/42-example-game', $formatted);
-        $this->assertStringContainsString('>42<', $formatted);
+        foreach (['SET VERSION', 'New trophies added'] as $change) {
+            $this->assertFormatted(
+                "{$change} for Food Truck Kingdom. <a href=\"{$link}\">NPWR47160_00</a>, "
+                    . "<a href=\"{$link}#default\">default</a>, Food Truck Kingdom",
+                "{$change} for Food Truck Kingdom. NPWR47160_00, default, Food Truck Kingdom"
+            );
+            $this->assertFormatted(
+                "{$change} for Cazzarion: Shellfish Frenzy . <a href=\"{$otherLink}\">NPWR53360_00</a>, "
+                    . "<a href=\"{$otherLink}#001\">001</a>, Cazzarion: Shellfish Frenzy",
+                "{$change} for Cazzarion: Shellfish Frenzy . NPWR53360_00, 001, Cazzarion: Shellfish Frenzy"
+            );
+        }
     }
 
-    public function testFormatsSetVersionMessageWithLinks(): void
+    public function testLinksThePlayerThatSonyHasIssuesWith(): void
     {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (59688, 'NPWR47160_00', 'Food Truck Kingdom')");
-
-        $message = 'SET VERSION for Food Truck Kingdom. NPWR47160_00, default, Food Truck Kingdom';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertStringContainsString('/game/59688-food-truck-kingdom', $formatted);
-        $this->assertStringContainsString('/game/59688-food-truck-kingdom#default', $formatted);
+        $this->assertFormatted(
+            'Sony issues with <a href="/player/ExampleUser">ExampleUser</a> (123456789).',
+            'Sony issues with ExampleUser (123456789).'
+        );
     }
 
-    public function testFormatsSetVersionMessageWithSpacesAroundPeriod(): void
+    public function testEscapesEverythingElse(): void
     {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (7777, 'NPWR53360_00', 'Cazzarion: Shellfish Frenzy')");
-
-        $message = 'SET VERSION for Cazzarion: Shellfish Frenzy . NPWR53360_00, default, Cazzarion: Shellfish Frenzy';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertStringContainsString('/game/7777-cazzarion-shellfish-frenzy', $formatted);
-        $this->assertStringContainsString('/game/7777-cazzarion-shellfish-frenzy#default', $formatted);
+        $this->assertFormatted('Unknown &lt;log&gt; entry', 'Unknown <log> entry');
+        $this->assertFormatted(
+            'SET VERSION for &lt;b&gt;. NPWR00001_00, default, A deleted game',
+            'SET VERSION for <b>. NPWR00001_00, default, A deleted game'
+        );
+        $this->assertFormatted(
+            'Recorded new trophy_title_history entry 1 for trophy_title.id 999',
+            'Recorded new trophy_title_history entry 1 for trophy_title.id 999'
+        );
     }
 
-    public function testFormatsNewTrophiesMessageWithLinks(): void
+    private function addGame(int $id, string $npCommunicationId, string $name): void
     {
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (1234, 'NPWR99999_00', 'Sample Game')");
-
-        $message = 'New trophies added for Sample Game. NPWR99999_00, default, Sample Group';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertStringContainsString('/game/1234-sample-game', $formatted);
-        $this->assertStringContainsString('/game/1234-sample-game#default', $formatted);
+        $this->fixture->addGame($npCommunicationId, ['id' => $id, 'name' => $name]);
     }
 
-    public function testFormatsSonyIssuesMessageWithPlayerLink(): void
+    private function assertFormatted(string $expected, string $message): void
     {
-        $message = 'Sony issues with ExampleUser (123456789).';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertStringContainsString('/player/ExampleUser', $formatted);
-        $this->assertStringContainsString('>ExampleUser<', $formatted);
-    }
-
-    public function testReturnsEscapedMessageWhenNoFormatterMatches(): void
-    {
-        $message = 'Unknown <log> entry';
-        $formatted = $this->formatter->format($message);
-
-        $this->assertSame('Unknown &lt;log&gt; entry', $formatted);
+        $this->assertSame($expected, new LogEntryFormatter($this->database)->format($message));
     }
 }

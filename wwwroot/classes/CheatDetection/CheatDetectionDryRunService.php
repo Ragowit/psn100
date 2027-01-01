@@ -6,45 +6,28 @@ namespace PSN100\CheatDetection;
 
 use PDO;
 use PSN100\PlayerStatus;
-use Throwable;
 
 final readonly class CheatDetectionDryRunService
 {
     private CheatRuleRepository $ruleRepository;
     private CheatDetectionService $detectionService;
 
-    public function __construct(
-        private PDO $database,
-        ?CheatRuleRepository $ruleRepository = null,
-        ?CheatDetectionService $detectionService = null,
-    ) {
-        $this->ruleRepository = $ruleRepository ?? new CheatRuleRepository($database);
-        $this->detectionService = $detectionService ?? new CheatDetectionService($database, $this->ruleRepository);
+    public function __construct(private PDO $database)
+    {
+        $this->ruleRepository = new CheatRuleRepository($database);
+        $this->detectionService = new CheatDetectionService($database);
     }
 
     #[\NoDiscard]
     public function createReport(): CheatDetectionDryRunReport
     {
-        $isMysql = $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
-        if ($isMysql) {
-            $this->database->exec('START TRANSACTION READ ONLY');
-        }
+        $this->database->exec('START TRANSACTION READ ONLY');
 
         try {
-            $report = $this->buildReport();
-        } catch (Throwable $exception) {
-            if ($isMysql) {
-                $this->database->exec('ROLLBACK');
-            }
-
-            throw $exception;
-        }
-
-        if ($isMysql) {
+            return $this->buildReport();
+        } finally {
             $this->database->exec('COMMIT');
         }
-
-        return $report;
     }
 
     private function buildReport(): CheatDetectionDryRunReport

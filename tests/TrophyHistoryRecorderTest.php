@@ -5,15 +5,13 @@ declare(strict_types=1);
 use PSN100\TrophyHistoryRecorder;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class TrophyHistoryRecorderTest extends MysqlTestCase
 {
     public function testKeepsHowTheTitleLooked(): void
     {
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addTitle('NPWR10000_00', ['default' => ['gold'], '001' => ['bronze']]);
-        $fixture->addTitle('NPWR20000_00', ['default' => ['gold']]);
+        $this->fixture->addTitle('NPWR10000_00', ['default' => ['gold'], '001' => ['bronze']]);
+        $this->fixture->addTitle('NPWR20000_00', ['default' => ['gold']]);
         $this->database->exec(
             "UPDATE trophy_title SET detail = 'A game.', icon_url = 'title.png', set_version = '01.00'"
         );
@@ -21,7 +19,7 @@ final class TrophyHistoryRecorderTest extends MysqlTestCase
         $this->database->exec(
             "UPDATE trophy SET detail = 'Do it.', icon_url = 'trophy.png', progress_target_value = 5"
         );
-        $titleId = (int) $fixture->fetchValue("SELECT id FROM trophy_title WHERE np_communication_id = 'NPWR10000_00'");
+        $titleId = (int) $this->fixture->fetchValue("SELECT id FROM trophy_title WHERE np_communication_id = 'NPWR10000_00'");
         $recorder = new TrophyHistoryRecorder($this->database);
 
         $firstId = $recorder->recordByTitleId($titleId);

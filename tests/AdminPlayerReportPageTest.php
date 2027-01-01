@@ -5,42 +5,33 @@ declare(strict_types=1);
 use PSN100\Admin\PlayerReportAdminPage;
 use PSN100\Admin\PlayerReportAdminService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class AdminPlayerReportPageTest extends TestCase
+final class AdminPlayerReportPageTest extends MysqlTestCase
 {
-    public function testHandleDeletesReportViaPost(): void
+    private PlayerReportAdminPage $page;
+
+    #[\Override]
+    protected function setUp(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE player (account_id INTEGER PRIMARY KEY, online_id TEXT)');
-        $database->exec('CREATE TABLE player_report (report_id INTEGER PRIMARY KEY, account_id INTEGER, explanation TEXT)');
-        $database->exec("INSERT INTO player (account_id, online_id) VALUES (1, 'ExampleUser')");
-        $database->exec("INSERT INTO player_report (report_id, account_id, explanation) VALUES (5, 1, 'Cheating')");
+        parent::setUp();
+        $this->fixture->addPlayer('1', ['online_id' => 'ExampleUser']);
+        $this->fixture->insert('player_report', ['report_id' => 5, 'account_id' => 1, 'explanation' => 'Cheating']);
+        $this->page = new PlayerReportAdminPage(new PlayerReportAdminService($this->database));
+    }
 
-        $service = new PlayerReportAdminService($database);
-        $page = new PlayerReportAdminPage($service);
-
-        $result = $page->handle(['delete_id' => '5'], 'POST');
+    public function testDeletesAReportThatIsPosted(): void
+    {
+        $result = $this->page->handle(['delete_id' => '5'], 'POST');
 
         $this->assertSame('Report 5 deleted successfully.', $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());
         $this->assertSame([], $result->getReportedPlayers());
     }
 
-    public function testHandleIgnoresGetDeleteRequests(): void
+    public function testAnAddressDeletesNothing(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE player (account_id INTEGER PRIMARY KEY, online_id TEXT)');
-        $database->exec('CREATE TABLE player_report (report_id INTEGER PRIMARY KEY, account_id INTEGER, explanation TEXT)');
-        $database->exec("INSERT INTO player (account_id, online_id) VALUES (1, 'ExampleUser')");
-        $database->exec("INSERT INTO player_report (report_id, account_id, explanation) VALUES (5, 1, 'Cheating')");
-
-        $service = new PlayerReportAdminService($database);
-        $page = new PlayerReportAdminPage($service);
-
-        $result = $page->handle(['delete_id' => '5'], 'GET');
+        $result = $this->page->handle(['delete_id' => '5'], 'GET');
 
         $this->assertSame(null, $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());

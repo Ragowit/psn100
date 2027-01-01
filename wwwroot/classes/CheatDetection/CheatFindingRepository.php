@@ -202,24 +202,22 @@ final readonly class CheatFindingRepository
             return;
         }
 
-        $delete = $this->database->prepare(
-            'DELETE FROM player_cheat_finding WHERE account_id = :account_id AND rule_id = :rule_id'
-        );
         $statement = $this->database->prepare(
             <<<'SQL'
             INSERT INTO player_cheat_finding (
                 account_id, rule_id, np_communication_id, first_earned_date, second_earned_date, trophy_count
             ) VALUES (
                 :account_id, :rule_id, :np_communication_id, :first_earned_date, :second_earned_date, :trophy_count
-            )
+            ) AS new
+            ON DUPLICATE KEY UPDATE
+                np_communication_id = new.np_communication_id,
+                first_earned_date = new.first_earned_date,
+                second_earned_date = new.second_earned_date,
+                trophy_count = new.trophy_count
             SQL
         );
 
         foreach ($findings as $finding) {
-            $delete->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
-            $delete->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
-            $delete->execute();
-
             $statement->bindValue(':account_id', $finding->accountId, PDO::PARAM_INT);
             $statement->bindValue(':rule_id', $finding->rule->id, PDO::PARAM_INT);
             $statement->bindValue(':np_communication_id', $finding->rule->npCommunicationId, PDO::PARAM_STR);

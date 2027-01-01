@@ -9,26 +9,16 @@ use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbMatchResult;
 use PSN100\Paginator;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class IgdbStatusServiceTest extends TestCase
+final class IgdbStatusServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbStatusService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            <<<'SQL'
-            DROP TABLE log;
-            CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT NOT NULL, message TEXT NOT NULL);
-            CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'PS4');
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER NOT NULL DEFAULT 0, owners INTEGER NOT NULL DEFAULT 0);
-            SQL
-        );
+        parent::setUp();
         $this->service = new IgdbStatusService(
             $this->database,
             static fn(): DateTimeImmutable => new DateTimeImmutable('2026-12-21 12:00:00', new DateTimeZone('UTC'))
@@ -36,19 +26,19 @@ final class IgdbStatusServiceTest extends TestCase
 
         // 1-2 linked (admin, automatic), 3 merged and linked, 4-7 unlinked.
         foreach (range(1, 7) as $id) {
-            $np = sprintf('NPWR%05d_00', $id);
-            $this->database->prepare('INSERT INTO trophy_title (id, np_communication_id, name) VALUES (?, ?, ?)')
-                ->execute([$id, $np, 'Game ' . $id]);
-            $this->database->prepare('INSERT INTO trophy_title_meta (np_communication_id, status) VALUES (?, ?)')
-                ->execute([$np, $id === 3 ? 2 : 0]);
+            $this->fixture->addGame(
+                "NPWR0000{$id}_00",
+                ['id' => $id, 'name' => "Game {$id}"],
+                ['status' => $id === 3 ? 2 : 0]
+            );
         }
         $this->link('NPWR00001_00', 10, IgdbLinkSource::Admin, null);
         $this->link('NPWR00002_00', 20, IgdbLinkSource::Automatic, '2026-12-20 10:00:00');
         $this->link('NPWR00003_00', 30, IgdbLinkSource::Automatic, null);
         $this->database->exec(
             "INSERT INTO igdb_game (id, name, url, playstation_store_url, igdb_updated_at) VALUES
-                (10, 'Ten', 'https://www.igdb.com/games/ten', 'https://store.playstation.com/concept/1', ''),
-                (20, 'Twenty', '', NULL, '')"
+                (10, 'Ten', 'https://www.igdb.com/games/ten', 'https://store.playstation.com/concept/1', '2026-01-01'),
+                (20, 'Twenty', '', NULL, '2026-01-01')"
         );
 
         // 2: linked today; 4: no match today; 5: ambiguous 40 days ago (due again); 6: open suggestion; 7: never tried.
@@ -105,10 +95,9 @@ final class IgdbStatusServiceTest extends TestCase
 
     public function testListsUnlinkedListsWithoutMergedOnesNewestOrOldestFirst(): void
     {
+        $this->fixture->addGame('NPWR00008_00', ['id' => 8], ['status' => 2]);
         $this->database->exec(
-            "INSERT INTO trophy_title (id, np_communication_id, name) VALUES (8, 'NPWR00008_00', 'Merged child');
-            INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR00008_00', 2);
-            UPDATE trophy_title_meta SET owners = 1234, status = 1 WHERE np_communication_id = 'NPWR00005_00'"
+            "UPDATE trophy_title_meta SET owners = 1234, status = 1 WHERE np_communication_id = 'NPWR00005_00'"
         );
 
         $newest = $this->service->unlinkedLists(IgdbUnlinkedSort::Newest, new Paginator(1, 4, 50));
@@ -189,10 +178,9 @@ final class IgdbStatusServiceTest extends TestCase
 
     public function testEmptyDatabaseGivesZerosAndNoTimes(): void
     {
-        $this->database->exec(
-            'DELETE FROM igdb_state; DELETE FROM log; DELETE FROM igdb_match_attempt; DELETE FROM igdb_link;'
-            . ' DELETE FROM igdb_submission; DELETE FROM trophy_title_meta; DELETE FROM igdb_game;'
-        );
+        foreach (['igdb_state', 'log', 'trophy_title', 'igdb_game'] as $table) {
+            $this->database->exec("DELETE FROM {$table}");
+        }
         $summary = $this->service->summary();
 
         $this->assertSame(null, $summary->lastRunFinishedAt);

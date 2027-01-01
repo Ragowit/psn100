@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 /**
  * Runs a cron job on a connection of its own, as cron does. $this->database is then everybody else: the scans, the
@@ -12,8 +11,6 @@ require_once __DIR__ . '/MysqlTrophyFixture.php';
  */
 abstract class CronJobTestCase extends MysqlTestCase
 {
-    protected MysqlTrophyFixture $fixture;
-
     protected InterruptedPdo $jobDatabase;
 
     /** @var list<int> */
@@ -23,7 +20,6 @@ abstract class CronJobTestCase extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->jobDatabase = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
         $this->jobDatabase->exec('SET SESSION innodb_lock_wait_timeout = 1, lock_wait_timeout = 1');
         $this->pauses = [];

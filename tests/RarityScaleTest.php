@@ -5,9 +5,9 @@ declare(strict_types=1);
 use PSN100\RarityScale;
 use PSN100\TrophyRarityName;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class RarityScaleTest extends TestCase
+final class RarityScaleTest extends MysqlTestCase
 {
     public function testEachScaleHasItsOwnLimits(): void
     {
@@ -28,13 +28,11 @@ final class RarityScaleTest extends TestCase
 
     public function testTheDatabaseGivesTheNameThatThePagesShow(): void
     {
-        $database = new PDO('sqlite::memory:');
-
         foreach (RarityScale::cases() as $scale) {
             foreach ([0, 0.0049, 0.0249, 0.026, 0.2049, 0.206, 1.0049, 1.006, 10.0049, 60.006, 100, 100.03] as $percent) {
                 $this->assertSame(
                     $scale->getName(round($percent, 2))->value,
-                    $database->query("SELECT {$scale->toSqlCase((string) $percent)}")->fetchColumn(),
+                    $this->fixture->fetchValue("SELECT {$scale->toSqlCase((string) $percent)}"),
                     "{$scale->value} {$percent} %"
                 );
             }

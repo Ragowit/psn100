@@ -20,8 +20,7 @@ use PSN100\Igdb\IgdbSubmissionQueue;
 use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Igdb\IgdbSubmissionResolver;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 /**
  * Answers the resolver's games query with two known games.
@@ -56,23 +55,18 @@ final class IgdbSubmissionQueueTestTransport implements IgdbHttpTransport
     }
 }
 
-final class IgdbSubmissionQueueTest extends TestCase
+final class IgdbSubmissionQueueTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbSubmissionRepository $submissions;
 
     private IgdbLinkRepository $links;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            'CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL, name TEXT NOT NULL, '
-            . 'platform TEXT NOT NULL)'
-        );
-        $this->database->exec("INSERT INTO trophy_title VALUES (1, 'NPWR00001_00', 'Bloodborne', 'PS4')");
-        $this->database->exec("INSERT INTO trophy_title VALUES (2, 'NPWR00002_00', 'Some Game', 'PS5')");
+        parent::setUp();
+        $this->fixture->addGame('NPWR00001_00', ['id' => 1, 'name' => 'Bloodborne', 'platform' => 'PS4']);
+        $this->fixture->addGame('NPWR00002_00', ['id' => 2, 'name' => 'Some Game']);
         $this->submissions = new IgdbSubmissionRepository($this->database);
         $this->links = new IgdbLinkRepository($this->database);
     }

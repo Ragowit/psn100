@@ -3,28 +3,18 @@
 declare(strict_types=1);
 
 use PSN100\Cron\IgdbSyncCronJob;
-use PSN100\Igdb\IgdbAutoMatcher;
 use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbConfig;
-use PSN100\Igdb\IgdbFilterOptionRepository;
-use PSN100\Igdb\IgdbGameFetcher;
-use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbHttpResponse;
 use PSN100\Igdb\IgdbHttpTransport;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
-use PSN100\Igdb\IgdbMatchRepository;
 use PSN100\Igdb\IgdbReference;
-use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbStateRepository;
 use PSN100\Igdb\IgdbSubmissionKind;
 use PSN100\Igdb\IgdbSubmissionRepository;
-use PSN100\Igdb\IgdbSubmissionResolver;
-use PSN100\Igdb\IgdbSyncService;
-use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 /**
  * Records which kind of query the cron job sent; can fail the first N IGDB calls.
@@ -56,20 +46,20 @@ final class IgdbSyncCronJobTestTransport implements IgdbHttpTransport
     }
 }
 
-final class IgdbSyncCronJobTest extends TestCase
+final class IgdbSyncCronJobTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbStateRepository $state;
 
     /** @var list<int> */
     private array $sleeps = [];
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
+        parent::setUp();
         $this->state = new IgdbStateRepository($this->database);
         $this->sleeps = [];
+        $this->fixture->addGame('NPWR00001_00', ['name' => 'Linked Game']);
         new IgdbLinkRepository($this->database)->save('NPWR00001_00', 1, IgdbLinkSource::Admin);
     }
 
@@ -118,42 +108,28 @@ final class IgdbSyncCronJobTest extends TestCase
         $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'))->run();
 
         $this->assertSame([60, 120, 240], $this->sleeps);
-        $this->assertSame('3', (string) $this->database->query("SELECT COUNT(*) FROM log WHERE message LIKE 'IGDB sync%'")->fetchColumn());
+        $this->assertSame(3, $this->fixture->fetchValue("SELECT COUNT(*) FROM log WHERE message LIKE 'IGDB sync (%'"));
     }
 
     public function testLooksUpVisitorSubmissionsEveryRun(): void
     {
+        $this->fixture->addGame('NPWR00002_00');
         $submissions = new IgdbSubmissionRepository($this->database);
         $submissions->create('NPWR00002_00', IgdbSubmissionKind::Suggestion, IgdbReference::forId(9), null, 'a');
-        $transport = new IgdbSyncCronJobTestTransport();
-        $client = new IgdbClient(new IgdbConfig('id', 'secret'), $transport, $this->state, static function (float $s): void {
-        });
-        $job = $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'), new IgdbSubmissionResolver($client, $submissions));
 
-        $job->run();
+        $this->createJob(new IgdbSyncCronJobTestTransport(), new DateTimeImmutable('2026-12-20 12:00:00'))->run();
 
         $this->assertSame([], $submissions->findPendingLookups(10), 'The submission was looked up (IGDB returned nothing).');
     }
 
     public function testMatchesAutomaticallyBeforeFetchingNewLinks(): void
     {
-        $this->database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT, platform TEXT)');
-        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT, owners INTEGER, status INTEGER)');
-        $this->database->exec("INSERT INTO trophy_title VALUES (2, 'NPWR00002_00', 'Some Game', 'PS4')");
-        $this->database->exec("INSERT INTO trophy_title_meta VALUES ('NPWR00002_00', 0, 0)");
+        $this->fixture->addGame('NPWR00002_00', ['name' => 'Some Game']);
         $this->state->setTime(IgdbStateRepository::LAST_FULL_SYNC, new DateTimeImmutable('2026-12-19 12:00:00'));
         $this->state->setTime(IgdbStateRepository::LAST_CHANGED_SYNC, new DateTimeImmutable('2026-12-20 11:00:00'));
         $transport = new IgdbSyncCronJobTestTransport();
-        $client = new IgdbClient(new IgdbConfig('id', 'secret'), $transport, $this->state, static function (float $s): void {
-        });
-        $matcher = new IgdbAutoMatcher(
-            $client,
-            new IgdbMatchRepository($this->database),
-            new IgdbLinkRepository($this->database),
-            new IgdbRejectionRepository($this->database),
-        );
 
-        $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'), matcher: $matcher)->run();
+        $this->createJob($transport, new DateTimeImmutable('2026-12-20 12:00:00'))->run();
 
         $this->assertCount(2, $transport->bodies);
         $this->assertStringContainsString('search "Some Game";', $transport->bodies[0]);
@@ -162,15 +138,13 @@ final class IgdbSyncCronJobTest extends TestCase
 
     public function testStoresFilterOptionsAfterBothKindsOfRun(): void
     {
-        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT, owners INTEGER, status INTEGER)');
-        $filterOptions = new IgdbFilterOptionRepository($this->database, $this->state);
         $now = new DateTimeImmutable('2026-12-20 12:00:00');
 
-        $this->createJob(new IgdbSyncCronJobTestTransport(), $now, filterOptions: $filterOptions)->run();
+        $this->createJob(new IgdbSyncCronJobTestTransport(), $now)->run();
         $this->assertTrue($this->state->get('filter_options:genre') !== null, 'Stored after a full refresh.');
 
         $this->state->delete('filter_options:genre');
-        $this->createJob(new IgdbSyncCronJobTestTransport(), $now->modify('+10 minutes'), filterOptions: $filterOptions)->run();
+        $this->createJob(new IgdbSyncCronJobTestTransport(), $now->modify('+10 minutes'))->run();
         $this->assertTrue($this->state->get('filter_options:genre') !== null, 'Stored after an ordinary run.');
     }
 
@@ -179,39 +153,16 @@ final class IgdbSyncCronJobTest extends TestCase
         return count(array_filter($transport->bodies, static fn(string $b): bool => str_contains($b, 'updated_at >')));
     }
 
-    private function createJob(
-        IgdbSyncCronJobTestTransport $transport,
-        DateTimeImmutable $now,
-        ?IgdbSubmissionResolver $resolver = null,
-        ?IgdbAutoMatcher $matcher = null,
-        ?IgdbFilterOptionRepository $filterOptions = null
-    ): IgdbSyncCronJob {
-        $client = new IgdbClient(
-            new IgdbConfig('id', 'secret'),
-            $transport,
-            $this->state,
-            static function (float $seconds): void {
-            },
-        );
-        $logger = new Psn100Logger($this->database);
-        $service = new IgdbSyncService(
-            new IgdbGameFetcher($client),
-            new IgdbGameRepository($this->database),
-            new IgdbLinkRepository($this->database),
-            $logger,
-        );
-
+    private function createJob(IgdbSyncCronJobTestTransport $transport, DateTimeImmutable $now): IgdbSyncCronJob
+    {
         return new IgdbSyncCronJob(
-            $service,
-            $this->state,
-            $logger,
+            $this->database,
+            new IgdbClient(new IgdbConfig('id', 'secret'), $transport, $this->state, static function (float $seconds): void {
+            }),
             function (int $seconds): void {
                 $this->sleeps[] = $seconds;
             },
-            static fn(): DateTimeImmutable => $now,
-            $resolver,
-            $matcher,
-            $filterOptions,
+            static fn(): DateTimeImmutable => $now
         );
     }
 }

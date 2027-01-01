@@ -16,6 +16,8 @@ final readonly class PlayerQueue
 {
     public const int MAX_PLAYERS_PER_IP_ADDRESS = 10;
 
+    private const string OWN_IP_ADDRESS = '127.0.0.1';
+
     public function __construct(private PDO $database)
     {
     }
@@ -42,6 +44,14 @@ final readonly class PlayerQueue
                 return true;
             }
         );
+    }
+
+    /**
+     * For the players that the site itself wants to have scanned, which can be any number.
+     */
+    public function addForTheSite(string $onlineId): void
+    {
+        $this->insert($onlineId, self::OWN_IP_ADDRESS);
     }
 
     /**

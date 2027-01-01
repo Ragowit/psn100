@@ -2,68 +2,31 @@
 
 declare(strict_types=1);
 
+use PSN100\GameAvailabilityStatus;
 use PSN100\GameListFilter;
 use PSN100\GameListItem;
 use PSN100\GameListService;
+use PSN100\GameListSort;
+use PSN100\PlayerStatus;
 use PSN100\SearchQueryHelper;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class GameListServiceTest extends TestCase
+final class GameListServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private GameListService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->database->exec(
-            <<<'SQL'
-            CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY,
-                np_communication_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                icon_url TEXT NOT NULL DEFAULT '',
-                platform TEXT NOT NULL DEFAULT 'PS4',
-                platinum INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                bronze INTEGER NOT NULL DEFAULT 1
-            );
-
-            CREATE TABLE trophy_title_meta (
-                np_communication_id TEXT PRIMARY KEY,
-                status INTEGER NOT NULL DEFAULT 0,
-                region TEXT,
-                owners INTEGER NOT NULL DEFAULT 0,
-                difficulty INTEGER NOT NULL DEFAULT 0,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0
-            );
-
-            CREATE TABLE player (
-                online_id TEXT PRIMARY KEY COLLATE NOCASE,
-                account_id TEXT,
-                status INTEGER NOT NULL DEFAULT 0
-            );
-
-            CREATE TABLE trophy_title_player (
-                np_communication_id TEXT NOT NULL,
-                account_id TEXT NOT NULL,
-                progress INTEGER NOT NULL DEFAULT 0
-            );
-            SQL
-        );
-
+        parent::setUp();
         $this->service = new GameListService($this->database, new SearchQueryHelper());
     }
 
     public function testAPageAfterTheLastOneIsTheLastOne(): void
     {
-        for ($id = 1; $id <= 45; $id++) {
-            $this->insertGame($id, sprintf('Game %02d', $id));
+        foreach (range(1, 45) as $id) {
+            $this->addGame($id, sprintf('Game %02d', $id));
         }
 
         $filter = GameListFilter::fromQuery([]);
@@ -73,11 +36,64 @@ final class GameListServiceTest extends TestCase
         $this->assertSame(45, $paginator->getTotalCount());
         $this->assertSame(
             ['Game 05', 'Game 04', 'Game 03', 'Game 02', 'Game 01'],
-            array_map(
-                static fn (GameListItem $game): string => $game->game->name,
-                $this->service->getGames($filter, $paginator)
-            )
+            self::getNames($this->service->getGames($filter, $paginator))
         );
+    }
+
+    public function testThePagesTogetherListEveryGameOnceInEveryOrder(): void
+    {
+        foreach (range(1, 90) as $id) {
+            $this->addGame($id, 'The Same Name');
+        }
+
+        foreach (GameListSort::cases() as $sort) {
+            $filter = GameListFilter::fromQuery(['sort' => $sort->value, 'search' => 'same name']);
+            $listed = [];
+
+            foreach ([1, 2, 3] as $page) {
+                $games = $this->service->getGames($filter, $this->service->createPaginator($filter, $page));
+                array_push($listed, ...array_map(static fn (GameListItem $game): int => $game->game->id, $games));
+            }
+
+            sort($listed);
+            $this->assertSame(range(1, 90), $listed, "Some are listed twice when sorted by {$sort->value}.");
+        }
+    }
+
+    public function testEveryOrderHasItsOwnFirstGame(): void
+    {
+        $games = [
+            1 => ['Delta', 1, 1, 1, 1],
+            2 => ['Alpha', 2, 2, 1, 2],
+            3 => ['Charlie', 2, 3, 2, 1],
+            4 => ['Bravo', 2, 2, 2, 2],
+        ];
+        foreach ($games as $id => [$name, $difficulty, $owners, $rarityPoints, $inGameRarityPoints]) {
+            $this->addGame($id, $name, meta: [
+                'difficulty' => $difficulty,
+                'owners' => $owners,
+                'rarity_points' => $rarityPoints,
+                'in_game_rarity_points' => $inGameRarityPoints,
+            ]);
+        }
+
+        $expectedNames = [
+            'added' => ['Bravo', 'Charlie', 'Alpha', 'Delta'],
+            'completion' => ['Charlie', 'Alpha', 'Bravo', 'Delta'],
+            'difficulty' => ['Alpha', 'Bravo', 'Charlie', 'Delta'],
+            'name' => ['Alpha', 'Bravo', 'Charlie', 'Delta'],
+            'owners' => ['Charlie', 'Alpha', 'Bravo', 'Delta'],
+            'rarity' => ['Charlie', 'Bravo', 'Alpha', 'Delta'],
+        ];
+        foreach ($expectedNames as $sort => $names) {
+            $filter = GameListFilter::fromQuery(['sort' => $sort]);
+
+            $this->assertSame(
+                $names,
+                self::getNames($this->service->getGames($filter, $this->service->createPaginator($filter, 1))),
+                "Sorted by {$sort}."
+            );
+        }
     }
 
     public function testAListWithoutGamesHasOneEmptyPage(): void
@@ -91,84 +107,93 @@ final class GameListServiceTest extends TestCase
 
     public function testThePlayerHasTheNameFromTheTable(): void
     {
-        $this->database->exec("INSERT INTO player VALUES ('Hunter', '100', 0), ('Hidden', '101', 3), ('Cheater', '102', 1)");
+        foreach (PlayerStatus::cases() as $status) {
+            $this->fixture->addPlayer((string) ($status->value + 1), [
+                'online_id' => "Hunter-{$status->value}",
+                'status' => $status->value,
+            ]);
 
-        $this->assertSame('Hunter', $this->service->resolvePlayer('hUNTER'));
-
-        foreach (['Hidden', 'Cheater', 'Unknown', null] as $onlineId) {
-            $this->assertSame(null, $this->service->resolvePlayer($onlineId));
+            $this->assertSame(
+                $status->isRestricted() ? null : "Hunter-{$status->value}",
+                $this->service->resolvePlayer("hUNTER-{$status->value}")
+            );
         }
+
+        $this->assertSame(null, $this->service->resolvePlayer('Unknown'));
+        $this->assertSame(null, $this->service->resolvePlayer(null));
     }
 
-    public function testTotalMatchesTheListForEachFilter(): void
+    public function testListsAndCountsTheGamesOfEachFilter(): void
     {
-        $this->insertGame(1, 'Completed PS5 Game');
-        $this->insertGame(2, 'Open PS5 Game');
-        $this->insertGame(3, 'PS4 Game Without Trophies');
-        $this->insertGame(4, 'Merged Game');
-        $this->database->exec("UPDATE trophy_title SET platform = 'PS5' WHERE id IN (1, 2)");
-        $this->database->exec('UPDATE trophy_title SET bronze = 0 WHERE id = 3');
-        $this->database->exec(
-            'UPDATE trophy_title_meta SET status = 2 WHERE np_communication_id ='
-            . ' (SELECT np_communication_id FROM trophy_title WHERE id = 4)'
-        );
-        $this->database->exec("INSERT INTO player VALUES ('Hunter', '100', 0)");
-        $this->database->exec(
-            "INSERT INTO trophy_title_player SELECT np_communication_id, '100', 100 FROM trophy_title WHERE id = 1"
-        );
+        $this->addGame(1, 'Completed PS5 Game');
+        $this->addGame(2, 'Open PS5 Game');
+        $this->addGame(3, 'PS4 Game Without Trophies', ['platform' => 'PS4', 'bronze' => 0]);
+        $this->addGame(4, 'Merged Game', meta: ['status' => GameAvailabilityStatus::MERGED->value]);
+        $this->fixture->addPlayer('100', ['online_id' => 'Hunter']);
+        $this->fixture->addProgress('NPWR00001_00', '100', ['progress' => 100]);
+        $this->fixture->addProgress('NPWR00002_00', '100', ['progress' => 99]);
+        $this->fixture->addPlayer('200', ['online_id' => 'Gatherer']);
+        $this->fixture->addProgress('NPWR00002_00', '200', ['progress' => 100]);
 
-        $expectedTotals = [
-            [[], 3],
-            [['sort' => 'completion'], 2],
-            [['ps5' => 'true'], 2],
-            [['player' => 'Hunter'], 3],
-            [['player' => 'Hunter', 'filter' => 'true'], 2],
-            [['player' => 'Hunter', 'filter' => 'true', 'ps5' => 'true'], 1],
+        $expectedNames = [
+            [[], ['PS4 Game Without Trophies', 'Open PS5 Game', 'Completed PS5 Game']],
+            [['sort' => 'completion'], ['Completed PS5 Game', 'Open PS5 Game']],
+            [['ps5' => 'true'], ['Open PS5 Game', 'Completed PS5 Game']],
+            [['player' => 'Hunter'], ['PS4 Game Without Trophies', 'Open PS5 Game', 'Completed PS5 Game']],
+            [['player' => 'Hunter', 'filter' => 'true'], ['PS4 Game Without Trophies', 'Open PS5 Game']],
+            [['player' => 'Hunter', 'filter' => 'true', 'ps5' => 'true'], ['Open PS5 Game']],
+            [['player' => 'Hunter', 'filter' => 'true', 'ps4' => 'true'], ['PS4 Game Without Trophies']],
+            [['search' => 'trophies'], ['PS4 Game Without Trophies']],
         ];
 
-        foreach ($expectedTotals as [$query, $expectedTotal]) {
+        foreach ($expectedNames as [$query, $names]) {
             $filter = GameListFilter::fromQuery($query);
             $paginator = $this->service->createPaginator($filter, 1);
 
-            $this->assertSame($expectedTotal, $paginator->getTotalCount());
-            $this->assertCount($expectedTotal, $this->service->getGames($filter, $paginator));
+            $this->assertSame($names, self::getNames($this->service->getGames($filter, $paginator)));
+            $this->assertSame(count($names), $paginator->getTotalCount());
         }
+
+        // Now the player has more games that aren't completed than games that are.
+        $this->addGame(5, 'Another PS5 Game');
+        $this->fixture->addProgress('NPWR00005_00', '100', ['progress' => 50]);
+        $filter = GameListFilter::fromQuery(['player' => 'Hunter', 'filter' => 'true']);
+        $this->assertSame(3, $this->service->createPaginator($filter, 1)->getTotalCount());
     }
 
-    private function insertGame(int $id, string $name): void
+    public function testTheBestMatchesOfASearchComeFirst(): void
     {
-        $npCommunicationId = sprintf('NPWR%05d_00', $id);
+        $names = ['Racer', 'The Final Fantasy', 'FINAL FANTASY VII REMAKE', 'Final Fantasy VII', 'My Final Fantasy VII'];
+        foreach ($names as $index => $name) {
+            $this->addGame($index + 1, $name);
+        }
+        $filter = GameListFilter::fromQuery(['search' => 'final fantasy 7']);
 
-        $titleStatement = $this->database->prepare(
-            <<<'SQL'
-            INSERT INTO trophy_title (
-                id,
-                np_communication_id,
-                name
-            ) VALUES (
-                :id,
-                :np_communication_id,
-                :name
-            )
-            SQL
+        $this->assertSame(
+            ['Final Fantasy VII', 'FINAL FANTASY VII REMAKE', 'My Final Fantasy VII', 'The Final Fantasy'],
+            self::getNames($this->service->getGames($filter, $this->service->createPaginator($filter, 1)))
         );
-        $titleStatement->execute([
-            ':id' => $id,
-            ':np_communication_id' => $npCommunicationId,
-            ':name' => $name,
-        ]);
+    }
 
-        $metaStatement = $this->database->prepare(
-            <<<'SQL'
-            INSERT INTO trophy_title_meta (
-                np_communication_id
-            ) VALUES (
-                :np_communication_id
-            )
-            SQL
+    /**
+     * @param array<string, int|string> $columns of trophy_title
+     * @param array<string, int> $meta columns of trophy_title_meta
+     */
+    private function addGame(int $id, string $name, array $columns = [], array $meta = []): void
+    {
+        $this->fixture->addGame(
+            sprintf('NPWR%05d_00', $id),
+            ['id' => $id, 'name' => $name, 'bronze' => 1, ...$columns],
+            $meta
         );
-        $metaStatement->execute([
-            ':np_communication_id' => $npCommunicationId,
-        ]);
+    }
+
+    /**
+     * @param list<GameListItem> $games
+     * @return list<string>
+     */
+    private static function getNames(array $games): array
+    {
+        return array_map(static fn (GameListItem $game): string => $game->game->name, $games);
     }
 }

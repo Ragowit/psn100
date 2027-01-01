@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\CountryFilterOption;
 use PSN100\CountryFilterOptions;
 use PSN100\CountryFilterRenderer;
-use PSN100\CountryFilterRepository;
 
 require_once __DIR__ . '/TestCase.php';
 
@@ -74,17 +73,5 @@ final class CountryFilterTest extends TestCase
 
         $this->assertStringContainsString('<option value="" selected>All countries</option>', $html);
         $this->assertStringContainsString('<option value="se">Sweden</option>', $html);
-    }
-
-    public function testRepositoryReadsStoredTotals(): void
-    {
-        $pdo = new PDO('sqlite::memory:');
-        $pdo->exec('CREATE TABLE player_ranking_total (country TEXT PRIMARY KEY, players INTEGER NOT NULL)');
-        $pdo->exec("INSERT INTO player_ranking_total (country, players) VALUES ('se', 5), ('us', 0), ('gb', 2)");
-
-        $codes = (new CountryFilterRepository($pdo))->findCountryCodes();
-        sort($codes);
-
-        $this->assertSame(['gb', 'se'], $codes);
     }
 }

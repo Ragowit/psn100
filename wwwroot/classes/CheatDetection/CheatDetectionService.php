@@ -15,15 +15,10 @@ final readonly class CheatDetectionService
     private CheatRuleRepository $ruleRepository;
     private CheatRuleQueryBuilder $queryBuilder;
 
-    public function __construct(
-        private PDO $database,
-        ?CheatRuleRepository $ruleRepository = null,
-        ?CheatRuleQueryBuilder $queryBuilder = null,
-    ) {
-        $this->ruleRepository = $ruleRepository ?? new CheatRuleRepository($database);
-        $this->queryBuilder = $queryBuilder ?? new CheatRuleQueryBuilder(
-            (string) $database->getAttribute(PDO::ATTR_DRIVER_NAME)
-        );
+    public function __construct(private PDO $database)
+    {
+        $this->ruleRepository = new CheatRuleRepository($database);
+        $this->queryBuilder = new CheatRuleQueryBuilder();
     }
 
     /**

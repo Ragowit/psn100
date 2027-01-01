@@ -2,278 +2,138 @@
 
 declare(strict_types=1);
 
+use PSN100\GameAvailabilityStatus;
+use PSN100\GameListItem;
 use PSN100\HomepageContentService;
 use PSN100\HomepagePopularGame;
 use PSN100\HomepagePopularGamesFilter;
 
-final class HomepageContentServiceTest extends TestCase
-{
-    private PDO $pdo;
+require_once __DIR__ . '/MysqlTestCase.php';
 
+final class HomepageContentServiceTest extends MysqlTestCase
+{
     private HomepageContentService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        parent::setUp();
+        $this->service = new HomepageContentService($this->database);
+    }
 
-        $this->pdo->exec(
-            <<<SQL
-            CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY,
-                np_communication_id TEXT,
-                name TEXT,
-                icon_url TEXT,
-                platform TEXT,
-                platinum INTEGER,
-                gold INTEGER,
-                silver INTEGER,
-                bronze INTEGER
+    public function testTheLatestGamesComeFirstWithoutTheVersionsOfMergedGames(): void
+    {
+        $this->addGame(1, 'First Game', ['platinum' => 1]);
+        $this->addGame(2, 'Second Game');
+        $this->addGame(3, 'Merged Game', status: GameAvailabilityStatus::MERGED);
+        $this->addGame(4, 'Latest Game');
+
+        $this->assertSame(
+            [['Latest Game', 0], ['Second Game', 0], ['First Game', 1]],
+            array_map(
+                static fn (GameListItem $game): array => [$game->game->name, $game->trophies->platinum],
+                $this->service->getNewGames()
             )
-            SQL
         );
+        $this->assertCount(2, $this->service->getNewGames(2));
+    }
 
-        $this->pdo->exec(
-            <<<SQL
-            CREATE TABLE trophy_title_meta (
-                np_communication_id TEXT PRIMARY KEY,
-                owners INTEGER DEFAULT 0,
-                difficulty REAL DEFAULT 0,
-                message TEXT DEFAULT NULL,
-                status INTEGER NOT NULL,
-                recent_players INTEGER DEFAULT 0,
-                owners_completed INTEGER DEFAULT 0,
-                psnprofiles_id INTEGER DEFAULT NULL,
-                parent_np_communication_id TEXT DEFAULT NULL,
-                region TEXT DEFAULT NULL,
-                obsolete_ids TEXT DEFAULT NULL,
-                rarity_points INTEGER DEFAULT 0,
-                in_game_rarity_points INTEGER DEFAULT 0
+    public function testTheLatestAddOnsComeFirstWithoutTheVersionsOfMergedGames(): void
+    {
+        $this->addGame(1, 'Game');
+        $this->addGame(2, 'Merged Game', status: GameAvailabilityStatus::MERGED);
+        $this->addGroup(1, '001', 'First Add-on', ['bronze' => 3, 'silver' => 2, 'gold' => 1]);
+        $this->addGroup(1, '002', 'Latest Add-on');
+        $this->addGroup(1, 'default', 'Base Game');
+        $this->addGroup(2, '001', 'Merged Add-on');
+
+        [$latest, $first] = $this->service->getNewDlcs(5);
+
+        $this->assertSame('Latest Add-on', $latest->name);
+        $this->assertSame(['Game', 'First Add-on'], [$first->game->name, $first->name]);
+        $this->assertSame('/game/1-game#001', $first->getPath());
+        $this->assertSame([3, 2, 1, 0], array_values((array) $first->trophies));
+        $this->assertCount(2, $this->service->getNewDlcs(5));
+        $this->assertCount(1, $this->service->getNewDlcs(1));
+    }
+
+    public function testThePopularGamesAreThoseWithTheMostRecentPlayers(): void
+    {
+        $this->addPopularGame(1, 'PS4', 500);
+        $this->addPopularGame(2, 'PS5', 1000, GameAvailabilityStatus::MERGED);
+        $this->addPopularGame(3, 'PS5', 1500);
+        $this->addPopularGame(4, 'PS5', 100);
+
+        $this->assertSame(
+            [['Game 3', 1500], ['Game 1', 500]],
+            array_map(
+                static fn (HomepagePopularGame $game): array => [$game->game->name, $game->recentPlayers],
+                $this->service->getPopularGames(HomepagePopularGamesFilter::fromQuery([]), 2)
             )
-            SQL
         );
-
-        $this->pdo->exec(
-            <<<SQL
-            CREATE TABLE trophy_group (
-                id INTEGER PRIMARY KEY,
-                np_communication_id TEXT,
-                icon_url TEXT,
-                name TEXT,
-                detail TEXT DEFAULT '',
-                group_id TEXT,
-                bronze INTEGER,
-                silver INTEGER,
-                gold INTEGER,
-                platinum INTEGER DEFAULT 0
-            )
-            SQL
-        );
-
-        $this->service = new HomepageContentService($this->pdo);
     }
 
-    public function testGetNewGamesReturnsNewestNonHiddenTitles(): void
+    public function testThePopularGamesCanBeThoseOfOnePlatform(): void
     {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR001', 'First Game', 'first.png', 'PS4', 1, 2, 3, 4)," .
-            " (2, 'NPWR002', 'Hidden Game', 'hidden.png', 'PS5', 5, 5, 5, 5)," .
-            " (3, 'NPWR003', 'Latest Game', 'latest.png', 'PS5', 0, 1, 1, 1)"
-        );
+        foreach (['PS4', 'PS5', 'PS4,PS5', 'PSVR', 'PSVR2', 'PC'] as $index => $platform) {
+            $this->addPopularGame($index + 1, $platform, 100 - $index);
+        }
+        $expected = [
+            [['platform' => 'ps5'], ['PS5', 'PS4,PS5']],
+            [['platform' => 'psvr'], ['PSVR']],
+            [['platform' => 'pc'], ['PC']],
+            [['exclusive' => 'true'], ['PS4', 'PS5', 'PSVR', 'PSVR2', 'PC']],
+            [['platform' => 'ps5', 'exclusive' => 'true'], ['PS5']],
+        ];
 
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR001', 0, 10)," .
-            " ('NPWR002', 2, 5)," .
-            " ('NPWR003', 0, 20)"
-        );
-
-        $games = $this->service->getNewGames(2);
-
-        $this->assertCount(2, $games);
-        $this->assertSame('Latest Game', $games[0]->game->name);
-        $this->assertSame(0, $games[0]->trophies->platinum);
-        $this->assertSame('First Game', $games[1]->game->name);
-        $this->assertSame(1, $games[1]->trophies->platinum);
+        foreach ($expected as [$query, $platforms]) {
+            $this->assertSame(
+                $platforms,
+                array_map(
+                    static fn (HomepagePopularGame $game): string => $game->game->platform,
+                    $this->service->getPopularGames(HomepagePopularGamesFilter::fromQuery($query))
+                )
+            );
+        }
     }
 
-    public function testGetNewDlcsReturnsRecentGroupsForVisibleTitles(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR100', 'Visible Game', 'visible.png', 'PS5', 0, 0, 0, 0)," .
-            " (2, 'NPWR200', 'Hidden Game', 'hidden.png', 'PS4', 0, 0, 0, 0)"
+    /**
+     * @param array<string, int|string> $columns of trophy_title
+     * @param array<string, int> $meta columns of trophy_title_meta
+     */
+    private function addGame(
+        int $id,
+        string $name,
+        array $columns = [],
+        array $meta = [],
+        GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
+    ): void {
+        $this->fixture->addGame(
+            "NPWR0000{$id}_00",
+            ['id' => $id, 'name' => $name, ...$columns],
+            ['status' => $status->value, ...$meta]
         );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR100', 0, 100)," .
-            " ('NPWR200', 2, 10)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_group " .
-            "(id, np_communication_id, icon_url, name, group_id, bronze, silver, gold) VALUES" .
-            " (1, 'NPWR100', 'dlc-one.png', 'DLC One', 'dlc-one', 3, 2, 1)," .
-            " (2, 'NPWR100', 'default.png', 'Default Group', 'default', 0, 0, 0)," .
-            " (3, 'NPWR200', 'dlc-hidden.png', 'Hidden DLC', 'dlc-hidden', 1, 1, 1)"
-        );
-
-        $dlcs = $this->service->getNewDlcs(5);
-
-        $this->assertCount(1, $dlcs);
-        $dlc = $dlcs[0];
-        $this->assertSame('Visible Game', $dlc->game->name);
-        $this->assertSame('DLC One', $dlc->name);
-        $this->assertSame('/game/1-visible-game#dlc-one', $dlc->getPath());
-        $this->assertSame([3, 2, 1, 0], array_values((array) $dlc->trophies));
     }
 
-    public function testGetPopularGamesOrdersByRecentPlayersAndLimitsResults(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR300', 'Moderate Game', 'moderate.png', 'PS4', 0, 0, 0, 0)," .
-            " (2, 'NPWR400', 'Hidden Game', 'hidden.png', 'PS5', 0, 0, 0, 0)," .
-            " (3, 'NPWR500', 'Popular Game', 'popular.png', 'PS5', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR300', 0, 500)," .
-            " ('NPWR400', 2, 1000)," .
-            " ('NPWR500', 0, 1500)"
-        );
-
-        $popularGames = $this->service->getPopularGames(HomepagePopularGamesFilter::fromQuery([]), 2);
-
-        $this->assertCount(2, $popularGames);
-        $this->assertSame('Popular Game', $popularGames[0]->game->name);
-        $this->assertSame(1500, $popularGames[0]->recentPlayers);
-        $this->assertSame('Moderate Game', $popularGames[1]->game->name);
-        $this->assertSame(500, $popularGames[1]->recentPlayers);
+    private function addPopularGame(
+        int $id,
+        string $platform,
+        int $recentPlayers,
+        GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
+    ): void {
+        $this->addGame($id, "Game {$id}", ['platform' => $platform], ['recent_players' => $recentPlayers], $status);
     }
 
-    public function testGetPopularGamesFiltersByPlatform(): void
+    /**
+     * @param array<string, int> $trophies number of each type
+     */
+    private function addGroup(int $gameId, string $groupId, string $name, array $trophies = []): void
     {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR600', 'PS4 Game', 'ps4.png', 'PS4', 0, 0, 0, 0)," .
-            " (2, 'NPWR601', 'PS5 Game', 'ps5.png', 'PS5', 0, 0, 0, 0)," .
-            " (3, 'NPWR602', 'Cross Gen', 'cross.png', 'PS4,PS5', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR600', 0, 100)," .
-            " ('NPWR601', 0, 300)," .
-            " ('NPWR602', 0, 200)"
-        );
-
-        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'ps5']);
-        $popularGames = $this->service->getPopularGames($filter);
-
-        $this->assertSame(['PS5 Game', 'Cross Gen'], array_map(
-            static fn (HomepagePopularGame $game): string => $game->game->name,
-            $popularGames
-        ));
-    }
-
-    public function testGetPopularGamesPsvrFilterExcludesPsvr2OnlyTitles(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR700', 'PSVR Game', 'psvr.png', 'PSVR', 0, 0, 0, 0)," .
-            " (2, 'NPWR701', 'PSVR2 Game', 'psvr2.png', 'PSVR2', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR700', 0, 100)," .
-            " ('NPWR701', 0, 200)"
-        );
-
-        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'psvr']);
-        $popularGames = $this->service->getPopularGames($filter);
-
-        $this->assertCount(1, $popularGames);
-        $this->assertSame('PSVR Game', $popularGames[0]->game->name);
-    }
-
-    public function testGetPopularGamesExclusiveFilterReturnsSinglePlatformTitlesOnly(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR800', 'PS5 Only', 'ps5-only.png', 'PS5', 0, 0, 0, 0)," .
-            " (2, 'NPWR801', 'Cross Gen', 'cross.png', 'PS4,PS5', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR800', 0, 50)," .
-            " ('NPWR801', 0, 500)"
-        );
-
-        $filter = HomepagePopularGamesFilter::fromQuery(['exclusive' => 'true']);
-        $popularGames = $this->service->getPopularGames($filter);
-
-        $this->assertCount(1, $popularGames);
-        $this->assertSame('PS5 Only', $popularGames[0]->game->name);
-    }
-
-    public function testGetPopularGamesExclusivePlatformFilterMatchesExactPlatform(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR900', 'PS5 Only', 'ps5-only.png', 'PS5', 0, 0, 0, 0)," .
-            " (2, 'NPWR901', 'Cross Gen', 'cross.png', 'PS4,PS5', 0, 0, 0, 0)," .
-            " (3, 'NPWR902', 'PS4 Only', 'ps4-only.png', 'PS4', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR900', 0, 100)," .
-            " ('NPWR901', 0, 500)," .
-            " ('NPWR902', 0, 200)"
-        );
-
-        $filter = HomepagePopularGamesFilter::fromQuery([
-            'platform' => 'ps5',
-            'exclusive' => 'true',
+        $this->fixture->insert('trophy_group', [
+            'np_communication_id' => "NPWR0000{$gameId}_00",
+            'group_id' => $groupId,
+            'name' => $name,
+            ...$trophies,
         ]);
-        $popularGames = $this->service->getPopularGames($filter);
-
-        $this->assertCount(1, $popularGames);
-        $this->assertSame('PS5 Only', $popularGames[0]->game->name);
-    }
-
-    public function testGetPopularGamesFiltersByPcPlatform(): void
-    {
-        $this->pdo->exec(
-            "INSERT INTO trophy_title " .
-            "(id, np_communication_id, name, icon_url, platform, platinum, gold, silver, bronze) VALUES" .
-            " (1, 'NPWR950', 'PC Game', 'pc.png', 'PC', 0, 0, 0, 0)," .
-            " (2, 'NPWR951', 'PS5 Game', 'ps5.png', 'PS5', 0, 0, 0, 0)"
-        );
-
-        $this->pdo->exec(
-            "INSERT INTO trophy_title_meta (np_communication_id, status, recent_players) VALUES" .
-            " ('NPWR950', 0, 100)," .
-            " ('NPWR951', 0, 200)"
-        );
-
-        $filter = HomepagePopularGamesFilter::fromQuery(['platform' => 'pc']);
-        $popularGames = $this->service->getPopularGames($filter);
-
-        $this->assertCount(1, $popularGames);
-        $this->assertSame('PC Game', $popularGames[0]->game->name);
     }
 }

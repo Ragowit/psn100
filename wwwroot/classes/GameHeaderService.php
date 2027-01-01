@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use Generator;
 use PDO;
 use PSN100\Game\Game;
 use PSN100\Game\GameDetails;
@@ -60,12 +61,7 @@ readonly class GameHeaderService
      */
     private function fetchReplacedGames(int $gameId): array
     {
-        return $this->fetchGames(
-            $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite'
-                ? "INSTR(',' || REPLACE(ttm.obsolete_ids, ' ', '') || ',', ',' || ? || ',') > 0"
-                : 'CAST(? AS UNSIGNED) MEMBER OF (ttm.obsolete_ids_json)',
-            [$gameId]
-        );
+        return $this->fetchGames('CAST(? AS UNSIGNED) MEMBER OF (ttm.obsolete_ids_json)', [$gameId]);
     }
 
     /**
@@ -143,100 +139,61 @@ readonly class GameHeaderService
 
     private function findPsnpPlusNote(GameDetails $game): ?string
     {
-        $psnprofilesId = $game->psnprofilesId;
-        if ($psnprofilesId !== null) {
+        foreach ($this->findPsnprofilesIds($game) as $psnprofilesId) {
             $note = $this->getPsnpPlusNote($psnprofilesId);
+
             if ($note !== null) {
                 return $this->formatPsnpPlusNote($note);
-            }
-        }
-
-        if ($game->parentNpCommunicationId !== null) {
-            $parentPsnprofilesId = $this->findPsnprofilesId($game->parentNpCommunicationId);
-            if ($parentPsnprofilesId !== null && $parentPsnprofilesId !== $psnprofilesId) {
-                $note = $this->getPsnpPlusNote($parentPsnprofilesId);
-                if ($note !== null) {
-                    return $this->formatPsnpPlusNote($note);
-                }
-            }
-        }
-
-        if (MergeNpCommunicationId::matches($game->npCommunicationId)) {
-            $childPsnprofilesIds = $this->findChildPsnprofilesIds($game->npCommunicationId);
-            foreach ($childPsnprofilesIds as $childPsnprofilesId) {
-                $note = $this->getPsnpPlusNote($childPsnprofilesId);
-                if ($note !== null) {
-                    return $this->formatPsnpPlusNote($note);
-                }
             }
         }
 
         return null;
     }
 
-    private function findPsnprofilesId(string $npCommunicationId): ?int
+    /**
+     * The game's own id, and then that of the merged game it belongs to or those of its versions.
+     *
+     * @return Generator<int>
+     */
+    private function findPsnprofilesIds(GameDetails $game): Generator
     {
+        if ($game->psnprofilesId !== null) {
+            yield $game->psnprofilesId;
+        }
+
+        if ($game->parentNpCommunicationId !== null) {
+            yield from $this->fetchPsnprofilesIds('np_communication_id = ?', $game->parentNpCommunicationId);
+        }
+
+        if (MergeNpCommunicationId::matches($game->npCommunicationId)) {
+            yield from $this->fetchPsnprofilesIds('parent_np_communication_id = ?', $game->npCommunicationId);
+        }
+    }
+
+    /**
+     * @return list<int> in the order of the regions
+     */
+    private function fetchPsnprofilesIds(string $condition, string $npCommunicationId): array
+    {
+        $regionOrder = GameRegion::sqlSortCaseExpression('region');
         $query = $this->database->prepare(
-            <<<'SQL'
+            <<<SQL
             SELECT
                 psnprofiles_id
             FROM
                 trophy_title_meta
             WHERE
-                np_communication_id = :np_communication_id
+                {$condition}
+                AND psnprofiles_id IS NOT NULL
+            ORDER BY
+                {$regionOrder},
+                region,
+                psnprofiles_id
             SQL
         );
-        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-        $query->execute();
+        $query->execute([$npCommunicationId]);
 
-        $psnprofilesId = $query->fetchColumn();
-
-        if ($psnprofilesId === false) {
-            return null;
-        }
-
-        $stringValue = (string) $psnprofilesId;
-
-        return ctype_digit($stringValue) ? (int) $stringValue : null;
-    }
-
-    /**
-     * @return int[]
-     */
-    private function findChildPsnprofilesIds(string $parentNpCommunicationId): array
-    {
-        $query = $this->database->prepare(
-            sprintf(
-                <<<'SQL'
-                SELECT
-                    psnprofiles_id
-                FROM
-                    trophy_title_meta
-                WHERE
-                    parent_np_communication_id = :parent_np_communication_id
-                    AND psnprofiles_id IS NOT NULL
-                ORDER BY
-                    %s,
-                    region,
-                    psnprofiles_id
-                SQL,
-                GameRegion::sqlSortCaseExpression('region')
-            )
-        );
-        $query->bindValue(':parent_np_communication_id', $parentNpCommunicationId, PDO::PARAM_STR);
-        $query->execute();
-
-        $rows = $query->fetchAll(PDO::FETCH_COLUMN);
-
-        return $rows
-            |> (fn (array $rows): array => array_map(strval(...), $rows))
-            |> (fn (array $rows): array => array_filter(
-                $rows,
-                static fn (string $value): bool => $value !== '' && ctype_digit($value),
-            ))
-            |> (fn (array $rows): array => array_map(intval(...), $rows))
-            |> array_unique(...)
-            |> array_values(...);
+        return array_map(intval(...), array_values($query->fetchAll(PDO::FETCH_COLUMN)));
     }
 
     private function getPsnpPlusNote(int $psnprofilesId): ?string

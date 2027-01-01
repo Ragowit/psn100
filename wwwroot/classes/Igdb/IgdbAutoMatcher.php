@@ -50,7 +50,7 @@ final readonly class IgdbAutoMatcher
         private IgdbMatchRepository $matches,
         private IgdbLinkRepository $links,
         private IgdbRejectionRepository $rejections,
-        private ?Psn100Logger $logger = null,
+        private Psn100Logger $logger,
         ?Closure $clock = null,
     ) {
         $this->clock = $clock ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now');
@@ -101,7 +101,7 @@ final readonly class IgdbAutoMatcher
 
             // IGDB refused the query itself (e.g. a name it can't parse). Retrying
             // won't help, so try this list again after the retry interval.
-            $this->logger?->log(sprintf(
+            $this->logger->log(sprintf(
                 'IGDB automatic match skipped %s: %s',
                 $candidate->npCommunicationId,
                 $exception->getMessage()

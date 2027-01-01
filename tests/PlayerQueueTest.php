@@ -69,6 +69,22 @@ final class PlayerQueueTest extends MysqlTestCase
         $this->assertTrue($this->queue->add('Player1', self::IP_ADDRESS));
     }
 
+    public function testTheSiteItselfCanAddAnyNumberOfPlayers(): void
+    {
+        for ($number = 1; $number <= PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS + 1; $number++) {
+            $this->queue->addForTheSite("Player{$number}");
+        }
+
+        $this->queue->addForTheSite('player1');
+
+        $this->assertSame(
+            [[PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS + 1, '127.0.0.1']],
+            $this->database
+                ->query('SELECT COUNT(*), ip_address FROM player_queue GROUP BY ip_address')
+                ->fetchAll(PDO::FETCH_NUM)
+        );
+    }
+
     public function testTwoRequestsCannotBothTakeTheLastPlaceOfAnAddress(): void
     {
         $this->addPlayers(PlayerQueue::MAX_PLAYERS_PER_IP_ADDRESS - 1);

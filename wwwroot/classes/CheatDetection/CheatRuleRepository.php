@@ -162,7 +162,7 @@ final readonly class CheatRuleRepository
     }
 
     /**
-     * Takes an exclusive lock on every rule row (MySQL) and returns the rule.
+     * Takes an exclusive lock on every rule row and returns the rule.
      * Rule changes that can release players call this first, so they run one at
      * a time and wait for in-flight checks and re-runs (which hold shared locks
      * on the rules they write findings for). Call inside a transaction, before
@@ -171,9 +171,7 @@ final readonly class CheatRuleRepository
     #[\NoDiscard]
     public function lockAllAndFind(int $id): ?CheatRule
     {
-        $statement = $this->database->prepare('SELECT id FROM cheat_rule ORDER BY id' . $this->lockClause(
-            'FOR UPDATE'
-        ));
+        $statement = $this->database->prepare('SELECT id FROM cheat_rule ORDER BY id FOR UPDATE');
         $statement->execute();
         $statement->fetchAll();
 
@@ -181,7 +179,7 @@ final readonly class CheatRuleRepository
     }
 
     /**
-     * Re-reads rules with a shared row lock (MySQL) before findings based on them
+     * Re-reads rules with a shared row lock before findings based on them
      * are written. Call inside a transaction.
      *
      * @param list<int> $ids
@@ -202,9 +200,8 @@ final readonly class CheatRuleRepository
 
         $rules = $this->fetchRules(
             sprintf(
-                'SELECT * FROM cheat_rule WHERE id IN (%s) ORDER BY id%s',
-                implode(', ', array_keys($parameters)),
-                $this->lockClause('FOR SHARE')
+                'SELECT * FROM cheat_rule WHERE id IN (%s) ORDER BY id FOR SHARE',
+                implode(', ', array_keys($parameters))
             ),
             $parameters
         );
@@ -252,12 +249,6 @@ final readonly class CheatRuleRepository
             CheatRule::fromRow(...),
             $rows
         );
-    }
-
-    private function lockClause(string $clause): string
-    {
-        // SQLite (tests) has no row locks and serializes writers anyway.
-        return $this->database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' ' . $clause : '';
     }
 
     private function bindNullableInt(PDOStatement $statement, string $name, ?int $value): void

@@ -13,7 +13,6 @@ use PSN100\Igdb\IgdbSubmissionService;
 use PSN100\IpRateLimitService;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 require_once __DIR__ . '/TestSession.php';
 
 final class IgdbSubmissionServiceTest extends MysqlTestCase
@@ -27,14 +26,13 @@ final class IgdbSubmissionServiceTest extends MysqlTestCase
     {
         parent::setUp();
         TestSession::start();
-        $fixture = new MysqlTrophyFixture($this->database);
 
         foreach (['MERGE_000001', 'MERGE_000002'] as $npCommunicationId) {
-            $fixture->addTitle($npCommunicationId, []);
+            $this->fixture->addTitle($npCommunicationId, []);
         }
 
         for ($number = 1; $number <= 6; $number++) {
-            $fixture->addTitle("NPWR0000{$number}_00", []);
+            $this->fixture->addTitle("NPWR0000{$number}_00", []);
         }
 
         $this->links = new IgdbLinkRepository($this->database);

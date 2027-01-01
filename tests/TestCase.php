@@ -13,10 +13,6 @@ abstract class TestCase
      */
     final public function runTests(): array
     {
-        if (!$this->canRun()) {
-            return [];
-        }
-
         $results = [];
         $className = $this::class;
 
@@ -64,9 +60,9 @@ abstract class TestCase
     }
 
     /**
-     * Tells whether the tests have what they need. Tests that cannot run are left out.
+     * Tells whether the tests have what they need. A test suite leaves out those that don't.
      */
-    protected function canRun(): bool
+    public function canRun(): bool
     {
         return true;
     }

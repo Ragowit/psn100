@@ -3,11 +3,8 @@
 declare(strict_types=1);
 
 /**
- * A throwaway MySQL database with the real schema from database/psn100.sql.
- *
- * The scan and merge code uses MySQL-only statements (row aliases in ON DUPLICATE KEY UPDATE,
- * multi-table UPDATE) that the SQLite fixtures of the other tests cannot run. Set
- * PSN100_INTEGRATION_TEST_DB=1 and DB_HOST, DB_USER and DB_PASSWORD to test them; CI does.
+ * A throwaway MySQL database with the real schema from database/psn100.sql, for MysqlTestCase. The tests that need it
+ * run when PSN100_INTEGRATION_TEST_DB is 1. DB_HOST, DB_USER and DB_PASSWORD tell where MySQL is.
  */
 final class MysqlTestDatabase
 {
@@ -24,15 +21,9 @@ final class MysqlTestDatabase
     }
 
     /**
-     * An empty database, shared by all tests of the run. Null when the integration tests are not
-     * enabled. An enabled but unreachable MySQL throws, so CI cannot pass without running them.
+     * The database that all tests of a run share, without any rows. An enabled but unreachable MySQL throws, so CI
+     * cannot pass without running the tests.
      */
-    #[\NoDiscard]
-    public static function connect(): ?PDO
-    {
-        return self::isEnabled() ? self::connectToEmptyDatabase() : null;
-    }
-
     #[\NoDiscard]
     public static function connectToEmptyDatabase(): PDO
     {
@@ -48,7 +39,7 @@ final class MysqlTestDatabase
     }
 
     /**
-     * Another connection to the database that connect() returned, to test transactions side by side.
+     * Another connection to the same database, to test transactions side by side.
      *
      * @template T of PDO
      * @param class-string<T> $class
@@ -64,7 +55,7 @@ final class MysqlTestDatabase
     }
 
     /**
-     * What a PHP process needs to have in its environment to use the database that connect() returned.
+     * What a PHP process needs to have in its environment to use the same database.
      *
      * @return array<string, string>
      */
@@ -74,8 +65,8 @@ final class MysqlTestDatabase
         return [
             ...getenv(),
             'DB_HOST' => self::environment('DB_HOST', '127.0.0.1'),
-            'DB_USER' => self::environment('DB_USER', 'psn100'),
-            'DB_PASSWORD' => self::environment('DB_PASSWORD', 'psn100'),
+            'DB_USER' => self::environment('DB_USER', 'root'),
+            'DB_PASSWORD' => self::environment('DB_PASSWORD', 'root'),
             'DB_NAME' => (string) self::$connection?->query('SELECT DATABASE()')->fetchColumn(),
         ];
     }
@@ -89,11 +80,13 @@ final class MysqlTestDatabase
     {
         return new $class(
             sprintf('mysql:host=%s;charset=utf8mb4', self::environment('DB_HOST', '127.0.0.1')),
-            self::environment('DB_USER', 'psn100'),
-            self::environment('DB_PASSWORD', 'psn100'),
+            self::environment('DB_USER', 'root'),
+            self::environment('DB_PASSWORD', 'root'),
             [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                // The binary log would double the time that the tests take.
+                Pdo\Mysql::ATTR_INIT_COMMAND => 'SET sql_log_bin = 0',
             ]
         );
     }

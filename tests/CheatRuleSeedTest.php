@@ -6,14 +6,13 @@ use PSN100\CheatDetection\CheatRule;
 use PSN100\CheatDetection\CheatRuleMode;
 use PSN100\CheatDetection\CheatRuleRepository;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/CheatTestCase.php';
 
 /**
  * Guards database/cheat_rule.sql, the migration that seeds cheat_rule from the
  * rules the former admin/possible.php used.
  */
-final class CheatRuleSeedTest extends TestCase
+final class CheatRuleSeedTest extends CheatTestCase
 {
     private const string SEED_FILE = __DIR__ . '/../database/cheat_rule.sql';
 
@@ -62,9 +61,8 @@ final class CheatRuleSeedTest extends TestCase
         $end = strpos($sql, ";\n", (int) $start);
         $this->assertTrue($start !== false && $end !== false, 'Seed INSERT not found.');
 
-        $database = CheatDetectionTestDatabase::create();
-        $database->exec(substr($sql, (int) $start, (int) $end - (int) $start));
+        $this->database->exec(substr($sql, (int) $start, (int) $end - (int) $start));
 
-        return new CheatRuleRepository($database)->findActive();
+        return new CheatRuleRepository($this->database)->findActive();
     }
 }

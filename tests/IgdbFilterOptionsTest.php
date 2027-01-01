@@ -16,7 +16,6 @@ use PSN100\IpRateLimitService;
 use PSN100\JsonResponseEmitter;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class IgdbFilterOptionsTest extends MysqlTestCase
 {
@@ -237,9 +236,8 @@ final class IgdbFilterOptionsTest extends MysqlTestCase
 
     private function addTitle(string $np, int $igdbId, int $status): void
     {
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addTitle($np, []);
-        $fixture->execute('UPDATE trophy_title_meta SET status = ? WHERE np_communication_id = ?', [$status, $np]);
+        $this->fixture->addTitle($np, []);
+        $this->fixture->execute('UPDATE trophy_title_meta SET status = ? WHERE np_communication_id = ?', [$status, $np]);
         new IgdbLinkRepository($this->database)->save($np, $igdbId, IgdbLinkSource::Admin);
     }
 

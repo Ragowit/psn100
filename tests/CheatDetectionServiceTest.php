@@ -4,30 +4,24 @@ declare(strict_types=1);
 
 use PSN100\CheatDetection\CheatDetectionService;
 use PSN100\CheatDetection\CheatFinding;
-use PSN100\CheatDetection\CheatRule;
-use PSN100\CheatDetection\CheatRuleMode;
-use PSN100\CheatDetection\CheatRuleQueryBuilder;
-use PSN100\CheatDetection\CheatRuleType;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/CheatTestCase.php';
 
-final class CheatDetectionServiceTest extends TestCase
+final class CheatDetectionServiceTest extends CheatTestCase
 {
-    private PDO $database;
     private CheatDetectionService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = CheatDetectionTestDatabase::create();
+        parent::setUp();
         $this->service = new CheatDetectionService($this->database);
     }
 
     public function testUnobtainableRuleRespectsDateWindowAndEarnedFlag(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::addGame($db, 10, 'NPWR00550_00', 'Planet Minigolf');
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->addGame(10, 'NPWR00550_00', 'Planet Minigolf');
+        $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR00550_00',
             'label' => 'Planet Minigolf',
@@ -36,16 +30,16 @@ final class CheatDetectionServiceTest extends TestCase
             'earned_before' => '2020-01-01 00:00:00',
         ]);
 
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'InsideWindow');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'BeforeWindow');
-        CheatDetectionTestDatabase::addPlayer($db, 3, 'AtEndOfWindow');
-        CheatDetectionTestDatabase::addPlayer($db, 4, 'NotEarned');
-        CheatDetectionTestDatabase::addPlayer($db, 5, 'UnknownDate');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR00550_00', [4 => '2016-05-05 10:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR00550_00', [4 => '2014-12-31 23:59:59']);
-        CheatDetectionTestDatabase::addProgress($db, 3, 'NPWR00550_00', [4 => '2020-01-01 00:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 4, 'NPWR00550_00', [4 => '2016-05-05 10:00:00'], earned: 0);
-        CheatDetectionTestDatabase::addProgress($db, 5, 'NPWR00550_00', [4 => null]);
+        $this->addPlayer(1, 'InsideWindow');
+        $this->addPlayer(2, 'BeforeWindow');
+        $this->addPlayer(3, 'AtEndOfWindow');
+        $this->addPlayer(4, 'NotEarned');
+        $this->addPlayer(5, 'UnknownDate');
+        $this->addProgress(1, 'NPWR00550_00', [4 => '2016-05-05 10:00:00']);
+        $this->addProgress(2, 'NPWR00550_00', [4 => '2014-12-31 23:59:59']);
+        $this->addProgress(3, 'NPWR00550_00', [4 => '2020-01-01 00:00:00']);
+        $this->addProgress(4, 'NPWR00550_00', [4 => '2016-05-05 10:00:00'], isEarned: false);
+        $this->addProgress(5, 'NPWR00550_00', [4 => null]);
 
         $findings = $this->service->detect();
 
@@ -57,17 +51,16 @@ final class CheatDetectionServiceTest extends TestCase
 
     public function testUnobtainableRuleWithoutDatesMatchesAnyEarnedTrophy(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR05066_00',
             'label' => 'Luftrausers',
             'order_id' => 2,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'Earned');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'OtherTrophy');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR05066_00', [2 => null]);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR05066_00', [3 => '2020-01-01 00:00:00']);
+        $this->addPlayer(1, 'Earned');
+        $this->addPlayer(2, 'OtherTrophy');
+        $this->addProgress(1, 'NPWR05066_00', [2 => null]);
+        $this->addProgress(2, 'NPWR05066_00', [3 => '2020-01-01 00:00:00']);
 
         $findings = $this->service->detect();
 
@@ -78,8 +71,7 @@ final class CheatDetectionServiceTest extends TestCase
 
     public function testTooFastRuleUsesAbsoluteDifference(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'pair_timing',
             'np_communication_id' => 'NPWR00481_00',
             'label' => 'FUEL',
@@ -88,14 +80,16 @@ final class CheatDetectionServiceTest extends TestCase
             'absolute_difference' => 1,
             'max_seconds' => 60,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'Fast');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'FastReversed');
-        CheatDetectionTestDatabase::addPlayer($db, 3, 'Slow');
-        CheatDetectionTestDatabase::addPlayer($db, 4, 'OnlyOne');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:00:30']);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR00481_00', [33 => '2020-01-01 10:00:30', 34 => '2020-01-01 10:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 3, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:01:01']);
-        CheatDetectionTestDatabase::addProgress($db, 4, 'NPWR00481_00', [33 => '2020-01-01 10:00:00']);
+        $this->addPlayer(1, 'Fast');
+        $this->addPlayer(2, 'FastReversed');
+        $this->addPlayer(3, 'Slow');
+        $this->addPlayer(4, 'OnlyOne');
+        $this->addPlayer(5, 'SlowReversed');
+        $this->addProgress(1, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:00:30']);
+        $this->addProgress(2, 'NPWR00481_00', [33 => '2020-01-01 10:00:30', 34 => '2020-01-01 10:00:00']);
+        $this->addProgress(3, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:01:01']);
+        $this->addProgress(4, 'NPWR00481_00', [33 => '2020-01-01 10:00:00']);
+        $this->addProgress(5, 'NPWR00481_00', [33 => '2020-01-01 10:01:01', 34 => '2020-01-01 10:00:00']);
 
         $findings = $this->service->detect();
 
@@ -105,8 +99,7 @@ final class CheatDetectionServiceTest extends TestCase
 
     public function testWrongOrderRuleUsesSignedDifference(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'pair_timing',
             'np_communication_id' => 'NPWR01103_00',
             'label' => 'Resonance of Fate',
@@ -114,20 +107,19 @@ final class CheatDetectionServiceTest extends TestCase
             'second_order_id' => 48,
             'max_seconds' => 0,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'WrongOrder');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'SameSecond');
-        CheatDetectionTestDatabase::addPlayer($db, 3, 'RightOrder');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR01103_00', [38 => '2020-01-02 00:00:00', 48 => '2020-01-01 00:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR01103_00', [38 => '2020-01-01 00:00:00', 48 => '2020-01-01 00:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 3, 'NPWR01103_00', [38 => '2020-01-01 00:00:00', 48 => '2020-01-01 00:00:01']);
+        $this->addPlayer(1, 'WrongOrder');
+        $this->addPlayer(2, 'SameSecond');
+        $this->addPlayer(3, 'RightOrder');
+        $this->addProgress(1, 'NPWR01103_00', [38 => '2020-01-02 00:00:00', 48 => '2020-01-01 00:00:00']);
+        $this->addProgress(2, 'NPWR01103_00', [38 => '2020-01-01 00:00:00', 48 => '2020-01-01 00:00:00']);
+        $this->addProgress(3, 'NPWR01103_00', [38 => '2020-01-01 00:00:00', 48 => '2020-01-01 00:00:01']);
 
         $this->assertSame(['SameSecond', 'WrongOrder'], $this->onlineIds($this->service->detect()));
     }
 
     public function testMinimumSecondsRule(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'pair_timing',
             'np_communication_id' => 'NPWR14318_00',
             'label' => 'Code Vein',
@@ -135,34 +127,33 @@ final class CheatDetectionServiceTest extends TestCase
             'second_order_id' => 39,
             'min_seconds' => 10,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'LateEnding');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'SameMoment');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR14318_00', [2 => '2020-01-01 00:00:00', 39 => '2020-01-01 00:00:10']);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR14318_00', [2 => '2020-01-01 00:00:00', 39 => '2020-01-01 00:00:09']);
+        $this->addPlayer(1, 'LateEnding');
+        $this->addPlayer(2, 'SameMoment');
+        $this->addProgress(1, 'NPWR14318_00', [2 => '2020-01-01 00:00:00', 39 => '2020-01-01 00:00:10']);
+        $this->addProgress(2, 'NPWR14318_00', [2 => '2020-01-01 00:00:00', 39 => '2020-01-01 00:00:09']);
 
         $this->assertSame(['LateEnding'], $this->onlineIds($this->service->detect()));
     }
 
     public function testAfterMarkerRuleCountsTrophiesAtOrAfterMarker(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'after_marker',
             'np_communication_id' => 'NPWR00623_00',
             'label' => 'Terminator Salvation',
             'order_id' => 9,
             'min_count' => 3,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'ManyAfter');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'FewAfter');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR00623_00', [
+        $this->addPlayer(1, 'ManyAfter');
+        $this->addPlayer(2, 'FewAfter');
+        $this->addProgress(1, 'NPWR00623_00', [
             1 => '2020-01-01 00:00:00',
             9 => '2020-01-02 00:00:00',
             2 => '2020-01-02 00:00:00',
             3 => '2020-01-03 00:00:00',
             4 => '2020-01-04 00:00:00',
         ]);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR00623_00', [
+        $this->addProgress(2, 'NPWR00623_00', [
             1 => '2020-01-03 00:00:00',
             2 => '2020-01-01 00:00:00',
             3 => '2020-01-01 00:00:00',
@@ -177,45 +168,29 @@ final class CheatDetectionServiceTest extends TestCase
 
     public function testDetectForSingleAccountAndSkipsInactiveRules(): void
     {
-        $db = $this->database;
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR05066_00',
             'label' => 'Luftrausers',
             'order_id' => 2,
         ]);
-        CheatDetectionTestDatabase::insertRule($db, [
+        $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR05066_00',
             'label' => 'Disabled',
             'order_id' => 3,
             'is_active' => 0,
         ]);
-        CheatDetectionTestDatabase::addPlayer($db, 1, 'First');
-        CheatDetectionTestDatabase::addPlayer($db, 2, 'Second');
-        CheatDetectionTestDatabase::addProgress($db, 1, 'NPWR05066_00', [2 => '2020-01-01 00:00:00', 3 => '2020-01-01 00:00:00']);
-        CheatDetectionTestDatabase::addProgress($db, 2, 'NPWR05066_00', [2 => '2020-01-01 00:00:00']);
+        $this->addPlayer(1, 'First');
+        $this->addPlayer(2, 'Second');
+        $this->addProgress(1, 'NPWR05066_00', [2 => '2020-01-01 00:00:00', 3 => '2020-01-01 00:00:00']);
+        $this->addProgress(2, 'NPWR05066_00', [2 => '2020-01-01 00:00:00']);
 
         $findings = $this->service->detect(2);
 
         $this->assertSame(['Second'], $this->onlineIds($findings));
         $this->assertSame('Luftrausers', $findings[0]->rule->label);
         $this->assertCount(2, $this->service->detect());
-    }
-
-    public function testMysqlQueriesUseTimestampDiffAndPartitionFriendlyJoins(): void
-    {
-        $builder = new CheatRuleQueryBuilder('mysql');
-        $rule = new CheatRule(1, CheatRuleType::PAIR_TIMING, CheatRuleMode::AUTO, true, 'NPWR00481_00', 'FUEL', 33, 34, absoluteDifference: true, maxSeconds: 60);
-
-        $query = $builder->build($rule, 42);
-
-        $this->assertStringContainsString('ABS(TIMESTAMPDIFF(SECOND, first_trophy.earned_date, second_trophy.earned_date)) <= :max_seconds', $query->sql);
-        $this->assertStringContainsString('first_trophy.account_id = ttp.account_id', $query->sql);
-        $this->assertStringContainsString('ttp.np_communication_id = :np_communication_id', $query->sql);
-        $this->assertStringContainsString('AND ttp.account_id = :account_id', $query->sql);
-        $this->assertSame([42, PDO::PARAM_INT], $query->parameters[':account_id']);
-        $this->assertSame(['NPWR00481_00', PDO::PARAM_STR], $query->parameters[':np_communication_id']);
     }
 
     /**

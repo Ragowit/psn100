@@ -2,35 +2,29 @@
 
 declare(strict_types=1);
 
+use PSN100\GameAvailabilityStatus;
 use PSN100\Player;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummary;
 use PSN100\PlayerSummaryService;
 
-require_once __DIR__ . '/TestCase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class PlayerSummaryServiceTest extends TestCase
+final class PlayerSummaryServiceTest extends MysqlTestCase
 {
     private PlayerSummaryService $service;
 
     #[\Override]
     protected function setUp(): void
     {
+        parent::setUp();
         // The third game is delisted, so it doesn't count. The player has more trophies in the fourth one than it has.
-        $database = new PDO('sqlite::memory:');
-        $database->exec(
-            "CREATE TABLE trophy_title (np_communication_id TEXT, bronze INTEGER, silver INTEGER, gold INTEGER,
-                platinum INTEGER);
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT, status INTEGER);
-            CREATE TABLE trophy_title_player (np_communication_id TEXT, account_id INTEGER, progress INTEGER,
-                bronze INTEGER, silver INTEGER, gold INTEGER, platinum INTEGER);
-            INSERT INTO trophy_title VALUES ('NPWR001', 10, 5, 3, 1), ('NPWR002', 5, 2, 1, 0), ('NPWR003', 9, 9, 9, 0),
-                ('NPWR004', 1, 0, 0, 0);
-            INSERT INTO trophy_title_meta VALUES ('NPWR001', 0), ('NPWR002', 0), ('NPWR003', 1), ('NPWR004', 0);
-            INSERT INTO trophy_title_player VALUES ('NPWR001', 42, 75, 8, 4, 2, 1), ('NPWR002', 42, 20, 1, 1, 0, 0),
-                ('NPWR003', 42, 100, 1, 1, 1, 0), ('NPWR004', 42, 100, 5, 0, 0, 0), ('NPWR001', 7, 50, 0, 0, 0, 0)"
-        );
-        $this->service = new PlayerSummaryService($database);
+        $this->addGame('NPWR00001_00', [10, 5, 3, 1], [8, 4, 2, 1], 75);
+        $this->addGame('NPWR00002_00', [5, 2, 1, 0], [1, 1, 0, 0], 20);
+        $this->addGame('NPWR00003_00', [9, 9, 9, 0], [1, 1, 1, 0], 100, GameAvailabilityStatus::DELISTED);
+        $this->addGame('NPWR00004_00', [1, 0, 0, 0], [5, 0, 0, 0], 100);
+        $this->fixture->addProgress('NPWR00001_00', '7', ['progress' => 50]);
+        $this->service = new PlayerSummaryService($this->database);
     }
 
     public function testSumsUpTheGamesThatCount(): void
@@ -55,5 +49,25 @@ final class PlayerSummaryServiceTest extends TestCase
     private function assertSummary(PlayerSummary $expected, Player $player): void
     {
         $this->assertSame((array) $expected, (array) $this->service->getSummary($player));
+    }
+
+    /**
+     * @param list<int> $trophies bronze, silver, gold and platinum trophies of the game
+     * @param list<int> $earned those that the player has
+     */
+    private function addGame(
+        string $npCommunicationId,
+        array $trophies,
+        array $earned,
+        int $progress,
+        GameAvailabilityStatus $status = GameAvailabilityStatus::NORMAL,
+    ): void {
+        $types = ['bronze', 'silver', 'gold', 'platinum'];
+        $this->fixture->addGame($npCommunicationId, array_combine($types, $trophies), ['status' => $status->value]);
+        $this->fixture->addProgress(
+            $npCommunicationId,
+            '42',
+            [...array_combine($types, $earned), 'progress' => $progress]
+        );
     }
 }

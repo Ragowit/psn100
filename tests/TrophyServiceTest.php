@@ -8,34 +8,14 @@ use PSN100\TrophyAchiever;
 use PSN100\TrophyService;
 use PSN100\TrophyType;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/MysqlTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class TrophyServiceMysqlTest extends TestCase
+final class TrophyServiceTest extends MysqlTestCase
 {
     private const int TROPHY_ID = 501;
 
-    private ?PDO $database;
-
-    #[\Override]
-    protected function setUp(): void
-    {
-        $this->database = MysqlTestDatabase::connect();
-        $this->database?->beginTransaction();
-    }
-
-    #[\Override]
-    protected function tearDown(): void
-    {
-        $this->database?->rollBack();
-    }
-
     public function testTheListsAreOrderedByDateAndEndWithThePlayersWithoutOne(): void
     {
-        if ($this->database === null) {
-            return;
-        }
-
         $this->seedAchiever(3, 'no-time-b', 30, null);
         $this->seedAchiever(4, 'second', 20, '2024-01-02 10:00:00');
         $this->seedAchiever(5, 'first', 10000, '2024-01-01 10:00:00');
@@ -59,10 +39,6 @@ final class TrophyServiceMysqlTest extends TestCase
 
     public function testAnAchieverHasWhatTheListShowsOfThePlayer(): void
     {
-        if ($this->database === null) {
-            return;
-        }
-
         $this->seedAchiever(1, 'someone', 1, '2024-01-01 10:00:00');
 
         foreach ($this->getAchievers() as $achievers) {
@@ -74,10 +50,6 @@ final class TrophyServiceMysqlTest extends TestCase
 
     public function testEachListHasFiftyPlayers(): void
     {
-        if ($this->database === null) {
-            return;
-        }
-
         foreach (range(1, 55) as $minute) {
             $this->seedAchiever(56 - $minute, 'player-' . $minute, $minute, sprintf('2024-01-01 10:%02d:00', $minute));
         }
@@ -92,10 +64,6 @@ final class TrophyServiceMysqlTest extends TestCase
 
     public function testPlayersWithTheSameDateAreOrderedByAccount(): void
     {
-        if ($this->database === null) {
-            return;
-        }
-
         foreach ([20, 3, 100] as $accountId) {
             $this->seedAchiever($accountId, 'player-' . $accountId, $accountId, '2024-01-01 10:00:00');
         }
@@ -110,10 +78,6 @@ final class TrophyServiceMysqlTest extends TestCase
 
     public function testOnlyRankedPlayersWhoHaveEarnedTheTrophyAreListed(): void
     {
-        if ($this->database === null) {
-            return;
-        }
-
         $date = '2024-01-01 10:00:00';
         $this->seedAchiever(1, 'outside-ranking', 10001, $date);
         $this->seedAchiever(2, 'outside-no-time', 10001, null);
@@ -137,7 +101,7 @@ final class TrophyServiceMysqlTest extends TestCase
             rarityPercent: $rarityPercent,
         );
 
-        return new TrophyService($this->database ?? throw new LogicException('No database.'))->getAchievers($trophy);
+        return new TrophyService($this->database)->getAchievers($trophy);
     }
 
     /**
@@ -157,31 +121,18 @@ final class TrophyServiceMysqlTest extends TestCase
         int $earned = 1,
         int $trophyId = self::TROPHY_ID
     ): void {
-        $this->database?->prepare(
-            "INSERT INTO player (
-                account_id, online_id, avatar_url, trophy_count_npwr, trophy_count_sony, country, plus, about_me
-            ) VALUES (:account_id, :online_id, :avatar_url, 1, 2, 'se', 0, '')"
-        )->execute([
-            ':account_id' => $accountId,
-            ':online_id' => $onlineId,
-            ':avatar_url' => $onlineId . '.png',
+        $this->fixture->addPlayer((string) $accountId, [
+            'online_id' => $onlineId,
+            'avatar_url' => $onlineId . '.png',
+            'trophy_count_npwr' => 1,
+            'trophy_count_sony' => 2,
         ]);
-
-        $this->database?->prepare(
-            'INSERT INTO player_ranking VALUES (:account_id, :ranking, 1, 1, 1, 1, 1)'
-        )->execute([
-            ':account_id' => $accountId,
-            ':ranking' => $ranking,
-        ]);
-
-        $this->database?->prepare(
-            'INSERT INTO trophy_earned (trophy_id, account_id, earned, earned_date)
-             VALUES (:trophy_id, :account_id, :earned, :earned_date)'
-        )->execute([
-            ':trophy_id' => $trophyId,
-            ':account_id' => $accountId,
-            ':earned' => $earned,
-            ':earned_date' => $earnedDate,
+        $this->fixture->insert('player_ranking', ['account_id' => $accountId, 'ranking' => $ranking]);
+        $this->fixture->insert('trophy_earned', [
+            'trophy_id' => $trophyId,
+            'account_id' => $accountId,
+            'earned' => $earned,
+            'earned_date' => $earnedDate,
         ]);
     }
 }

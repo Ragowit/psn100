@@ -6,9 +6,9 @@ namespace PSN100\CheatDetection;
 
 use InvalidArgumentException;
 use PDO;
+use PSN100\DatabaseTransaction;
 use PSN100\Psn100Logger;
 use RuntimeException;
-use Throwable;
 
 /**
  * Applies cheat rules: stores findings, flags players matched by an auto rule,
@@ -24,15 +24,11 @@ final readonly class CheatFlagService
     public function __construct(
         private PDO $database,
         private Psn100Logger $logger,
-        ?CheatRuleRepository $ruleRepository = null,
-        ?CheatDetectionService $detectionService = null,
-        ?CheatFindingRepository $findingRepository = null,
-        ?PlayerCheatFlagRepository $flagRepository = null,
     ) {
-        $this->ruleRepository = $ruleRepository ?? new CheatRuleRepository($database);
-        $this->detectionService = $detectionService ?? new CheatDetectionService($database, $this->ruleRepository);
-        $this->findingRepository = $findingRepository ?? new CheatFindingRepository($database);
-        $this->flagRepository = $flagRepository ?? new PlayerCheatFlagRepository($database);
+        $this->ruleRepository = new CheatRuleRepository($database);
+        $this->detectionService = new CheatDetectionService($database);
+        $this->findingRepository = new CheatFindingRepository($database);
+        $this->flagRepository = new PlayerCheatFlagRepository($database);
     }
 
     /**
@@ -45,7 +41,7 @@ final readonly class CheatFlagService
     {
         $findings = $this->detectionService->detect($accountId);
 
-        return $this->inTransaction(function () use ($accountId, $findings): bool {
+        return DatabaseTransaction::run($this->database, function () use ($accountId, $findings): bool {
             $findings = $this->withCurrentRules($findings);
             $this->findingRepository->replaceForAccount($accountId, $findings);
 
@@ -66,7 +62,7 @@ final readonly class CheatFlagService
 
         $findings = $this->detectionService->detectForRule($rule);
 
-        return $this->inTransaction(function () use ($rule, $findings): array {
+        return DatabaseTransaction::run($this->database, function () use ($rule, $findings): array {
             $current = $this->ruleRepository->lockForShare([$rule->id])[$rule->id] ?? null;
             if ($current === null || !$current->isActive || !$current->hasSameDefinition($rule)) {
                 // Turned off, deleted or edited while the rule was running: write nothing.
@@ -117,7 +113,7 @@ final readonly class CheatFlagService
      */
     public function deactivateRule(CheatRule $rule): array
     {
-        return $this->inTransaction(function () use ($rule): array {
+        return DatabaseTransaction::run($this->database, function () use ($rule): array {
             // Lock first so running checks, re-runs and other rule changes finish
             // before deciding which players to release.
             $rule = $this->ruleRepository->lockAllAndFind($rule->id) ?? $rule;
@@ -161,7 +157,7 @@ final readonly class CheatFlagService
         // and the findings are only used if it is active by then.
         $findings = $this->detectionService->detectForRule($rule);
 
-        return $this->inTransaction(function () use ($rule, $findings): array {
+        return DatabaseTransaction::run($this->database, function () use ($rule, $findings): array {
             $current = $this->ruleRepository->lockAllAndFind($rule->id)
                 ?? throw new InvalidArgumentException('Rule #' . $rule->id . ' not found.');
             $updated = $rule->withState($current->mode, $current->isActive);
@@ -217,7 +213,7 @@ final readonly class CheatFlagService
      */
     public function deleteRule(CheatRule $rule): array
     {
-        return $this->inTransaction(function () use ($rule): array {
+        return DatabaseTransaction::run($this->database, function () use ($rule): array {
             $current = $this->ruleRepository->lockAllAndFind($rule->id);
             if ($current === null) {
                 // Already deleted by another request.
@@ -253,7 +249,7 @@ final readonly class CheatFlagService
         }
 
         if ($mode === CheatRuleMode::REVIEW) {
-            $unflagged = $this->inTransaction(function () use ($rule): array {
+            $unflagged = DatabaseTransaction::run($this->database, function () use ($rule): array {
                 $rule = $this->ruleRepository->lockAllAndFind($rule->id) ?? $rule;
                 $released = $rule->isActive && $rule->mode === CheatRuleMode::AUTO
                     ? $this->releasePlayers($rule, 'set to review')
@@ -267,7 +263,7 @@ final readonly class CheatFlagService
             return ['flagged' => [], 'unflagged' => $unflagged];
         }
 
-        $promoted = $this->inTransaction(function () use ($rule): bool {
+        $promoted = DatabaseTransaction::run($this->database, function () use ($rule): bool {
             $current = $this->ruleRepository->lockAllAndFind($rule->id);
             if ($current === null || $current->mode !== CheatRuleMode::REVIEW) {
                 // Already promoted by another request: its findings are flag provenance now.
@@ -303,7 +299,8 @@ final readonly class CheatFlagService
     public function backfill(): array
     {
         $flagged = $this->applyAllRules();
-        $manual = $this->inTransaction(
+        $manual = DatabaseTransaction::run(
+            $this->database,
             fn(): int => $this->flagRepository->markUnmatchedFlaggedPlayersAsManual(
                 'Flagged before automatic cheat detection'
             )
@@ -410,32 +407,5 @@ final readonly class CheatFlagService
     {
         return $this->ruleRepository->findById($id)
             ?? throw new RuntimeException('Cheat rule ' . $id . ' not found.');
-    }
-
-    /**
-     * @template T
-     * @param callable(): T $operation
-     * @return T
-     */
-    private function inTransaction(callable $operation): mixed
-    {
-        if ($this->database->inTransaction()) {
-            return $operation();
-        }
-
-        $this->database->beginTransaction();
-
-        try {
-            $result = $operation();
-            $this->database->commit();
-
-            return $result;
-        } catch (Throwable $exception) {
-            if ($this->database->inTransaction()) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
     }
 }

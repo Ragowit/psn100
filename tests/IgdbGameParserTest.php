@@ -7,13 +7,13 @@ use PSN100\Igdb\IgdbGameParser;
 use PSN100\Igdb\IgdbRelation;
 
 require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/IgdbApiGame.php';
 
 final class IgdbGameParserTest extends TestCase
 {
     public function testParsesNamesDatesAndUrl(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(7334));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(7334));
 
         $this->assertSame(7334, $game->id);
         $this->assertSame('Bloodborne', $game->name);
@@ -23,7 +23,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testSplitsCompaniesIntoDevelopersAndPublishers(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(1));
 
         $this->assertSame(['FromSoftware', 'Japan Studio'], $this->names($game->relations, IgdbRelation::Developer));
         $this->assertSame(
@@ -34,7 +34,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testMergesMainFranchiseWithFranchisesWithoutDuplicates(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(1));
 
         $this->assertSame(
             ['Soulsborne', 'FromSoftware Action RPGs'],
@@ -45,7 +45,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testReadsAgeRatingsWithOrganization(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(1));
 
         $this->assertSame(['PEGI 16', 'ESRB M'], $this->names($game->relations, IgdbRelation::AgeRating));
         $this->assertSame(
@@ -59,7 +59,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testSplitsLanguagesBySupportType(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(1));
 
         $this->assertSame(['English'], $this->names($game->relations, IgdbRelation::AudioLanguage));
         $this->assertSame(['English', 'Japanese'], $this->names($game->relations, IgdbRelation::SubtitleLanguage));
@@ -68,7 +68,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testRecognizesBundles(): void
     {
-        $row = IgdbTestDatabase::apiGameRow(1);
+        $row = IgdbApiGame::row(1);
         $this->assertFalse(new IgdbGameParser()->parse($row)->isBundle);
 
         $row['game_type'] = ['id' => 3, 'type' => 'Bundle'];
@@ -80,7 +80,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testRemasterAndPortGetTheirOriginalsDate(): void
     {
-        $row = IgdbTestDatabase::apiGameRow(221823, "Assassin's Creed Brotherhood");
+        $row = IgdbApiGame::row(221823, "Assassin's Creed Brotherhood");
         $row['first_release_date'] = 1479168000; // 2016-11-15
         $row['version_parent'] = ['id' => 1, 'first_release_date' => 1289865600]; // 2010-11-16
         $parser = new IgdbGameParser();
@@ -111,7 +111,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testKeepsEarliestDatedReleasePerPlatform(): void
     {
-        $game = new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(1));
+        $game = new IgdbGameParser()->parse(IgdbApiGame::row(1));
 
         $this->assertSame([48, 167], array_keys($game->releaseDates));
         $this->assertSame('2015-03-24', $game->releaseDates[48]->format('Y-m-d'));
@@ -120,7 +120,7 @@ final class IgdbGameParserTest extends TestCase
 
     public function testBuildsUrlFromSlugWhenUrlIsNotIgdb(): void
     {
-        $row = IgdbTestDatabase::apiGameRow(1);
+        $row = IgdbApiGame::row(1);
         $row['url'] = 'javascript:alert(1)';
 
         $this->assertSame('https://www.igdb.com/games/bloodborne', new IgdbGameParser()->parse($row)->url);

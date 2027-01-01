@@ -11,33 +11,19 @@ use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbRejectionRepository;
 use PSN100\Igdb\IgdbLinkSource;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class GameDetailPageIgdbLinkTest extends TestCase
+final class GameDetailPageIgdbLinkTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbLinkRepository $links;
 
     private GameDetailPage $page;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            'CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL, name TEXT NOT NULL, '
-            . 'icon_url TEXT NOT NULL, platform TEXT NOT NULL, set_version TEXT NOT NULL)'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, message TEXT NOT NULL, '
-            . 'region TEXT NULL, psnprofiles_id TEXT NULL, status INTEGER NOT NULL DEFAULT 0, obsolete_ids TEXT NULL)'
-        );
-        $this->database->exec(
-            "INSERT INTO trophy_title VALUES (5, 'NPWR07897_00', 'Bloodborne', 'x.png', 'PS4', '01.00')"
-        );
-        $this->database->exec("INSERT INTO trophy_title_meta (np_communication_id, message) VALUES ('NPWR07897_00', '')");
-
+        parent::setUp();
+        $this->fixture->addGame('NPWR07897_00', ['id' => 5, 'name' => 'Bloodborne']);
         $this->links = new IgdbLinkRepository($this->database);
         $this->page = new GameDetailPage(
             new GameDetailService($this->database),

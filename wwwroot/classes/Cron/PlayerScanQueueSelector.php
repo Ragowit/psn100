@@ -306,8 +306,7 @@ final readonly class PlayerScanQueueSelector
      * it from status = NORMAL every few minutes), so filtering on that status
      * lets the branch walk player_idx_status_last_date_online_id in order and
      * stop at the first ranked player. JOIN_ORDER keeps MySQL from driving the
-     * join from a full player_ranking scan plus filesort; SQLite ignores the
-     * hint comment.
+     * join from a full player_ranking scan plus filesort.
      */
     private static function rankedPlayerBranch(int $status): string
     {

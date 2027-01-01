@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PSN100;
 
+use DateTimeImmutable;
 use PDO;
 use PDOStatement;
 
@@ -270,34 +271,16 @@ final readonly class PlayerGamesService
      */
     private function buildCompletionLabel(array $row): ?string
     {
-        $firstTrophy = $row['first_trophy_date'] ?? null;
-        $lastTrophy = $row['last_trophy_date'] ?? null;
-
-        if ((int) ($row['progress'] ?? 0) !== 100 || $firstTrophy === $lastTrophy) {
+        // There are either two dates or none.
+        if ((int) $row['progress'] !== 100 || $row['first_trophy_date'] === null) {
             return null;
         }
 
-        return $this->formatCompletionLabel($firstTrophy, $lastTrophy);
-    }
+        $duration = DateDurationSummary::format(
+            new DateTimeImmutable((string) $row['first_trophy_date']),
+            new DateTimeImmutable((string) $row['last_trophy_date'])
+        );
 
-    private function formatCompletionLabel(mixed $firstTrophy, mixed $lastTrophy): ?string
-    {
-        if (!is_string($firstTrophy) || $firstTrophy === '' || !is_string($lastTrophy) || $lastTrophy === '') {
-            return null;
-        }
-
-        try {
-            $start = new \DateTimeImmutable($firstTrophy);
-            $end = new \DateTimeImmutable($lastTrophy);
-        } catch (\DateMalformedStringException) {
-            return null;
-        }
-
-        $summary = DateDurationSummary::format($start, $end);
-        if ($summary === null) {
-            return null;
-        }
-
-        return 'Completed in ' . $summary;
+        return $duration === null ? null : 'Completed in ' . $duration;
     }
 }

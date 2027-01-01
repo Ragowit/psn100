@@ -7,8 +7,79 @@ declare(strict_types=1);
  */
 final readonly class MysqlTrophyFixture
 {
+    /** What the columns without a default are, when a test doesn't say anything about them. */
+    private const array ORDINARY_VALUES = [
+        'cheat_rule' => ['rule_type' => 'unobtainable', 'label' => '', 'order_id' => 0, 'mode' => 'auto', 'note' => ''],
+        'igdb_game' => ['name' => 'Game', 'url' => '', 'igdb_updated_at' => '2026-01-01 00:00:00'],
+        'player' => ['country' => 'se', 'plus' => 0, 'about_me' => ''],
+        'player_queue' => ['ip_address' => '127.0.0.1'],
+        'player_ranking' => [
+            'ranking' => 1,
+            'ranking_country' => 1,
+            'rarity_ranking' => 1,
+            'rarity_ranking_country' => 1,
+            'in_game_rarity_ranking' => 1,
+            'in_game_rarity_ranking_country' => 1,
+        ],
+        'player_report' => ['ip_address' => '127.0.0.1', 'explanation' => ''],
+        'setting' => ['refresh_token' => '', 'npsso' => ''],
+        'trophy' => ['hidden' => 0, 'detail' => '', 'icon_url' => ''],
+        'trophy_group' => ['detail' => '', 'icon_url' => ''],
+        'trophy_meta' => ['rarity_name' => 'NONE'],
+        'trophy_title' => ['detail' => '', 'icon_url' => '', 'platform' => 'PS5', 'set_version' => '01.00'],
+        'trophy_title_meta' => ['message' => ''],
+        'trophy_title_player' => [
+            'bronze' => 0,
+            'silver' => 0,
+            'gold' => 0,
+            'platinum' => 0,
+            'progress' => 0,
+            'last_updated_date' => '2026-01-01 00:00:00',
+        ],
+    ];
+
     public function __construct(public PDO $database)
     {
+    }
+
+    /**
+     * Adds a row, with ordinary values in the columns that must have one and aren't given.
+     *
+     * @param array<string, int|float|string|null> $columns
+     * @return int its id, if the table numbers its rows
+     */
+    public function insert(string $table, array $columns): int
+    {
+        $columns += self::ORDINARY_VALUES[$table] ?? [];
+        $this->execute(
+            sprintf(
+                'INSERT INTO %s (%s) VALUES (%s)',
+                $table,
+                implode(', ', array_keys($columns)),
+                implode(', ', array_fill(0, count($columns), '?'))
+            ),
+            array_values($columns)
+        );
+
+        return (int) $this->database->lastInsertId();
+    }
+
+    /**
+     * Adds a title without trophies. Its name is its NP communication ID unless it is given.
+     *
+     * @param array<string, int|float|string|null> $columns of trophy_title
+     * @param array<string, int|float|string|null> $meta columns of trophy_title_meta
+     */
+    public function addGame(string $npCommunicationId, array $columns = [], array $meta = []): int
+    {
+        $id = $this->insert('trophy_title', [
+            'np_communication_id' => $npCommunicationId,
+            'name' => $npCommunicationId,
+            ...$columns,
+        ]);
+        $this->insert('trophy_title_meta', ['np_communication_id' => $npCommunicationId, ...$meta]);
+
+        return $id;
     }
 
     /**
@@ -18,22 +89,15 @@ final readonly class MysqlTrophyFixture
      */
     public function addTitle(string $npCommunicationId, array $groups): void
     {
-        $this->execute(
-            "INSERT INTO trophy_title (np_communication_id, name, detail, icon_url, platform, set_version)
-            VALUES (?, ?, '', '', 'PS5', '01.00')",
-            [$npCommunicationId, $npCommunicationId]
-        );
-        $this->execute(
-            "INSERT INTO trophy_title_meta (np_communication_id, message) VALUES (?, '')",
-            [$npCommunicationId]
-        );
+        $this->addGame($npCommunicationId);
 
         $orderId = 0;
         foreach ($groups as $groupId => $types) {
-            $this->execute(
-                "INSERT INTO trophy_group (np_communication_id, group_id, name, detail, icon_url) VALUES (?, ?, ?, '', '')",
-                [$npCommunicationId, (string) $groupId, (string) $groupId]
-            );
+            $this->insert('trophy_group', [
+                'np_communication_id' => $npCommunicationId,
+                'group_id' => (string) $groupId,
+                'name' => (string) $groupId,
+            ]);
 
             foreach ($types as $type) {
                 $this->addTrophy($npCommunicationId, (string) $groupId, $orderId++, $type);
@@ -41,17 +105,31 @@ final readonly class MysqlTrophyFixture
         }
     }
 
-    public function addTrophy(string $npCommunicationId, string $groupId, int $orderId, string $type): void
-    {
-        $this->execute(
-            "INSERT INTO trophy (np_communication_id, group_id, order_id, hidden, type, name, detail, icon_url)
-            VALUES (?, ?, ?, 0, ?, ?, '', '')",
-            [$npCommunicationId, $groupId, $orderId, $type, "{$type} {$orderId}"]
-        );
-        $this->execute(
-            "INSERT INTO trophy_meta (trophy_id, rarity_name) VALUES (?, 'NONE')",
-            [(int) $this->database->lastInsertId()]
-        );
+    /**
+     * Adds a trophy. Its name is its type and order id unless it is given.
+     *
+     * @param array<string, int|float|string|null> $columns of trophy
+     * @param array<string, int|float|string|null> $meta columns of trophy_meta
+     */
+    public function addTrophy(
+        string $npCommunicationId,
+        string $groupId,
+        int $orderId,
+        string $type,
+        array $columns = [],
+        array $meta = [],
+    ): int {
+        $id = $this->insert('trophy', [
+            'np_communication_id' => $npCommunicationId,
+            'group_id' => $groupId,
+            'order_id' => $orderId,
+            'type' => $type,
+            'name' => "{$type} {$orderId}",
+            ...$columns,
+        ]);
+        $this->insert('trophy_meta', ['trophy_id' => $id, ...$meta]);
+
+        return $id;
     }
 
     public function setUnobtainable(string $npCommunicationId, int ...$orderIds): void
@@ -81,12 +159,31 @@ final readonly class MysqlTrophyFixture
         );
     }
 
-    public function addPlayer(string $accountId): void
+    /**
+     * @param array<string, int|float|string|null> $columns of player
+     */
+    public function addPlayer(string $accountId, array $columns = []): void
     {
-        $this->execute(
-            "INSERT INTO player (account_id, online_id, country, plus, about_me, status) VALUES (?, ?, 'se', 0, '', 0)",
-            [$accountId, 'p' . substr($accountId, -15)]
-        );
+        $this->insert('player', [
+            'account_id' => $accountId,
+            'online_id' => 'p' . substr($accountId, -15),
+            'status' => 0,
+            ...$columns,
+        ]);
+    }
+
+    /**
+     * Adds what a player has in a title, which is nothing unless it is given.
+     *
+     * @param array<string, int|float|string|null> $columns of trophy_title_player
+     */
+    public function addProgress(string $npCommunicationId, string $accountId, array $columns = []): void
+    {
+        $this->insert('trophy_title_player', [
+            'np_communication_id' => $npCommunicationId,
+            'account_id' => $accountId,
+            ...$columns,
+        ]);
     }
 
     /**

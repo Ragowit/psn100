@@ -9,10 +9,10 @@ use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbStoreLink;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/IgdbApiGame.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class IgdbStoreLinkTest extends TestCase
+final class IgdbStoreLinkTest extends MysqlTestCase
 {
     public function testKeepsOnlyStorePagesAndDropsQueryAndFragment(): void
     {
@@ -51,7 +51,7 @@ final class IgdbStoreLinkTest extends TestCase
     {
         $this->assertSame(
             'https://store.playstation.com/concept/10000253',
-            IgdbStoreLink::playStationStoreUrl(IgdbTestDatabase::apiGameRow(1))
+            IgdbStoreLink::playStationStoreUrl(IgdbApiGame::row(1))
         );
 
         $this->assertSame(
@@ -103,24 +103,23 @@ final class IgdbStoreLinkTest extends TestCase
 
     public function testIsStoredAndShownForTheLinkedList(): void
     {
-        $database = IgdbTestDatabase::create();
-        IgdbTestDatabase::addMergeTable($database);
-        $repository = new IgdbGameRepository($database);
-        $repository->save(new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(7334)));
-        new IgdbLinkRepository($database)->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
+        $this->fixture->addGame('NPWR07897_00');
+        $repository = new IgdbGameRepository($this->database);
+        $repository->save(new IgdbGameParser()->parse(IgdbApiGame::row(7334)));
+        new IgdbLinkRepository($this->database)->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
 
-        $info = new IgdbGameInfoService($database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
+        $info = new IgdbGameInfoService($this->database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
         $this->assertSame('https://store.playstation.com/concept/10000253', $info?->playStationStoreUrl);
 
         // A value that is not a store page never reaches the page, even if it is in the database.
-        $database->exec("UPDATE igdb_game SET playstation_store_url = 'https://evil.example/x'");
-        $info = new IgdbGameInfoService($database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
+        $this->database->exec("UPDATE igdb_game SET playstation_store_url = 'https://evil.example/x'");
+        $info = new IgdbGameInfoService($this->database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
         $this->assertSame(null, $info?->playStationStoreUrl);
 
-        $row = IgdbTestDatabase::apiGameRow(7334);
+        $row = IgdbApiGame::row(7334);
         unset($row['websites'], $row['external_games']);
         $repository->save(new IgdbGameParser()->parse($row));
-        $info = new IgdbGameInfoService($database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
+        $info = new IgdbGameInfoService($this->database)->findForTrophyTitle('NPWR07897_00', null, 'PS4');
         $this->assertSame(null, $info?->playStationStoreUrl);
     }
 }

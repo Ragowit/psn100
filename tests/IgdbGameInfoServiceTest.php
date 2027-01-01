@@ -8,25 +8,20 @@ use PSN100\Igdb\IgdbGameRepository;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/IgdbApiGame.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class IgdbGameInfoServiceTest extends TestCase
+final class IgdbGameInfoServiceTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbGameInfoService $service;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        IgdbTestDatabase::addMergeTable($this->database);
+        parent::setUp();
         $this->service = new IgdbGameInfoService($this->database);
-
-        new IgdbGameRepository($this->database)->save(
-            new IgdbGameParser()->parse(IgdbTestDatabase::apiGameRow(7334))
-        );
-        new IgdbLinkRepository($this->database)->save('NPWR07897_00', 7334, IgdbLinkSource::Admin);
+        new IgdbGameRepository($this->database)->save(new IgdbGameParser()->parse(IgdbApiGame::row(7334)));
+        $this->addLinkedGame('NPWR07897_00', 7334);
     }
 
     public function testReturnsNullWithoutLink(): void
@@ -36,7 +31,7 @@ final class IgdbGameInfoServiceTest extends TestCase
 
     public function testReturnsNullWhenLinkedGameIsNotFetchedYet(): void
     {
-        new IgdbLinkRepository($this->database)->save('NPWR00001_00', 1, IgdbLinkSource::Admin);
+        $this->addLinkedGame('NPWR00001_00', 1);
 
         $this->assertSame(null, $this->service->findForTrophyTitle('NPWR00001_00', null, 'PS4'));
     }
@@ -85,20 +80,13 @@ final class IgdbGameInfoServiceTest extends TestCase
     public function testMergedListUsesEarliestDateAmongItsChildrensGames(): void
     {
         // Assassin's Creed II: the merged list is linked to a 2016 game, its PS3 child to the 2009 original.
-        $this->database->exec(
-            "INSERT INTO igdb_game (id, name, url, first_release_date, igdb_updated_at) VALUES"
-                . " (127, 'Assassin''s Creed II', '', '2009-11-17', ''), (221822, 'Assassin''s Creed II', '', '2016-11-15', ''),"
-                . " (5, 'Undated', '', NULL, '')"
-        );
-        $links = new IgdbLinkRepository($this->database);
-        $links->save('MERGE_010019', 221822, IgdbLinkSource::Admin);
-        $links->save('NPWR00894_00', 127, IgdbLinkSource::Admin);
-        $links->save('NPWR11435_00', 221822, IgdbLinkSource::Admin);
-        $links->save('NPWR00002_00', 5, IgdbLinkSource::Admin);
-        $this->database->exec(
-            "INSERT INTO trophy_title_meta VALUES ('MERGE_010019', NULL), ('NPWR00894_00', 'MERGE_010019'),"
-                . " ('NPWR11435_00', 'MERGE_010019'), ('NPWR00002_00', 'NPWR07897_00')"
-        );
+        foreach ([127 => '2009-11-17', 221822 => '2016-11-15', 5 => null] as $id => $releaseDate) {
+            $this->fixture->insert('igdb_game', ['id' => $id, 'first_release_date' => $releaseDate]);
+        }
+        $this->addLinkedGame('MERGE_010019', 221822);
+        $this->addLinkedGame('NPWR00894_00', 127, 'MERGE_010019');
+        $this->addLinkedGame('NPWR11435_00', 221822, 'MERGE_010019');
+        $this->addLinkedGame('NPWR00002_00', 5, 'NPWR07897_00');
 
         $merged = $this->service->findForTrophyTitle('MERGE_010019', null, 'PS3,PS4');
         $this->assertSame('2009-11-17', $merged?->firstReleaseDate?->format('Y-m-d'));
@@ -112,5 +100,11 @@ final class IgdbGameInfoServiceTest extends TestCase
             $this->service->findForTrophyTitle('NPWR07897_00', null, 'PS4')?->firstReleaseDate?->format('Y-m-d'),
             'A later or undated child never moves the date.'
         );
+    }
+
+    private function addLinkedGame(string $npCommunicationId, int $igdbGameId, ?string $mergedInto = null): void
+    {
+        $this->fixture->addGame($npCommunicationId, meta: ['parent_np_communication_id' => $mergedInto]);
+        new IgdbLinkRepository($this->database)->save($npCommunicationId, $igdbGameId, IgdbLinkSource::Admin);
     }
 }

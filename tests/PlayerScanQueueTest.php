@@ -5,7 +5,6 @@ declare(strict_types=1);
 use PSN100\Cron\PlayerScanQueue;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanQueueTest extends MysqlTestCase
 {
@@ -17,9 +16,8 @@ final class PlayerScanQueueTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addPlayer(self::ACCOUNT_ID);
-        $fixture->addPlayer('8');
+        $this->fixture->addPlayer(self::ACCOUNT_ID);
+        $this->fixture->addPlayer('8');
         $this->database->exec("INSERT INTO player_queue (online_id, ip_address) VALUES ('Hunter', ''), ('Trader', '')");
         $this->queue = new PlayerScanQueue($this->database);
     }

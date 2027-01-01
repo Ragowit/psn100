@@ -12,25 +12,24 @@ use PSN100\CheatDetection\CheatRuleType;
 use PSN100\PlayerStatus;
 use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/CheatTestCase.php';
 
-final class CheatRuleRequestHandlerTest extends TestCase
+final class CheatRuleRequestHandlerTest extends CheatTestCase
 {
-    private PDO $database;
     private CheatRuleRepository $rules;
     private CheatRuleRequestHandler $handler;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = CheatDetectionTestDatabase::create();
+        parent::setUp();
         $this->rules = new CheatRuleRepository($this->database);
         $this->handler = new CheatRuleRequestHandler(
             $this->database,
             $this->rules,
             new CheatFlagService($this->database, new Psn100Logger($this->database))
         );
-        CheatDetectionTestDatabase::addGame($this->database, 1, 'NPWR00481_00', 'FUEL');
+        $this->addGame(1, 'NPWR00481_00', 'FUEL');
     }
 
     public function testGetRequestDoesNothing(): void
@@ -43,10 +42,10 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testAddPairRuleStoresAndAppliesIt(): void
     {
-        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'FastPlayer');
-        CheatDetectionTestDatabase::addProgress($this->database, 1, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:00:20']);
-        $first = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 33);
-        $second = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 34);
+        $this->addPlayer(1, 'FastPlayer');
+        $this->addProgress(1, 'NPWR00481_00', [33 => '2020-01-01 10:00:00', 34 => '2020-01-01 10:00:20']);
+        $first = $this->addTrophy('NPWR00481_00', 33);
+        $second = $this->addTrophy('NPWR00481_00', 34);
 
         $result = $this->handler->handle(new AdminRequest('POST', [
             'action' => 'add',
@@ -82,7 +81,7 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testAddUnobtainableRuleParsesDatesAndDefaultsTheLabel(): void
     {
-        $trophyId = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 2);
+        $trophyId = $this->addTrophy('NPWR00481_00', 2);
 
         $result = $this->handler->handle(new AdminRequest('POST', [
             'action' => 'add',
@@ -105,9 +104,9 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testAddRejectsInvalidInput(): void
     {
-        $trophyId = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 2);
-        CheatDetectionTestDatabase::addGame($this->database, 2, 'NPWR00500_00', 'Other game');
-        $otherGameTrophyId = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00500_00', 3);
+        $trophyId = $this->addTrophy('NPWR00481_00', 2);
+        $this->addGame(2, 'NPWR00500_00', 'Other game');
+        $otherGameTrophyId = $this->addTrophy('NPWR00500_00', 3);
         $valid = [
             'action' => 'add',
             'rule_type' => 'unobtainable',
@@ -150,12 +149,12 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testEditChangesTheTrophyAndReappliesTheRule(): void
     {
-        $oldTrophy = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 2);
-        $newTrophy = CheatDetectionTestDatabase::addTrophy($this->database, 'NPWR00481_00', 3);
-        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'OldMatch');
-        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'NewMatch');
-        CheatDetectionTestDatabase::addProgress($this->database, 1, 'NPWR00481_00', [2 => '2020-01-01 00:00:00']);
-        CheatDetectionTestDatabase::addProgress($this->database, 2, 'NPWR00481_00', [3 => '2020-01-01 00:00:00']);
+        $oldTrophy = $this->addTrophy('NPWR00481_00', 2);
+        $newTrophy = $this->addTrophy('NPWR00481_00', 3);
+        $this->addPlayer(1, 'OldMatch');
+        $this->addPlayer(2, 'NewMatch');
+        $this->addProgress(1, 'NPWR00481_00', [2 => '2020-01-01 00:00:00']);
+        $this->addProgress(2, 'NPWR00481_00', [3 => '2020-01-01 00:00:00']);
         $this->handler->handle(new AdminRequest('POST', [
             'action' => 'add',
             'rule_type' => 'unobtainable',
@@ -164,7 +163,7 @@ final class CheatRuleRequestHandlerTest extends TestCase
             'trophy_id' => (string) $oldTrophy,
         ]));
         $id = $this->rules->findAll()[0]->id;
-        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(PlayerStatus::FLAGGED, $this->fetchStatus(1));
 
         $result = $this->handler->handle(new AdminRequest('POST', [
             'action' => 'edit',
@@ -189,14 +188,14 @@ final class CheatRuleRequestHandlerTest extends TestCase
         $this->assertSame('FUEL', $rule?->label);
         $this->assertSame('Fixed', $rule?->note);
         $this->assertSame(CheatRuleMode::AUTO, $rule?->mode, 'The edit form does not change the mode.');
-        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
-        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(2));
+        $this->assertSame(PlayerStatus::NORMAL, $this->fetchStatus(1));
+        $this->assertSame(PlayerStatus::FLAGGED, $this->fetchStatus(2));
         $this->assertSame([$id => 1], new CheatFindingRepository($this->database)->countByRule());
     }
 
     public function testEditRejectsInvalidInputAndKeepsTheRule(): void
     {
-        $id = CheatDetectionTestDatabase::insertRule($this->database, [
+        $id = $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR00481_00',
             'label' => 'FUEL',
@@ -216,16 +215,16 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testDeleteRemovesTheRuleAndUnflagsItsPlayers(): void
     {
-        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Player');
-        CheatDetectionTestDatabase::addProgress($this->database, 1, 'NPWR00481_00', [2 => '2020-01-01 00:00:00']);
-        $id = CheatDetectionTestDatabase::insertRule($this->database, [
+        $this->addPlayer(1, 'Player');
+        $this->addProgress(1, 'NPWR00481_00', [2 => '2020-01-01 00:00:00']);
+        $id = $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR00481_00',
             'label' => 'FUEL',
             'order_id' => 2,
         ]);
         $this->handler->handle(new AdminRequest('POST', ['action' => 'rerun', 'rule_id' => (string) $id]));
-        $this->assertSame(PlayerStatus::FLAGGED->value, $this->status(1));
+        $this->assertSame(PlayerStatus::FLAGGED, $this->fetchStatus(1));
 
         $result = $this->handler->handle(new AdminRequest('POST', ['action' => 'delete', 'rule_id' => (string) $id]));
 
@@ -233,7 +232,7 @@ final class CheatRuleRequestHandlerTest extends TestCase
         $this->assertSame(['Player'], $result->players);
         $this->assertSame(null, $this->rules->findById($id));
         $this->assertSame([], new CheatFindingRepository($this->database)->countByRule());
-        $this->assertSame(PlayerStatus::NORMAL->value, $this->status(1));
+        $this->assertSame(PlayerStatus::NORMAL, $this->fetchStatus(1));
     }
 
     public function testRuleActionsRequireAnExistingRule(): void
@@ -245,7 +244,7 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
     public function testDeactivateAndRerunInactiveRule(): void
     {
-        $id = CheatDetectionTestDatabase::insertRule($this->database, [
+        $id = $this->insertRule([
             'rule_type' => 'unobtainable',
             'np_communication_id' => 'NPWR00481_00',
             'label' => 'FUEL',
@@ -257,13 +256,5 @@ final class CheatRuleRequestHandlerTest extends TestCase
 
         $this->assertSame('Rule #' . $id . ' turned off. 0 player(s) unflagged and queued for a rescan.', $off->successMessage);
         $this->assertSame('Rule ' . $id . ' is not active.', $rerun->errorMessage);
-    }
-
-    private function status(int $accountId): int
-    {
-        $statement = $this->database->prepare('SELECT status FROM player WHERE account_id = ?');
-        $statement->execute([$accountId]);
-
-        return (int) $statement->fetchColumn();
     }
 }

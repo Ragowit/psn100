@@ -5,132 +5,75 @@ declare(strict_types=1);
 use PSN100\GameAvailabilityStatus;
 use PSN100\GameStatusService;
 
-final class GameStatusServiceTest extends TestCase
-{
-    private PDO $database;
-    private GameStatusService $service;
+require_once __DIR__ . '/InterruptedPdo.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
+final class GameStatusServiceTest extends MysqlTestCase
+{
+    private const string GAME = 'NPWR00001_00';
+
+    private int $gameId = 0;
+
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        $this->database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL)');
-        $this->database->exec('CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, status INTEGER NOT NULL, obsolete_ids TEXT NULL, psnprofiles_id TEXT NULL, in_game_rarity_points INTEGER NOT NULL DEFAULT 0)');
-        $this->database->exec('CREATE TABLE psn100_change (change_type TEXT NOT NULL, param_1 INTEGER NOT NULL)');
-        $this->database->exec("INSERT INTO trophy_title (id, np_communication_id) VALUES (1, 'NPWR-1')");
-        $this->database->exec("INSERT INTO trophy_title_meta (np_communication_id, status) VALUES ('NPWR-1', 0)");
-
-        $this->service = new GameStatusService($this->database);
+        parent::setUp();
+        $this->gameId = $this->fixture->addGame(self::GAME);
     }
 
-    public function testUpdateGameStatusUpdatesDatabaseAndReturnsStatusText(): void
+    public function testSavesTheStatusAndAddsItToTheChangelog(): void
     {
-        $statusText = $this->service->updateGameStatus(1, GameAvailabilityStatus::DELISTED);
+        $service = new GameStatusService($this->database);
 
-        $this->assertSame('delisted', $statusText);
+        $this->assertSame('delisted', $service->updateGameStatus($this->gameId, GameAvailabilityStatus::DELISTED));
+        $this->assertSame([1, [['GAME_DELISTED', $this->gameId]]], $this->fetchStatusAndChanges());
 
-        $status = $this->database
-            ->query('SELECT status FROM trophy_title_meta WHERE np_communication_id = "NPWR-1"')
-            ->fetchColumn();
-        $this->assertSame(1, (int) $status);
-
-        $changes = $this->database
-            ->query('SELECT change_type, param_1 FROM psn100_change')
-            ->fetchAll(PDO::FETCH_ASSOC);
-
+        $this->assertSame('merged', $service->updateGameStatus($this->gameId, GameAvailabilityStatus::MERGED));
         $this->assertSame(
-            [
-                ['change_type' => 'GAME_DELISTED', 'param_1' => 1],
-            ],
-            array_map(
-                static fn (array $row): array => [
-                    'change_type' => $row['change_type'],
-                    'param_1' => (int) $row['param_1'],
-                ],
-                $changes
-            )
+            [2, [['GAME_DELISTED', $this->gameId], ['GAME_MERGE', $this->gameId]]],
+            $this->fetchStatusAndChanges()
         );
     }
 
-    public function testUpdateGameStatusSupportsMergedStatus(): void
+    public function testRefusesAGameThatDoesNotExist(): void
     {
-        $statusText = $this->service->updateGameStatus(1, GameAvailabilityStatus::MERGED);
-
-        $this->assertSame('merged', $statusText);
-
-        $status = $this->database
-            ->query('SELECT status FROM trophy_title_meta WHERE np_communication_id = "NPWR-1"')
-            ->fetchColumn();
-        $this->assertSame(GameAvailabilityStatus::MERGED->value, (int) $status);
-
-        $changes = $this->database
-            ->query('SELECT change_type, param_1 FROM psn100_change')
-            ->fetchAll(PDO::FETCH_ASSOC);
-
-        $this->assertSame(
-            [
-                ['change_type' => 'GAME_MERGE', 'param_1' => 1],
-            ],
-            array_map(
-                static fn (array $row): array => [
-                    'change_type' => $row['change_type'],
-                    'param_1' => (int) $row['param_1'],
-                ],
-                $changes
-            )
-        );
-    }
-
-    public function testUpdateGameStatusRollsBackWhenLoggingFails(): void
-    {
-        $this->database->exec('CREATE TRIGGER fail_insert BEFORE INSERT ON psn100_change BEGIN SELECT RAISE(ABORT, "log failure"); END;');
-
-        try {
-            $this->service->updateGameStatus(1, GameAvailabilityStatus::OBSOLETE);
-            $this->fail('Expected exception was not thrown.');
-        } catch (Throwable $exception) {
-            $this->assertStringContainsString('log failure', $exception->getMessage());
+        foreach ([$this->gameId + 1 => 'Unable to find the specified game.', -5 => 'Game ID must be a non-negative integer.'] as $gameId => $message) {
+            try {
+                new GameStatusService($this->database)->updateGameStatus($gameId, GameAvailabilityStatus::DELISTED);
+                $this->fail('The game does not exist.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertSame($message, $exception->getMessage());
+            }
         }
 
-        $status = $this->database
-            ->query('SELECT status FROM trophy_title_meta WHERE np_communication_id = "NPWR-1"')
-            ->fetchColumn();
-        $this->assertSame(0, (int) $status);
-
-        $changeCount = $this->database
-            ->query('SELECT COUNT(*) FROM psn100_change')
-            ->fetchColumn();
-        $this->assertSame(0, (int) $changeCount);
+        $this->assertFalse($this->database->inTransaction());
+        $this->assertSame([0, []], $this->fetchStatusAndChanges());
     }
 
-    public function testUpdateGameStatusRejectsNegativeGameId(): void
+    public function testSavesNothingWhenTheChangelogFails(): void
     {
+        $connection = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $connection->interruptBefore('psn100_change', static fn () => throw new PDOException('Lost connection'));
+
         try {
-            $this->service->updateGameStatus(-5, GameAvailabilityStatus::DELISTED);
-            $this->fail('Expected InvalidArgumentException was not thrown.');
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame('Game ID must be a non-negative integer.', $exception->getMessage());
+            new GameStatusService($connection)->updateGameStatus($this->gameId, GameAvailabilityStatus::OBSOLETE);
+            $this->fail('The change could not be added to the changelog.');
+        } catch (PDOException $exception) {
+            $this->assertSame('Lost connection', $exception->getMessage());
         }
+
+        $this->assertFalse($connection->inTransaction());
+        $this->assertSame([0, []], $this->fetchStatusAndChanges());
     }
 
-    public function testUpdateGameStatusThrowsWhenGameDoesNotExist(): void
+    /**
+     * @return array{int, list<array{string, int}>}
+     */
+    private function fetchStatusAndChanges(): array
     {
-        try {
-            $this->service->updateGameStatus(999, GameAvailabilityStatus::DELISTED);
-            $this->fail('Expected InvalidArgumentException was not thrown.');
-        } catch (InvalidArgumentException $exception) {
-            $this->assertSame('Unable to find the specified game.', $exception->getMessage());
-        }
-
-        $changeCount = $this->database
-            ->query('SELECT COUNT(*) FROM psn100_change')
-            ->fetchColumn();
-        $this->assertSame(0, (int) $changeCount);
-
-        $status = $this->database
-            ->query('SELECT status FROM trophy_title_meta WHERE np_communication_id = "NPWR-1"')
-            ->fetchColumn();
-        $this->assertSame(0, (int) $status);
+        return [
+            $this->fixture->fetchValue('SELECT status FROM trophy_title_meta WHERE np_communication_id = ?', [self::GAME]),
+            $this->fixture->execute('SELECT change_type, param_1 FROM psn100_change ORDER BY id')->fetchAll(PDO::FETCH_NUM),
+        ];
     }
 }

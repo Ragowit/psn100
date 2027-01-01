@@ -6,13 +6,13 @@ namespace PSN100\Cron;
 
 use DateTimeImmutable;
 use PDO;
+use PDOException;
 use PSN100\Admin\DeletePlayerService;
 use PSN100\PlayerStatus;
 use PSN100\PlayStation\PsnException;
 use PSN100\PlayStation\TrophySummary;
 use PSN100\PlayStation\TrophyUser;
 use PSN100\Psn100Logger;
-use RuntimeException;
 
 /**
  * Marks players as private or missing at Sony, and deletes those who stay that way.
@@ -143,12 +143,12 @@ final readonly class PlayerScanPrivacyService
 
         try {
             $this->deletePlayerService->deletePlayerByAccountId($accountId, keepCheatRecord: true);
-        } catch (RuntimeException $exception) {
+        } catch (PDOException $exception) {
             // The next check tries again.
             $this->logger->log(sprintf(
                 'Could not delete private or missing player (%s): %s',
                 $accountId,
-                $exception->getPrevious()?->getMessage() ?? $exception->getMessage()
+                $exception->getMessage()
             ));
         }
     }

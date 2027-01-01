@@ -4,51 +4,51 @@ declare(strict_types=1);
 
 use PSN100\Admin\LogEntryFormatter;
 use PSN100\Admin\LogPage;
+use PSN100\Admin\LogPageResult;
 use PSN100\Admin\LogService;
 
-final class AdminLogPageTest extends TestCase
+require_once __DIR__ . '/MysqlTestCase.php';
+
+final class AdminLogPageTest extends MysqlTestCase
 {
-    public function testHandleDeletesMultipleLogEntries(): void
+    public function testDeletesTheSelectedEntries(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
+        $first = $this->addEntry();
+        $second = $this->addEntry();
+        $this->addEntry();
 
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (1, 'NPWR00001_00', 'Example Game')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'First entry for deletion test')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 11:00:00', 'Second entry for deletion test')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 12:00:00', 'Third entry for deletion test')");
+        $result = $this->post(
+            ['delete_ids' => [(string) $first, (string) $second, 'invalid', (string) $second], 'delete_selected' => '1']
+        );
 
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
-        $page = new LogPage($service, 10);
-
-        $result = $page->handle([], ['delete_ids' => ['1', '2', 'invalid', '2'], 'delete_selected' => '1'], 'POST');
-
-        $this->assertSame('Deleted 2 log entries (IDs: 1, 2).', $result->getSuccessMessage());
+        $this->assertSame("Deleted 2 log entries (IDs: {$first}, {$second}).", $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());
-        $this->assertSame(1, $service->countEntries());
+        $this->assertCount(1, $result->getEntries());
     }
 
-    public function testHandleReportsWhenNoSelectedEntriesAreDeleted(): void
+    public function testSaysSoWhenNoneOfTheSelectedEntriesExists(): void
     {
-        $database = new PDO('sqlite::memory:');
-        $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $database->exec('CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT, name TEXT)');
-        $database->exec('CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, time TEXT, message TEXT)');
+        $missing = $this->addEntry() + 1;
 
-        $database->exec("INSERT INTO trophy_title (id, np_communication_id, name) VALUES (5, 'NPWR00005_00', 'Example Game 5')");
-        $database->exec("INSERT INTO log (time, message) VALUES ('2024-05-01 10:00:00', 'Only entry remaining after failed delete')");
-
-        $formatter = new LogEntryFormatter($database);
-        $service = new LogService($database, $formatter);
-        $page = new LogPage($service, 10);
-
-        $result = $page->handle([], ['delete_ids' => ['99', '0', 'abc'], 'delete_selected' => '1'], 'POST');
+        $result = $this->post(['delete_ids' => [(string) $missing, '0', 'abc'], 'delete_selected' => '1']);
 
         $this->assertSame('No matching log entries were found for the selected IDs.', $result->getErrorMessage());
         $this->assertSame(null, $result->getSuccessMessage());
-        $this->assertSame(1, $service->countEntries());
+        $this->assertCount(1, $result->getEntries());
+    }
+
+    private function addEntry(): int
+    {
+        return $this->fixture->insert('log', ['message' => 'Something happened']);
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    private function post(array $fields): LogPageResult
+    {
+        $service = new LogService($this->database, new LogEntryFormatter($this->database));
+
+        return new LogPage($service, 10)->handle([], $fields, 'POST');
     }
 }

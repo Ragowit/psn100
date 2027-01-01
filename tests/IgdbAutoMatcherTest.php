@@ -19,8 +19,7 @@ use PSN100\Igdb\IgdbSubmissionKind;
 use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Psn100Logger;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/IgdbTestDatabase.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
 /**
  * Answers games searches from a map of search term => IGDB games.
@@ -62,29 +61,17 @@ final class IgdbAutoMatcherTestTransport implements IgdbHttpTransport
     }
 }
 
-final class IgdbAutoMatcherTest extends TestCase
+final class IgdbAutoMatcherTest extends MysqlTestCase
 {
-    private PDO $database;
-
     private IgdbLinkRepository $links;
-
-    private int $nextTitleId = 1;
 
     private DateTimeImmutable $now;
 
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = IgdbTestDatabase::create();
-        $this->database->exec(
-            'CREATE TABLE trophy_title (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL, name TEXT NOT NULL, '
-            . 'platform TEXT NOT NULL)'
-        );
-        $this->database->exec(
-            'CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, owners INTEGER NOT NULL DEFAULT 0, '
-            . 'status INTEGER NOT NULL DEFAULT 0)'
-        );
+        parent::setUp();
         $this->links = new IgdbLinkRepository($this->database);
-        $this->nextTitleId = 1;
         $this->now = new DateTimeImmutable('2026-12-20 12:00:00');
     }
 
@@ -271,10 +258,11 @@ final class IgdbAutoMatcherTest extends TestCase
 
     private function addTitle(string $np, string $name, string $platform, int $owners = 0, int $status = 0): void
     {
-        $title = $this->database->prepare('INSERT INTO trophy_title VALUES (?, ?, ?, ?)');
-        $title->execute([$this->nextTitleId++, $np, $name, $platform]);
-        $meta = $this->database->prepare('INSERT INTO trophy_title_meta VALUES (?, ?, ?)');
-        $meta->execute([$np, $owners, $status]);
+        $this->fixture->addGame(
+            $np,
+            ['name' => $name, 'platform' => $platform],
+            ['owners' => $owners, 'status' => $status]
+        );
     }
 
     /**

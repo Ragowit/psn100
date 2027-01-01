@@ -11,12 +11,9 @@ use PSN100\PsnpPlusClient;
 
 require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class AdminPendingTaskServiceTest extends MysqlTestCase
 {
-    private MysqlTrophyFixture $fixture;
-
     private string $cacheFile;
 
     #[\Override]
@@ -24,7 +21,6 @@ final class AdminPendingTaskServiceTest extends MysqlTestCase
     {
         parent::setUp();
         PsnpPlusClient::clearCachedList();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->cacheFile = sys_get_temp_dir() . '/admin-pending-' . uniqid('', true) . '.json';
     }
 

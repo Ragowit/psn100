@@ -11,84 +11,20 @@ use PSN100\PlayerGamesSort;
 use PSN100\PlayerStatus;
 use PSN100\SearchQueryHelper;
 
-final class PlayerGamesServiceTest extends TestCase
+require_once __DIR__ . '/MysqlTestCase.php';
+
+final class PlayerGamesServiceTest extends MysqlTestCase
 {
     private const int PLAYER = 42;
     private const int OTHER_PLAYER = 43;
-
-    private PDO $pdo;
 
     private PlayerGamesService $service;
 
     #[\Override]
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
-        $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $this->pdo->exec(
-            <<<'SQL'
-            CREATE TABLE trophy_title (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                np_communication_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                icon_url TEXT NOT NULL DEFAULT 'icon.png',
-                platform TEXT NOT NULL DEFAULT 'PS5',
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE trophy_title_meta (
-                np_communication_id TEXT PRIMARY KEY,
-                status INTEGER NOT NULL DEFAULT 0,
-                region TEXT NULL,
-                rarity_points INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_points INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE trophy_group (
-                np_communication_id TEXT NOT NULL,
-                group_id TEXT NOT NULL,
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (np_communication_id, group_id)
-            );
-            CREATE TABLE trophy (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                np_communication_id TEXT NOT NULL,
-                group_id TEXT NOT NULL,
-                type TEXT NOT NULL
-            );
-            CREATE TABLE trophy_meta (
-                trophy_id INTEGER PRIMARY KEY,
-                status INTEGER NOT NULL DEFAULT 0,
-                rarity_point INTEGER NOT NULL DEFAULT 0,
-                in_game_rarity_point INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE TABLE trophy_earned (
-                trophy_id INTEGER NOT NULL,
-                account_id INTEGER NOT NULL,
-                earned INTEGER NOT NULL,
-                PRIMARY KEY (trophy_id, account_id)
-            );
-            CREATE TABLE trophy_title_player (
-                np_communication_id TEXT NOT NULL,
-                account_id INTEGER NOT NULL,
-                bronze INTEGER NOT NULL DEFAULT 0,
-                silver INTEGER NOT NULL DEFAULT 0,
-                gold INTEGER NOT NULL DEFAULT 0,
-                platinum INTEGER NOT NULL DEFAULT 0,
-                progress INTEGER NOT NULL DEFAULT 0,
-                last_updated_date TEXT NOT NULL DEFAULT '2024-01-01 00:00:00',
-                first_trophy_date TEXT NULL,
-                last_trophy_date TEXT NULL,
-                PRIMARY KEY (np_communication_id, account_id)
-            );
-            SQL
-        );
-
-        $this->service = new PlayerGamesService($this->pdo, new SearchQueryHelper());
+        parent::setUp();
+        $this->service = new PlayerGamesService($this->database, new SearchQueryHelper());
     }
 
     public function testFiltersOnStatusProgressAndPlatform(): void
@@ -131,6 +67,49 @@ final class PlayerGamesServiceTest extends TestCase
 
         $this->assertSame([2, 51], [$paginator->getCurrentPage(), $paginator->getTotalCount()]);
         $this->assertSame(['NPWR051'], $this->names($this->service->getGames($player, $filter, $paginator)));
+    }
+
+    public function testThePagesTogetherListEveryGameOnceInEveryOrder(): void
+    {
+        foreach (range(1, 110) as $number) {
+            $this->addGame(sprintf('NPWR%03d', $number));
+            $this->play(sprintf('NPWR%03d', $number), []);
+        }
+
+        $this->database->exec("UPDATE trophy_title SET name = 'The Same Name'");
+        $player = new Player(self::PLAYER, 'Player');
+
+        foreach (PlayerGamesSort::cases() as $sort) {
+            $filter = PlayerGamesFilter::fromQuery(['sort' => $sort->value, 'search' => 'same name']);
+            $listed = [];
+
+            foreach ([1, 2, 3] as $page) {
+                $paginator = $this->service->createPaginator($player, $filter, $page);
+                $games = $this->service->getGames($player, $filter, $paginator);
+                array_push($listed, ...array_map(static fn (PlayerGame $game): int => $game->game->id, $games));
+            }
+
+            $this->assertCount(110, array_unique($listed), "Some are listed twice when sorted by {$sort->value}.");
+        }
+    }
+
+    public function testTheHardestAndTheLatestGamesComeFirst(): void
+    {
+        $this->addGame('GAME1', ['default' => ['bronze']], points: [[20, 1]]);
+        $this->addGame('GAME2', ['default' => ['bronze']], points: [[10, 3]]);
+        $this->addGame('GAME3', ['default' => ['bronze']], points: [[30, 2]]);
+        $this->play('GAME1', ['last_updated_date' => '2026-12-31 10:00:02']);
+        $this->play('GAME2', ['last_updated_date' => '2026-12-31 10:00:03']);
+        $this->play('GAME3', ['last_updated_date' => '2026-12-31 10:00:01']);
+
+        $expectedNames = [
+            [PlayerGamesSort::Date, ['GAME2', 'GAME1', 'GAME3']],
+            [PlayerGamesSort::MaxDifficulty, ['GAME2', 'GAME3', 'GAME1']],
+            [PlayerGamesSort::MaxRarity, ['GAME3', 'GAME1', 'GAME2']],
+        ];
+        foreach ($expectedNames as [$sort, $names]) {
+            $this->assertSame($names, $this->names($this->getGames(['sort' => $sort->value])), "Sorted by {$sort->value}.");
+        }
     }
 
     public function testBaseFilterFindsGamesWithEveryObtainableTrophyOfTheBaseGame(): void
@@ -197,8 +176,8 @@ final class PlayerGamesServiceTest extends TestCase
     public function testAGameHasTheTrophiesAndPointsOfThePlayer(): void
     {
         $this->addGame('NPWR777', platform: 'PS4');
-        $this->pdo->exec('UPDATE trophy_title SET bronze = 2, silver = 3, gold = 4, platinum = 1');
-        $this->pdo->exec('UPDATE trophy_title_meta SET rarity_points = 654, in_game_rarity_points = 222');
+        $this->database->exec('UPDATE trophy_title SET bronze = 2, silver = 3, gold = 4, platinum = 1');
+        $this->database->exec('UPDATE trophy_title_meta SET rarity_points = 654, in_game_rarity_points = 222');
         $this->play('NPWR777', [
             'bronze' => 1,
             'silver' => 2,
@@ -231,28 +210,41 @@ final class PlayerGamesServiceTest extends TestCase
         $this->assertSame('Completed in 4 days and 1 hours', $game->completionLabel);
     }
 
-    public function testFormatCompletionLabelIncludesCalendarUnits(): void
+    public function testOnlyACompletedGameTellsHowLongItTook(): void
     {
-        $method = new ReflectionMethod(PlayerGamesService::class, 'formatCompletionLabel');
+        $games = [
+            ['2024-01-01 00:00:00', '2025-03-05 06:07:08', 100, 'Completed in 1 years and 2 months'],
+            ['2024-01-01 00:00:00', '2025-03-05 06:07:08', 99, null],
+            ['2024-01-01 00:00:00', '2024-01-01 00:00:00', 100, null],
+            [null, null, 100, null],
+        ];
 
-        $label = $method->invoke($this->service, '2024-01-01 00:00:00', '2025-03-05 06:07:08');
+        foreach ($games as $index => [$firstTrophy, $lastTrophy, $progress, $expected]) {
+            $this->addGame("NPWR00{$index}");
+            $this->play("NPWR00{$index}", [
+                'progress' => $progress,
+                'first_trophy_date' => $firstTrophy,
+                'last_trophy_date' => $lastTrophy,
+            ]);
+            $labels[] = $expected;
+        }
 
-        $this->assertSame('Completed in 1 years and 2 months', $label);
+        $this->assertSame($labels, array_column($this->getGames(['sort' => PlayerGamesSort::Name->value]), 'completionLabel'));
     }
 
-    public function testIgnoresInvalidDatesOfTheTrophies(): void
+    public function testTheBestMatchesOfASearchComeFirst(): void
     {
-        $this->addGame('NPWR778');
-        $this->play('NPWR778', [
-            'progress' => 100,
-            'first_trophy_date' => 'not-a-date',
-            'last_trophy_date' => 'still-not-a-date',
-        ]);
+        $names = ['Racer', 'The Final Fantasy', 'FINAL FANTASY VII REMAKE', 'Final Fantasy VII', 'My Final Fantasy VII'];
+        foreach ($names as $index => $name) {
+            $this->addGame("NPWR00{$index}");
+            $this->play("NPWR00{$index}", []);
+            $this->fixture->execute('UPDATE trophy_title SET name = ? WHERE name = ?', [$name, "NPWR00{$index}"]);
+        }
 
-        $games = $this->getGames([]);
-
-        $this->assertCount(1, $games);
-        $this->assertSame(null, $games[0]->completionLabel);
+        $this->assertSame(
+            ['Final Fantasy VII', 'FINAL FANTASY VII REMAKE', 'My Final Fantasy VII', 'The Final Fantasy'],
+            $this->names($this->getGames(['search' => 'final fantasy 7']))
+        );
     }
 
     /**
@@ -268,13 +260,7 @@ final class PlayerGamesServiceTest extends TestCase
         array $unobtainable = [],
         array $points = [],
     ): void {
-        $this->insert('trophy_title', [
-            'np_communication_id' => $npCommunicationId,
-            'name' => $npCommunicationId,
-            'platform' => $platform,
-        ]);
-        $this->insert('trophy_title_meta', [
-            'np_communication_id' => $npCommunicationId,
+        $this->fixture->addGame($npCommunicationId, ['platform' => $platform], [
             'status' => $status,
             'rarity_points' => array_sum(array_column($points, 0)),
             'in_game_rarity_points' => array_sum(array_column($points, 1)),
@@ -285,71 +271,46 @@ final class PlayerGamesServiceTest extends TestCase
             $counts = [];
 
             foreach ($types as $type) {
-                $obtainable = !in_array($number, $unobtainable, true);
-                $counts[$type] = ($counts[$type] ?? 0) + (int) $obtainable;
-                $this->insert('trophy', [
-                    'np_communication_id' => $npCommunicationId,
-                    'group_id' => (string) $groupId,
-                    'type' => $type,
-                ]);
-                $this->insert('trophy_meta', [
-                    'trophy_id' => (int) $this->pdo->lastInsertId(),
-                    'status' => (int) !$obtainable,
+                $isObtainable = !in_array($number, $unobtainable, true);
+                $counts[$type] = ($counts[$type] ?? 0) + (int) $isObtainable;
+                $this->fixture->addTrophy($npCommunicationId, (string) $groupId, $number, $type, meta: [
+                    'status' => (int) !$isObtainable,
                     'rarity_point' => $points[$number][0] ?? 0,
                     'in_game_rarity_point' => $points[$number][1] ?? 0,
                 ]);
                 $number++;
             }
 
-            $this->insert('trophy_group', [
+            $this->fixture->insert('trophy_group', [
                 'np_communication_id' => $npCommunicationId,
                 'group_id' => (string) $groupId,
-            ] + $counts);
-        }
-    }
-
-    /**
-     * @param array<string, int|string> $titlePlayer
-     * @param list<int> $earned trophy numbers
-     * @param list<int> $notEarned trophy numbers with saved progress
-     */
-    private function play(
-        string $npCommunicationId,
-        array $titlePlayer,
-        array $earned = [],
-        array $notEarned = [],
-        int $accountId = self::PLAYER,
-    ): void {
-        $this->insert('trophy_title_player', [
-            'np_communication_id' => $npCommunicationId,
-            'account_id' => $accountId,
-        ] + $titlePlayer);
-        $query = $this->pdo->prepare('SELECT id FROM trophy WHERE np_communication_id = ? ORDER BY id');
-        $query->execute([$npCommunicationId]);
-        $trophyIds = $query->fetchAll(PDO::FETCH_COLUMN);
-
-        foreach ([...$earned, ...$notEarned] as $number) {
-            $this->insert('trophy_earned', [
-                'trophy_id' => $trophyIds[$number],
-                'account_id' => $accountId,
-                'earned' => (int) in_array($number, $earned, true),
+                'name' => (string) $groupId,
+                ...$counts,
             ]);
         }
     }
 
     /**
-     * @param array<string, int|string> $row
+     * @param array<string, int|string|null> $progress columns of trophy_title_player
+     * @param list<int> $earned trophy numbers
+     * @param list<int> $notEarned trophy numbers with saved progress
      */
-    private function insert(string $table, array $row): void
-    {
-        $this->pdo
-            ->prepare(sprintf(
-                'INSERT INTO %s (%s) VALUES (%s)',
-                $table,
-                implode(', ', array_keys($row)),
-                implode(', ', array_fill(0, count($row), '?'))
-            ))
-            ->execute(array_values($row));
+    private function play(
+        string $npCommunicationId,
+        array $progress,
+        array $earned = [],
+        array $notEarned = [],
+        int $accountId = self::PLAYER,
+    ): void {
+        $this->fixture->addProgress($npCommunicationId, (string) $accountId, $progress);
+
+        foreach ([...$earned, ...$notEarned] as $number) {
+            $this->fixture->insert('trophy_earned', [
+                'trophy_id' => $this->fixture->trophyId($npCommunicationId, $number),
+                'account_id' => $accountId,
+                'earned' => (int) in_array($number, $earned, true),
+            ]);
+        }
     }
 
     /**

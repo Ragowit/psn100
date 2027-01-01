@@ -12,7 +12,6 @@ use PSN100\Psn100Logger;
 
 require_once __DIR__ . '/FakePsnHttpTransport.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
 {
@@ -26,8 +25,6 @@ final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
         'earnedDateTime' => '2024-06-15T10:30:00Z',
     ];
 
-    private MysqlTrophyFixture $fixture;
-
     /** @var list<int> */
     private array $waits = [];
 
@@ -35,7 +32,6 @@ final class PlayerScanTrophyProgressSynchronizerTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->waits = [];
     }
 

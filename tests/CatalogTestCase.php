@@ -11,7 +11,6 @@ use PSN100\Image\PsnImageResolver;
 
 require_once __DIR__ . '/FakePictureServer.php';
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 require_once __DIR__ . '/PsnTitleFixture.php';
 require_once __DIR__ . '/TemporaryImageDirectory.php';
 
@@ -20,8 +19,6 @@ require_once __DIR__ . '/TemporaryImageDirectory.php';
  */
 abstract class CatalogTestCase extends MysqlTestCase
 {
-    protected MysqlTrophyFixture $fixture;
-
     protected FakePictureServer $pictureServer;
 
     protected TemporaryImageDirectory $images;
@@ -33,7 +30,6 @@ abstract class CatalogTestCase extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->pictureServer = new FakePictureServer();
         $this->images = new TemporaryImageDirectory();
         $this->pictureProblems = [];

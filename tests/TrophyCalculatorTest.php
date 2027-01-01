@@ -5,11 +5,9 @@ declare(strict_types=1);
 use PSN100\TrophyCalculator;
 use PSN100\TrophyTotalsSql;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/MysqlTestDatabase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
+require_once __DIR__ . '/MysqlTestCase.php';
 
-final class TrophyCalculatorTest extends TestCase
+final class TrophyCalculatorTest extends MysqlTestCase
 {
     private const string TITLE = 'NPWR00001_00';
     private const string OTHER_TITLE = 'NPWR00002_00';
@@ -17,21 +15,8 @@ final class TrophyCalculatorTest extends TestCase
     private const string PLAYER = '7';
     private const string OTHER_PLAYER = '8';
 
-    private ?MysqlTrophyFixture $fixture = null;
-
-    #[\Override]
-    protected function setUp(): void
-    {
-        $database = MysqlTestDatabase::connect();
-        $this->fixture = $database === null ? null : new MysqlTrophyFixture($database);
-    }
-
     public function testScanCountsWhatThereIsToEarnAndWhatThePlayerHasEarned(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, [
             'default' => ['platinum', 'gold', 'silver', 'bronze', 'bronze'],
             '001' => ['silver', 'bronze'],
@@ -62,10 +47,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testScanSavesAPlayerWhoHasEarnedNothing(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
 
         $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-04-05 12:30:00');
@@ -78,10 +59,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testAccountIdsAbovePhpIntMaxStayExact(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze']]);
         $this->fixture->earn(self::TITLE, '9223372036854775809', [0 => '2024-01-01 00:00:00']);
 
@@ -97,10 +74,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testNewTrophiesChangeTheProgressOfEveryPlayerOfTheTitle(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['platinum', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
         $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
@@ -119,10 +92,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testInterruptedRecalculationIsFinishedByTheNextOne(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
         $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
@@ -137,10 +106,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testProgressCanBeRepairedInATitleThatHasNotChanged(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['gold', 'gold']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
         $this->calculator()->recalculateScannedTitle(self::TITLE, self::PLAYER, '2024-01-01 00:00:00');
@@ -155,10 +120,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testScannedTitleTakesTheGivenDateAndTheMergedTitleTheLatestOne(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->addMergedTitles();
         $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [0 => '2023-01-01 00:00:00', 1 => '2024-01-01 00:00:00']);
         $this->fixture->earn(self::TITLE, self::PLAYER, [1 => '2024-01-01 00:00:00']);
@@ -179,10 +140,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testMergedTitleIsCalculatedForEveryPlayerOfTheChild(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->addMergedTitles();
         $this->fixture->earn(self::TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
         $this->fixture->earn(self::MERGED_TITLE, self::PLAYER, [2 => '2024-01-01 00:00:00']);
@@ -218,17 +175,13 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testMergeCountsTrophiesThatWereSavedAfterItsTransactionBegan(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->addMergedTitles();
         $this->fixture->execute('INSERT INTO trophy_earned (trophy_id, account_id, earned) VALUES (?, 7, 0)', [
             $this->fixture->trophyId(self::MERGED_TITLE, 0),
         ]);
         $scan = new MysqlTrophyFixture(MysqlTestDatabase::openSecondConnection());
 
-        $this->fixture->database->beginTransaction();
+        $this->database->beginTransaction();
         $this->fixture->fetchValue('SELECT COUNT(*) FROM trophy_earned');
         $scan->execute('UPDATE trophy_earned SET earned = 1 WHERE account_id = 7');
         $scan->execute(
@@ -238,17 +191,13 @@ final class TrophyCalculatorTest extends TestCase
             [self::TITLE]
         );
         $this->calculator()->recalculateMergedTitle(self::MERGED_TITLE, self::TITLE);
-        $this->fixture->database->commit();
+        $this->database->commit();
 
         $this->assertSame(25, $this->fetchProgress(self::MERGED_TITLE, self::PLAYER));
     }
 
     public function testStatusChangeRecalculatesTheTitleAndThoseWhoHaveEarnedTheTrophies(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['bronze', 'bronze', 'silver']]);
         $this->fixture->earn(self::TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00', 1 => '2024-02-02 00:00:00']);
         $this->fixture->earn(self::TITLE, self::OTHER_PLAYER, [1 => '2024-01-01 00:00:00']);
@@ -271,11 +220,7 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testProgressIsTheShareOfThePointsRoundedDown(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
-        $query = $this->fixture->database->prepare(
+        $query = $this->database->prepare(
             'WITH RECURSIVE numbers AS (SELECT 0 AS n UNION ALL SELECT n + 1 FROM numbers WHERE n < 63)
             SELECT ttp.silver, ' . TrophyTotalsSql::PROGRESS . '
             FROM (SELECT n AS silver, 0 AS bronze, 0 AS gold, :earned_platinum AS platinum FROM numbers) AS ttp
@@ -303,10 +248,6 @@ final class TrophyCalculatorTest extends TestCase
 
     public function testNothingToEarnCountsAsCompletedAndTheFirstPointAsOnePercent(): void
     {
-        if ($this->fixture === null) {
-            return;
-        }
-
         $this->fixture->addTitle(self::TITLE, ['default' => ['platinum']]);
         $this->fixture->addTitle(self::OTHER_TITLE, ['default' => array_fill(0, 101, 'bronze')]);
         $this->fixture->earn(self::OTHER_TITLE, self::PLAYER, [0 => '2024-01-01 00:00:00']);
@@ -321,11 +262,11 @@ final class TrophyCalculatorTest extends TestCase
     private function addMergedTitles(): void
     {
         foreach ([self::TITLE, self::OTHER_TITLE, self::MERGED_TITLE] as $title) {
-            $this->fixture?->addTitle($title, ['default' => ['bronze', 'bronze', 'silver']]);
+            $this->fixture->addTitle($title, ['default' => ['bronze', 'bronze', 'silver']]);
         }
 
-        $this->fixture?->addMerge(self::TITLE, self::MERGED_TITLE);
-        $this->fixture?->addMerge(self::OTHER_TITLE, self::MERGED_TITLE);
+        $this->fixture->addMerge(self::TITLE, self::MERGED_TITLE);
+        $this->fixture->addMerge(self::OTHER_TITLE, self::MERGED_TITLE);
     }
 
     private function calculator(): TrophyCalculator

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 /**
  * Starts the scripts in wwwroot/cron as cron does, in processes of their own.
@@ -20,11 +19,10 @@ final class CronScriptTest extends MysqlTestCase
 
     public function testTheJobsUpdateWhatTheyShould(): void
     {
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addTitle(self::GAME, ['default' => ['bronze']]);
-        $fixture->addPlayer(self::PLAYER);
-        $fixture->earn(self::GAME, self::PLAYER, ['2026-01-01 00:00:00']);
-        $fixture->execute(
+        $this->fixture->addTitle(self::GAME, ['default' => ['bronze']]);
+        $this->fixture->addPlayer(self::PLAYER);
+        $this->fixture->earn(self::GAME, self::PLAYER, ['2026-01-01 00:00:00']);
+        $this->fixture->execute(
             'INSERT INTO trophy_title_player (np_communication_id, account_id, bronze, silver, gold, platinum, progress,
                 last_updated_date)
             VALUES (?, ?, 1, 0, 0, 0, 100, NOW())',

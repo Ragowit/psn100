@@ -6,7 +6,6 @@ use PSN100\PlayerRepository;
 use PSN100\PlayerStatus;
 
 require_once __DIR__ . '/MysqlTestCase.php';
-require_once __DIR__ . '/MysqlTrophyFixture.php';
 
 final class PlayerRepositoryTest extends MysqlTestCase
 {
@@ -33,9 +32,8 @@ final class PlayerRepositoryTest extends MysqlTestCase
 
     public function testTheProfileOfAPlayerIsReplacedAndNothingElse(): void
     {
-        $fixture = new MysqlTrophyFixture($this->database);
-        $fixture->addPlayer(self::ACCOUNT_ID);
-        $fixture->addPlayer('8');
+        $this->fixture->addPlayer(self::ACCOUNT_ID);
+        $this->fixture->addPlayer('8');
         $this->database->exec('UPDATE player SET bronze = 7, status = 4');
 
         $this->repository->upsertFromPsnProfile(self::ACCOUNT_ID, 'Collector', 'no', 'new.png', true, 'I collect.');

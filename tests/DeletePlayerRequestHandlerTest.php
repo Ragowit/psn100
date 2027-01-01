@@ -4,270 +4,124 @@ declare(strict_types=1);
 
 use PSN100\Admin\AdminRequest;
 use PSN100\Admin\DeletePlayerRequestHandler;
+use PSN100\Admin\DeletePlayerRequestResult;
 use PSN100\Admin\DeletePlayerService;
 
-final class DeletePlayerRequestHandlerTest extends TestCase
+require_once __DIR__ . '/InterruptedPdo.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/PageProcess.php';
+
+final class DeletePlayerRequestHandlerTest extends MysqlTestCase
 {
-    private PDO $database;
-
-    private DeletePlayerRequestHandler $handler;
-
+    #[\Override]
     protected function setUp(): void
     {
-        $this->database = new PDO('sqlite::memory:');
-        $this->database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-        $this->createTables();
-
-        $service = new DeletePlayerService($this->database);
-        $this->handler = new DeletePlayerRequestHandler($service);
+        parent::setUp();
+        $this->fixture->addPlayer('5005', ['online_id' => 'Example<User>']);
+        $this->fixture->insert('player_report', ['account_id' => 5005]);
+        $this->fixture->insert('player_report', ['account_id' => 5005, 'ip_address' => '127.0.0.2']);
     }
 
-    public function testHandleRequestReturnsEmptyResultForGet(): void
+    public function testThePageItselfDeletesNothing(): void
     {
-        $request = new AdminRequest('GET', []);
-
-        $result = $this->handler->handleRequest($request);
+        $result = $this->handle([], 'GET');
 
         $this->assertSame(null, $result->getSuccessMessage());
         $this->assertSame(null, $result->getErrorMessage());
         $this->assertSame(null, $result->getConfirmation());
+        $this->assertSame(1, $this->countPlayers());
     }
 
-    public function testHandleRequestReturnsErrorWhenNoIdentifiersProvided(): void
+    public function testRefusesWhatNamesNoPlayer(): void
     {
-        $request = new AdminRequest('POST', [
-            'account_id' => '',
-            'online_id' => '',
-        ]);
+        $refused = [
+            'Please provide an account ID or an online ID.' => ['account_id' => '', 'online_id' => ''],
+            'Please provide a numeric account ID.' => ['account_id' => '12ab'],
+            'No player was found with that account ID.' => ['account_id' => '1234', 'online_id' => 'Example<User>'],
+            'No player was found with that online ID.' => ['account_id' => '', 'online_id' => 'MissingUser'],
+        ];
 
-        $result = $this->handler->handleRequest($request);
+        foreach ($refused as $message => $fields) {
+            $result = $this->handle([...$fields, 'confirm_delete' => '1']);
 
-        $this->assertSame('<p>Please provide an account ID or an online ID.</p>', $result->getErrorMessage());
-        $this->assertSame(null, $result->getConfirmation());
+            $this->assertSame("<p>{$message}</p>", $result->getErrorMessage());
+            $this->assertSame(null, $result->getConfirmation());
+        }
+
+        $this->assertSame(1, $this->countPlayers());
     }
 
-    public function testHandleRequestReturnsErrorForInvalidAccountId(): void
+    public function testAsksBeforeItDeletesThePlayer(): void
     {
-        $request = new AdminRequest('POST', [
-            'account_id' => '12ab',
-        ]);
+        foreach ([['account_id' => '5005'], ['online_id' => 'example<user>']] as $fields) {
+            $result = $this->handle($fields);
 
-        $result = $this->handler->handleRequest($request);
+            $this->assertSame('5005', $result->getConfirmation()?->getAccountId());
+            $this->assertSame('Example<User>', $result->getConfirmation()->getOnlineId());
+            $this->assertSame(null, $result->getErrorMessage());
+            $this->assertSame(null, $result->getSuccessMessage());
+        }
 
-        $this->assertSame('<p>Please provide a numeric account ID.</p>', $result->getErrorMessage());
-        $this->assertSame(null, $result->getConfirmation());
-    }
+        $this->assertSame(1, $this->countPlayers());
 
-    public function testHandleRequestReturnsErrorWhenOnlineIdNotFound(): void
-    {
-        $request = new AdminRequest('POST', [
-            'account_id' => '',
-            'online_id' => 'MissingUser',
-        ]);
-
-        $result = $this->handler->handleRequest($request);
-
-        $this->assertSame('<p>No player was found with that online ID.</p>', $result->getErrorMessage());
-        $this->assertSame(null, $result->getConfirmation());
-    }
-
-    public function testHandleRequestReturnsErrorWhenAccountIdNotFound(): void
-    {
-        $request = new AdminRequest('POST', [
-            'account_id' => '1234',
-            'online_id' => '',
-        ]);
-
-        $result = $this->handler->handleRequest($request);
-
-        $this->assertSame('<p>No player was found with that account ID.</p>', $result->getErrorMessage());
-        $this->assertSame(null, $result->getConfirmation());
-    }
-
-    public function testHandleRequestDeletesPlayerByAccountId(): void
-    {
-        $this->insertPlayerData('5005', 'DeleteById');
-
-        $confirmationRequest = new AdminRequest('POST', [
-            'account_id' => '5005',
-            'online_id' => '',
-        ]);
-
-        $confirmationResult = $this->handler->handleRequest($confirmationRequest);
-
-        $this->assertSame(null, $confirmationResult->getErrorMessage());
-        $this->assertSame(null, $confirmationResult->getSuccessMessage());
-
-        $confirmation = $confirmationResult->getConfirmation();
-        $this->assertTrue($confirmation !== null);
-        $this->assertSame('5005', $confirmation->getAccountId());
-        $this->assertSame('DeleteById', $confirmation->getOnlineId());
-
-        $request = new AdminRequest('POST', [
-            'account_id' => '5005',
-            'online_id' => 'DeleteById',
-            'confirm_delete' => '1',
-        ]);
-
-        $result = $this->handler->handleRequest($request);
-
-        $this->assertSame(null, $result->getErrorMessage());
-
-        $success = $result->getSuccessMessage();
-        $this->assertTrue($success !== null);
-        $this->assertStringContainsString('Deleted data for account ID 5005.', $success);
-        $this->assertStringContainsString('trophy_earned: 2 rows deleted', $success);
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '5005'")->fetchColumn());
-    }
-
-    public function testHandleRequestDeletesPlayerByOnlineId(): void
-    {
-        $this->insertPlayerData('6006', 'DeleteByOnline');
-
-        $confirmationRequest = new AdminRequest('POST', [
-            'account_id' => '',
-            'online_id' => 'DeleteByOnline',
-        ]);
-
-        $confirmationResult = $this->handler->handleRequest($confirmationRequest);
-
-        $this->assertSame(null, $confirmationResult->getErrorMessage());
-        $this->assertSame(null, $confirmationResult->getSuccessMessage());
-
-        $confirmation = $confirmationResult->getConfirmation();
-        $this->assertTrue($confirmation !== null);
-        $this->assertSame('6006', $confirmation->getAccountId());
-        $this->assertSame('DeleteByOnline', $confirmation->getOnlineId());
-
-        $request = new AdminRequest('POST', [
-            'account_id' => '6006',
-            'online_id' => 'DeleteByOnline',
-            'confirm_delete' => '1',
-        ]);
-
-        $result = $this->handler->handleRequest($request);
-
-        $this->assertSame(null, $result->getErrorMessage());
-
-        $success = $result->getSuccessMessage();
-        $this->assertTrue($success !== null);
-        $this->assertStringContainsString('Deleted data for account ID 6006.', $success);
-        $this->assertSame(0, (int) $this->database->query("SELECT COUNT(*) FROM player WHERE account_id = '6006'")->fetchColumn());
-    }
-
-    public function testHandleRequestCanOptThePlayerOut(): void
-    {
-        $this->insertPlayerData('7007', 'OptOutPlayer');
-
-        $result = $this->handler->handleRequest(new AdminRequest('POST', [
-            'account_id' => '7007',
-            'online_id' => 'OptOutPlayer',
-            'confirm_delete' => '1',
-            'opt_out' => '1',
-        ]));
-
-        $this->assertStringContainsString('opted out', (string) $result->getSuccessMessage());
-        $this->assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM player')->fetchColumn());
-        $this->assertSame(
-            '7007',
-            (string) $this->database->query('SELECT account_id FROM player_opt_out')->fetchColumn()
+        $result = $this->handle(
+            ['account_id' => '5005', 'online_id' => 'Example<User>', 'confirm_delete' => '1']
         );
+
+        $this->assertSame(null, $result->getErrorMessage());
+        $this->assertSame(null, $result->getConfirmation());
+        $success = (string) $result->getSuccessMessage();
+        $this->assertStringContainsString('<p>Deleted data for account ID 5005.</p><ul><li>player: 1 rows deleted</li>', $success);
+        $this->assertStringContainsString('<li>player_report: 2 rows deleted</li>', $success);
+        $this->assertSame(0, $this->countPlayers());
+        $this->assertSame(0, $this->fixture->fetchValue('SELECT COUNT(*) FROM player_opt_out'));
     }
 
-    private function createTables(): void
+    public function testThePageLinksToThePlayerAndSendsTheAnswer(): void
     {
-        $this->database->exec('CREATE TABLE cheat_rule (id INTEGER PRIMARY KEY, mode TEXT, is_active INTEGER)');
-        $this->database->exec('CREATE TABLE player_opt_out (account_id TEXT PRIMARY KEY)');
-        $this->database->exec('CREATE TABLE trophy_earned (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE trophy_title_player (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL,
-            np_communication_id TEXT,
-            rarity_points INTEGER NOT NULL DEFAULT 0,
-            in_game_rarity_points INTEGER NOT NULL DEFAULT 0,
-            in_game_common INTEGER NOT NULL DEFAULT 0,
-            in_game_uncommon INTEGER NOT NULL DEFAULT 0,
-            in_game_rare INTEGER NOT NULL DEFAULT 0,
-            in_game_epic INTEGER NOT NULL DEFAULT 0,
-            in_game_legendary INTEGER NOT NULL DEFAULT 0
-        )');
-        $this->database->exec('CREATE TABLE player_ranking (
-            account_id TEXT PRIMARY KEY,
-            ranking INTEGER NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_report (
-            report_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id TEXT NOT NULL,
-            ip_address TEXT NOT NULL,
-            explanation TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_cheat_finding (
-            account_id TEXT NOT NULL,
-            rule_id INTEGER NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player_cheat_manual_flag (
-            account_id TEXT PRIMARY KEY
-        )');
-        $this->database->exec('CREATE TABLE player_queue (
-            online_id TEXT PRIMARY KEY,
-            ip_address TEXT NOT NULL
-        )');
-        $this->database->exec('CREATE TABLE player (
-            account_id TEXT PRIMARY KEY,
-            online_id TEXT
-        )');
-        $this->database->exec('CREATE TABLE log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            message TEXT
-        )');
+        $this->fixture->execute("INSERT INTO admin_user (username, password_hash) VALUES ('admin', '')");
+
+        $html = PageProcess::send('admin/delete-player.php', ['online_id' => 'example<user>']);
+
+        $this->assertStringContainsString('<a href="/player/Example%3CUser%3E" target="_blank"', $html);
+        $this->assertStringContainsString('>Example&lt;User&gt;</a>?', $html);
+        $fields = ['account_id' => '5005', 'online_id' => 'Example&lt;User&gt;', 'confirm_delete' => '1'];
+        foreach ($fields as $name => $value) {
+            $this->assertStringContainsString("<input type=\"hidden\" name=\"{$name}\" value=\"{$value}\">", $html);
+        }
     }
 
-    private function insertPlayerData(string $accountId, string $onlineId): void
+    public function testCanOptThePlayerOut(): void
     {
-        $this->database->exec(sprintf(
-            "INSERT INTO player (account_id, online_id) VALUES ('%s', '%s')",
-            $accountId,
-            $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_title_player (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_ranking (account_id, ranking) VALUES ('%s', 1)",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_report (account_id, ip_address, explanation) VALUES ('%s', '127.0.0.1', 'test')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_cheat_finding (account_id, rule_id) VALUES ('%s', 1)",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_cheat_manual_flag (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO player_queue (online_id, ip_address) VALUES ('%s', '127.0.0.1')",
-            $onlineId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO log (message) VALUES ('Player (%s) deleted')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_earned (account_id) VALUES ('%s')",
-            $accountId
-        ));
-        $this->database->exec(sprintf(
-            "INSERT INTO trophy_earned (account_id) VALUES ('%s')",
-            $accountId
-        ));
+        $result = $this->handle(['account_id' => '5005', 'confirm_delete' => '1', 'opt_out' => '1']);
+
+        $this->assertStringContainsString("The player is opted out and won't be added again.", (string) $result->getSuccessMessage());
+        $this->assertSame(0, $this->countPlayers());
+        $this->assertSame(5005, $this->fixture->fetchValue('SELECT account_id FROM player_opt_out'));
+    }
+
+    public function testSaysSoWhenThePlayerCouldNotBeDeleted(): void
+    {
+        $connection = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $connection->interruptBefore('DELETE FROM player', static fn () => throw new PDOException('A secret'));
+
+        $result = $this->handle(['account_id' => '5005', 'confirm_delete' => '1'], database: $connection);
+
+        $this->assertSame('<p>Failed to delete player data. Please try again.</p>', $result->getErrorMessage());
+        $this->assertSame(1, $this->countPlayers());
+    }
+
+    /**
+     * @param array<string, string> $fields
+     */
+    private function handle(array $fields, string $method = 'POST', ?PDO $database = null): DeletePlayerRequestResult
+    {
+        return new DeletePlayerRequestHandler(new DeletePlayerService($database ?? $this->database))
+            ->handleRequest(new AdminRequest($method, $fields));
+    }
+
+    private function countPlayers(): int
+    {
+        return (int) $this->fixture->fetchValue('SELECT COUNT(*) FROM player');
     }
 }
