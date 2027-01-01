@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/MysqlTestCase.php';
 require_once __DIR__ . '/MysqlTrophyFixture.php';
+require_once __DIR__ . '/PageProcess.php';
 
 /**
- * Opens /stream/ in a PHP process of its own, as OBS does.
+ * Opens /stream/ as OBS does.
  */
 final class StreamOverlayTest extends MysqlTestCase
 {
@@ -35,7 +36,7 @@ final class StreamOverlayTest extends MysqlTestCase
 
     public function testShowsProgressAndQueuesThePlayer(): void
     {
-        $html = $this->render(['progress' => self::ONLINE_ID, 'game' => '', 'stats' => '']);
+        $html = PageProcess::open('stream/index.php', ['progress' => self::ONLINE_ID, 'game' => '', 'stats' => '']);
 
         $this->assertStringContainsString('Overlay Game', $html);
         $this->assertStringContainsString('1/2', $html);
@@ -47,7 +48,7 @@ final class StreamOverlayTest extends MysqlTestCase
 
     public function testNorefreshLeavesOutTheRefresh(): void
     {
-        $html = $this->render(['player' => self::ONLINE_ID, 'norefresh' => '']);
+        $html = PageProcess::open('stream/index.php', ['player' => self::ONLINE_ID, 'norefresh' => '']);
 
         $this->assertStringContainsString('4321', $html);
         $this->assertFalse(str_contains($html, 'http-equiv="refresh"'));
@@ -60,37 +61,12 @@ final class StreamOverlayTest extends MysqlTestCase
             $this->fixture->execute("UPDATE player SET {$private}");
 
             foreach (['progress', 'player'] as $overlay) {
-                $html = $this->render([$overlay => self::ONLINE_ID, 'game' => '', 'stats' => '']);
+                $html = PageProcess::open('stream/index.php', [$overlay => self::ONLINE_ID, 'game' => '', 'stats' => '']);
 
                 $this->assertStringContainsString('</html>', $html);
                 $this->assertFalse(str_contains($html, 'Overlay Game'));
                 $this->assertFalse(str_contains($html, '4321'));
             }
         }
-    }
-
-    /**
-     * @param array<string, string> $parameters
-     */
-    private function render(array $parameters): string
-    {
-        $code = sprintf(
-            '$_GET = %s; $_SERVER["REMOTE_ADDR"] = "192.0.2.1"; require %s;',
-            var_export($parameters, true),
-            var_export(dirname(__DIR__) . '/wwwroot/stream/index.php', true)
-        );
-        $process = proc_open(
-            [PHP_BINARY, '-d', 'display_errors=stderr', '-r', $code],
-            [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
-            $pipes,
-            null,
-            MysqlTestDatabase::processEnvironment()
-        );
-        $this->assertTrue(is_resource($process));
-        $output = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        $this->assertSame(0, proc_close($process));
-
-        return $output;
     }
 }

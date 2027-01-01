@@ -43,6 +43,11 @@ final readonly class AdminNavigation
             new AdminNavigationItem('IGDB Status', '/admin/igdb-status.php'),
             new AdminNavigationItem('IGDB Suggestions', '/admin/igdb.php', AdminPendingTask::IgdbSuggestion),
             new AdminNavigationItem('Logs', '/admin/log.php', AdminPendingTask::LogEntry),
+            new AdminNavigationItem(
+                'Merge Differences',
+                '/admin/merge-differences.php',
+                AdminPendingTask::MergeDifference
+            ),
             new AdminNavigationItem('Player Queue', '/admin/queue.php'),
             new AdminNavigationItem('PSN Game Lookup', '/admin/psn-game-lookup.php'),
             new AdminNavigationItem('PSN Player Lookup', '/admin/psn-player-lookup.php'),

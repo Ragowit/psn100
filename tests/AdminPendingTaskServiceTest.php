@@ -9,31 +9,26 @@ use PSN100\Admin\AdminPendingTaskService;
 use PSN100\PlayerStatus;
 use PSN100\PsnpPlusClient;
 
-require_once __DIR__ . '/TestCase.php';
-require_once __DIR__ . '/CheatDetectionTestDatabase.php';
+require_once __DIR__ . '/InterruptedPdo.php';
+require_once __DIR__ . '/MysqlTestCase.php';
+require_once __DIR__ . '/MysqlTrophyFixture.php';
 
-final class AdminPendingTaskServiceTest extends TestCase
+final class AdminPendingTaskServiceTest extends MysqlTestCase
 {
-    private PDO $database;
+    private MysqlTrophyFixture $fixture;
 
     private string $cacheFile;
 
+    #[\Override]
     protected function setUp(): void
     {
+        parent::setUp();
         PsnpPlusClient::clearCachedList();
+        $this->fixture = new MysqlTrophyFixture($this->database);
         $this->cacheFile = sys_get_temp_dir() . '/admin-pending-' . uniqid('', true) . '.json';
-
-        $this->database = CheatDetectionTestDatabase::create();
-        $this->database->exec(
-            <<<'SQL'
-            CREATE TABLE igdb_submission (id INTEGER PRIMARY KEY, np_communication_id TEXT NOT NULL);
-            CREATE TABLE player_report (report_id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL);
-            CREATE TABLE trophy_title_meta (np_communication_id TEXT PRIMARY KEY, psnprofiles_id INTEGER);
-            CREATE TABLE trophy_meta (trophy_id INTEGER PRIMARY KEY, status INTEGER NOT NULL DEFAULT 0);
-            SQL
-        );
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         PsnpPlusClient::clearCachedList();
@@ -47,14 +42,17 @@ final class AdminPendingTaskServiceTest extends TestCase
         $this->assertSame(0, $this->count(AdminPendingTask::CheatReview));
         $this->assertSame(0, $this->count(AdminPendingTask::IgdbSuggestion));
         $this->assertSame(0, $this->count(AdminPendingTask::LogEntry));
+        $this->assertSame(0, $this->count(AdminPendingTask::MergeDifference));
         $this->assertSame(0, $this->count(AdminPendingTask::PlayerReport));
     }
 
     public function testIgdbSuggestionsAreCountedPerTrophyList(): void
     {
+        $this->fixture->addTitle('NPWR00001_00', []);
+        $this->fixture->addTitle('NPWR00002_00', []);
         $this->database->exec(
-            "INSERT INTO igdb_submission (np_communication_id) VALUES
-                ('NPWR00001_00'), ('NPWR00001_00'), ('NPWR00002_00')"
+            "INSERT INTO igdb_submission (np_communication_id, kind, ip_address) VALUES
+                ('NPWR00001_00', 1, '192.0.2.1'), ('NPWR00001_00', 1, '192.0.2.2'), ('NPWR00002_00', 1, '192.0.2.1')"
         );
 
         $this->assertSame(2, $this->count(AdminPendingTask::IgdbSuggestion));
@@ -67,10 +65,26 @@ final class AdminPendingTaskServiceTest extends TestCase
         $this->assertSame(3, $this->count(AdminPendingTask::LogEntry));
     }
 
+    public function testMergedGamesAreCountedWhenAVersionHasNewTrophies(): void
+    {
+        foreach (['MERGE_000001' => 'NPWR00001_00', 'MERGE_000002' => 'NPWR00002_00'] as $game => $version) {
+            $this->fixture->addTitle($game, ['default' => ['bronze']]);
+            $this->fixture->addTitle($version, ['default' => ['bronze']]);
+            $this->fixture->addMerge($version, $game);
+        }
+
+        $this->fixture->addTrophy('NPWR00002_00', 'default', 1, 'gold');
+
+        $this->assertSame(1, $this->count(AdminPendingTask::MergeDifference));
+    }
+
     public function testReportsForUnknownPlayersAreNotCounted(): void
     {
-        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'Reported');
-        $this->database->exec('INSERT INTO player_report (account_id) VALUES (1), (1), (99)');
+        $this->fixture->addPlayer('1');
+        $this->database->exec(
+            "INSERT INTO player_report (account_id, ip_address, explanation) VALUES
+                (1, '192.0.2.1', ''), (1, '192.0.2.2', ''), (99, '192.0.2.1', '')"
+        );
 
         $this->assertSame(2, $this->count(AdminPendingTask::PlayerReport));
     }
@@ -82,10 +96,11 @@ final class AdminPendingTaskServiceTest extends TestCase
         $inactiveReview = $this->insertRule('review', 0);
         $auto = $this->insertRule('auto', 1);
 
-        CheatDetectionTestDatabase::addPlayer($this->database, 1, 'NeedsReview');
-        CheatDetectionTestDatabase::addPlayer($this->database, 2, 'Flagged', PlayerStatus::FLAGGED->value);
-        CheatDetectionTestDatabase::addPlayer($this->database, 3, 'InactiveRule');
-        CheatDetectionTestDatabase::addPlayer($this->database, 4, 'AutoRule');
+        foreach (['1', '2', '3', '4'] as $accountId) {
+            $this->fixture->addPlayer($accountId);
+        }
+
+        $this->fixture->execute('UPDATE player SET status = ? WHERE account_id = 2', [PlayerStatus::FLAGGED->value]);
 
         foreach (
             [
@@ -93,11 +108,11 @@ final class AdminPendingTaskServiceTest extends TestCase
                 [5, $review], // No player row: the kept record of a deleted cheater.
             ] as [$accountId, $ruleId]
         ) {
-            $this->database
-                ->prepare(
-                    'INSERT INTO player_cheat_finding (account_id, rule_id, np_communication_id) VALUES (?, ?, ?)'
-                )
-                ->execute([$accountId, $ruleId, 'NPWR00001_00']);
+            $this->fixture->execute(
+                "INSERT INTO player_cheat_finding (account_id, rule_id, np_communication_id)
+                VALUES (?, ?, 'NPWR00001_00')",
+                [$accountId, $ruleId]
+            );
         }
 
         $this->assertSame(1, $this->count(AdminPendingTask::CheatReview));
@@ -108,10 +123,12 @@ final class AdminPendingTaskServiceTest extends TestCase
         // 1: same on both sides, 2: differs, 3: not on the PSNP+ list, 999: unknown PSNProfiles ID.
         foreach ([1, 2, 3] as $id) {
             $np = sprintf('NPWR%05d_00', $id);
-            CheatDetectionTestDatabase::addGame($this->database, $id, $np, 'Game ' . $id);
-            $this->database->prepare('INSERT INTO trophy_title_meta VALUES (?, ?)')->execute([$np, 100 + $id]);
-            $trophyId = CheatDetectionTestDatabase::addTrophy($this->database, $np, 0);
-            $this->database->prepare('INSERT INTO trophy_meta VALUES (?, 1)')->execute([$trophyId]);
+            $this->fixture->addTitle($np, ['default' => ['bronze']]);
+            $this->fixture->setUnobtainable($np, 0);
+            $this->fixture->execute(
+                'UPDATE trophy_title_meta SET psnprofiles_id = ? WHERE np_communication_id = ?',
+                [100 + $id, $np]
+            );
         }
         $this->writeCache([101 => ['trophies' => [1]], 102 => ['trophies' => [2]], 999 => ['trophies' => [1]]]);
 
@@ -138,12 +155,13 @@ final class AdminPendingTaskServiceTest extends TestCase
 
     public function testFailingCountIsUnknownAndLogged(): void
     {
-        $this->database->exec('DROP TABLE igdb_submission');
+        $database = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $database->interruptBefore('FROM log', static fn (): never => throw new PDOException('The table is broken.'));
         $errorLog = $this->cacheFile . '.log';
         $previous = ini_set('error_log', $errorLog);
 
         try {
-            $count = $this->count(AdminPendingTask::IgdbSuggestion);
+            $count = new AdminPendingTaskService($database)->count(AdminPendingTask::LogEntry);
             $logged = (string) file_get_contents($errorLog);
         } finally {
             ini_set('error_log', (string) $previous);
@@ -153,7 +171,10 @@ final class AdminPendingTaskServiceTest extends TestCase
         }
 
         $this->assertSame(null, $count);
-        $this->assertTrue(str_contains($logged, 'Unable to count pending admin task IgdbSuggestion'));
+        $this->assertStringContainsString(
+            'Unable to count pending admin task LogEntry: The table is broken.',
+            $logged
+        );
     }
 
     public function testNavigationLinksEveryTaskToItsPage(): void
@@ -170,6 +191,7 @@ final class AdminPendingTaskServiceTest extends TestCase
                 'CheatReview' => '/admin/cheat-detection.php',
                 'IgdbSuggestion' => '/admin/igdb.php',
                 'LogEntry' => '/admin/log.php',
+                'MergeDifference' => '/admin/merge-differences.php',
                 'PsnpPlusDifference' => '/admin/psnp-plus.php',
                 'PlayerReport' => '/admin/report.php',
             ],
@@ -186,14 +208,13 @@ final class AdminPendingTaskServiceTest extends TestCase
 
     private function insertRule(string $mode, int $isActive): int
     {
-        return CheatDetectionTestDatabase::insertRule($this->database, [
-            'rule_type' => 'unobtainable',
-            'mode' => $mode,
-            'is_active' => $isActive,
-            'np_communication_id' => 'NPWR00001_00',
-            'label' => 'Game',
-            'order_id' => 1,
-        ]);
+        $this->fixture->execute(
+            "INSERT INTO cheat_rule (rule_type, mode, is_active, np_communication_id, label, order_id, note)
+            VALUES ('unobtainable', ?, ?, 'NPWR00001_00', 'Game', 1, '')",
+            [$mode, $isActive]
+        );
+
+        return (int) $this->database->lastInsertId();
     }
 
     /**

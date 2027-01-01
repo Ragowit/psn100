@@ -59,7 +59,7 @@ final readonly class GameMerger
             $child = StoredTitle::load($this->database, $childNpCommunicationId);
             $parent = StoredTitle::load($this->database, $parentNpCommunicationId);
             $knownConnections = $this->mergedGames->fetchConnections($childNpCommunicationId);
-            $connections = self::findConnections($child, $parent, $knownConnections, $method);
+            $connections = $method->connect($child->trophies, $parent->trophies, $knownConnections);
 
             if ($connections === []) {
                 throw new MergeException('None of the trophies match, so the games were not merged.');
@@ -120,30 +120,6 @@ final readonly class GameMerger
         return is_array($trophy)
             ? [(string) $trophy['np_communication_id'], (int) $trophy['order_id']]
             : throw new MergeException(sprintf('There is no trophy with id %d.', $trophyId));
-    }
-
-    /**
-     * @param array<int, int> $connections the parent's order ids by the child's, before the merge
-     * @return array<int, int> the same after it
-     */
-    private static function findConnections(
-        StoredTitle $child,
-        StoredTitle $parent,
-        array $connections,
-        MergeMethod $method,
-    ): array {
-        $pairs = $method->pair($child->trophies, $parent->trophies);
-
-        foreach (TrophyMatcher::findDoubtfulPairs($child->trophies, $parent->trophies, $connections) as $doubtful) {
-            if (isset($pairs[$doubtful->childOrderId]) || in_array($doubtful->parentOrderId, $pairs, true)) {
-                unset($connections[$doubtful->childOrderId]);
-            }
-        }
-
-        $connections += array_diff($pairs, $connections);
-        ksort($connections);
-
-        return $connections;
     }
 
     /**

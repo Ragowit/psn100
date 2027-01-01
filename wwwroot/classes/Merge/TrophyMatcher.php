@@ -49,6 +49,21 @@ final readonly class TrophyMatcher
     }
 
     /**
+     * Whether two trophies have the same name, text or picture.
+     *
+     * @param array<string, int|string|null> $child
+     * @param array<string, int|string|null> $parent
+     */
+    #[\NoDiscard]
+    public static function areAlike(array $child, array $parent): bool
+    {
+        return array_any(
+            [TrophyKey::name(...), TrophyKey::detail(...), TrophyKey::icon(...)],
+            static fn (\Closure $keyOf): bool => $keyOf(0, $child) !== null && $keyOf(0, $child) === $keyOf(0, $parent)
+        );
+    }
+
+    /**
      * Finds the pairs that a person should look at: the name, text or picture of one of the trophies is that of
      * another trophy in the other version, and none of them speaks for the pair. A version in another language gives
      * nothing to go by.

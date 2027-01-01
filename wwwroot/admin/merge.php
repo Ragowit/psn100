@@ -6,9 +6,14 @@ use PSN100\Admin\AdminBootstrap;
 use PSN100\BootstrapAssets;
 use PSN100\Html;
 use PSN100\Merge\MergeMethod;
+use PSN100\RequestParameter;
 use PSN100\StaticAsset;
 
 require_once __DIR__ . '/bootstrap.php';
+
+$parentId = RequestParameter::toPositiveInt($_GET['parent'] ?? null);
+$childId = RequestParameter::toPositiveInt($_GET['child'] ?? null);
+$selectedMethod = MergeMethod::tryFrom(RequestParameter::toText($_GET['method'] ?? null));
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -42,7 +47,7 @@ require_once __DIR__ . '/bootstrap.php';
                 </div>
             </form>
 
-            <h2 class="h4 mt-5">Merge a game</h2>
+            <h2 class="h4 mt-5" id="merge">Merge a game</h2>
             <p class="text-body-secondary">
                 Can be done again when the child has more trophies, or with another method when trophies were merged
                 with the wrong ones.
@@ -52,11 +57,13 @@ require_once __DIR__ . '/bootstrap.php';
                 <input type="hidden" name="task" value="merge">
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="merge-parent">Game Parent ID</label>
-                    <input type="number" class="form-control" id="merge-parent" name="parent" min="1" required>
+                    <input type="number" class="form-control" id="merge-parent" name="parent" min="1" required
+                        value="<?= $parentId; ?>">
                 </div>
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="merge-child">Game Child ID</label>
-                    <input type="number" class="form-control" id="merge-child" name="child" min="1" required>
+                    <input type="number" class="form-control" id="merge-child" name="child" min="1" required
+                        value="<?= $childId; ?>">
                 </div>
                 <div class="col-12 col-md-6 col-xl-3">
                     <label class="form-label" for="merge-method">Method</label>
@@ -64,7 +71,9 @@ require_once __DIR__ . '/bootstrap.php';
                         <?php
                         foreach (MergeMethod::cases() as $method) {
                             ?>
-                            <option value="<?= Html::escape($method->value); ?>">
+                            <option value="<?= Html::escape($method->value); ?>"<?=
+                                $method === $selectedMethod ? ' selected' : '';
+                            ?>>
                                 <?= Html::escape($method->name); ?>
                             </option>
                             <?php
