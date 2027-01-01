@@ -96,7 +96,8 @@ updating if a cron run gives up.
 - Cron starts a job on time even if the last run is still going. `CronJobRunner::runAlone()`
   locks the script file, so the new process leaves the work to the old one.
 - What a job does must be possible to do again from the start, and it should never keep the scans
-  waiting: read under `READ COMMITTED`, and save a little at a time.
+  waiting: read under `READ COMMITTED`, and save a few rows at a time with
+  `CronJobSteps::runInRanges()`.
 - A scan that can't be finished now starts over (`RestartScanException`). Something odd from
   Sony is only believed when it is the same the second time; `PlayerScanRetries` remembers
   what the scan has started over for. A player whose data stays unusable is postponed for an

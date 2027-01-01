@@ -26,15 +26,19 @@ final readonly class WeeklyCronJob implements CronJobInterface
     #[\Override]
     public function run(): void
     {
-        $this->steps->run('saving the ranks', $this->saveRanks(...));
+        $this->steps->runInRanges(
+            'saving the ranks',
+            fn (): array => KeyRanges::ofPlayers($this->database),
+            $this->saveRanks(...)
+        );
     }
 
-    private function saveRanks(): void
+    private function saveRanks(int $firstPlayer, int $lastPlayer): void
     {
         $normalStatus = PlayerStatus::NORMAL->value;
 
         // A rank of 0 is none at all.
-        $this->database->exec(
+        $query = $this->database->prepare(
             <<<SQL
             UPDATE
                 player p
@@ -46,7 +50,10 @@ final readonly class WeeklyCronJob implements CronJobInterface
                 p.rarity_rank_country_last_week = IFNULL(r.rarity_ranking_country, 0),
                 p.in_game_rarity_rank_last_week = IFNULL(r.in_game_rarity_ranking, 0),
                 p.in_game_rarity_rank_country_last_week = IFNULL(r.in_game_rarity_ranking_country, 0)
+            WHERE
+                p.account_id BETWEEN :first_player AND :last_player
             SQL
         );
+        $query->execute(['first_player' => $firstPlayer, 'last_player' => $lastPlayer]);
     }
 }

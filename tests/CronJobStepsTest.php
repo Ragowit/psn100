@@ -61,6 +61,26 @@ final class CronJobStepsTest extends MysqlTestCase
         $this->assertSame([3, 6, 3, 6], $this->pauses);
     }
 
+    public function testOnlyTheRangeThatFailedStartsOver(): void
+    {
+        $ranges = [];
+
+        $this->createSteps($this->database)->runInRanges(
+            'saving',
+            static fn (): array => [[1, 2], [3, 4], [5, 5]],
+            static function (int $first, int $last) use (&$ranges): void {
+                $ranges[] = [$first, $last];
+
+                if ($ranges === [[1, 2], [3, 4]]) {
+                    throw new RuntimeException('Somebody else is changing 4.');
+                }
+            }
+        );
+
+        $this->assertSame([[1, 2], [3, 4], [3, 4], [5, 5]], $ranges);
+        $this->assertSame([3], $this->pauses);
+    }
+
     public function testAStepStartsOverAlsoWhenTheFailureCanNotBeLogged(): void
     {
         $connection = MysqlTestDatabase::openSecondConnection();

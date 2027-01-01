@@ -104,6 +104,28 @@ final class HourlyCronJobTest extends CronJobTestCase
         );
     }
 
+    public function testAGameThatSomebodyElseIsChangingDoesNotHoldUpTheOthers(): void
+    {
+        for ($number = 1; $number <= 100; $number++) {
+            $this->fixture->addTitle(sprintf('NPWR1%04d_00', $number), []);
+        }
+
+        $this->addPlayersToGame('NPWR10100_00', '100', '1');
+        $this->database->beginTransaction();
+        $this->database->exec(
+            "UPDATE trophy_title_meta SET message = 'Changed' WHERE np_communication_id = 'NPWR10100_00'"
+        );
+        $savedSoFar = [];
+
+        new HourlyCronJob($this->jobDatabase, function () use (&$savedSoFar): void {
+            $savedSoFar = $this->fetchCounts();
+            $this->database->rollBack();
+        })->run();
+
+        $this->assertSame([self::POPULAR_GAME, 107, 12, 0, '11.21'], $savedSoFar[1]);
+        $this->assertSame(['NPWR10100_00', 107, 107, 107, '100.00'], array_last($this->fetchCounts()));
+    }
+
     public function testCountsOfRequestsAreDeletedWhenTheyAreOld(): void
     {
         $rateLimits = new IpRateLimitService($this->database);

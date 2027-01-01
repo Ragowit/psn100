@@ -67,6 +67,20 @@ final readonly class CronJobSteps
         }
     }
 
+    /**
+     * Runs a step for a few rows at a time, so that nobody has to wait long for the rows that it locks.
+     *
+     * @template T of int|string
+     * @param \Closure(): list<array{T, T}> $ranges the first and the last key of the rows each time, from KeyRanges
+     * @param \Closure(T, T): mixed $work
+     */
+    public function runInRanges(string $step, \Closure $ranges, \Closure $work): void
+    {
+        foreach ($this->run($step, $ranges) as [$first, $last]) {
+            $this->run($step, static fn (): mixed => $work($first, $last));
+        }
+    }
+
     private function log(string $message): void
     {
         try {

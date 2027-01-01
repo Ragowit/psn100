@@ -8,11 +8,14 @@ require_once __DIR__ . '/CronJobTestCase.php';
 
 final class WeeklyCronJobTest extends CronJobTestCase
 {
+    /** One more than the job saves at a time. */
+    private const int PLAYERS = 501;
+
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
-        $this->addRankedPlayers(4);
+        $this->addRankedPlayers(self::PLAYERS);
         $this->database->exec(
             'UPDATE player_ranking SET ranking_country = 11, rarity_ranking = 12, rarity_ranking_country = 13,
                 in_game_rarity_ranking = 14, in_game_rarity_ranking_country = 15'
@@ -34,24 +37,29 @@ final class WeeklyCronJobTest extends CronJobTestCase
 
         $this->assertSame(
             [[1, 1, 11, 12, 13, 14, 15], [2, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0], [4, 4, 11, 12, 13, 14, 15]],
-            $this->fetchRanks()
+            array_slice($this->fetchRanks(), 0, 4)
         );
     }
 
-    public function testSavingStartsOverWhenAPlayerIsBeingScanned(): void
+    public function testAPlayerWhoIsBeingScannedDoesNotHoldUpTheOthers(): void
     {
-        $sleeper = $this->standInTheWay(
-            fn (): int|false => $this->database->exec('UPDATE player SET points = 1 WHERE account_id = 4')
-        );
+        $this->database->beginTransaction();
+        $this->database->exec('UPDATE player SET points = 1 WHERE account_id = ' . self::PLAYERS);
+        $savedSoFar = [];
 
-        new WeeklyCronJob($this->jobDatabase, $sleeper)->run();
+        new WeeklyCronJob($this->jobDatabase, function (int $seconds) use (&$savedSoFar): void {
+            $this->pauses[] = $seconds;
+            $savedSoFar = $this->fetchRanks();
+            $this->database->rollBack();
+        })->run();
 
+        $this->assertSame([1, 1, 11, 12, 13, 14, 15], $savedSoFar[0]);
         $this->assertSame([3], $this->pauses);
         $this->assertStringContainsString(
             'Weekly job (saving the ranks) failed, retrying in 3 s: SQLSTATE[HY000]: General error: 1205',
             implode("\n", $this->fetchLog())
         );
-        $this->assertSame([4, 4, 11, 12, 13, 14, 15], array_last($this->fetchRanks()));
+        $this->assertSame([self::PLAYERS, self::PLAYERS, 11, 12, 13, 14, 15], array_last($this->fetchRanks()));
     }
 
     /**

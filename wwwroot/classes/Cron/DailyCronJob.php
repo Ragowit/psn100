@@ -21,8 +21,6 @@ final readonly class DailyCronJob implements CronJobInterface
 {
     private const int PLAYERS_PER_BATCH = 100;
 
-    private const int GAMES_PER_BATCH = 100;
-
     private CronJobSteps $steps;
 
     /**
@@ -40,17 +38,14 @@ final readonly class DailyCronJob implements CronJobInterface
         $this->database->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
 
         $this->steps->run('counting owners', $this->countOwners(...));
-        $games = $this->steps->run('listing games', $this->fetchGames(...));
-
-        foreach (array_chunk($games, self::GAMES_PER_BATCH) as $batch) {
-            $this->steps->run(
-                'saving the rarity',
-                fn () => DatabaseTransaction::run(
-                    $this->database,
-                    fn () => $this->saveRarity($batch[0], array_last($batch))
-                )
-            );
-        }
+        $this->steps->runInRanges(
+            'saving the rarity',
+            fn (): array => KeyRanges::ofGames($this->database),
+            fn (string $firstGame, string $lastGame) => DatabaseTransaction::run(
+                $this->database,
+                fn () => $this->saveRarity($firstGame, $lastGame)
+            )
+        );
     }
 
     private function countOwners(): void
@@ -94,20 +89,6 @@ final readonly class DailyCronJob implements CronJobInterface
             SQL
         );
         $query->execute($accountIds);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function fetchGames(): array
-    {
-        $query = $this->database->prepare(
-            'SELECT np_communication_id FROM trophy_title_meta ORDER BY np_communication_id'
-        );
-        $query->execute();
-
-        /** @var list<string> */
-        return $query->fetchAll(PDO::FETCH_COLUMN);
     }
 
     /**

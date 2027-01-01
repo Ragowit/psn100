@@ -31,7 +31,11 @@ final readonly class HourlyCronJob implements CronJobInterface
         $this->database->exec('SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED');
 
         $this->steps->run('counting players', $this->countPlayers(...));
-        $this->steps->run('saving the counts', $this->savePlayerCounts(...));
+        $this->steps->runInRanges(
+            'saving the counts',
+            fn (): array => KeyRanges::ofGames($this->database),
+            $this->savePlayerCounts(...)
+        );
         $this->steps->run('old rate limits', new IpRateLimitService($this->database)->deleteOld(...));
     }
 
@@ -57,9 +61,9 @@ final readonly class HourlyCronJob implements CronJobInterface
         );
     }
 
-    private function savePlayerCounts(): void
+    private function savePlayerCounts(string $firstGame, string $lastGame): void
     {
-        $this->database->exec(
+        $query = $this->database->prepare(
             <<<'SQL'
             UPDATE
                 trophy_title_meta ttm
@@ -69,7 +73,10 @@ final readonly class HourlyCronJob implements CronJobInterface
                 ttm.owners_completed = IFNULL(tp.owners_completed, 0),
                 ttm.recent_players = IFNULL(tp.recent_players, 0),
                 ttm.difficulty = IFNULL(tp.owners_completed / tp.owners * 100, 0)
+            WHERE
+                ttm.np_communication_id BETWEEN :first_game AND :last_game
             SQL
         );
+        $query->execute(['first_game' => $firstGame, 'last_game' => $lastGame]);
     }
 }
