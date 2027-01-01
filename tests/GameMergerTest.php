@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\Merge\GameMerger;
 use PSN100\Merge\MergeMethod;
 use PSN100\Merge\MergeProgress;
+use PSN100\TrophyCalculator;
 
 require_once __DIR__ . '/MergeTestCase.php';
 
@@ -271,6 +272,13 @@ final class GameMergerTest extends MergeTestCase
         $this->merger->merge($ps5, $merged, MergeMethod::Order);
         $this->merger->merge($ps4, $merged, MergeMethod::Order);
         $this->assertSame([0, 1], array_keys($this->fixture->fetchTrophies(self::MERGED, '7')));
+        // Sony has changed the date since it was saved in the merged game.
+        $this->change('trophy_earned', ['earned_date' => '2023-03-03 00:00:00'], [
+            'trophy_id' => $this->fixture->trophyId(self::MERGED, 0),
+            'account_id' => '8',
+        ]);
+        new TrophyCalculator($this->database)->recalculatePlayer(self::MERGED, '8', '2024-06-06 00:00:00');
+        $others = $this->fixture->fetchTitlePlayer(self::MERGED, '8');
 
         $this->merger->connectTrophies(
             $this->fixture->trophyId(self::MERGED, 1),
@@ -288,8 +296,9 @@ final class GameMergerTest extends MergeTestCase
             $this->fixture->fetchTitlePlayer(self::MERGED, '7')
         );
         // The others have what they had.
-        $this->assertSame([0 => ['2024-06-06 00:00:00', null, 1]], $this->fixture->fetchTrophies(self::MERGED, '8'));
-        $this->assertSame(85, $this->fixture->fetchTitlePlayer(self::MERGED, '8')[4]);
+        $this->assertSame([0 => ['2023-03-03 00:00:00', null, 1]], $this->fixture->fetchTrophies(self::MERGED, '8'));
+        $this->assertSame($others, $this->fixture->fetchTitlePlayer(self::MERGED, '8'));
+        $this->assertSame([85, '2023-03-03 00:00:00'], [$others[4], $others[6]]);
     }
 
     public function testAVersionCanOnlyBeAPartOfOneMergedGame(): void

@@ -57,7 +57,7 @@ final class MergedTrophyCopierTest extends MergeTestCase
 
         $this->connect(self::PS4, [0 => 0]);
         $this->connect(self::PS5, [0 => 0]);
-        $this->copier->rebuild(self::MERGED, [0]);
+        $this->copier->takeBack(self::PS4, self::MERGED, [0 => 0]);
         $this->assertSame($expected, $this->earnedBy($players, 0));
 
         foreach ($players as $player) {
@@ -68,20 +68,30 @@ final class MergedTrophyCopierTest extends MergeTestCase
         $this->assertSame($expected, $this->earnedBy($players, 0));
     }
 
-    public function testRebuildingTakesAwayWhatNoVersionHas(): void
+    public function testWhatAVersionNoLongerGivesIsTakenBackFromItsPlayers(): void
     {
-        $this->earn(self::PS4, '7', ['2024-01-01 00:00:00', null, 1], 1);
-        $this->earn(self::MERGED, '7', ['2024-01-01 00:00:00', null, 1], 0);
-        $this->earn(self::MERGED, '7', ['2020-01-01 00:00:00', null, 1], 1);
-        $this->earn(self::MERGED, '7', ['2024-01-01 00:00:00', null, 1], 2);
-        $this->connect(self::PS4, [0 => 0, 1 => 1, 2 => 2]);
+        // Sony has changed the dates since they were saved in the merged game.
+        $first = ['2020-01-01 00:00:00', null, 1];
+        $ps4 = ['2024-04-04 00:00:00', null, 1];
+        $ps5 = ['2025-05-05 00:00:00', null, 1];
 
-        $this->copier->rebuild(self::MERGED, [0, 1]);
+        // Player 7 has both versions, player 8 and 9 have one each.
+        foreach (['7' => [$ps4, $ps5], '8' => [$ps4, null], '9' => [null, $ps5]] as $player => $versions) {
+            foreach (array_filter(array_combine([self::PS4, self::PS5], $versions)) as $version => $trophy) {
+                $this->earn($version, (string) $player, $trophy, 1);
+            }
 
-        $this->assertSame(
-            [1 => ['2024-01-01 00:00:00', null, 1], 2 => ['2024-01-01 00:00:00', null, 1]],
-            $this->fixture->fetchTrophies(self::MERGED, '7')
-        );
+            $this->earn(self::MERGED, (string) $player, $first, 0);
+            $this->earn(self::MERGED, (string) $player, $first, 2);
+        }
+
+        $this->connect(self::PS4, [1 => 2]);
+        $this->connect(self::PS5, [1 => 0]);
+
+        $this->copier->takeBack(self::PS4, self::MERGED, [1 => 0]);
+
+        $this->assertSame([$ps5, null, $first], $this->earnedBy(['7', '8', '9'], 0));
+        $this->assertSame([$first, $first, $first], $this->earnedBy(['7', '8', '9'], 2));
     }
 
     public function testADeletedGameTakesItsTrophiesWithIt(): void

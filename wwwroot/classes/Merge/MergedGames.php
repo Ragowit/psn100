@@ -124,16 +124,12 @@ final readonly class MergedGames
     {
         $npCommunicationId = $child->npCommunicationId;
         $known = $this->fetchConnections($npCommunicationId);
-        $abandoned = array_values(array_unique(array_diff_assoc($known, $connections)));
+        $abandoned = array_diff_assoc($known, $connections);
         $this->deleteConnections($npCommunicationId, array_keys(array_diff_key($known, $connections)));
         $connections = array_diff_assoc($connections, $known);
         $this->saveConnections($npCommunicationId, $parent, $connections);
         $this->markAsMerged($npCommunicationId, $parent);
-
-        if ($abandoned !== []) {
-            $this->trophyCopier->rebuild($parent, $abandoned);
-        }
-
+        $this->trophyCopier->takeBack($npCommunicationId, $parent, $abandoned);
         $this->trophyCopier->copy(
             $npCommunicationId,
             $parent,

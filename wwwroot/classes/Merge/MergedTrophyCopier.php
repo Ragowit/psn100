@@ -111,37 +111,51 @@ final readonly class MergedTrophyCopier
     }
 
     /**
-     * Builds trophies of a merged game again from all its versions. Unlike copy(), this also takes away what the
-     * players only had from a trophy that is no longer connected.
+     * Undoes copy() for connections that the child no longer has. Its players get what the connected versions give
+     * them, or nothing. Other players keep what they have. It can be a date that none of their versions has anymore,
+     * because Sony has changed it since.
      *
-     * @param non-empty-list<int> $orderIds
+     * @param array<int, int> $connections the parent's order ids by the child's, as they were
      */
-    public function rebuild(string $parent, array $orderIds): void
+    public function takeBack(string $child, string $parent, array $connections): void
     {
-        $placeholders = implode(', ', array_fill(0, count($orderIds), '?'));
         $delete = $this->database->prepare(
-            "DELETE te
-            FROM trophy t
-            JOIN trophy_earned te ON te.trophy_id = t.id
-            WHERE t.np_communication_id = ? AND t.order_id IN ({$placeholders})"
+            'DELETE te
+            FROM trophy child
+            JOIN trophy_earned player ON player.trophy_id = child.id
+            JOIN trophy parent ON parent.np_communication_id = :parent AND parent.order_id = :parent_order_id
+            JOIN trophy_earned te ON te.trophy_id = parent.id AND te.account_id = player.account_id
+            WHERE child.np_communication_id = :child AND child.order_id = :child_order_id'
         );
-        $delete->execute([$parent, ...$orderIds]);
-
         $insert = $this->database->prepare(
-            "INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
+            'INSERT INTO trophy_earned (trophy_id, account_id, earned_date, progress, earned)
             SELECT parent.id, te.account_id, MIN(te.earned_date), MAX(te.progress), MAX(te.earned)
-            FROM trophy_merge tm
+            FROM trophy child
+            JOIN trophy_earned player ON player.trophy_id = child.id
+            JOIN trophy_merge tm
+                ON tm.parent_np_communication_id = :parent
+                AND tm.parent_order_id = :parent_order_id
             JOIN trophy parent
                 ON parent.np_communication_id = tm.parent_np_communication_id
                 AND parent.order_id = tm.parent_order_id
-            JOIN trophy child
-                ON child.np_communication_id = tm.child_np_communication_id
-                AND child.order_id = tm.child_order_id
-            JOIN trophy_earned te ON te.trophy_id = child.id
-            WHERE tm.parent_np_communication_id = ? AND tm.parent_order_id IN ({$placeholders})
-            GROUP BY parent.id, te.account_id"
+            JOIN trophy version
+                ON version.np_communication_id = tm.child_np_communication_id
+                AND version.order_id = tm.child_order_id
+            JOIN trophy_earned te ON te.trophy_id = version.id AND te.account_id = player.account_id
+            WHERE child.np_communication_id = :child AND child.order_id = :child_order_id
+            GROUP BY parent.id, te.account_id'
         );
-        $insert->execute([$parent, ...$orderIds]);
+        ksort($connections);
+
+        foreach ($connections as $childOrderId => $parentOrderId) {
+            foreach ([$delete, $insert] as $query) {
+                $query->bindValue(':child', $child, PDO::PARAM_STR);
+                $query->bindValue(':child_order_id', $childOrderId, PDO::PARAM_INT);
+                $query->bindValue(':parent', $parent, PDO::PARAM_STR);
+                $query->bindValue(':parent_order_id', $parentOrderId, PDO::PARAM_INT);
+                $query->execute();
+            }
+        }
     }
 
     /**
