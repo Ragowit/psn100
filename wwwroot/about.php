@@ -67,16 +67,14 @@ require_once("header.php");
                 <!-- Merge Guideline -->
                 <div class="bg-body-tertiary p-3 rounded">
                     <h2>Merge Guideline Priorities</h2>
-                    <p>
-                        <ol>
-                            <li>Available > Delisted</li>
-                            <li>English language > Other language</li>
-                            <li>Digital > Physical</li>
-                            <li>Remaster/Remake > Original</li>
-                            <li>PS5 > PS4 > PS3 > PSVITA</li>
-                            <li>Collection/Bundle > Single entry</li>
-                        </ol>
-                    </p>
+                    <ol>
+                        <li>Available > Delisted</li>
+                        <li>English language > Other language</li>
+                        <li>Digital > Physical</li>
+                        <li>Remaster/Remake > Original</li>
+                        <li>PS5 > PS4 > PS3 > PSVITA</li>
+                        <li>Collection/Bundle > Single entry</li>
+                    </ol>
                 </div>
             </div>
         </div>
@@ -211,15 +209,13 @@ require_once("header.php");
             <!-- Thanks -->
             <div class="bg-body-tertiary p-3 rounded">
                 <h2>Thanks</h2>
-                <p>
-                    <ul>
-                        <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
-                            href="https://psnp-plus.huskycode.dev/">PSNP+</a> (<a class="link-underline
-                            link-underline-opacity-0 link-underline-opacity-100-hover"
-                            href="https://forum.psnprofiles.com/profile/229685-husky/">HusKy</a>) for allowing PSN100 to
-                            use the "Unobtainable Trophies Master List" data.</li>
-                    </ul>
-                </p>
+                <ul>
+                    <li><a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"
+                        href="https://psnp-plus.huskycode.dev/">PSNP+</a> (<a class="link-underline
+                        link-underline-opacity-0 link-underline-opacity-100-hover"
+                        href="https://forum.psnprofiles.com/profile/229685-husky/">HusKy</a>) for allowing PSN100 to
+                        use the "Unobtainable Trophies Master List" data.</li>
+                </ul>
             </div>
         </div>
     </div>

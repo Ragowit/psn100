@@ -183,8 +183,8 @@ updating if a cron run gives up.
   Web Analytics is turned off for the zone.
 - Scripts only give `new Date()` the standard's format, `2026-12-30T12:00:00Z`. Safari doesn't read
   `2026-12-30 12:00:00 UTC`, which Chrome and Firefox do (`ScriptDateTest` checks this).
-- Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
-  `/js/changelog-date-grouping.js`; the "Update" box on the front page uses
+- Date localization uses `/js/localized-date-formatter.js`; the changelog, whose headings depend on
+  the time zone, uses `/js/changelog.js`; the "Update" box on the front page uses
   `/js/player-queue.js`; the scan log on `/about` uses `/js/scan-log.js` (HTML from
   `scan_log_poll.php`, which has the same template as the page: `scan_log.php`); admin
   reported-player deletes use `/js/admin-report-delete.js`; admin log bulk actions use

@@ -123,7 +123,7 @@ require_once("header.php");
                                 };
                                 ?>
                                 <tr<?= $rowAttributes; ?>>
-                                    <td scope="row">
+                                    <td>
                                         <div class="hstack gap-3">
                                             <img src="<?= Html::escape(Thumbnail::getPath($game->getIconPath())); ?>"
                                                 loading="lazy" alt="<?= Html::escape($game->name); ?>" width="100"

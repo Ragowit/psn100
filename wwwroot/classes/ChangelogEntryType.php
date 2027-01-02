@@ -21,7 +21,6 @@ enum ChangelogEntryType: string
     case GAME_UNOBTAINABLE = 'GAME_UNOBTAINABLE';
     case GAME_UPDATE = 'GAME_UPDATE';
     case GAME_VERSION = 'GAME_VERSION';
-    case UNKNOWN = 'UNKNOWN';
 
     /**
      * Whether the changelog shows the changes of this type. Rescans and new versions are too many and say too
@@ -31,8 +30,7 @@ enum ChangelogEntryType: string
     {
         return match ($this) {
             self::GAME_RESCAN,
-            self::GAME_VERSION,
-            self::UNKNOWN => false,
+            self::GAME_VERSION => false,
             self::GAME_CLONE,
             self::GAME_COPY,
             self::GAME_DELETE,

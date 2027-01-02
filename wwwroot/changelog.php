@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-use PSN100\ChangelogPage;
+use PSN100\Changelog\Changelog;
 use PSN100\Html;
+use PSN100\RequestParameter;
+use PSN100\StaticAsset;
 
-$changelogPage = ChangelogPage::create($database, $_GET ?? []);
-$dateGroups = $changelogPage->getDateGroups();
+$changelog = new Changelog($database);
+$paginator = $changelog->paginate(RequestParameter::toPage($_GET['page'] ?? null));
+$date = null;
 
-$title = $changelogPage->getTitle();
-
+$title = "Changelog ~ PSN 100%";
 require_once("header.php");
 ?>
 
@@ -21,45 +23,24 @@ require_once("header.php");
     </div>
 
     <div class="bg-body-tertiary p-3 rounded">
-        <div class="row">
-            <?php foreach ($dateGroups as $dateGroup) { ?>
-                <?php $entries = $dateGroup->getEntries(); ?>
-                <div class="col-12">
-                    <h2>
-                        <?php if ($entries !== []) { ?>
-                            <?php $firstEntry = array_first($entries); ?>
-                            <time
-                                class="js-localized-changelog-date"
-                                datetime="<?= Html::escape($firstEntry->getIsoTimestamp()); ?>"
-                            >
-                                <?= $dateGroup->getDateLabel(); ?>
-                            </time>
-                        <?php } else { ?>
-                            <?= $dateGroup->getDateLabel(); ?>
-                        <?php } ?>
-                    </h2>
-                </div>
-
-                <?php foreach ($entries as $presenter) { ?>
-                    <div class="col-4 col-sm-2 col-md-1 text-nowrap small text-body-secondary">
-                        <time
-                            class="js-localized-changelog-time"
-                            datetime="<?= Html::escape($presenter->getIsoTimestamp()); ?>"
-                        >
-                            <?= $presenter->getTimeLabel(); ?>
-                        </time>
-                    </div>
-                    <div class="col-8 col-sm-10 col-md-11">
-                        <?= $presenter->getMessage(); ?>
-                    </div>
-                <?php } ?>
+        <div class="row" id="changelog">
+            <?php foreach ($changelog->getEntries($paginator) as $entry) { ?>
+                <?php
+                if ($entry->time->format('Y-m-d') !== $date) {
+                    $date = $entry->time->format('Y-m-d');
+                    echo "<h2 class=\"col-12\">{$date}</h2>";
+                }
+                ?>
+                <time class="col-4 col-sm-2 col-md-1 text-nowrap small text-body-secondary"
+                    datetime="<?= $entry->time->format(DATE_ATOM); ?>"><?= $entry->time->format('H:i:s'); ?></time>
+                <div class="col-8 col-sm-10 col-md-11"><?= $entry->render(); ?></div>
             <?php } ?>
         </div>
     </div>
 
-    <?= $paginationRenderer->renderListFooter($changelogPage->getPaginator(), [], 'Changelog page navigation'); ?>
+    <?= $paginationRenderer->renderListFooter($paginator, [], 'Changelog page navigation'); ?>
 
-    <script src="/js/changelog-date-grouping.js" defer></script>
+    <script src="<?= Html::escape(StaticAsset::url('/js/changelog.js')); ?>" defer></script>
 </main>
 
 <?php
