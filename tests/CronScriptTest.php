@@ -29,9 +29,19 @@ final class CronScriptTest extends MysqlTestCase
             [self::GAME, self::PLAYER]
         );
 
-        // The others need the ranks from the first one.
-        foreach (['5th_minute.php', 'hourly.php', 'daily.php', 'weekly.php'] as $script) {
-            $this->assertSame([0, ''], $this->runScript($script), $script);
+        // The daily job leaves the list of PSNP+ alone when somebody else is downloading it.
+        $psnpPlus = new SplFileObject(self::WEB_ROOT . '/cron/psnp_plus.php');
+        $this->assertTrue($psnpPlus->flock(LOCK_EX | LOCK_NB));
+        $outputs = [
+            // The others need the ranks from the first one.
+            '5th_minute.php' => '',
+            'hourly.php' => '',
+            'daily.php' => "psnp_plus.php is still running since the last time.\n",
+            'weekly.php' => '',
+        ];
+
+        foreach ($outputs as $script => $output) {
+            $this->assertSame([0, $output], $this->runScript($script), $script);
         }
 
         $this->assertSame(
@@ -41,6 +51,30 @@ final class CronScriptTest extends MysqlTestCase
                 FROM trophy_title_meta ttm CROSS JOIN trophy_meta tm CROSS JOIN player p'
             )->fetch()
         );
+    }
+
+    public function testTheDailyJobCanRunAgainWhilePsnpPlusDoesNotAnswer(): void
+    {
+        [$process] = $this->start('daily.php');
+        $deadline = hrtime(true) + self::LONGEST_RUN_SECONDS * 1_000_000_000;
+
+        try {
+            while (!is_string($message = $this->database->query('SELECT message FROM log')->fetchColumn())) {
+                $this->assertTrue(hrtime(true) < $deadline, 'Nothing is logged.');
+                usleep(5_000);
+            }
+
+            $this->assertStringContainsString(
+                'PSNP+ job (downloading the list) failed, retrying in 60 s: Unable to download the list: ',
+                $message
+            );
+            $isFree = static fn (string $script): bool
+                => new SplFileObject(self::WEB_ROOT . "/cron/{$script}")->flock(LOCK_EX | LOCK_NB);
+            $this->assertSame([true, false], [$isFree('daily.php'), $isFree('psnp_plus.php')]);
+        } finally {
+            proc_terminate($process);
+            proc_close($process);
+        }
     }
 
     public function testAScanWorkerHasToKnowItsNumber(): void
@@ -96,16 +130,7 @@ final class CronScriptTest extends MysqlTestCase
      */
     private function runScript(string $script, array $arguments = [], array $environment = []): array
     {
-        $output = tmpfile();
-        $this->assertTrue(is_resource($output));
-        $process = proc_open(
-            [PHP_BINARY, '-d', 'display_errors=stderr', self::WEB_ROOT . "/cron/{$script}", ...$arguments],
-            [1 => $output, 2 => $output],
-            $pipes,
-            null,
-            [...MysqlTestDatabase::processEnvironment(), ...$environment]
-        );
-        $this->assertTrue(is_resource($process));
+        [$process, $output] = $this->start($script, $arguments, $environment);
         $deadline = hrtime(true) + self::LONGEST_RUN_SECONDS * 1_000_000_000;
 
         while (($status = proc_get_status($process))['running']) {
@@ -121,5 +146,29 @@ final class CronScriptTest extends MysqlTestCase
         rewind($output);
 
         return [$status['exitcode'], (string) stream_get_contents($output)];
+    }
+
+    /**
+     * Starts a script that can't download anything from another site.
+     *
+     * @param list<string> $arguments
+     * @param array<string, string> $environment
+     * @return array{resource, resource} the process, and the file with everything that it writes
+     */
+    private function start(string $script, array $arguments = [], array $environment = []): array
+    {
+        $output = tmpfile();
+        $this->assertTrue(is_resource($output));
+        $options = ['-d', 'display_errors=stderr', '-d', 'allow_url_fopen=0'];
+        $process = proc_open(
+            [PHP_BINARY, ...$options, self::WEB_ROOT . "/cron/{$script}", ...$arguments],
+            [1 => $output, 2 => $output],
+            $pipes,
+            null,
+            [...MysqlTestDatabase::processEnvironment(), ...$environment]
+        );
+        $this->assertTrue(is_resource($process));
+
+        return [$process, $output];
     }
 }

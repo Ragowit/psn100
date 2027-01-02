@@ -94,7 +94,9 @@ updating if a cron run gives up.
 - A process keeps the code that it started with. A job that still fails when new code has been
   uploaded ends, so that cron can start it with the new code.
 - Cron starts a job on time even if the last run is still going. `CronJobRunner::runAlone()`
-  locks the script file, so the new process leaves the work to the old one.
+  locks the script file, so the new process leaves the work to the old one. Work that needs
+  another site has a script of its own, so that nothing else waits when that site is away:
+  `daily.php` goes on to `psnp_plus.php`, which has its own lock.
 - What a job does must be possible to do again from the start, and it should never keep the scans
   waiting: read under `READ COMMITTED`, and save a few rows at a time with
   `CronJobSteps::runInRanges()`.
