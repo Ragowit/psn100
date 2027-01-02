@@ -28,11 +28,18 @@ final readonly class TrophyStatusRequestHandler
     {
         $status = TrophyMetaStatus::tryFrom($request->getPostInt('status') ?? -1)
             ?? throw new RuntimeException('Choose a status.');
-        $changes = $this->service->save(
-            $this->findTrophyIds($request),
-            $status,
-            new MergeProgress($stream->progress(...))
-        );
+        $trophyIds = $this->findTrophyIds($request);
+        $changes = $this->service->save($trophyIds, $status, new MergeProgress($stream->progress(...)));
+        $notes = [];
+
+        foreach ($this->service->findOtherMergedTrophies($trophyIds, $status) as $game => $otherIds) {
+            $notes[] = sprintf(
+                'Not %s in the merged game %s, because of another version: trophy %s.',
+                $status->label(),
+                $game,
+                implode(', ', $otherIds)
+            );
+        }
 
         return new AdminTaskResult(
             match (count($changes)) {
@@ -40,7 +47,8 @@ final readonly class TrophyStatusRequestHandler
                 1 => sprintf('1 trophy is %s now.', $status->label()),
                 default => sprintf('%d trophies are %s now.', count($changes), $status->label()),
             },
-            changes: $changes
+            $notes,
+            $changes
         );
     }
 

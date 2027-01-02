@@ -56,6 +56,27 @@ final class TrophyStatusRequestHandlerTest extends MysqlTestCase
         $this->assertSame('silver 1 (trophy ' . $silver . ')', $event['changes'][1]['field']);
     }
 
+    public function testSaysWhichTrophiesInAMergedGameDoNotFollow(): void
+    {
+        $this->fixture->addTitle('NPWR00002_00', ['default' => ['bronze', 'silver']]);
+        $this->fixture->addTitle('MERGE_000001', ['default' => ['bronze', 'silver', 'gold']]);
+        $this->fixture->addMerge(self::GAME, 'MERGE_000001');
+        $this->fixture->addMerge('NPWR00002_00', 'MERGE_000001');
+
+        $event = $this->handle(['trophy' => implode(',', $this->trophyIds), 'status' => '1']);
+
+        $this->assertSame('4 trophies are unobtainable now.', $event['message']);
+        $this->assertSame(
+            [sprintf(
+                'Not unobtainable in the merged game MERGE_000001, because of another version: trophy %d, %d.',
+                $this->fixture->trophyId('MERGE_000001', 0),
+                $this->fixture->trophyId('MERGE_000001', 1)
+            )],
+            $event['notes']
+        );
+        $this->assertSame([], $this->handle(['trophy' => "{$this->trophyIds[2]}", 'status' => '0'])['notes']);
+    }
+
     public function testSaysWhatIsWrong(): void
     {
         $gameId = (string) $this->fixture->fetchValue('SELECT id FROM trophy_title');

@@ -32,7 +32,8 @@ $selectedStatus = TrophyMetaStatus::tryFrom((int) RequestParameter::toText($_GET
             <h1 class="h4 mt-3">Unobtainable trophies</h1>
             <p class="text-body-secondary">
                 An unobtainable trophy doesn't count, neither in its game nor for the players who have earned it. Fill
-                in a game for all of its trophies, or the trophies one by one.
+                in a game for all of its trophies, or the trophies one by one. A merged game follows when all of its
+                versions have the same status.
             </p>
             <form class="row g-3" method="post" action="unobtainable_process.php" autocomplete="off" data-task-form>
                 <?php AdminBootstrap::renderCsrfField(); ?>
