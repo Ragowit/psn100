@@ -7,7 +7,7 @@ const REQUEST_TIMEOUT_MS = 15000;
 
 async function fetchScanLog() {
     try {
-        const response = await fetch('/scan_log_poll.php', { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const response = await fetch('/scan_log_poll.php', { signal: AbortSignal.timeout?.(REQUEST_TIMEOUT_MS) });
 
         return response.ok ? await response.text() : null;
     } catch {

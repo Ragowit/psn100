@@ -12,7 +12,7 @@ const REQUEST_FAILED = {
 
 async function fetchQueueReply(url, options = {}) {
     try {
-        const response = await fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const response = await fetch(url, { ...options, signal: AbortSignal.timeout?.(REQUEST_TIMEOUT_MS) });
         const reply = await response.json();
 
         return Array.isArray(reply?.messageParts) ? reply : REQUEST_FAILED;

@@ -28,7 +28,8 @@ class LocalizedDateFormatter {
         if (isoString) {
             date = new Date(isoString);
         } else if (timestamp) {
-            date = new Date(`${timestamp} UTC`);
+            // The timestamp is "2026-12-30 12:00:00", in UTC. Safari can't read a date that ends with "UTC".
+            date = new Date(`${timestamp.replace(' ', 'T')}Z`);
         }
 
         if (!date || Number.isNaN(date.getTime())) {
