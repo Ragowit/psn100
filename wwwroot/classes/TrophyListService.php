@@ -23,33 +23,26 @@ final readonly class TrophyListService
     ) {
     }
 
+    /**
+     * Adds up the games' totals, which only count obtainable trophies, instead of counting the trophies.
+     */
     public function countTrophies(): int
     {
-        $obtainableStatus = TrophyMetaStatus::Obtainable->value;
         $normalGameStatus = GameAvailabilityStatus::NORMAL->value;
-
-        // Nearly all trophies are obtainable, so count every trophy from the indexes and subtract the
-        // others. That avoids a trophy_meta lookup per trophy. Every trophy has a trophy_meta row.
         $query = $this->database->prepare(
-            "SELECT
-                (
-                    SELECT COUNT(*)
-                    FROM trophy_title_meta ttm
-                    JOIN trophy t ON t.np_communication_id = ttm.np_communication_id
-                    WHERE ttm.status = {$normalGameStatus}
-                ) - (
-                    SELECT COUNT(*)
-                    FROM trophy_meta tm
-                    JOIN trophy t ON t.id = tm.trophy_id
-                    JOIN trophy_title_meta ttm ON ttm.np_communication_id = t.np_communication_id
-                    WHERE tm.status <> {$obtainableStatus} AND ttm.status = {$normalGameStatus}
-                )"
+            <<<SQL
+            SELECT
+                SUM(tt.bronze + tt.silver + tt.gold + tt.platinum)
+            FROM
+                trophy_title_meta ttm
+                JOIN trophy_title tt ON tt.np_communication_id = ttm.np_communication_id
+            WHERE
+                ttm.status = {$normalGameStatus}
+            SQL
         );
-
         $query->execute();
-        $total = $query->fetchColumn();
 
-        return $total === false ? 0 : (int) $total;
+        return (int) $query->fetchColumn();
     }
 
     /**
