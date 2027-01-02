@@ -76,6 +76,37 @@ final class IgdbGameListFilterTest extends MysqlTestCase
         );
     }
 
+    public function testTheSameIdIsAnotherValueInAnotherRelation(): void
+    {
+        $this->addGame('NPWR00005_00', 'Horror Game', 5, '2019-01-01', [], []);
+        $this->addValue(5, IgdbRelation::Theme, 5);
+        $this->addValue(5, IgdbRelation::Publisher, 100);
+
+        $this->assertSame(['Shooter Only', 'Shooter Racer Adventure', 'Shooter Racer'], $this->names(['genre' => '5']));
+        $this->assertSame(['Horror Game'], $this->names(['theme' => '5']));
+        $this->assertSame(['Shooter Only', 'Shooter Racer'], $this->names(['developer' => '100']));
+        $this->assertSame(['Horror Game'], $this->names(['publisher' => '100']));
+    }
+
+    public function testCombinesWithTheOtherFilters(): void
+    {
+        $this->addGame('NPWR00005_00', 'PS5 Shooter', 5, '2019-01-01', [5], [], 'PS5');
+        $this->fixture->addPlayer('100', ['online_id' => 'Hunter']);
+        $this->fixture->addProgress('NPWR00001_00', '100', ['progress' => 100]);
+        $query = ['genre' => '5', 'ps4' => 'true', 'player' => 'Hunter', 'filter' => 'true'];
+
+        foreach (GameListSort::cases() as $sort) {
+            $names = $this->names([...$query, 'search' => 'shooter', 'sort' => $sort->value]);
+            sort($names);
+            $this->assertSame(['Shooter Only', 'Shooter Racer Adventure'], $names, "Sorted by {$sort->value}.");
+        }
+
+        $this->assertSame(
+            2,
+            new GameListService($this->database)->createPaginator(GameListFilter::fromQuery($query), 1)->getTotalCount()
+        );
+    }
+
     public function testSortsByReleaseDateWithUnknownDatesLast(): void
     {
         $this->assertSame(
@@ -192,7 +223,7 @@ final class IgdbGameListFilterTest extends MysqlTestCase
         array $developers,
         string $platform = 'PS4',
     ): void {
-        $this->fixture->addGame($np, ['name' => $name, 'platform' => $platform]);
+        $this->fixture->addGame($np, ['name' => $name, 'platform' => $platform, 'bronze' => 1]);
         if ($igdbId === null) {
             return;
         }
@@ -200,15 +231,19 @@ final class IgdbGameListFilterTest extends MysqlTestCase
         new IgdbLinkRepository($this->database)->save($np, $igdbId, IgdbLinkSource::Admin);
         $this->fixture->insert('igdb_game', ['id' => $igdbId, 'name' => $name, 'first_release_date' => $release]);
         foreach ([[IgdbRelation::Genre, $genres], [IgdbRelation::Developer, $developers]] as [$relation, $ids]) {
-            foreach ($ids as $position => $entityId) {
-                $this->fixture->insert('igdb_game_entity', [
-                    'igdb_game_id' => $igdbId,
-                    'relation' => $relation->value,
-                    'entity_type' => $relation->entityType()->value,
-                    'entity_id' => $entityId,
-                    'position' => $position,
-                ]);
+            foreach ($ids as $entityId) {
+                $this->addValue($igdbId, $relation, $entityId);
             }
         }
+    }
+
+    private function addValue(int $igdbId, IgdbRelation $relation, int $entityId): void
+    {
+        $this->fixture->insert('igdb_game_entity', [
+            'igdb_game_id' => $igdbId,
+            'relation' => $relation->value,
+            'entity_type' => $relation->entityType()->value,
+            'entity_id' => $entityId,
+        ]);
     }
 }

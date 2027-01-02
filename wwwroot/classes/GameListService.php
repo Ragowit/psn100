@@ -80,12 +80,7 @@ final readonly class GameListService
     private function bindCommonParameters(PDOStatement $statement, GameListFilter $filter): void
     {
         new GameSearch($filter->search)->bind($statement);
-        $this->buildIgdbCondition($filter)->bind($statement);
-    }
-
-    private function buildIgdbCondition(GameListFilter $filter): IgdbGameListCondition
-    {
-        return IgdbGameListCondition::build($filter->igdb, 'tt.np_communication_id');
+        IgdbGameListCondition::build($filter->igdb)->bind($statement);
     }
 
     /**
@@ -123,61 +118,77 @@ final readonly class GameListService
         return $descriptions;
     }
 
-    /**
-     * Only joins the tables the conditions use. The unfiltered list then counts straight from
-     * an index on trophy_title_meta, whose foreign key guarantees the title exists.
-     */
     private function buildCountQuery(GameListFilter $filter): string
     {
         $conditions = $this->buildConditions($filter);
-        $joins = '';
 
-        if (preg_match('/\btt\./', $conditions) === 1) {
-            $joins .= ' JOIN trophy_title tt ON tt.np_communication_id = ttm.np_communication_id';
-        }
-
-        if ($filter->uncompleted) {
-            $joins .= ' LEFT JOIN player p ON p.online_id = :online_id'
-                . ' LEFT JOIN trophy_title_player ttp ON ttp.np_communication_id = ttm.np_communication_id'
-                . ' AND ttp.progress = 100 AND ttp.account_id = p.account_id';
-        }
-
-        return "SELECT COUNT(*) FROM trophy_title_meta ttm{$joins} WHERE {$conditions}";
+        return "SELECT COUNT(*) FROM {$this->buildTables($filter, $conditions)} WHERE {$conditions}";
     }
 
+    /**
+     * Finds the games of the page first, so that the names, the pictures and the player's progress are only read for
+     * those, and not for every game that comes before them.
+     */
     private function buildListQuery(GameListFilter $filter): string
     {
-        $columns = [GameListItem::COLUMNS, 'ttp.progress'];
+        $columns = GameListItem::COLUMNS . ', ttp.progress';
+        $pageColumns = 'ttm.np_communication_id';
 
         if ($filter->sort->isByRelease()) {
-            $columns[] = IgdbMergedReleaseDate::sql('tt.np_communication_id') . ' AS first_release_date';
+            $columns .= ', page.first_release_date';
+            $pageColumns .= ', ' . IgdbMergedReleaseDate::sql('ttm.np_communication_id') . ' AS first_release_date';
         }
 
         $conditions = $this->buildConditions($filter);
         $orderBy = $this->buildOrderByClause($filter);
 
-        return sprintf(
-            <<<'SQL'
+        return <<<SQL
             SELECT
-                %s
-            FROM
-                trophy_title tt
-                JOIN trophy_title_meta ttm ON ttm.np_communication_id = tt.np_communication_id
+                {$columns}
+            FROM (
+                SELECT
+                    {$pageColumns}
+                FROM
+                    {$this->buildTables($filter, $conditions . $orderBy)}
+                WHERE
+                    {$conditions}
+                {$orderBy}
+                LIMIT
+                    :limit OFFSET :offset
+            ) page
+            JOIN trophy_title tt ON tt.np_communication_id = page.np_communication_id
+            JOIN trophy_title_meta ttm ON ttm.np_communication_id = page.np_communication_id
             LEFT JOIN player p ON p.online_id = :online_id
             LEFT JOIN trophy_title_player ttp ON
-                ttp.np_communication_id = tt.np_communication_id
-                AND ttp.progress = 100
+                ttp.np_communication_id = page.np_communication_id
                 AND ttp.account_id = p.account_id
-            WHERE
-                %s
-            %s
-            LIMIT
-                :limit OFFSET :offset
-            SQL,
-            implode(', ', $columns),
-            $conditions,
-            $orderBy
-        );
+            {$orderBy}
+            SQL;
+    }
+
+    /**
+     * Only joins the tables that the SQL uses. The unfiltered list is then counted straight from an index on
+     * trophy_title_meta, whose foreign key guarantees that the title exists.
+     */
+    private function buildTables(GameListFilter $filter, string $sql): string
+    {
+        $tables = 'trophy_title_meta ttm';
+
+        if (preg_match('/\btt\./', $sql) === 1) {
+            $tables .= ' JOIN trophy_title tt ON tt.np_communication_id = ttm.np_communication_id';
+        }
+
+        if (!$filter->igdb->isEmpty()) {
+            $tables .= ' JOIN igdb_link il ON il.np_communication_id = ttm.np_communication_id';
+        }
+
+        if ($filter->uncompleted) {
+            $tables .= ' LEFT JOIN player p ON p.online_id = :online_id'
+                . ' LEFT JOIN trophy_title_player ttp ON ttp.np_communication_id = ttm.np_communication_id'
+                . ' AND ttp.progress = 100 AND ttp.account_id = p.account_id';
+        }
+
+        return $tables;
     }
 
     private function buildConditions(GameListFilter $filter): string
@@ -199,10 +210,7 @@ final readonly class GameListService
             $conditions[] = 'ttp.progress IS NULL';
         }
 
-        foreach ($this->buildIgdbCondition($filter)->conditions as $igdbCondition) {
-            $conditions[] = $igdbCondition;
-        }
-
+        array_push($conditions, ...IgdbGameListCondition::build($filter->igdb)->conditions);
         $conditions[] = $filter->platforms->toSql();
 
         return implode(' AND ', $conditions);
