@@ -7,7 +7,6 @@ use PSN100\Admin\WorkerSortField;
 use PSN100\AvatarSize;
 use PSN100\Game\GamePlayer;
 use PSN100\GameTrophySort;
-use PSN100\HistoryDiffTokenState;
 use PSN100\HttpMethod;
 use PSN100\JsonResponseStatus;
 use PSN100\NpServiceName;
@@ -137,13 +136,6 @@ final class EnumBehaviorTest extends TestCase
             "FIELD(t.type, 'bronze', 'silver', 'gold', 'platinum')",
             TrophyType::sqlFieldOrder('t.type')
         );
-    }
-
-    public function testHistoryDiffTokenStateHelpers(): void
-    {
-        $this->assertTrue(HistoryDiffTokenState::Equal->isEqual());
-        $this->assertFalse(HistoryDiffTokenState::Removed->isEqual());
-        $this->assertSame('added', HistoryDiffTokenState::Added->value);
     }
 
     public function testRouteNameValues(): void
