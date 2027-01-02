@@ -89,6 +89,18 @@ final class ThumbnailTest extends TestCase
         $this->assertSame(null, Thumbnail::create('<html><body>Service Unavailable</body></html>'));
     }
 
+    public function testThereAreNoThumbnailsWhenGdCannotWriteWebp(): void
+    {
+        $script = sprintf(
+            'require %s; ob_start(); imagepng(imagecreatetruecolor(1, 1));'
+                . ' var_dump(PSN100\Image\Thumbnail::create(ob_get_clean()));',
+            var_export(dirname(__DIR__) . '/wwwroot/autoload.php', true)
+        );
+        $php = escapeshellarg(PHP_BINARY) . ' -d disable_functions=imagewebp -r ' . escapeshellarg($script);
+
+        $this->assertSame("NULL\n", shell_exec("{$php} 2>&1"));
+    }
+
     private static function gifWithATransparentTopHalf(): string
     {
         $image = imagecreate(512, 512);

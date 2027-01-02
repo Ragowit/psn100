@@ -32,12 +32,12 @@ final readonly class Thumbnail
 
     /**
      * @param string $contents of the picture's file
-     * @return ?string a WebP picture, or null when GD can't read the file
+     * @return ?string a WebP picture, or null when GD can't read the file or wasn't built with WebP
      */
     #[\NoDiscard]
     public static function create(string $contents): ?string
     {
-        $picture = GdDecoder::decode($contents);
+        $picture = function_exists('imagewebp') ? GdDecoder::decode($contents) : null;
 
         if ($picture === null) {
             return null;
