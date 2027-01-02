@@ -8,6 +8,7 @@ use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbConfig;
 use PSN100\Igdb\IgdbHttpResponse;
 use PSN100\Igdb\IgdbHttpTransport;
+use PSN100\Igdb\IgdbLinkManager;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbMatchRepository;
@@ -19,6 +20,7 @@ use PSN100\Igdb\IgdbSubmissionKind;
 use PSN100\Igdb\IgdbSubmissionRepository;
 use PSN100\Psn100Logger;
 
+require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
 
 /**
@@ -103,6 +105,40 @@ final class IgdbAutoMatcherTest extends MysqlTestCase
         $this->createMatcher(new IgdbAutoMatcherTestTransport(['Biohazard 4' => [$game]]))->matchDue();
 
         $this->assertSame(974, $this->links->find('NPWR00001_00')?->igdbGameId);
+    }
+
+    public function testTheListGetsTheNameOfTheGameAndNotTheAlternativeName(): void
+    {
+        $this->addTitle('NPWR00001_00', 'ユグドラ・キングダム', 'PS5');
+        $this->addDefaultGroup('NPWR00001_00', 'ユグドラ・キングダム');
+        $game = $this->game(336441, 'Yggdra Kingdom', [167]);
+        $game['alternative_names'] = [['id' => 5, 'name' => 'ユグドラ・キングダム']];
+
+        $this->createMatcher(new IgdbAutoMatcherTestTransport(['ユグドラ・キングダム' => [$game]]))->matchDue();
+
+        $this->assertSame(336441, $this->links->find('NPWR00001_00')?->igdbGameId);
+        $this->assertSame('Yggdra Kingdom', $this->fixture->fetchValue('SELECT name FROM trophy_title'));
+    }
+
+    public function testTheListIsTriedAgainWhenTheNameCanNotBeSaved(): void
+    {
+        $this->addTitle('NPWR00001_00', 'Shrek 2 Party', 'PS5');
+        $this->addDefaultGroup('NPWR00001_00', 'SHREK 2 PARTY');
+        $transport = new IgdbAutoMatcherTestTransport(['Shrek 2 Party' => [$this->game(1, 'Shrek 2: Party', [167])]]);
+        $connection = MysqlTestDatabase::openSecondConnection(InterruptedPdo::class);
+        $connection->interruptBefore('UPDATE trophy_title', static fn () => throw new PDOException('Lost connection'));
+        $message = '';
+
+        try {
+            $this->createMatcher($transport, $connection)->matchDue();
+        } catch (PDOException $exception) {
+            $message = $exception->getMessage();
+        }
+
+        $this->assertSame('Lost connection', $message);
+        $this->assertSame(null, $this->links->find('NPWR00001_00'));
+        $this->assertSame(1, $this->createMatcher($transport)->matchDue());
+        $this->assertSame('Shrek 2: Party', $this->fixture->fetchValue('SELECT name FROM trophy_title'));
     }
 
     public function testLeavesAmbiguousNamesForPeople(): void
@@ -265,6 +301,14 @@ final class IgdbAutoMatcherTest extends MysqlTestCase
         );
     }
 
+    private function addDefaultGroup(string $np, string $name): void
+    {
+        $this->fixture->insert(
+            'trophy_group',
+            ['np_communication_id' => $np, 'group_id' => 'default', 'name' => $name, 'detail' => '', 'icon_url' => '']
+        );
+    }
+
     /**
      * @return array{int, int}|null
      */
@@ -279,22 +323,23 @@ final class IgdbAutoMatcherTest extends MysqlTestCase
         return $row === false ? null : [(int) $row[0], (int) $row[1]];
     }
 
-    private function createMatcher(IgdbAutoMatcherTestTransport $transport): IgdbAutoMatcher
+    private function createMatcher(IgdbAutoMatcherTestTransport $transport, ?PDO $database = null): IgdbAutoMatcher
     {
+        $database ??= $this->database;
         $client = new IgdbClient(
             new IgdbConfig('id', 'secret'),
             $transport,
-            new IgdbStateRepository($this->database),
+            new IgdbStateRepository($database),
             static function (float $seconds): void {
             },
         );
 
         return new IgdbAutoMatcher(
             $client,
-            new IgdbMatchRepository($this->database),
-            $this->links,
-            new IgdbRejectionRepository($this->database),
-            new Psn100Logger($this->database),
+            new IgdbMatchRepository($database),
+            IgdbLinkManager::create($database),
+            new IgdbRejectionRepository($database),
+            new Psn100Logger($database),
             fn(): DateTimeImmutable => $this->now,
         );
     }

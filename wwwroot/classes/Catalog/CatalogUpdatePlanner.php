@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace PSN100\Catalog;
 
+use PDO;
 use PSN100\CommaSeparatedValues;
+use PSN100\GameName\GameNameFormatter;
 use PSN100\Image\PsnImageType;
 use PSN100\Platform;
 use PSN100\PlayStation\PsnTitle;
 use PSN100\PlayStation\PsnTrophy;
 use PSN100\PlayStation\PsnTrophyGroup;
-use PSN100\TrophyTitleNameFormatter;
 
 /**
  * Compares a title from Sony with what the catalog has, and downloads the pictures that are needed.
@@ -21,10 +22,8 @@ use PSN100\TrophyTitleNameFormatter;
  */
 final readonly class CatalogUpdatePlanner
 {
-    public function __construct(
-        private TitlePictures $pictures,
-        private TrophyTitleNameFormatter $nameFormatter = new TrophyTitleNameFormatter(),
-    ) {
+    public function __construct(private PDO $database, private TitlePictures $pictures)
+    {
     }
 
     /**
@@ -95,7 +94,7 @@ final readonly class CatalogUpdatePlanner
     {
         if ($stored === null) {
             return [
-                'name' => $this->nameFormatter->format($title->name),
+                'name' => GameNameFormatter::fromDatabase($this->database)->format($title->name),
                 'detail' => $title->detail,
                 'platform' => implode(',', $title->platforms),
                 'set_version' => $title->setVersion,

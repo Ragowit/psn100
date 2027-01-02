@@ -6,6 +6,7 @@ namespace PSN100\Igdb;
 
 use PDO;
 use PSN100\DatabaseTransaction;
+use PSN100\GameName\GameRenamer;
 
 /**
  * Changes a trophy list's IGDB link and keeps rejections and submissions in step:
@@ -19,6 +20,7 @@ final readonly class IgdbLinkManager
         private IgdbLinkRepository $links,
         private IgdbRejectionRepository $rejections,
         private IgdbSubmissionRepository $submissions,
+        private GameRenamer $gameRenamer,
     ) {
     }
 
@@ -30,6 +32,7 @@ final readonly class IgdbLinkManager
             new IgdbLinkRepository($database),
             new IgdbRejectionRepository($database),
             new IgdbSubmissionRepository($database),
+            new GameRenamer($database),
         );
     }
 
@@ -53,6 +56,27 @@ final readonly class IgdbLinkManager
             $this->links->save($npCommunicationId, $igdbGameId, $source);
             $this->submissions->deleteForTrophyTitle($npCommunicationId);
         });
+    }
+
+    /**
+     * Links the list after an automatic match, and writes its name as IGDB does.
+     *
+     * @return bool false when someone has linked the list or suggested a game for it meanwhile; theirs stands
+     */
+    public function linkAutomatically(string $npCommunicationId, int $igdbGameId, string $igdbName): bool
+    {
+        return DatabaseTransaction::run(
+            $this->database,
+            function () use ($npCommunicationId, $igdbGameId, $igdbName): bool {
+                if (!$this->links->insertIfUnclaimed($npCommunicationId, $igdbGameId, IgdbLinkSource::Automatic)) {
+                    return false;
+                }
+
+                $this->gameRenamer->renameAfterIgdb($npCommunicationId, $igdbName);
+
+                return true;
+            }
+        );
     }
 
     /**

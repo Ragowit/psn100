@@ -13,6 +13,7 @@ use PSN100\Igdb\IgdbClient;
 use PSN100\Igdb\IgdbFilterOptionRepository;
 use PSN100\Igdb\IgdbGameFetcher;
 use PSN100\Igdb\IgdbGameRepository;
+use PSN100\Igdb\IgdbLinkManager;
 use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbMatchRepository;
 use PSN100\Igdb\IgdbRejectionRepository;
@@ -85,7 +86,7 @@ final readonly class IgdbSyncCronJob implements CronJobInterface
         $this->autoMatcher = new IgdbAutoMatcher(
             $client,
             new IgdbMatchRepository($database),
-            $links,
+            IgdbLinkManager::create($database),
             new IgdbRejectionRepository($database),
             $logger
         );

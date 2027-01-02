@@ -6,6 +6,10 @@ use PSN100\Admin\GameDetail;
 use PSN100\Admin\GameDetailService;
 use PSN100\ChangelogEntryType;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Igdb\IgdbLinkRepository;
+use PSN100\Igdb\IgdbLinkSource;
+use PSN100\Igdb\IgdbMatchRepository;
+use PSN100\Igdb\IgdbMatchResult;
 
 require_once __DIR__ . '/InterruptedPdo.php';
 require_once __DIR__ . '/MysqlTestCase.php';
@@ -114,6 +118,35 @@ final class GameDetailServiceTest extends MysqlTestCase
         );
         $this->assertSame('Game', $this->fixture->fetchValue('SELECT name FROM trophy_title'));
         $this->assertFalse($connection->inTransaction());
+    }
+
+    public function testIgdbIsAskedAgainAtOnceWhenTheNameOrThePlatformIsCorrected(): void
+    {
+        $tried = new DateTimeImmutable('2026-12-31');
+        $matches = new IgdbMatchRepository($this->database);
+        $service = new GameDetailService($this->database);
+        $this->fixture->addGame('NPWR00021_00');
+        $matches->record('NPWR00021_00', IgdbMatchResult::NoMatch, 0, $tried);
+
+        foreach (
+            [
+                [['message' => 'Hello.'], []],
+                [['name' => 'New name'], [self::GAME]],
+                [['platform' => 'PS4,PS5'], [self::GAME]],
+                [['name' => 'new name'], [self::GAME]],
+            ] as [$change, $due]
+        ) {
+            $matches->record(self::GAME, IgdbMatchResult::NoMatch, 0, $tried);
+
+            $this->assertSame(ChangelogEntryType::GAME_UPDATE, $service->save($this->change($change)));
+
+            $this->assertSame($due, array_column($matches->findDue(10, $tried), 'npCommunicationId'));
+        }
+
+        $matches->record(self::GAME, IgdbMatchResult::Linked, 1, $tried);
+        new IgdbLinkRepository($this->database)->save(self::GAME, 7, IgdbLinkSource::Automatic);
+        $this->assertSame(ChangelogEntryType::GAME_UPDATE, $service->save($this->change(['name' => 'Another name'])));
+        $this->assertSame(2, $this->fixture->fetchValue('SELECT COUNT(*) FROM igdb_match_attempt'));
     }
 
     public function testWaitsForAMerge(): void

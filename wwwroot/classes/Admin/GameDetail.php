@@ -6,8 +6,8 @@ namespace PSN100\Admin;
 
 use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
+use PSN100\GameName\GameNameFormatter;
 use PSN100\Platform;
-use PSN100\TrophyTitleNameFormatter;
 
 /**
  * A game on its details page, where the admin can change all of it but the IDs. The texts are what the form says, and
@@ -43,7 +43,7 @@ final readonly class GameDetail
         $platforms = $form->getPostValue('platform');
 
         return clone($this, [
-            'name' => TrophyTitleNameFormatter::toSingleLine($form->getPostString('name')),
+            'name' => GameNameFormatter::toSingleLine($form->getPostString('name')),
             'iconUrl' => $form->getPostString('icon_url'),
             'platform' => implode(',', array_intersect(
                 Platform::labelOrder(),

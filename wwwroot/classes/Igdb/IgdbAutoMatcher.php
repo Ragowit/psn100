@@ -48,7 +48,7 @@ final readonly class IgdbAutoMatcher
     public function __construct(
         private IgdbClient $client,
         private IgdbMatchRepository $matches,
-        private IgdbLinkRepository $links,
+        private IgdbLinkManager $links,
         private IgdbRejectionRepository $rejections,
         private Psn100Logger $logger,
         ?Closure $clock = null,
@@ -111,39 +111,32 @@ final readonly class IgdbAutoMatcher
             return IgdbMatchResult::NoMatch;
         }
 
-        $gameIds = $this->exactMatches($candidate->name, $platformIds, $games);
+        $names = $this->exactMatches($candidate->name, $platformIds, $games);
         // A full page may hide another game with the same name, so it is never a safe match.
-        $result = $gameIds !== [] && count($games) >= self::RESULTS_PER_QUERY
+        $result = $names !== [] && count($games) >= self::RESULTS_PER_QUERY
             ? IgdbMatchResult::Ambiguous
-            : $this->decide($candidate, $gameIds);
-        $this->matches->record($candidate->npCommunicationId, $result, count($gameIds), $now);
+            : $this->decide($candidate, $names);
+        $this->matches->record($candidate->npCommunicationId, $result, count($names), $now);
 
         return $result;
     }
 
     /**
-     * @param list<int> $gameIds
+     * @param array<int, string> $names the matching games' names on IGDB, by ID
      */
-    private function decide(IgdbMatchCandidate $candidate, array $gameIds): IgdbMatchResult
+    private function decide(IgdbMatchCandidate $candidate, array $names): IgdbMatchResult
     {
-        if ($gameIds === []) {
-            return IgdbMatchResult::NoMatch;
-        }
+        $gameId = array_key_first($names);
 
-        if (count($gameIds) > 1) {
-            return IgdbMatchResult::Ambiguous;
-        }
-
-        if ($this->rejections->isRejected($candidate->npCommunicationId, $gameIds[0])) {
-            return IgdbMatchResult::Rejected;
-        }
-
-        if (!$this->links->insertIfUnclaimed($candidate->npCommunicationId, $gameIds[0], IgdbLinkSource::Automatic)) {
-            // Linked or suggested by someone else since the list was picked; theirs stands.
-            return IgdbMatchResult::NoMatch;
-        }
-
-        return IgdbMatchResult::Linked;
+        return match (true) {
+            $gameId === null => IgdbMatchResult::NoMatch,
+            count($names) > 1 => IgdbMatchResult::Ambiguous,
+            $this->rejections->isRejected($candidate->npCommunicationId, $gameId) => IgdbMatchResult::Rejected,
+            $this->links->linkAutomatically($candidate->npCommunicationId, $gameId, $names[$gameId])
+                => IgdbMatchResult::Linked,
+            // Someone else was faster.
+            default => IgdbMatchResult::NoMatch,
+        };
     }
 
     /**
@@ -152,12 +145,12 @@ final readonly class IgdbAutoMatcher
      *
      * @param list<int> $platformIds
      * @param array<mixed> $games
-     * @return list<int>
+     * @return array<int, string> their names, by ID
      */
     private function exactMatches(string $listName, array $platformIds, array $games): array
     {
         $key = IgdbTitleName::key($listName);
-        $ids = [];
+        $matches = [];
 
         foreach ($games as $game) {
             if (!is_array($game) || !is_int($game['id'] ?? null) || !is_string($game['name'] ?? null)) {
@@ -187,13 +180,13 @@ final readonly class IgdbAutoMatcher
 
             foreach ($names as $name) {
                 if (IgdbTitleName::key($name) === $key) {
-                    $ids[$game['id']] = true;
+                    $matches[$game['id']] = $game['name'];
                     break;
                 }
             }
         }
 
-        return array_keys($ids);
+        return $matches;
     }
 
     /**
