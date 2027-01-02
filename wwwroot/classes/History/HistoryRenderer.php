@@ -7,6 +7,7 @@ namespace PSN100\History;
 use PSN100\Game\GameDetails;
 use PSN100\Html;
 use PSN100\Image\PsnImageType;
+use PSN100\Image\Thumbnail;
 
 /**
  * Shows the values of a game's history, and how they have changed.
@@ -78,9 +79,9 @@ final readonly class HistoryRenderer
     private function formatIcon(string|int|null $fileName, PsnImageType $type, string $name): string
     {
         return $fileName === null ? self::NOTHING : sprintf(
-            '<img class="rounded" style="height: %s;" src="%s" alt="%s">',
+            '<img class="rounded" style="height: %s;" src="%s" loading="lazy" alt="%s">',
             $type === PsnImageType::Title ? '5.5rem' : '3.5rem',
-            Html::escape($type->getPath((string) $fileName, $this->game->platform)),
+            Html::escape(Thumbnail::getPath($type->getPath((string) $fileName, $this->game->platform))),
             Html::escape($name)
         );
     }

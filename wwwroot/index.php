@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PSN100\Image\ThumbnailResponse;
 use PSN100\MaintenanceMode;
 use PSN100\MaintenanceResponder;
 
@@ -17,6 +18,14 @@ $maintenanceMode = MaintenanceMode::fromEnvironment(
 if ($maintenanceMode->isEnabled()) {
     $maintenanceResponder = new MaintenanceResponder();
     $maintenanceResponder->respond($maintenanceMode);
+}
+
+// A page can have a hundred thumbnails, so they have to do without a connection to the database.
+$thumbnailResponse = ThumbnailResponse::to((string) ($_SERVER['REQUEST_URI'] ?? ''));
+
+if ($thumbnailResponse !== null) {
+    $thumbnailResponse->send();
+    exit;
 }
 
 require_once __DIR__ . '/init.php';

@@ -6,6 +6,7 @@ use PSN100\GameCardPicture;
 use PSN100\HomepageContentService;
 use PSN100\HomepagePopularGamesFilter;
 use PSN100\Html;
+use PSN100\Image\Thumbnail;
 use PSN100\StaticAsset;
 
 $popularGamesFilter = HomepagePopularGamesFilter::fromQuery($_GET ?? []);
@@ -40,7 +41,7 @@ require_once("header.php");
                         <h1>New Games</h1>
                         <div class="row">
                             <?php
-                            foreach ($newGames as $item) {
+                            foreach ($newGames as $index => $item) {
                                 $game = $item->game;
                                 ?>
                                 <div class="col-12 col-md-6 col-lg-4 col-xl-3 text-center mb-2">
@@ -49,7 +50,8 @@ require_once("header.php");
                                             $game,
                                             $game->getPath(),
                                             $game->getIconPath(),
-                                            $game->name
+                                            $game->name,
+                                            $index
                                         ); ?>
                                         <div><?= $item->trophies->render(); ?></div>
                                         <div class="text-center">
@@ -160,8 +162,8 @@ require_once("header.php");
                                 <div class="d-flex justify-content-center align-items-center" style="height: 7rem;">
                                     <a href="<?= $gamePath; ?>">
                                         <img class="card-img object-fit-cover" style="height: 7rem;"
-                                            src="<?= Html::escape($game->getIconPath()); ?>"
-                                            alt="<?= Html::escape($game->name); ?>">
+                                            src="<?= Html::escape(Thumbnail::getPath($game->getIconPath())); ?>"
+                                            loading="lazy" alt="<?= Html::escape($game->name); ?>">
                                     </a>
                                 </div>
                             </div>

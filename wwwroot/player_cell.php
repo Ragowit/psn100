@@ -23,7 +23,8 @@ $countryName = Html::escape(PlayerCountryCode::getName($listedPlayer->country));
 <div class="hstack gap-3">
     <div>
         <a href="?<?= Html::escape($avatarQuery); ?>">
-            <img src="/img/avatar/<?= Html::escape($listedPlayer->avatarUrl); ?>" alt="" height="50" width="50">
+            <img src="/thumbnail/avatar/<?= Html::escape($listedPlayer->avatarUrl); ?>" loading="lazy" alt=""
+                height="50" width="50">
         </a>
     </div>
 
@@ -35,8 +36,9 @@ $countryName = Html::escape(PlayerCountryCode::getName($listedPlayer->country));
 
     <div class="ms-auto">
         <a href="?<?= Html::escape($countryQuery); ?>">
-            <img src="/img/country/<?= Html::escape($listedPlayer->country); ?>.svg" alt="<?= $countryName; ?>"
-                title="<?= $countryName; ?>" height="50" width="50" style="border-radius: 50%;">
+            <img src="/img/country/<?= Html::escape($listedPlayer->country); ?>.svg" loading="lazy"
+                alt="<?= $countryName; ?>" title="<?= $countryName; ?>" height="50" width="50"
+                style="border-radius: 50%;">
         </a>
     </div>
 </div>

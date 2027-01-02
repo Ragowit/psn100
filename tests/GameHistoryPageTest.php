@@ -58,7 +58,7 @@ final class GameHistoryPageTest extends MysqlTestCase
             "{$latest}//div[contains(@class, 'row')]/div" => ['Previous value:—New value:About boats'],
             "{$latest}//div[contains(@class, 'row')]//img/@src" => [],
             "{$first}//div[contains(@class, 'row')]/div" => ['New value:'],
-            "{$first}//div[contains(@class, 'row')]//img/@src" => ['/img/title/race.png'],
+            "{$first}//div[contains(@class, 'row')]//img/@src" => ['/thumbnail/title/race.png'],
             "{$latest}//h2" => ['Trophy Groups', 'Trophies'],
             "{$first}//h2" => ['Trophies'],
             "{$latest}{$groups}[@class='table-success']" => ['001 Boats — —'],

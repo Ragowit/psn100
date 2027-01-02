@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\Image\Thumbnail;
 use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
 
@@ -50,15 +51,17 @@ $linkClass = 'link-underline link-underline-opacity-0 link-underline-opacity-100
                 <tr<?= $trophy->isCounted() ? '' : ' class="table-warning"'; ?>>
                     <td class="text-center align-middle">
                         <a href="<?= Html::escape($trophy->game->getPath($playerOnlineId)); ?>">
-                            <img src="<?= Html::escape($trophy->game->getIconPath()); ?>" alt="<?= $gameName; ?>"
-                                title="<?= $gameName; ?>" style="width: 10rem;">
+                            <img src="<?= Html::escape(Thumbnail::getPath($trophy->game->getIconPath())); ?>"
+                                loading="lazy" alt="<?= $gameName; ?>" title="<?= $gameName; ?>"
+                                style="width: 10rem; aspect-ratio: auto <?= $trophy->game->getIconRatio(); ?>;">
                         </a>
                     </td>
                     <td class="align-middle">
                         <div class="hstack gap-3">
                             <a href="<?= $trophyPath; ?>">
-                                <img src="<?= Html::escape($trophy->getIconPath()); ?>" alt="<?= $trophyName; ?>"
-                                    title="<?= $trophyName; ?>" style="width: 5rem;">
+                                <img src="<?= Html::escape(Thumbnail::getPath($trophy->getIconPath())); ?>"
+                                    loading="lazy" alt="<?= $trophyName; ?>" title="<?= $trophyName; ?>"
+                                    style="width: 5rem; aspect-ratio: auto 1;">
                             </a>
 
                             <div>

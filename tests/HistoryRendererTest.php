@@ -77,15 +77,18 @@ final class HistoryRendererTest extends TestCase
         $icon = new HistoryValue('a.png', isNew: true);
 
         $this->assertSame(
-            '<img class="rounded" style="height: 3.5rem;" src="/img/group/a.png" alt="&quot;Gold&quot;">',
+            '<img class="rounded" style="height: 3.5rem;" src="/thumbnail/group/a.png" loading="lazy" alt="&quot;Gold&quot;">',
             $this->renderer->renderIcon($icon, PsnImageType::Group, '"Gold"')
         );
         $this->assertSame(
-            '<img class="rounded" style="height: 3.5rem;" src="/img/trophy/a.png" alt="Win">',
+            '<img class="rounded" style="height: 3.5rem;" src="/thumbnail/trophy/a.png" loading="lazy" alt="Win">',
             $this->renderer->renderIcon($icon, PsnImageType::Trophy, 'Win')
         );
         $this->assertSame(
-            self::boxes(null, '<img class="rounded" style="height: 5.5rem;" src="/img/title/a.png" alt="Race">'),
+            self::boxes(
+                null,
+                '<img class="rounded" style="height: 5.5rem;" src="/thumbnail/title/a.png" loading="lazy" alt="Race">'
+            ),
             $this->renderer->renderIconChange($icon, PsnImageType::Title, 'Race')
         );
         $this->assertSame(
@@ -96,18 +99,18 @@ final class HistoryRendererTest extends TestCase
 
     public function testAChangedPictureIsShownBelowThePreviousOne(): void
     {
-        $image = '<img class="rounded" style="height: 3.5rem;" src="/img/%s" alt="Win">';
+        $image = '<img class="rounded" style="height: 3.5rem;" src="/%s" loading="lazy" alt="Win">';
 
         $this->assertSame(
-            self::boxes(sprintf($image, 'missing-ps5-game-and-trophy.png'), sprintf($image, 'trophy/b.png')),
+            self::boxes(sprintf($image, 'img/missing-ps5-game-and-trophy.png'), sprintf($image, 'thumbnail/trophy/b.png')),
             $this->renderer->renderIcon(new HistoryValue('b.png', '.png'), PsnImageType::Trophy, 'Win')
         );
         $this->assertSame(
-            self::boxes(self::NOTHING, sprintf($image, 'trophy/b.png')),
+            self::boxes(self::NOTHING, sprintf($image, 'thumbnail/trophy/b.png')),
             $this->renderer->renderIcon(new HistoryValue('b.png'), PsnImageType::Trophy, 'Win')
         );
         $this->assertSame(
-            sprintf($image, 'trophy/b.png'),
+            sprintf($image, 'thumbnail/trophy/b.png'),
             $this->renderer->renderIcon(new HistoryValue('b.png', 'b.png'), PsnImageType::Trophy, 'Win')
         );
     }
