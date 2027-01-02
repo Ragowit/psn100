@@ -9,6 +9,7 @@ use PSN100\Html;
 use PSN100\Leaderboard\Leaderboard;
 use PSN100\Leaderboard\LeaderboardPage;
 use PSN100\Leaderboard\LeaderboardService;
+use PSN100\PlayerLevel;
 use PSN100\RouteName;
 
 $leaderboard ??= Leaderboard::Trophy;
@@ -97,16 +98,9 @@ require_once("header.php");
                                         </div>
                                     </th>
                                     <td class="align-middle"><?php require 'player_cell.php'; ?></td>
-                                    <td class="text-center">
-                                        <img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18" />
-                                            <?= number_format($row->level); ?>
-                                        <div class="progress" title="<?= $row->progress; ?>%">
-                                            <div class="progress-bar bg-primary" role="progressbar"
-                                                style="width: <?= $row->progress; ?>%"
-                                                aria-valuenow="<?= $row->progress; ?>" aria-valuemin="0"
-                                                aria-valuemax="100"></div>
-                                        </div>
-                                    </td>
+                                    <td class="text-center"><?=
+                                        new PlayerLevel($row->level, $row->progress)->render();
+                                    ?></td>
                                     <?php foreach ($row->trophies->render() as $trophies) { ?>
                                         <td class="text-center align-middle"><?= $trophies; ?></td>
                                     <?php } ?>

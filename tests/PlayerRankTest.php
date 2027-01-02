@@ -33,11 +33,11 @@ final class PlayerRankTest extends TestCase
         $this->assertSame(
             '<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover"'
                 . ' href="/leaderboard/trophy?page=3&amp;player=player-one#player-one">120</a>'
-                . ' <span class="fs-6" style="color: #0bd413;">(+30)</span>',
+                . ' <span class="fs-6"><span style="color: #0bd413;">(+30)</span></span>',
             new PlayerRank(Leaderboard::Trophy, 'player-one', null, 120, 150)->render()
         );
         $this->assertStringContainsString(
-            '>120</a> <span class="fs-6">(New!)</span>',
+            '>120</a> <span class="fs-6"><span>(New!)</span></span>',
             new PlayerRank(Leaderboard::Trophy, 'player-one', null, 120, 0)->render()
         );
     }

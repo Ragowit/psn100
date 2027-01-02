@@ -29,16 +29,12 @@ final readonly class PlayerRank
     #[\NoDiscard]
     public function render(): string
     {
-        $change = RankChange::fromRanks($this->rank, $this->rankLastWeek);
-        $color = $change->getColor();
-
         return sprintf(
             '<a class="link-underline link-underline-opacity-0 link-underline-opacity-100-hover" href="%s">%d</a>'
-                . ' <span class="fs-6"%s>(%s)</span>',
+                . ' <span class="fs-6">%s</span>',
             Html::escape($this->getUrl()),
             $this->rank,
-            $color === null ? '' : " style=\"color: {$color};\"",
-            $change->getText()
+            RankChange::fromRanks($this->rank, $this->rankLastWeek)->render()
         );
     }
 

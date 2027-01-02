@@ -61,4 +61,16 @@ final readonly class RankChange
             default => '#0070d1',
         };
     }
+
+    /**
+     * The change in its color, as HTML.
+     */
+    #[\NoDiscard]
+    public function render(): string
+    {
+        $color = $this->getColor();
+        $style = $color === null ? '' : " style=\"color: {$color};\"";
+
+        return "<span{$style}>({$this->getText()})</span>";
+    }
 }

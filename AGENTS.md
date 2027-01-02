@@ -183,9 +183,9 @@ updating if a cron run gives up.
   Web Analytics is turned off for the zone.
 - Date localization uses `/js/localized-date-formatter.js`; changelog grouping uses
   `/js/changelog-date-grouping.js`; the "Update" box on the front page uses
-  `/js/player-queue.js`; about-page scan log polling uses
-  `/js/scan-log-renderer.js`; admin reported-player deletes use
-  `/js/admin-report-delete.js`; admin log bulk actions use
+  `/js/player-queue.js`; the scan log on `/about` uses `/js/scan-log.js` (HTML from
+  `scan_log_poll.php`, which has the same template as the page: `scan_log.php`); admin
+  reported-player deletes use `/js/admin-report-delete.js`; admin log bulk actions use
   `/js/admin-log-bulk-actions.js`; the admin pages for merging, copying and rescanning
   games use `/js/admin-task-form.js`; admin player queue
   remove confirmations use `/js/admin-queue-actions.js`; the IGDB filter search on

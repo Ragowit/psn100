@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\Html;
 use PSN100\Player;
 use PSN100\PlayerCountryCode;
+use PSN100\PlayerLevel;
 use PSN100\PlayerNotices;
 use PSN100\PlayerSummary;
 
@@ -71,19 +72,9 @@ $summaryBoxes = $playerSummary === null
                 <?php if ($playerSummary === null) { ?>
                     N/A
                 <?php } else { ?>
-                    <div class="text-center">
-                        <img src="/img/star.svg" class="mb-1" alt="Level" title="Level" height="18" />
-                        <?= $player->level; ?>
-                    </div>
-
-                    <div>
-                        <div class="progress" title="<?= $player->progress; ?>%">
-                            <div class="progress-bar bg-primary" role="progressbar"
-                                style="width: <?= $player->progress; ?>%" aria-valuenow="<?= $player->progress; ?>"
-                                aria-valuemin="0" aria-valuemax="100"></div>
-                        </div>
-                    </div>
-
+                    <div class="text-center"><?=
+                        new PlayerLevel($player->level, $player->progress)->render();
+                    ?></div>
                     <div class="text-center"><?= number_format($player->trophies->getTotal()); ?> Trophies</div>
                 <?php } ?>
             </div>

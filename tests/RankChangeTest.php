@@ -15,6 +15,7 @@ final class RankChangeTest extends TestCase
         $this->assertFalse($change->isDown());
         $this->assertSame('New!', $change->getText());
         $this->assertSame(null, $change->getColor());
+        $this->assertSame('<span>(New!)</span>', $change->render());
     }
 
     public function testALowerNumberIsABetterRank(): void
@@ -26,6 +27,7 @@ final class RankChangeTest extends TestCase
         $this->assertFalse($change->isDown());
         $this->assertSame('+30', $change->getText());
         $this->assertSame('#0bd413', $change->getColor());
+        $this->assertSame('<span style="color: #0bd413;">(+30)</span>', $change->render());
     }
 
     public function testAHigherNumberIsAWorseRank(): void

@@ -41,13 +41,14 @@ final readonly class PageProcess
     /**
      * Opens an address that is not necessarily a page.
      *
+     * @param string $script the file in wwwroot that answers
      * @return array{int, string} the status code and the contents
      */
-    public static function request(string $path): array
+    public static function request(string $path, string $script = 'index.php'): array
     {
-        $output = self::run('index.php', sprintf(
+        $output = self::run($script, sprintf(
             '$_SERVER["REQUEST_URI"] = %s; register_shutdown_function(static function (): void {'
-                . ' echo "\n", http_response_code(); });',
+                . ' echo "\n", http_response_code() ?: 200; });',
             var_export($path, true)
         ));
         $end = (int) strrpos($output, "\n");
