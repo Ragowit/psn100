@@ -22,16 +22,6 @@ final readonly class RequestParameter
         return $value;
     }
 
-    #[\NoDiscard]
-    public static function lastScalar(mixed $value): mixed
-    {
-        if (is_array($value)) {
-            return array_last($value);
-        }
-
-        return $value;
-    }
-
     /**
      * Parse common request/query boolean representations.
      *

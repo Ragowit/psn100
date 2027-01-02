@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PSN100\Admin;
 
-use PSN100\ExecutionEnvironmentConfigurator;
 use PSN100\SessionManager;
 use Throwable;
 
@@ -29,10 +28,8 @@ final readonly class AdminTaskStream
     public static function toBrowser(): self
     {
         SessionManager::release();
-        ExecutionEnvironmentConfigurator::create()
-            ->enableUnlimitedExecution()
-            ->enableIgnoreUserAbort()
-            ->configure();
+        set_time_limit(0);
+        ignore_user_abort(true);
 
         header('Content-Type: application/x-ndjson; charset=utf-8');
         // Otherwise nginx saves the answer up.

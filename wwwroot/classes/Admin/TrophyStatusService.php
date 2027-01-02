@@ -16,7 +16,7 @@ use RuntimeException;
 
 /**
  * Marks trophies as unobtainable, or as obtainable again. An unobtainable trophy doesn't count, neither in its game nor
- * for the players who have earned it.
+ * for the players who have earned it. A merged game follows when all of its versions have the same status.
  */
 final readonly class TrophyStatusService
 {
@@ -68,6 +68,7 @@ final readonly class TrophyStatusService
         $save = function () use ($trophyIds, $status, $progress, $games): array {
             $progress->report(5, 'Waiting for the scans of the game…');
             MergedGameLock::claim($this->database, ...$games);
+            $trophyIds = [...$trophyIds, ...$this->findFollowingTrophies($trophyIds, $status)];
             $changes = [];
 
             foreach ($this->saveStatus($trophyIds, $status) as $gameId => $trophies) {
@@ -95,23 +96,87 @@ final readonly class TrophyStatusService
     }
 
     /**
+     * @param non-empty-list<int> $trophyIds trophies that have got the status
+     * @return array<string, non-empty-list<int>> the trophies in merged games that haven't followed them, because of
+     *     another version, by the name of the game
+     */
+    public function findOtherMergedTrophies(array $trophyIds, TrophyMetaStatus $status): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($trophyIds), '?'));
+        $query = $this->database->prepare(
+            "SELECT DISTINCT tt.name, t.id
+            FROM trophy version
+            JOIN trophy_merge merged ON merged.child_np_communication_id = version.np_communication_id
+                AND merged.child_order_id = version.order_id
+            JOIN trophy t ON t.np_communication_id = merged.parent_np_communication_id
+                AND t.order_id = merged.parent_order_id
+            JOIN trophy_meta tm ON tm.trophy_id = t.id AND tm.status <> ?
+            JOIN trophy_title tt ON tt.np_communication_id = t.np_communication_id
+            WHERE version.id IN ({$placeholders})
+            ORDER BY tt.name, t.id"
+        );
+        $query->execute([$status->value, ...$trophyIds]);
+
+        return $query->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
+    }
+
+    /**
      * @param non-empty-list<int> $trophyIds
-     * @return non-empty-list<string> the NP communication IDs of the games that they are in
+     * @return non-empty-list<string> the NP communication IDs of the games that they are in, and of the merged games
+     *     that those are versions of
      */
     private function findGames(array $trophyIds): array
     {
         $placeholders = implode(', ', array_fill(0, count($trophyIds), '?'));
         $query = $this->database->prepare(
-            "SELECT id, np_communication_id FROM trophy WHERE id IN ({$placeholders})"
+            "SELECT t.id, t.np_communication_id, merged.parent_np_communication_id
+            FROM trophy t
+            LEFT JOIN trophy_merge merged ON merged.child_np_communication_id = t.np_communication_id
+                AND merged.child_order_id = t.order_id
+            WHERE t.id IN ({$placeholders})"
         );
         $query->execute($trophyIds);
-        /** @var array<int, string> $games */
-        $games = $query->fetchAll(PDO::FETCH_KEY_PAIR);
-        $unknownIds = array_diff($trophyIds, array_keys($games));
+        /** @var list<array{int, string, ?string}> $trophies */
+        $trophies = $query->fetchAll(PDO::FETCH_NUM);
+        $unknownIds = array_diff($trophyIds, array_column($trophies, 0));
+        $games = array_filter([...array_column($trophies, 1), ...array_column($trophies, 2)], is_string(...));
 
         return $unknownIds === [] && $games !== []
             ? array_values(array_unique($games))
             : throw new RuntimeException(sprintf('There is no trophy with id %s.', implode(' or ', $unknownIds)));
+    }
+
+    /**
+     * @param non-empty-list<int> $trophyIds trophies that are about to get the status
+     * @return list<int> the trophies in merged games that will have the same status in all versions then
+     */
+    private function findFollowingTrophies(array $trophyIds, TrophyMetaStatus $status): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($trophyIds), '?'));
+        $query = $this->database->prepare(
+            "SELECT DISTINCT t.id
+            FROM trophy version
+            JOIN trophy_merge merged ON merged.child_np_communication_id = version.np_communication_id
+                AND merged.child_order_id = version.order_id
+            JOIN trophy t ON t.np_communication_id = merged.parent_np_communication_id
+                AND t.order_id = merged.parent_order_id
+            WHERE version.id IN ({$placeholders}) AND NOT EXISTS (
+                SELECT 1
+                FROM trophy_merge other_merged
+                JOIN trophy other ON other.np_communication_id = other_merged.child_np_communication_id
+                    AND other.order_id = other_merged.child_order_id
+                JOIN trophy_meta other_meta ON other_meta.trophy_id = other.id
+                WHERE other_merged.parent_np_communication_id = t.np_communication_id
+                    AND other_merged.parent_order_id = t.order_id
+                    AND other_meta.status <> ?
+                    AND other.id NOT IN ({$placeholders})
+            )"
+        );
+        $query->execute([...$trophyIds, $status->value, ...$trophyIds]);
+        /** @var list<int> $followingIds */
+        $followingIds = $query->fetchAll(PDO::FETCH_COLUMN);
+
+        return $followingIds;
     }
 
     /**

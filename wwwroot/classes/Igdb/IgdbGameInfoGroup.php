@@ -17,15 +17,6 @@ final readonly class IgdbGameInfoGroup
     }
 
     /**
-     * @return list<string>
-     */
-    #[\NoDiscard]
-    public function values(): array
-    {
-        return array_map(static fn(IgdbGameInfoValue $entry): string => $entry->name, $this->entries);
-    }
-
-    /**
      * @return list<int>
      */
     #[\NoDiscard]

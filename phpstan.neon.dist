@@ -13,19 +13,3 @@ parameters:
 
     # PDO::inTransaction() and similar calls can change between two calls.
     rememberPossiblyImpureFunctionValues: false
-
-    ignoreErrors:
-        # The closure's by-reference state is updated after it is defined, which
-        # PHPStan does not track.
-        -
-            identifier: closure.unusedUse
-            path: wwwroot/classes/GameHistoryRenderer.php
-            count: 2
-        -
-            identifier: identical.alwaysTrue
-            path: wwwroot/classes/GameHistoryRenderer.php
-            count: 1
-        -
-            identifier: deadCode.unreachable
-            path: wwwroot/classes/GameHistoryRenderer.php
-            count: 1

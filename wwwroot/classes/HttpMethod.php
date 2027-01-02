@@ -43,9 +43,4 @@ enum HttpMethod: string
     {
         return $this === self::Post;
     }
-
-    public function isGet(): bool
-    {
-        return $this === self::Get;
-    }
 }

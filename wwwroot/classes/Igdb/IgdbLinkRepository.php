@@ -60,35 +60,21 @@ final readonly class IgdbLinkRepository
             throw new \InvalidArgumentException('IGDB ID must be a positive integer.');
         }
 
-        $ownTransaction = !$this->database->inTransaction();
-        if ($ownTransaction) {
-            $this->database->beginTransaction();
-        }
-
-        try {
-            $this->remove($npCommunicationId);
-
-            $query = $this->database->prepare(
-                <<<'SQL'
-                INSERT INTO igdb_link (np_communication_id, igdb_game_id, source)
-                VALUES (:np_communication_id, :igdb_game_id, :source)
-                SQL
-            );
-            $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
-            $query->bindValue(':igdb_game_id', $igdbGameId, PDO::PARAM_INT);
-            $query->bindValue(':source', $source->value, PDO::PARAM_INT);
-            $query->execute();
-
-            if ($ownTransaction) {
-                $this->database->commit();
-            }
-        } catch (\Throwable $exception) {
-            if ($ownTransaction) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO igdb_link (np_communication_id, igdb_game_id, source)
+            VALUES (:np_communication_id, :igdb_game_id, :source) AS new
+            ON DUPLICATE KEY UPDATE
+                igdb_game_id = new.igdb_game_id,
+                source = new.source,
+                linked_at = CURRENT_TIMESTAMP,
+                missing_at = NULL
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':igdb_game_id', $igdbGameId, PDO::PARAM_INT);
+        $query->bindValue(':source', $source->value, PDO::PARAM_INT);
+        $query->execute();
     }
 
     /**

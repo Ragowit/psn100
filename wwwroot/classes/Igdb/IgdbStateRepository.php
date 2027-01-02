@@ -7,7 +7,6 @@ namespace PSN100\Igdb;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
-use Throwable;
 
 /**
  * Small key/value store for the IGDB sync: the cached access token, the
@@ -35,34 +34,20 @@ final readonly class IgdbStateRepository
         return is_string($value) ? $value : null;
     }
 
-    /**
-     * Replaces the value in one transaction, so readers never find it missing.
-     */
     public function set(string $name, string $value): void
     {
-        $ownTransaction = !$this->database->inTransaction();
-        if ($ownTransaction) {
-            $this->database->beginTransaction();
-        }
-
-        try {
-            $this->delete($name);
-
-            $query = $this->database->prepare('INSERT INTO igdb_state (`name`, `value`) VALUES (:name, :value)');
-            $query->bindValue(':name', $name, PDO::PARAM_STR);
-            $query->bindValue(':value', $value, PDO::PARAM_STR);
-            $query->execute();
-
-            if ($ownTransaction) {
-                $this->database->commit();
-            }
-        } catch (Throwable $exception) {
-            if ($ownTransaction) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO igdb_state (`name`, `value`)
+            VALUES (:name, :value) AS new
+            ON DUPLICATE KEY UPDATE
+                `value` = new.`value`,
+                updated_at = CURRENT_TIMESTAMP
+            SQL
+        );
+        $query->bindValue(':name', $name, PDO::PARAM_STR);
+        $query->bindValue(':value', $value, PDO::PARAM_STR);
+        $query->execute();
     }
 
     public function delete(string $name): void

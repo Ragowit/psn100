@@ -15,8 +15,15 @@ final class TrophyListServiceTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fixture->addGame('NPWR00001_00', ['id' => 1, 'name' => 'Game 1']);
-        $this->fixture->addGame('NPWR00002_00', ['id' => 2], ['status' => GameAvailabilityStatus::DELISTED->value]);
+        $this->fixture->addGame(
+            'NPWR00001_00',
+            ['id' => 1, 'name' => 'Game 1', 'bronze' => 1, 'silver' => 1, 'gold' => 1, 'platinum' => 1]
+        );
+        $this->fixture->addGame(
+            'NPWR00002_00',
+            ['id' => 2, 'bronze' => 1],
+            ['status' => GameAvailabilityStatus::DELISTED->value]
+        );
         // Game, rarity, and whether it can't be earned anymore.
         $trophies = [
             1 => ['NPWR00001_00', 12.5, 0],
@@ -42,6 +49,9 @@ final class TrophyListServiceTest extends MysqlTestCase
     public function testCountsOnlyObtainableTrophiesInNormalGames(): void
     {
         $this->assertSame(4, new TrophyListService($this->database)->countTrophies());
+
+        $this->fixture->execute('DELETE FROM trophy_title');
+        $this->assertSame(0, new TrophyListService($this->database)->countTrophies());
     }
 
     public function testListsMostCommonTrophiesFirstWithAStableOrderForEqualRarity(): void

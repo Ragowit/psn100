@@ -18,7 +18,6 @@ final readonly class AboutPageContext
         private AboutPageScanSummary $scanSummary,
         private array $initialScanLogPlayers,
         private array $serializedScanLogPlayers,
-        private int $scanLogLimit,
         private int $initialDisplayCount,
         private int $maxInitialDisplayCount,
         private string $title,
@@ -42,7 +41,6 @@ final readonly class AboutPageContext
             $scanSummary,
             $initialScanLogPlayers,
             $serializedScanLogPlayers,
-            $scanLogLimit,
             $initialDisplayCount,
             $maxInitialDisplayCount,
             $title
@@ -83,10 +81,5 @@ final readonly class AboutPageContext
     public function getTitle(): string
     {
         return $this->title;
-    }
-
-    public function getScanLogLimit(): int
-    {
-        return $this->scanLogLimit;
     }
 }

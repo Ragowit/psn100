@@ -15,6 +15,7 @@ final class TrophyStatusServiceTest extends MysqlTestCase
 {
     private const string TITLE = 'NPWR00001_00';
     private const string OTHER_TITLE = 'NPWR00002_00';
+    private const string MERGED_TITLE = 'MERGE_000001';
     private const string PLAYER = '100';
     private const string OTHER_PLAYER = '200';
 
@@ -78,6 +79,75 @@ final class TrophyStatusServiceTest extends MysqlTestCase
         );
     }
 
+    public function testAMergedGameFollowsWhenAllOfItsVersionsHaveTheStatus(): void
+    {
+        $this->mergeTitles();
+        // The version of another merged game keeps its trophies.
+        $this->fixture->addTitle('MERGE_000002', ['default' => ['bronze', 'silver']]);
+        $this->fixture->addTitle('NPWR00003_00', ['default' => ['bronze', 'silver']]);
+        $this->fixture->addMerge('NPWR00003_00', 'MERGE_000002');
+        $steps = [
+            'Only one version has the gold trophy. Both have the bronze one.' => [
+                [self::TITLE => [0, 3]], TrophyMetaStatus::Unobtainable, [3], [0],
+            ],
+            'The other version is the last one.' => [
+                [self::OTHER_TITLE => [0]], TrophyMetaStatus::Unobtainable, [0, 3], [],
+            ],
+            'Both versions at once.' => [
+                [self::TITLE => [1], self::OTHER_TITLE => [1]], TrophyMetaStatus::Unobtainable, [0, 1, 3], [],
+            ],
+            'The merged game waits for the other version.' => [
+                [self::TITLE => [1, 3]], TrophyMetaStatus::Obtainable, [0, 1], [1],
+            ],
+            'No version has it any more.' => [[self::OTHER_TITLE => [1]], TrophyMetaStatus::Obtainable, [0], []],
+            'The versions do not follow the merged game.' => [
+                [self::MERGED_TITLE => [0]], TrophyMetaStatus::Obtainable, [], [],
+            ],
+            'The versions have the status already.' => [
+                [self::TITLE => [0], self::OTHER_TITLE => [0]], TrophyMetaStatus::Unobtainable, [0], [],
+            ],
+        ];
+
+        foreach ($steps as $case => [$titles, $status, $unobtainable, $others]) {
+            $trophyIds = array_merge(...array_map($this->findTrophyIds(...), array_keys($titles), $titles));
+            $this->save($trophyIds, $status);
+
+            $this->assertSame(
+                $this->findTrophyIds(self::MERGED_TITLE, $unobtainable),
+                array_values(array_intersect(
+                    $this->fetchUnobtainable(),
+                    $this->findTrophyIds(self::MERGED_TITLE, [0, 1, 2, 3])
+                )),
+                $case
+            );
+            $this->assertSame(
+                $others === [] ? [] : [self::MERGED_TITLE => $this->findTrophyIds(self::MERGED_TITLE, $others)],
+                new TrophyStatusService($this->database)->findOtherMergedTrophies($trophyIds, $status),
+                $case
+            );
+        }
+    }
+
+    public function testCountsAndTellsWhatChangesInTheMergedGame(): void
+    {
+        $this->mergeTitles();
+        $gold = $this->fixture->trophyId(self::TITLE, 3);
+        $mergedGold = $this->fixture->trophyId(self::MERGED_TITLE, 3);
+
+        $this->assertSame(
+            [
+                [self::TITLE, "gold 3 (trophy {$gold})", 'obtainable', 'unobtainable'],
+                [self::MERGED_TITLE, "gold 3 (trophy {$mergedGold})", 'obtainable', 'unobtainable'],
+            ],
+            $this->save([$gold], TrophyMetaStatus::Unobtainable)
+        );
+        $this->assertSame([[2, 1, 0], [2, 1, 0], [0, 0, 0]], $this->fetchTitles());
+        $this->assertSame(
+            [['GAME_UNOBTAINABLE', self::TITLE], ['GAME_UNOBTAINABLE', self::MERGED_TITLE]],
+            $this->fetchChanges()
+        );
+    }
+
     public function testCountsAgainWhatThePlayersHaveEarned(): void
     {
         foreach ([self::PLAYER => [0, 3], self::OTHER_PLAYER => [0]] as $player => $orderIds) {
@@ -130,22 +200,31 @@ final class TrophyStatusServiceTest extends MysqlTestCase
         $this->assertSame([], $this->fetchChanges());
     }
 
-    public function testWaitsForAScanOfTheGame(): void
+    public function testWaitsForAScanOfTheGameOrOfTheMergedGame(): void
     {
+        $this->mergeTitles();
         $connection = MysqlTestDatabase::openSecondConnection();
         $connection->exec('SET SESSION innodb_lock_wait_timeout = 1');
-        $this->database->beginTransaction();
-        $this->fixture->execute('SELECT 1 FROM trophy_title_meta WHERE np_communication_id = ? FOR SHARE', [self::TITLE]);
         $waits = [];
         $service = new TrophyStatusService($connection, function (int $seconds) use (&$waits): void {
             $waits[] = $seconds;
             $this->database->commit();
         });
 
-        $trophyId = $this->fixture->trophyId(self::TITLE, 0);
-        $this->assertCount(1, $service->save([$trophyId], TrophyMetaStatus::Unobtainable, new MergeProgress()));
-        $this->assertSame([5], $waits);
-        $this->assertCount(1, $this->fetchChanges());
+        foreach ([self::TITLE, self::MERGED_TITLE] as $orderId => $title) {
+            $this->database->beginTransaction();
+            $this->fixture->execute(
+                'SELECT 1 FROM trophy_title_meta WHERE np_communication_id = ? FOR SHARE',
+                [$title]
+            );
+            $trophyId = $this->fixture->trophyId(self::TITLE, $orderId);
+
+            $this->assertCount(1, $service->save([$trophyId], TrophyMetaStatus::Unobtainable, new MergeProgress()));
+            $this->assertCount($orderId + 1, $waits);
+        }
+
+        $this->assertSame([5, 5], $waits);
+        $this->assertCount(2, $this->fetchChanges());
     }
 
     public function testFindsTheTrophiesInAGame(): void
@@ -164,6 +243,25 @@ final class TrophyStatusServiceTest extends MysqlTestCase
             'There is no game with id 999999999 that has trophies.',
             static fn () => $service->findTrophyIds(999999999)
         );
+    }
+
+    /**
+     * @param list<int> $orderIds
+     * @return list<int>
+     */
+    private function findTrophyIds(string $title, array $orderIds): array
+    {
+        return array_map(fn (int $orderId): int => $this->fixture->trophyId($title, $orderId), $orderIds);
+    }
+
+    /**
+     * Both titles become versions of a merged game with the trophies of the first one.
+     */
+    private function mergeTitles(): void
+    {
+        $this->fixture->addTitle(self::MERGED_TITLE, ['default' => ['bronze', 'silver'], '001' => ['bronze', 'gold']]);
+        $this->fixture->addMerge(self::TITLE, self::MERGED_TITLE);
+        $this->fixture->addMerge(self::OTHER_TITLE, self::MERGED_TITLE);
     }
 
     /**

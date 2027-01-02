@@ -12,10 +12,8 @@ final readonly class TestSuite implements TestSuiteInterface
     /**
      * @param list<class-string<TestCase>> $testClasses
      */
-    private function __construct(
-        private string $directory,
-        private array $testClasses,
-    ) {
+    private function __construct(private array $testClasses)
+    {
     }
 
     public static function fromDirectory(string $directory): self
@@ -56,7 +54,7 @@ final readonly class TestSuite implements TestSuiteInterface
 
         sort($testClasses);
 
-        return new self($resolvedDirectory, $testClasses);
+        return new self($testClasses);
     }
 
     #[\Override]
@@ -92,10 +90,5 @@ final readonly class TestSuite implements TestSuiteInterface
     public function getTestClasses(): array
     {
         return $this->testClasses;
-    }
-
-    public function getDirectory(): string
-    {
-        return $this->directory;
     }
 }

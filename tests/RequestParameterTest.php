@@ -23,16 +23,6 @@ final class RequestParameterTest extends TestCase
         $this->assertSame(null, RequestParameter::firstScalar([]));
     }
 
-    public function testLastScalarReturnsLastArrayElement(): void
-    {
-        $this->assertSame('second', RequestParameter::lastScalar(['first', 'second']));
-    }
-
-    public function testLastScalarReturnsNullForEmptyArray(): void
-    {
-        $this->assertSame(null, RequestParameter::lastScalar([]));
-    }
-
     public function testToBoolTreatsCommonTruthyValuesAsTrue(): void
     {
         foreach ([true, 1, '1', 'true', 'yes', 'on', ' TRUE '] as $value) {
