@@ -8,15 +8,12 @@ use PDO;
 use PSN100\DatabaseTransaction;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Psn100Logger;
-use PSN100\PsnpPlus\PsnpPlusClient;
-use PSN100\PsnpPlus\PsnpPlusList;
 use PSN100\RarityScale;
 use PSN100\TrophyMetaStatus;
 use PSN100\TrophyRarityName;
 
 /**
- * Calculates how rare every trophy is among the 10,000 highest ranked players, and how many points that gives. Last, it
- * downloads the list of PSNP+, so that the admin menu tells when there is something new on it.
+ * Calculates how rare every trophy is among the 10,000 highest ranked players, and how many points that gives.
  *
  * Everything is done a little at a time, so that the scans and the visitors don't have to wait.
  */
@@ -29,11 +26,8 @@ final readonly class DailyCronJob implements CronJobInterface
     /**
      * @param \Closure(int): mixed $sleeper
      */
-    public function __construct(
-        private PDO $database,
-        private PsnpPlusClient $psnpPlus,
-        private \Closure $sleeper = sleep(...),
-    ) {
+    public function __construct(private PDO $database, private \Closure $sleeper = sleep(...))
+    {
         $this->steps = new CronJobSteps('Daily job', new Psn100Logger($database), $sleeper);
     }
 
@@ -51,10 +45,6 @@ final readonly class DailyCronJob implements CronJobInterface
                 $this->database,
                 fn () => $this->saveRarity($firstGame, $lastGame)
             )
-        );
-        $this->steps->tryOnce(
-            'downloading the list of PSNP+',
-            fn () => new PsnpPlusList($this->database)->replace($this->psnpPlus->fetchList())
         );
     }
 

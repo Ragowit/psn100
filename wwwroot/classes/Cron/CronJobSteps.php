@@ -52,7 +52,15 @@ final readonly class CronJobSteps
                     throw $exception;
                 }
 
-                $this->logFailure($step, $exception, "retrying in {$pause} s");
+                $this->log(sprintf(
+                    '%s (%s) failed, retrying in %d s: %s (%s:%d)',
+                    $this->job,
+                    $step,
+                    $pause,
+                    $exception->getMessage(),
+                    basename($exception->getFile()),
+                    $exception->getLine()
+                ));
                 ($this->sleeper)($pause);
                 $pause = min($pause * 2, $this->longestPauseSeconds);
             }
@@ -73,37 +81,12 @@ final readonly class CronJobSteps
         }
     }
 
-    /**
-     * Runs a step that can wait until the job runs the next time, such as a download from another site. It doesn't
-     * start over when it fails, because then the job couldn't run again until that site has answered.
-     *
-     * @param \Closure(): mixed $work
-     */
-    public function tryOnce(string $step, \Closure $work): void
+    private function log(string $message): void
     {
-        try {
-            $work();
-        } catch (Throwable $exception) {
-            $this->logFailure($step, $exception, 'trying again the next time');
-        }
-    }
-
-    private function logFailure(string $step, Throwable $exception, string $plan): void
-    {
-        $message = sprintf(
-            '%s (%s) failed, %s: %s (%s:%d)',
-            $this->job,
-            $step,
-            $plan,
-            $exception->getMessage(),
-            basename($exception->getFile()),
-            $exception->getLine()
-        );
-
         try {
             $this->logger->log($message);
         } catch (Throwable) {
-            // What is wrong with the database must not stop the job.
+            // What is wrong with the database must not keep the step from starting over.
             error_log($message);
         }
     }

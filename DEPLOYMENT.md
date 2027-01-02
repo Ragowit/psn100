@@ -72,7 +72,7 @@ Cron scripts must run from the CLI. They answer 403 to any HTTP request, and ngi
 | `wwwroot/cron/5th_minute.php` | Every 5 minutes |
 | `wwwroot/cron/30th_minute.php worker=N` | Every minute per worker, wrapped in `flock -n` |
 | `wwwroot/cron/hourly.php` | Hourly |
-| `wwwroot/cron/daily.php` | Daily |
+| `wwwroot/cron/daily.php` | Daily. It goes on to `psnp_plus.php`, which needs no schedule of its own |
 | `wwwroot/cron/weekly.php` | Weekly |
 | `wwwroot/cron/igdb.php` | Every 10 minutes |
 

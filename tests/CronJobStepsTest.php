@@ -124,29 +124,6 @@ final class CronJobStepsTest extends MysqlTestCase
         $this->assertStringContainsString('Test job (counting) failed, retrying in 3 s: The disk is full.', $logged);
     }
 
-    public function testAStepThatCanWaitIsOnlyTriedOnce(): void
-    {
-        $attempts = 0;
-        $steps = $this->createSteps($this->database);
-
-        $steps->tryOnce('asking', static function () use (&$attempts): never {
-            $attempts++;
-
-            throw new Error('Nobody answered.');
-        });
-        $steps->tryOnce('asking somebody else', static function () use (&$attempts): void {
-            $attempts++;
-        });
-
-        $this->assertSame([2, []], [$attempts, $this->pauses]);
-        $log = $this->fetchLog();
-        $this->assertCount(1, $log);
-        $this->assertStringContainsString(
-            'Test job (asking) failed, trying again the next time: Nobody answered. (CronJobStepsTest.php:',
-            $log[0]
-        );
-    }
-
     public function testALostConnectionIsLeftToTheCaller(): void
     {
         $connection = MysqlTestDatabase::openSecondConnection();
