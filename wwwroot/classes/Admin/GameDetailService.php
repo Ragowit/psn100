@@ -10,6 +10,7 @@ use PSN100\ChangelogWriter;
 use PSN100\CommaSeparatedValues;
 use PSN100\DatabaseTransaction;
 use PSN100\GameAvailabilityStatus;
+use PSN100\Igdb\IgdbMatchRepository;
 use PSN100\Merge\MergedGames;
 use RuntimeException;
 
@@ -24,6 +25,8 @@ final readonly class GameDetailService
 
     private ChangelogWriter $changelog;
 
+    private IgdbMatchRepository $igdbMatches;
+
     /**
      * @param \Closure(int): mixed $sleeper
      */
@@ -31,6 +34,7 @@ final readonly class GameDetailService
     {
         $this->mergedGames = new MergedGames($database);
         $this->changelog = new ChangelogWriter($database);
+        $this->igdbMatches = new IgdbMatchRepository($database);
     }
 
     public function find(int $gameId): ?GameDetail
@@ -59,6 +63,10 @@ final readonly class GameDetailService
 
             if (!$this->update($game)) {
                 return null;
+            }
+
+            if ($game->name !== $saved->name || $game->platform !== $saved->platform) {
+                $this->igdbMatches->forget($saved->npCommunicationId);
             }
 
             $change = $game->status === $saved->status

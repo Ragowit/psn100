@@ -66,7 +66,7 @@ final readonly class CatalogUpdater
             $logPictureProblem
         );
 
-        return new self($database, new CatalogUpdatePlanner($pictures));
+        return new self($database, new CatalogUpdatePlanner($database, $pictures));
     }
 
     /**

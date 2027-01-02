@@ -90,4 +90,21 @@ final readonly class IgdbMatchRepository
         $query->bindValue(':attempted_at', $attemptedAt->format('Y-m-d H:i:s'), PDO::PARAM_STR);
         $query->execute();
     }
+
+    /**
+     * Makes an unlinked list due at once, for when its name or platform has been corrected.
+     */
+    public function forget(string $npCommunicationId): void
+    {
+        $query = $this->database->prepare(
+            <<<'SQL'
+            DELETE a
+            FROM igdb_match_attempt a
+            LEFT JOIN igdb_link l ON l.np_communication_id = a.np_communication_id
+            WHERE a.np_communication_id = :np_communication_id AND l.np_communication_id IS NULL
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->execute();
+    }
 }

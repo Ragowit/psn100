@@ -43,7 +43,7 @@ abstract class CatalogTestCase extends MysqlTestCase
 
     protected function createUpdater(PDO $database): CatalogUpdater
     {
-        return new CatalogUpdater($database, new CatalogUpdatePlanner(new TitlePictures(
+        return new CatalogUpdater($database, new CatalogUpdatePlanner($database, new TitlePictures(
             new ImageDownloader($this->pictureServer),
             new PsnImageResolver(new PsnImageRegistry($database), $this->images->open()),
             function (string $message): void {

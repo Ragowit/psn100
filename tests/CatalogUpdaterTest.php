@@ -91,6 +91,30 @@ final class CatalogUpdaterTest extends CatalogTestCase
         $this->assertSame([], $this->pictureProblems);
     }
 
+    public function testANewTitleIsNamedAsTheOtherGamesAre(): void
+    {
+        $this->fixture->addGame('NPWR00001_00', ['name' => 'Hot Wheels: Infinite Rush']);
+        $this->sony->groups['trophyTitleName'] = 'HOT WHEELS™ LET’S RACE Trophies';
+        $this->save($this->sony);
+        $this->fixture->addGame('NPWR00002_00', ['name' => 'Hot Wheels: Monster Trucks']);
+        $this->fixture->execute('UPDATE trophy_title SET name = ? WHERE np_communication_id = ?', ['Race', self::NP]);
+        $sony = new PsnTitleFixture('NPWR10001_00');
+        $sony->groups['trophyTitleName'] = 'HOT WHEELS™ LET’S RACE Trophies';
+
+        $this->updater->update($sony->read());
+        $this->updater->update($this->sony->read());
+
+        $this->assertSame(
+            [
+                ['Hot Wheels: Infinite Rush'],
+                ['Race'],
+                ['Hot Wheels: Monster Trucks'],
+                ['Hot Wheels: Let\'s Race'],
+            ],
+            $this->rows('SELECT name FROM trophy_title ORDER BY id')
+        );
+    }
+
     public function testATitleThatIsUpToDateIsLeftAlone(): void
     {
         $this->save($this->sony);
