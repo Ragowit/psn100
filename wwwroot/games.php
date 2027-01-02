@@ -13,7 +13,6 @@ use PSN100\ListControlsRenderer;
 use PSN100\PaginationRenderer;
 use PSN100\PsnOnlineIdValidator;
 use PSN100\RequestParameter;
-use PSN100\SearchQueryHelper;
 use PSN100\StaticAsset;
 
 /**
@@ -23,7 +22,7 @@ use PSN100\StaticAsset;
  * @var PaginationRenderer $paginationRenderer
  */
 
-$gameListService = new GameListService($database, new SearchQueryHelper());
+$gameListService = new GameListService($database);
 $filter = GameListFilter::fromQuery($_GET);
 $filter = $filter->withPlayer($gameListService->resolvePlayer($filter->player));
 $paginator = $gameListService->createPaginator($filter, RequestParameter::toPage($_GET['page'] ?? null));

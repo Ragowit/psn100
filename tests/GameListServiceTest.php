@@ -8,7 +8,6 @@ use PSN100\GameListItem;
 use PSN100\GameListService;
 use PSN100\GameListSort;
 use PSN100\PlayerStatus;
-use PSN100\SearchQueryHelper;
 
 require_once __DIR__ . '/MysqlTestCase.php';
 
@@ -20,7 +19,7 @@ final class GameListServiceTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new GameListService($this->database, new SearchQueryHelper());
+        $this->service = new GameListService($this->database);
     }
 
     public function testAPageAfterTheLastOneIsTheLastOne(): void
@@ -163,14 +162,27 @@ final class GameListServiceTest extends MysqlTestCase
 
     public function testTheBestMatchesOfASearchComeFirst(): void
     {
-        $names = ['Racer', 'The Final Fantasy', 'FINAL FANTASY VII REMAKE', 'Final Fantasy VII', 'My Final Fantasy VII'];
+        $names = [
+            'Racer',
+            'A Final Fantasy',
+            'The Final Fantasy VII',
+            'FINAL FANTASY VII REMAKE',
+            'Final Fantasy VII',
+            'A Final Fantasy VII',
+        ];
         foreach ($names as $index => $name) {
             $this->addGame($index + 1, $name);
         }
         $filter = GameListFilter::fromQuery(['search' => 'final fantasy 7']);
 
         $this->assertSame(
-            ['Final Fantasy VII', 'FINAL FANTASY VII REMAKE', 'My Final Fantasy VII', 'The Final Fantasy'],
+            [
+                'Final Fantasy VII',
+                'FINAL FANTASY VII REMAKE',
+                'A Final Fantasy VII',
+                'The Final Fantasy VII',
+                'A Final Fantasy',
+            ],
             self::getNames($this->service->getGames($filter, $this->service->createPaginator($filter, 1)))
         );
     }

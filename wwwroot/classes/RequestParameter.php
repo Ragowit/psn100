@@ -45,12 +45,13 @@ final readonly class RequestParameter
     }
 
     /**
-     * Parse a text, such as what a visitor searches for. A list gives an empty text.
+     * Parse a text, such as what a visitor searches for. A list gives an empty text, and a question mark replaces what
+     * isn't UTF-8.
      */
     #[\NoDiscard]
     public static function toText(mixed $value): string
     {
-        return is_string($value) ? trim($value) : '';
+        return is_string($value) ? mb_scrub(trim($value), 'UTF-8') : '';
     }
 
     /**

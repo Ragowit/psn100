@@ -15,10 +15,8 @@ final readonly class GameListService
 {
     private const int PAGE_SIZE = 40;
 
-    public function __construct(
-        private PDO $database,
-        private SearchQueryHelper $searchQueryHelper
-    ) {
+    public function __construct(private PDO $database)
+    {
     }
 
     /**
@@ -50,7 +48,7 @@ final readonly class GameListService
         if ($filter->uncompleted) {
             $this->bindPlayer($statement, $filter);
         }
-        $this->bindCommonParameters($statement, $filter, false);
+        $this->bindCommonParameters($statement, $filter);
         $statement->execute();
 
         return new Paginator($requestedPage, (int) $statement->fetchColumn(), self::PAGE_SIZE);
@@ -63,7 +61,7 @@ final readonly class GameListService
     {
         $statement = $this->database->prepare($this->buildListQuery($filter));
         $this->bindPlayer($statement, $filter);
-        $this->bindCommonParameters($statement, $filter, true);
+        $this->bindCommonParameters($statement, $filter);
         $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->execute();
@@ -79,12 +77,9 @@ final readonly class GameListService
         $statement->bindValue(':online_id', $filter->player ?? '', PDO::PARAM_STR);
     }
 
-    private function bindCommonParameters(PDOStatement $statement, GameListFilter $filter, bool $bindPrefix): void
+    private function bindCommonParameters(PDOStatement $statement, GameListFilter $filter): void
     {
-        if ($filter->search !== '') {
-            $this->searchQueryHelper->bindSearchParameters($statement, $filter->search, $bindPrefix);
-        }
-
+        new GameSearch($filter->search)->bind($statement);
         $this->buildIgdbCondition($filter)->bind($statement);
     }
 
@@ -158,13 +153,6 @@ final readonly class GameListService
             $columns[] = IgdbMergedReleaseDate::sql('tt.np_communication_id') . ' AS first_release_date';
         }
 
-        $columns = $this->searchQueryHelper->addFulltextSelectColumns(
-            $columns,
-            'tt.name',
-            $filter->search !== '',
-            $filter->search
-        );
-
         $conditions = $this->buildConditions($filter);
         $orderBy = $this->buildOrderByClause($filter);
 
@@ -204,14 +192,8 @@ final readonly class GameListService
                 GameListSort::Rarity, GameListSort::Difficulty => "ttm.status = {$normalStatus}",
                 default => "ttm.status != {$mergedStatus}",
             },
+            new GameSearch($filter->search)->condition,
         ];
-
-        $conditions = $this->searchQueryHelper->appendFulltextCondition(
-            $conditions,
-            $filter->search !== '',
-            'tt.name',
-            $filter->search
-        );
 
         if ($filter->uncompleted) {
             $conditions[] = 'ttp.progress IS NULL';
@@ -242,7 +224,7 @@ final readonly class GameListService
                 . PlatformSql::releaseOrderRank(latest: true) . ' DESC, tt.name, tt.id',
             GameListSort::ReleaseOldest => 'ORDER BY first_release_date IS NULL, first_release_date, '
                 . PlatformSql::releaseOrderRank() . ', tt.name, tt.id',
-            GameListSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
+            GameListSort::Search => 'ORDER BY ' . new GameSearch($filter->search)->order . ', tt.name, tt.id',
             GameListSort::Added => 'ORDER BY tt.id DESC',
         };
     }
