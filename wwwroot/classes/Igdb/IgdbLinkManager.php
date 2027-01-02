@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace PSN100\Igdb;
 
 use PDO;
-use Throwable;
+use PSN100\DatabaseTransaction;
 
 /**
  * Changes a trophy list's IGDB link and keeps rejections and submissions in step:
@@ -43,7 +43,7 @@ final readonly class IgdbLinkManager
      */
     public function link(string $npCommunicationId, int $igdbGameId, IgdbLinkSource $source): void
     {
-        $this->inTransaction(function () use ($npCommunicationId, $igdbGameId, $source): void {
+        DatabaseTransaction::run($this->database, function () use ($npCommunicationId, $igdbGameId, $source): void {
             $current = $this->links->find($npCommunicationId);
             if ($current !== null && $current->igdbGameId !== $igdbGameId) {
                 $this->rejections->add($npCommunicationId, $current->igdbGameId);
@@ -60,7 +60,7 @@ final readonly class IgdbLinkManager
      */
     public function unlink(string $npCommunicationId): void
     {
-        $this->inTransaction(function () use ($npCommunicationId): void {
+        DatabaseTransaction::run($this->database, function () use ($npCommunicationId): void {
             $current = $this->links->find($npCommunicationId);
             if ($current === null) {
                 return;
@@ -77,7 +77,7 @@ final readonly class IgdbLinkManager
      */
     public function rejectProposal(string $npCommunicationId, int $igdbGameId): void
     {
-        $this->inTransaction(function () use ($npCommunicationId, $igdbGameId): void {
+        DatabaseTransaction::run($this->database, function () use ($npCommunicationId, $igdbGameId): void {
             if ($this->links->find($npCommunicationId)?->igdbGameId === $igdbGameId) {
                 // Rejecting the linked game is "Remove current link", not a proposal.
                 return;
@@ -86,21 +86,5 @@ final readonly class IgdbLinkManager
             $this->rejections->add($npCommunicationId, $igdbGameId);
             $this->submissions->deleteProposals($npCommunicationId, $igdbGameId);
         });
-    }
-
-    /**
-     * @param \Closure(): void $operation
-     */
-    private function inTransaction(\Closure $operation): void
-    {
-        $this->database->beginTransaction();
-
-        try {
-            $operation();
-            $this->database->commit();
-        } catch (Throwable $exception) {
-            $this->database->rollBack();
-            throw $exception;
-        }
     }
 }

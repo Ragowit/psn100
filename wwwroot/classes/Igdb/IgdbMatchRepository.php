@@ -74,37 +74,20 @@ final readonly class IgdbMatchRepository
         int $matchingGames,
         DateTimeImmutable $attemptedAt
     ): void {
-        $ownTransaction = !$this->database->inTransaction();
-        if ($ownTransaction) {
-            $this->database->beginTransaction();
-        }
-
-        try {
-            $delete = $this->database->prepare('DELETE FROM igdb_match_attempt WHERE np_communication_id = :np');
-            $delete->bindValue(':np', $npCommunicationId, PDO::PARAM_STR);
-            $delete->execute();
-
-            $insert = $this->database->prepare(
-                <<<'SQL'
-                INSERT INTO igdb_match_attempt (np_communication_id, result, matching_games, attempted_at)
-                VALUES (:np, :result, :matching_games, :attempted_at)
-                SQL
-            );
-            $insert->bindValue(':np', $npCommunicationId, PDO::PARAM_STR);
-            $insert->bindValue(':result', $result->value, PDO::PARAM_INT);
-            $insert->bindValue(':matching_games', min($matchingGames, 255), PDO::PARAM_INT);
-            $insert->bindValue(':attempted_at', $attemptedAt->format('Y-m-d H:i:s'), PDO::PARAM_STR);
-            $insert->execute();
-
-            if ($ownTransaction) {
-                $this->database->commit();
-            }
-        } catch (\Throwable $exception) {
-            if ($ownTransaction) {
-                $this->database->rollBack();
-            }
-
-            throw $exception;
-        }
+        $query = $this->database->prepare(
+            <<<'SQL'
+            INSERT INTO igdb_match_attempt (np_communication_id, result, matching_games, attempted_at)
+            VALUES (:np_communication_id, :result, :matching_games, :attempted_at) AS new
+            ON DUPLICATE KEY UPDATE
+                result = new.result,
+                matching_games = new.matching_games,
+                attempted_at = new.attempted_at
+            SQL
+        );
+        $query->bindValue(':np_communication_id', $npCommunicationId, PDO::PARAM_STR);
+        $query->bindValue(':result', $result->value, PDO::PARAM_INT);
+        $query->bindValue(':matching_games', min($matchingGames, 255), PDO::PARAM_INT);
+        $query->bindValue(':attempted_at', $attemptedAt->format('Y-m-d H:i:s'), PDO::PARAM_STR);
+        $query->execute();
     }
 }
