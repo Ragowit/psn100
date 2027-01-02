@@ -38,14 +38,4 @@ final readonly class TestResult
     {
         return $this->status === TestStatus::PASSED;
     }
-
-    public function isFailed(): bool
-    {
-        return $this->status === TestStatus::FAILED;
-    }
-
-    public function isError(): bool
-    {
-        return $this->status === TestStatus::ERROR;
-    }
 }

@@ -37,17 +37,4 @@ final readonly class CheatDetectionPlayerResult
 
         return false;
     }
-
-    /**
-     * Distinct game names the findings point at, in first-seen order.
-     *
-     * @return list<string>
-     */
-    #[\NoDiscard]
-    public function getGameNames(): array
-    {
-        $names = array_map(static fn(CheatFinding $finding): string => $finding->gameName, $this->findings);
-
-        return array_values(array_unique($names));
-    }
 }

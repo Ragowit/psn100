@@ -41,7 +41,7 @@ final class EnumBehaviorTest extends TestCase
         $this->assertSame(HttpMethod::Get, HttpMethod::fromServer([]));
         $this->assertSame(HttpMethod::Post, HttpMethod::fromServer(['REQUEST_METHOD' => 'post']));
         $this->assertTrue(HttpMethod::fromMixed('POST')->isPost());
-        $this->assertTrue(HttpMethod::fromMixed('GET')->isGet());
+        $this->assertFalse(HttpMethod::fromMixed('GET')->isPost());
     }
 
     public function testWorkerSortFieldAndDirectionFromMixed(): void

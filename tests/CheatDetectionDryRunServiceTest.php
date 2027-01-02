@@ -45,7 +45,7 @@ final class CheatDetectionDryRunServiceTest extends CheatTestCase
 
         $this->assertCount(2, $report->rules);
         $this->assertSame(['NewCheater'], $this->names($report->wouldBeFlagged));
-        $this->assertSame(['Auto Game', 'Review Game'], $report->wouldBeFlagged[0]->getGameNames());
+        $this->assertSame(['Auto Game', 'Review Game'], array_column($report->wouldBeFlagged[0]->findings, 'gameName'));
         $this->assertSame(['Suspicious'], $this->names($report->needsReview));
         $this->assertSame(['KnownCheater'], $this->names($report->alreadyFlagged));
         $this->assertSame([['account_id' => 4, 'online_id' => 'ManualCheater']], $report->flaggedWithoutFinding);

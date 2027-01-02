@@ -178,7 +178,7 @@ final class PlayerTimelineServiceTest extends MysqlTestCase
             static fn (PlayerTimelineEntry $entry): array => [
                 $entry->getLabel(),
                 $entry->getFullName(),
-                $entry->getGroupId(),
+                parse_url($entry->getPath('player'), PHP_URL_FRAGMENT),
                 $entry->getProgress(),
                 $entry->getFirstTrophyDate()->format('Y-m-d'),
                 $entry->getLastTrophyDate()->format('Y-m-d'),

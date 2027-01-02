@@ -53,7 +53,7 @@ final class AboutPageContextTest extends TestCase
 
         $this->assertSame($summary, $context->getScanSummary());
         $this->assertSame('Custom Title', $context->getTitle());
-        $this->assertSame(2, $context->getScanLogLimit());
+        $this->assertCount(2, $context->getScanLogPlayersData());
         $this->assertSame(1, $context->getMaxInitialDisplayCount());
         $this->assertSame(1, $context->getInitialDisplayCount());
         $this->assertCount(1, $context->getInitialScanLogPlayers());

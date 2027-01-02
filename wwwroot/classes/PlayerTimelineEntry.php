@@ -44,11 +44,6 @@ final readonly class PlayerTimelineEntry
         return $this->name;
     }
 
-    public function getGroupId(): ?string
-    {
-        return $this->groupId;
-    }
-
     /**
      * The player's trophies in the game, or in the add-on.
      */
