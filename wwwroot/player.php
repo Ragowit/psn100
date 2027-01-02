@@ -16,7 +16,6 @@ use PSN100\PlayerPage;
 use PSN100\PlayerStatus;
 use PSN100\PlayerSummaryService;
 use PSN100\RequestParameter;
-use PSN100\SearchQueryHelper;
 
 /**
  * The games of a player.
@@ -28,7 +27,7 @@ use PSN100\SearchQueryHelper;
  */
 
 $filter = PlayerGamesFilter::fromQuery($_GET);
-$playerGamesService = new PlayerGamesService($database, new SearchQueryHelper());
+$playerGamesService = new PlayerGamesService($database);
 $paginator = $playerGamesService->createPaginator(
     $player,
     $filter,

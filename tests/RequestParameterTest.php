@@ -47,6 +47,7 @@ final class RequestParameterTest extends TestCase
     {
         $this->assertSame('God of War', RequestParameter::toText("  God of War\n"));
         $this->assertSame('0', RequestParameter::toText('0'));
+        $this->assertSame('Caf? Ragnarök', RequestParameter::toText("Caf\xE9 Ragnarök"), 'MySQL only takes UTF-8.');
 
         foreach ([null, '', ' ', ['Game'], 5, true] as $value) {
             $this->assertSame('', RequestParameter::toText($value));

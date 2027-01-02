@@ -9,7 +9,6 @@ use PSN100\PlayerGamesFilter;
 use PSN100\PlayerGamesService;
 use PSN100\PlayerGamesSort;
 use PSN100\PlayerStatus;
-use PSN100\SearchQueryHelper;
 
 require_once __DIR__ . '/MysqlTestCase.php';
 
@@ -24,7 +23,7 @@ final class PlayerGamesServiceTest extends MysqlTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new PlayerGamesService($this->database, new SearchQueryHelper());
+        $this->service = new PlayerGamesService($this->database);
     }
 
     public function testFiltersOnStatusProgressAndPlatform(): void
@@ -234,7 +233,14 @@ final class PlayerGamesServiceTest extends MysqlTestCase
 
     public function testTheBestMatchesOfASearchComeFirst(): void
     {
-        $names = ['Racer', 'The Final Fantasy', 'FINAL FANTASY VII REMAKE', 'Final Fantasy VII', 'My Final Fantasy VII'];
+        $names = [
+            'Racer',
+            'A Final Fantasy',
+            'The Final Fantasy VII',
+            'FINAL FANTASY VII REMAKE',
+            'Final Fantasy VII',
+            'A Final Fantasy VII',
+        ];
         foreach ($names as $index => $name) {
             $this->addGame("NPWR00{$index}");
             $this->play("NPWR00{$index}", []);
@@ -242,7 +248,13 @@ final class PlayerGamesServiceTest extends MysqlTestCase
         }
 
         $this->assertSame(
-            ['Final Fantasy VII', 'FINAL FANTASY VII REMAKE', 'My Final Fantasy VII', 'The Final Fantasy'],
+            [
+                'Final Fantasy VII',
+                'FINAL FANTASY VII REMAKE',
+                'A Final Fantasy VII',
+                'The Final Fantasy VII',
+                'A Final Fantasy',
+            ],
             $this->names($this->getGames(['search' => 'final fantasy 7']))
         );
     }

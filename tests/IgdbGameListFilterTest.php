@@ -11,7 +11,6 @@ use PSN100\Igdb\IgdbLinkRepository;
 use PSN100\Igdb\IgdbLinkSource;
 use PSN100\Igdb\IgdbRelation;
 use PSN100\Paginator;
-use PSN100\SearchQueryHelper;
 
 require_once __DIR__ . '/MysqlTestCase.php';
 
@@ -92,7 +91,7 @@ final class IgdbGameListFilterTest extends MysqlTestCase
             $this->names(['sort' => 'name'])
         );
 
-        $games = new GameListService($this->database, new SearchQueryHelper())
+        $games = new GameListService($this->database)
             ->getGames(GameListFilter::fromQuery(['sort' => 'release']), new Paginator(1, 10, 10));
         $this->assertSame('2022-01-01', $games[0]->firstReleaseDate);
         $this->assertSame(null, $games[3]->firstReleaseDate);
@@ -111,7 +110,7 @@ final class IgdbGameListFilterTest extends MysqlTestCase
             ['Shooter Racer Adventure', 'Shooter Only', 'Shooter Racer', 'Not Linked'],
             $this->names(['sort' => 'release-oldest'])
         );
-        $games = new GameListService($this->database, new SearchQueryHelper())
+        $games = new GameListService($this->database)
             ->getGames(GameListFilter::fromQuery(['sort' => 'release-oldest']), new Paginator(1, 10, 10));
         $this->assertSame('2010-06-01', $games[0]->firstReleaseDate);
     }
@@ -153,11 +152,11 @@ final class IgdbGameListFilterTest extends MysqlTestCase
         );
         $this->assertSame(
             [['label' => 'Genres', 'names' => ['Racing', 'Shooter'], 'exact' => true]],
-            new GameListService($this->database, new SearchQueryHelper())->describeIgdbFilter($filter->igdb)
+            new GameListService($this->database)->describeIgdbFilter($filter->igdb)
         );
         $this->assertSame(
             2,
-            new GameListService($this->database, new SearchQueryHelper())
+            new GameListService($this->database)
                 ->createPaginator(GameListFilter::fromQuery(['genre' => '5,10']), 1)
                 ->getTotalCount()
         );
@@ -169,7 +168,7 @@ final class IgdbGameListFilterTest extends MysqlTestCase
      */
     private function names(array $query): array
     {
-        $games = new GameListService($this->database, new SearchQueryHelper())
+        $games = new GameListService($this->database)
             ->getGames(GameListFilter::fromQuery($query), new Paginator(1, 10, 10));
 
         return array_values(array_map(static fn ($game): string => $game->game->name, $games));

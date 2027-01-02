@@ -12,10 +12,8 @@ final readonly class PlayerGamesService
 {
     private const int PAGE_SIZE = 50;
 
-    public function __construct(
-        private PDO $database,
-        private SearchQueryHelper $searchQueryHelper
-    ) {
+    public function __construct(private PDO $database)
+    {
     }
 
     /**
@@ -45,13 +43,6 @@ final readonly class PlayerGamesService
             'ttp.last_trophy_date',
         ];
 
-        $columns = $this->searchQueryHelper->addFulltextSelectColumns(
-            $columns,
-            'tt.name',
-            $filter->search !== '',
-            $filter->search
-        );
-
         $sql = sprintf(
             'SELECT %s
             FROM trophy_title_player ttp
@@ -66,7 +57,7 @@ final readonly class PlayerGamesService
         );
 
         $statement = $this->database->prepare($sql);
-        $this->bindCommonParameters($statement, $player, $filter, true);
+        $this->bindCommonParameters($statement, $player, $filter);
         $statement->bindValue(':offset', $paginator->getOffset(), PDO::PARAM_INT);
         $statement->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $statement->execute();
@@ -93,7 +84,7 @@ final readonly class PlayerGamesService
                 JOIN trophy_title_meta ttm USING (np_communication_id)
             WHERE ' . $this->buildWhereClause($filter)
         );
-        $this->bindCommonParameters($statement, $player, $filter, false);
+        $this->bindCommonParameters($statement, $player, $filter);
         $statement->execute();
 
         return (int) $statement->fetchColumn();
@@ -207,14 +198,8 @@ final readonly class PlayerGamesService
         $conditions = [
             "ttm.status != {$mergedStatus}",
             'ttp.account_id = :account_id',
+            new GameSearch($filter->search)->condition,
         ];
-
-        $conditions = $this->searchQueryHelper->appendFulltextCondition(
-            $conditions,
-            $filter->search !== '',
-            'tt.name',
-            $filter->search
-        );
 
         if ($filter->completed) {
             $conditions[] = 'ttp.progress = 100';
@@ -246,22 +231,15 @@ final readonly class PlayerGamesService
             PlayerGamesSort::Name => 'ORDER BY tt.name, tt.id',
             PlayerGamesSort::Rarity =>
                 "ORDER BY {$this->buildPointsExpression('rarity_point')} DESC, tt.name, tt.id",
-            PlayerGamesSort::Search => 'ORDER BY exact_match DESC, prefix_match DESC, score DESC, tt.name, tt.id',
+            PlayerGamesSort::Search => 'ORDER BY ' . new GameSearch($filter->search)->order . ', tt.name, tt.id',
             PlayerGamesSort::Date => 'ORDER BY ttp.last_updated_date DESC, tt.id',
         };
     }
 
-    private function bindCommonParameters(
-        PDOStatement $statement,
-        Player $player,
-        PlayerGamesFilter $filter,
-        bool $bindPrefix
-    ): void {
+    private function bindCommonParameters(PDOStatement $statement, Player $player, PlayerGamesFilter $filter): void
+    {
         $statement->bindValue(':account_id', $player->accountId, PDO::PARAM_INT);
-
-        if ($filter->search !== '') {
-            $this->searchQueryHelper->bindSearchParameters($statement, $filter->search, $bindPrefix);
-        }
+        new GameSearch($filter->search)->bind($statement);
     }
 
     /**
