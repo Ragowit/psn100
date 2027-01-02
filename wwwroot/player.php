@@ -12,6 +12,7 @@ use PSN100\PaginationRenderer;
 use PSN100\Player;
 use PSN100\PlayerGamesFilter;
 use PSN100\PlayerGamesService;
+use PSN100\PlayerLevel;
 use PSN100\PlayerNotices;
 use PSN100\PlayerPage;
 use PSN100\PlayerStatus;
@@ -48,8 +49,12 @@ $metaData = new PageMetaData(
     description: match ($player->status) {
         PlayerStatus::FLAGGED => 'The player is flagged as a cheater.',
         PlayerStatus::PRIVATE_PROFILE => 'The player is private.',
-        default => "Level {$player->level}.{$player->progress} ~ " . ($playerSummary->games ?? 0)
-            . " Unique Games ~ {$player->trophies->platinum} Unique Platinums",
+        default => sprintf(
+            'Level %s ~ %d Unique Games ~ %d Unique Platinums',
+            new PlayerLevel($player->level, $player->progress)->getText(),
+            $playerSummary->games ?? 0,
+            $player->trophies->platinum
+        ),
     },
     image: "/img/avatar/{$player->avatarUrl}",
     url: $playerPage->getPath($player->onlineId)
