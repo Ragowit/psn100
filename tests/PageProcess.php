@@ -29,13 +29,13 @@ final readonly class PageProcess
     }
 
     /**
-     * Opens an address of the site, such as /game/123.
+     * Opens an address of the site, such as /game/123 or /changelog?page=2.
      *
      * @return string the HTML, and what PHP has to complain about
      */
     public static function visit(string $path): string
     {
-        return self::run('index.php', sprintf('$_SERVER["REQUEST_URI"] = %s;', var_export($path, true)));
+        return self::run('index.php', self::describeAddress($path));
     }
 
     /**
@@ -46,11 +46,8 @@ final readonly class PageProcess
      */
     public static function request(string $path, string $script = 'index.php'): array
     {
-        $output = self::run($script, sprintf(
-            '$_SERVER["REQUEST_URI"] = %s; register_shutdown_function(static function (): void {'
-                . ' echo "\n", http_response_code() ?: 200; });',
-            var_export($path, true)
-        ));
+        $output = self::run($script, self::describeAddress($path)
+            . ' register_shutdown_function(static function (): void { echo "\n", http_response_code() ?: 200; });');
         $end = (int) strrpos($output, "\n");
 
         return [(int) substr($output, $end + 1), substr($output, 0, $end)];
@@ -69,6 +66,13 @@ final readonly class PageProcess
             var_export([...$fields, '_csrf_token' => 'token'], true),
             self::LOG_IN
         ));
+    }
+
+    private static function describeAddress(string $path): string
+    {
+        parse_str((string) parse_url($path, PHP_URL_QUERY), $query);
+
+        return sprintf('$_SERVER["REQUEST_URI"] = %s; $_GET = %s;', var_export($path, true), var_export($query, true));
     }
 
     private static function run(string $page, string $request): string

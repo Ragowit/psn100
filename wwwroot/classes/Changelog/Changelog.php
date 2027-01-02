@@ -2,56 +2,48 @@
 
 declare(strict_types=1);
 
-namespace PSN100;
+namespace PSN100\Changelog;
 
 use PDO;
+use PSN100\ChangelogEntryType;
+use PSN100\Paginator;
 
-final readonly class ChangelogService
+/**
+ * What has been done with the games, such as merges and new statuses. ChangelogWriter adds the entries.
+ */
+final readonly class Changelog
 {
-    public const int PAGE_SIZE = 50;
+    private const int PAGE_SIZE = 50;
 
     public function __construct(private PDO $database)
     {
     }
 
-    public function getTotalChangeCount(): int
+    public function paginate(int $page, int $pageSize = self::PAGE_SIZE): Paginator
     {
-        $listedTypes = self::listedTypesSql();
-
-        $query = $this->database->prepare(
-            "SELECT COUNT(*) FROM psn100_change WHERE change_type IN ({$listedTypes})"
-        );
+        $query = $this->database->prepare('SELECT COUNT(*) FROM psn100_change WHERE ' . self::listedTypesSql());
         $query->execute();
 
-        return (int) $query->fetchColumn();
+        return new Paginator($page, (int) $query->fetchColumn(), $pageSize);
     }
 
     /**
-     * @return array<int, ChangelogEntry>
+     * @return list<ChangelogEntry> the entries of a page, the latest first
      */
-    public function getChanges(Paginator $paginator): array
+    public function getEntries(Paginator $paginator): array
     {
         $listedTypes = self::listedTypesSql();
+        $columns = ChangelogEntry::COLUMNS;
 
         // Find the page's changes first, so that texts and games are only read for the rows shown. Many changes
         // are made in the same second; the ID keeps their order, and thereby the pages, stable.
         $query = $this->database->prepare(
             <<<SQL
-            SELECT
-                c.time,
-                c.change_type,
-                c.param_1,
-                c.param_2,
-                c.extra,
-                tt1.name AS param_1_name,
-                tt1.platform AS param_1_platform,
-                ttm1.region AS param_1_region,
-                tt2.name AS param_2_name,
-                tt2.platform AS param_2_platform
+            SELECT {$columns}
             FROM (
                 SELECT id
                 FROM psn100_change
-                WHERE change_type IN ({$listedTypes})
+                WHERE {$listedTypes}
                 ORDER BY time DESC, id DESC
                 LIMIT :limit OFFSET :offset
             ) page
@@ -66,7 +58,7 @@ final readonly class ChangelogService
         $query->bindValue(':limit', $paginator->getLimit(), PDO::PARAM_INT);
         $query->execute();
 
-        return array_map(ChangelogEntry::fromArray(...), $query->fetchAll(PDO::FETCH_ASSOC));
+        return array_map(ChangelogEntry::fromRow(...), array_values($query->fetchAll(PDO::FETCH_ASSOC)));
     }
 
     /**
@@ -80,6 +72,6 @@ final readonly class ChangelogService
             static fn (ChangelogEntryType $type): bool => $type->isListed()
         );
 
-        return implode(', ', array_map(static fn (ChangelogEntryType $type): string => "'{$type->value}'", $types));
+        return "change_type IN ('" . implode("', '", array_column($types, 'value')) . "')";
     }
 }

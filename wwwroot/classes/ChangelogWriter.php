@@ -7,7 +7,7 @@ namespace PSN100;
 use PDO;
 
 /**
- * Adds entries to the changelog, which ChangelogService reads.
+ * Adds entries to the changelog, which Changelog\Changelog reads.
  */
 final readonly class ChangelogWriter
 {
