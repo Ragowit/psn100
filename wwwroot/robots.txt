@@ -1,12 +1,13 @@
-# Player subpages that are slow to build or change on every visit, and game and
-# trophy pages with a player name in the URL. The latter are the same pages with one
-# player highlighted, one address for every combination of page and player.
+# Player subpages that are slow to build or change on every visit, and the list of games
+# and the game and trophy pages with a player name in the URL. The latter are the same
+# pages with one player highlighted, one address for every combination of page and player.
 # Player profiles, games and trophies may still be crawled.
 User-agent: *
 Disallow: /player/*/advisor
 Disallow: /player/*/log
 Disallow: /player/*/random
 Disallow: /player/*/report
+Disallow: /game?*player=
 Disallow: /game/*/
 Disallow: /game-history/*/
 Disallow: /game-leaderboard/*/
