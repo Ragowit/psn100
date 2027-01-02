@@ -26,7 +26,8 @@ require_once("header.php");
             ?>
             <div class="col">
                 <div class="bg-body-tertiary p-3 rounded mb-3 text-center vstack gap-1">
-                    <a href="/leaderboard/trophy?avatar=<?= Html::escape($avatar->getUrl()); ?>">
+                    <a href="/leaderboard/trophy?avatar=<?= Html::escape($avatar->getUrl()); ?>"
+                        aria-label="Players with this avatar">
                         <img src="/thumbnail/avatar/<?= Html::escape($avatar->getUrl()); ?>" loading="lazy"
                             class="mx-auto" alt="" height="100" width="100">
                     </a>

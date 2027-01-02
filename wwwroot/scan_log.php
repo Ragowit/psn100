@@ -53,7 +53,7 @@ $linkClass = 'link-underline link-underline-opacity-0 link-underline-opacity-100
                         <td class="align-middle">
                             <div class="hstack gap-3">
                                 <div>
-                                    <a href="<?= $playerPath; ?>">
+                                    <a href="<?= $playerPath; ?>" aria-label="<?= Html::escape($player->onlineId); ?>">
                                         <img src="/thumbnail/avatar/<?= Html::escape($player->avatarUrl); ?>"
                                             loading="lazy" alt="" height="50" width="50">
                                     </a>

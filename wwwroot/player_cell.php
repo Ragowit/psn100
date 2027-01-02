@@ -22,7 +22,7 @@ $countryName = Html::escape(PlayerCountryCode::getName($listedPlayer->country));
 ?>
 <div class="hstack gap-3">
     <div>
-        <a href="?<?= Html::escape($avatarQuery); ?>">
+        <a href="?<?= Html::escape($avatarQuery); ?>" aria-label="Players with this avatar">
             <img src="/thumbnail/avatar/<?= Html::escape($listedPlayer->avatarUrl); ?>" loading="lazy" alt=""
                 height="50" width="50">
         </a>
