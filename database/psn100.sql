@@ -694,7 +694,6 @@ ALTER TABLE `player`
   ADD KEY `idx_avatar_url` (`avatar_url`),
   ADD KEY `idx_last_updated_date` (`last_updated_date`),
   ADD KEY `player_idx_status_last_date_online_id` (`status`,`last_updated_date`,`online_id`),
-  ADD KEY `idx_player_ranking` (`status`,`points` DESC,`platinum` DESC,`gold` DESC,`silver` DESC),
   ADD KEY `player_idx_status_rank_last_week` (`status`,`rank_last_week`),
   ADD KEY `idx_player_status_avatar_account` (`status`,`avatar_url`,`account_id`),
   ADD KEY `idx_player_status_country_account` (`status`,`country`,`account_id`);
@@ -820,8 +819,7 @@ ALTER TABLE `trophy_group`
 -- Indexes for table `trophy_group_history`
 --
 ALTER TABLE `trophy_group_history`
-  ADD PRIMARY KEY (`title_history_id`,`group_id`),
-  ADD KEY `idx_trophy_group_history_group` (`group_id`);
+  ADD PRIMARY KEY (`title_history_id`,`group_id`);
 
 --
 -- Indexes for table `trophy_history`
@@ -858,8 +856,7 @@ ALTER TABLE `trophy_title` ADD FULLTEXT KEY `idx_name` (`name`);
 --
 ALTER TABLE `trophy_title_history`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_trophy_title_history_title` (`trophy_title_id`),
-  ADD KEY `idx_trophy_title_history_discovered_at` (`discovered_at`);
+  ADD KEY `idx_trophy_title_history_title` (`trophy_title_id`);
 
 --
 -- Indexes for table `trophy_title_meta`

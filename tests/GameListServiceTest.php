@@ -95,6 +95,27 @@ final class GameListServiceTest extends MysqlTestCase
         }
     }
 
+    public function testMarksTheGamesThatThePlayerHasCompleted(): void
+    {
+        foreach (range(1, 45) as $id) {
+            $this->addGame($id, "Game {$id}");
+        }
+        $this->fixture->addPlayer('100', ['online_id' => 'Hunter']);
+        $this->fixture->addProgress('NPWR00044_00', '100', ['progress' => 100]);
+        $this->fixture->addProgress('NPWR00004_00', '100', ['progress' => 100]);
+        $this->fixture->addProgress('NPWR00003_00', '100', ['progress' => 99]);
+        $this->fixture->addPlayer('200', ['online_id' => 'Gatherer']);
+        $this->fixture->addProgress('NPWR00002_00', '200', ['progress' => 100]);
+
+        foreach ([[1, 'Hunter', ['Game 44']], [2, 'Hunter', ['Game 4']], [2, null, []]] as [$page, $player, $names]) {
+            $filter = GameListFilter::fromQuery([])->withPlayer($player);
+            $games = $this->service->getGames($filter, $this->service->createPaginator($filter, $page));
+            $completed = array_filter($games, static fn (GameListItem $game): bool => $game->isCompleted);
+
+            $this->assertSame($names, self::getNames(array_values($completed)));
+        }
+    }
+
     public function testAListWithoutGamesHasOneEmptyPage(): void
     {
         $filter = GameListFilter::fromQuery([]);

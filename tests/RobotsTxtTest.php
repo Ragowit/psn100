@@ -26,7 +26,7 @@ final class RobotsTxtTest extends TestCase
             ]
         );
 
-        $this->assertSame([...$playerSubpages, ...$playerVariants], $this->disallowedPatterns());
+        $this->assertSame([...$playerSubpages, '/game?*player=', ...$playerVariants], $this->disallowedPatterns());
         $this->assertSame(1, preg_match_all('/^User-agent: \*$/m', $this->robotsTxt()));
     }
 
@@ -36,6 +36,7 @@ final class RobotsTxtTest extends TestCase
             '/',
             '/game',
             '/game?page=2',
+            '/game?developer=100&sort=completion',
             '/game/1-astro-bot',
             '/game-history/1-astro-bot',
             '/game-leaderboard/1-astro-bot?page=2',
@@ -50,6 +51,8 @@ final class RobotsTxtTest extends TestCase
         }
 
         $disallowed = [
+            '/game?player=Ragowit',
+            '/game?sort=completion&filter=true&player=Ragowit&page=2',
             '/game/1-astro-bot/Ragowit',
             '/game-history/1-astro-bot/Ragowit',
             '/game-leaderboard/1-astro-bot/Ragowit?page=2',

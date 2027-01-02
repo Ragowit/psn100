@@ -8,7 +8,7 @@ use PDO;
 use PDOStatement;
 
 /**
- * SQL conditions for IgdbGameListFilter, with named parameters for every id.
+ * SQL conditions for IgdbGameListFilter on igdb_link il, with named parameters for every id.
  */
 final readonly class IgdbGameListCondition
 {
@@ -22,16 +22,9 @@ final readonly class IgdbGameListCondition
     ) {
     }
 
-    /**
-     * @param string $npColumn column holding the trophy list's np_communication_id, e.g. "tt.np_communication_id"
-     */
     #[\NoDiscard]
-    public static function build(IgdbGameListFilter $filter, string $npColumn): self
+    public static function build(IgdbGameListFilter $filter): self
     {
-        if (preg_match('/^[a-z_]+\.[a-z_]+$/', $npColumn) !== 1) {
-            throw new \InvalidArgumentException('Invalid column name.');
-        }
-
         $conditions = [];
         $parameters = [];
         // Every placeholder is used once, so this also works with native prepared statements.
@@ -43,24 +36,26 @@ final readonly class IgdbGameListCondition
         };
 
         foreach ($filter->getIdsByRelation() as $relationValue => $ids) {
+            $relation = IgdbRelation::from($relationValue);
+
             foreach ($ids as $id) {
+                // The relation already tells the type of the value, but the index on the values starts with the type.
                 $conditions[] = sprintf(
-                    'EXISTS (SELECT 1 FROM igdb_link il JOIN igdb_game_entity ige ON ige.igdb_game_id = il.igdb_game_id'
-                    . ' WHERE il.np_communication_id = %s AND ige.relation = %s AND ige.entity_id = %s)',
-                    $npColumn,
-                    $placeholder($relationValue),
-                    $placeholder($id)
+                    'EXISTS (SELECT 1 FROM igdb_game_entity ige WHERE ige.igdb_game_id = il.igdb_game_id'
+                    . ' AND ige.entity_type = %s AND ige.entity_id = %s AND ige.relation = %s)',
+                    $placeholder($relation->entityType()->value),
+                    $placeholder($id),
+                    $placeholder($relation->value)
                 );
             }
 
-            if ($filter->isExact(IgdbRelation::from($relationValue))) {
+            if ($filter->isExact($relation)) {
+                // The game has all of the values, so it has no others if it has as many.
                 $conditions[] = sprintf(
-                    'NOT EXISTS (SELECT 1 FROM igdb_link il'
-                    . ' JOIN igdb_game_entity ige ON ige.igdb_game_id = il.igdb_game_id'
-                    . ' WHERE il.np_communication_id = %s AND ige.relation = %s AND ige.entity_id NOT IN (%s))',
-                    $npColumn,
-                    $placeholder($relationValue),
-                    implode(', ', array_map($placeholder, $ids))
+                    '(SELECT COUNT(*) FROM igdb_game_entity ige'
+                    . ' WHERE ige.igdb_game_id = il.igdb_game_id AND ige.relation = %s) = %s',
+                    $placeholder($relation->value),
+                    $placeholder(count($ids))
                 );
             }
         }
