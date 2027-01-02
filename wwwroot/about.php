@@ -174,8 +174,8 @@ require_once("header.php");
                                                         <a class="link-underline link-underline-opacity-0
                                                             link-underline-opacity-100-hover"
                                                             href="<?= $playerPath; ?>">
-                                                            <img src="/img/avatar/<?= $escapedAvatarUrl; ?>" alt=""
-                                                                height="50" width="50" />
+                                                            <img src="/thumbnail/avatar/<?= $escapedAvatarUrl; ?>"
+                                                                loading="lazy" alt="" height="50" width="50">
                                                         </a>
                                                     </div>
 
@@ -190,8 +190,9 @@ require_once("header.php");
 
                                                     <div class="ms-auto">
                                                         <img src="/img/country/<?= Html::escape($countryCode); ?>.svg"
-                                                            alt="<?= $countryName; ?>" title="<?= $countryName; ?>"
-                                                            height="50" width="50" style="border-radius: 50%;" />
+                                                            loading="lazy" alt="<?= $countryName; ?>"
+                                                            title="<?= $countryName; ?>" height="50" width="50"
+                                                            style="border-radius: 50%;">
                                                     </div>
                                                 </div>
                                             </td>

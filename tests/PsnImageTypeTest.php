@@ -44,6 +44,6 @@ final class PsnImageTypeTest extends TestCase
         $this->assertStringContainsString('<img fetchpriority="high"', $render(0));
         $this->assertStringContainsString('<img fetchpriority="high"', $render(3));
         $this->assertStringContainsString('<img loading="lazy"', $render(4));
-        $this->assertFalse(str_contains($render(null), 'loading='));
+        $this->assertStringContainsString('<img loading="lazy"', $render(null));
     }
 }

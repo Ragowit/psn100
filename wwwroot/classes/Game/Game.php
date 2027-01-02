@@ -8,6 +8,7 @@ use PSN100\CommaSeparatedValues;
 use PSN100\GameAvailabilityStatus;
 use PSN100\Html;
 use PSN100\Image\PsnImageType;
+use PSN100\Platform;
 use PSN100\RouteName;
 use PSN100\Slug;
 
@@ -67,6 +68,15 @@ readonly class Game
     public function getIconPath(): string
     {
         return PsnImageType::Title->getPath($this->iconUrl, $this->platform);
+    }
+
+    /**
+     * The proportions that Sony's pictures have on the platform, as CSS. They keep room for a picture until it's there.
+     */
+    #[\NoDiscard]
+    public function getIconRatio(): string
+    {
+        return Platform::usesPlayStation5Assets($this->platform) ? '1' : '320 / 176';
     }
 
     /**

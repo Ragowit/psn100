@@ -54,6 +54,13 @@ final class GameTest extends TestCase
         $this->assertSame('', new Game(1, 'Game')->renderPlatforms());
     }
 
+    public function testThePicturesAreSquareSincePlayStation5(): void
+    {
+        foreach (['PS5' => '1', 'PS4,PS5' => '1', 'PSVR2' => '1', 'PS4' => '320 / 176', 'PS3,PSVITA' => '320 / 176'] as $platform => $ratio) {
+            $this->assertSame($ratio, new Game(1, 'Game', platform: $platform)->getIconRatio());
+        }
+    }
+
     public function testOnlyAGameThatNobodyCanEarnTrophiesInHasAStatusBadge(): void
     {
         $game = Game::fromRow(['game_status' => GameAvailabilityStatus::DELISTED_AND_OBSOLETE->value] + self::ROW);

@@ -39,6 +39,23 @@ final readonly class PageProcess
     }
 
     /**
+     * Opens an address that is not necessarily a page.
+     *
+     * @return array{int, string} the status code and the contents
+     */
+    public static function request(string $path): array
+    {
+        $output = self::run('index.php', sprintf(
+            '$_SERVER["REQUEST_URI"] = %s; register_shutdown_function(static function (): void {'
+                . ' echo "\n", http_response_code(); });',
+            var_export($path, true)
+        ));
+        $end = (int) strrpos($output, "\n");
+
+        return [(int) substr($output, $end + 1), substr($output, 0, $end)];
+    }
+
+    /**
      * Sends a form to an admin page.
      *
      * @param array<string, string|list<string>> $fields

@@ -17,8 +17,8 @@ final readonly class GameCardPicture
     public const int PRIORITIZED = 4;
 
     /**
-     * @param ?int $index position in a long list, from 0. The first pictures are likely the largest thing on the
-     *     screen (LCP), so they go first. The rest wait until the visitor scrolls near them.
+     * @param ?int $index position in the page's first list, from 0. The first pictures are likely the largest thing on
+     *     the screen (LCP), so they go first. The rest wait until the visitor scrolls near them.
      */
     #[\NoDiscard]
     public static function render(Game $game, string $path, string $iconPath, string $name, ?int $index = null): string
@@ -35,11 +35,7 @@ final readonly class GameCardPicture
             </div>
             HTML,
             Html::escape($path),
-            match (true) {
-                $index === null => '',
-                $index < self::PRIORITIZED => 'fetchpriority="high"',
-                default => 'loading="lazy"',
-            },
+            $index !== null && $index < self::PRIORITIZED ? 'fetchpriority="high"' : 'loading="lazy"',
             Html::escape($iconPath),
             Html::escape($name),
             $game->renderPlatforms()

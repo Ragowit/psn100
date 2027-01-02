@@ -39,7 +39,7 @@ $summaryBoxes = $playerSummary === null
         <div class="hstack gap-3 bg-body-tertiary p-3 rounded">
             <!-- Avatar -->
             <div class="flex-shrink-0">
-                <img src="/img/avatar/<?= Html::escape($player->avatarUrl); ?>" alt="" height="100" width="100" />
+                <img src="/thumbnail/avatar/<?= Html::escape($player->avatarUrl); ?>" alt="" height="100" width="100">
             </div>
 
             <!-- Online ID and About Me -->

@@ -10,6 +10,7 @@ use PSN100\Game\GameTrophyService;
 use PSN100\GameNavigationRenderer;
 use PSN100\GameTrophySort;
 use PSN100\Html;
+use PSN100\Image\Thumbnail;
 use PSN100\ListControlsRenderer;
 use PSN100\PageMetaData;
 use PSN100\RarityScale;
@@ -85,8 +86,9 @@ require_once("header.php");
                                         <div class="hstack gap-3">
                                             <div>
                                                 <img class="card-img object-fit-cover" style="height: 7rem;"
-                                                    src="<?= Html::escape($trophyGroup->getIconPath()); ?>"
-                                                    alt="<?= Html::escape($trophyGroup->name); ?>">
+                                                    src="<?=
+                                                        Html::escape(Thumbnail::getPath($trophyGroup->getIconPath()));
+                                                    ?>" loading="lazy" alt="<?= Html::escape($trophyGroup->name); ?>">
                                             </div>
 
                                             <div>
@@ -140,8 +142,8 @@ require_once("header.php");
                                     <tr<?= $rowAttributes; ?>>
                                         <td style="width: 5rem;">
                                             <img class="card-img object-fit-scale" style="height: 5rem;"
-                                                src="<?= Html::escape($trophy->getIconPath()); ?>"
-                                                alt="<?= Html::escape($trophy->name); ?>">
+                                                src="<?= Html::escape(Thumbnail::getPath($trophy->getIconPath())); ?>"
+                                                loading="lazy" alt="<?= Html::escape($trophy->name); ?>">
                                         </td>
 
                                         <td class="w-auto">

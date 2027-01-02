@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use PSN100\Html;
+use PSN100\Image\Thumbnail;
 use PSN100\PageMetaData;
 use PSN100\PlayerTrophy;
 use PSN100\RarityScale;
@@ -52,7 +53,7 @@ require_once("header.php");
                                 <div class="col-12 col-md-7 text-break">
                                     <div class="hstack gap-3">
                                         <img fetchpriority="high"
-                                            src="<?= Html::escape($trophy->getIconPath()); ?>"
+                                            src="<?= Html::escape(Thumbnail::getPath($trophy->getIconPath())); ?>"
                                             alt="<?= Html::escape($trophy->name); ?>"
                                             title="<?= Html::escape($trophy->name); ?>" style="width: 5rem;">
 
@@ -124,8 +125,10 @@ require_once("header.php");
                                         <th class="align-middle" scope="row"><?= $index + 1; ?></th>
                                         <td class="w-100">
                                             <div class="hstack gap-3">
-                                                <img src="/img/avatar/<?= Html::escape($listedPlayer->avatarUrl); ?>"
-                                                    loading="lazy" alt="<?= $onlineId; ?>" height="60">
+                                                <img loading="lazy" alt="<?= $onlineId; ?>" height="60"
+                                                    src="/thumbnail/avatar/<?=
+                                                        Html::escape($listedPlayer->avatarUrl);
+                                                    ?>">
                                                 <a class="link-underline link-underline-opacity-0
                                                     link-underline-opacity-100-hover"
                                                     href="<?=

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PSN100\CheatDetection\PlayerCheatGameRepository;
 use PSN100\CheatDetection\PlayerCheatGamesRenderer;
 use PSN100\Html;
+use PSN100\Image\Thumbnail;
 use PSN100\ListControlsRenderer;
 use PSN100\PageMetaData;
 use PSN100\PaginationRenderer;
@@ -119,8 +120,9 @@ require_once("header.php");
                                 <tr<?= $rowAttributes; ?>>
                                     <td scope="row">
                                         <div class="hstack gap-3">
-                                            <img src="<?= Html::escape($game->getIconPath()); ?>"
-                                                alt="<?= Html::escape($game->name); ?>" width="100" />
+                                            <img src="<?= Html::escape(Thumbnail::getPath($game->getIconPath())); ?>"
+                                                loading="lazy" alt="<?= Html::escape($game->name); ?>" width="100"
+                                                style="aspect-ratio: auto <?= $game->getIconRatio(); ?>;">
 
                                             <div class="vstack">
                                                 <span>

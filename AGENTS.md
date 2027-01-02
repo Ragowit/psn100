@@ -6,8 +6,8 @@ domain logic in `wwwroot/classes/`, and a custom test suite in `tests/`.
 
 ## Cursor Cloud specific instructions
 
-Use PHP 8.6 (CLI + `pdo_mysql`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`,
-`zip`). There are no Composer dependencies. The VM image includes MySQL 8.0. The
+Use PHP 8.6 (CLI + `pdo_mysql`, `curl`, `gd` with WebP, `mbstring`, `intl`, `bcmath`,
+`gmp`, `zip`). There are no Composer dependencies. The VM image includes MySQL 8.0. The
 notes below cover the non-obvious steps to actually run the services.
 
 ### Database (MySQL)

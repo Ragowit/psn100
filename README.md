@@ -12,7 +12,7 @@ PSN 100% is not a community for discussion (forum), gaming/boosting sessions or 
 
 ## Requirements
 
-- PHP 8.6 (`pdo_mysql`, `curl`, `gd`, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
+- PHP 8.6 (`pdo_mysql`, `curl`, `gd` with WebP, `mbstring`, `intl`, `bcmath`, `gmp`, `zip`)
 - MySQL 9.7 LTS
 
 ## Local setup

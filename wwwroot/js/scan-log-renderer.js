@@ -147,7 +147,7 @@ class ScanLogRenderer {
 
         const avatarImage = document.createElement('img');
         const avatarUrl = typeof player.avatarUrl === 'string' ? player.avatarUrl : '';
-        avatarImage.src = `/img/avatar/${avatarUrl}`;
+        avatarImage.src = `/thumbnail/avatar/${avatarUrl}`;
         avatarImage.alt = '';
         avatarImage.height = 50;
         avatarImage.width = 50;
