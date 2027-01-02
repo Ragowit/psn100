@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use PSN100\Cron\DailyCronJob;
+use PSN100\PsnpPlus\PsnpPlusClient;
+use PSN100\PsnpPlus\PsnpPlusGame;
+use PSN100\PsnpPlus\PsnpPlusList;
 
 require_once __DIR__ . '/CronJobTestCase.php';
 
@@ -23,6 +26,8 @@ final class DailyCronJobTest extends CronJobTestCase
         [0, '0.00', 'LEGENDARY', 10000, '0.00', 'LEGENDARY', 0],
         [224, '2.24', 'NONE', 0, '3.39', 'NONE', 0],
     ];
+
+    private const string PSNP_PLUS_URL = 'data:application/json,{"list":{"12":{"trophies":[1,5],"note":"Closed"}}}';
 
     #[\Override]
     protected function setUp(): void
@@ -148,7 +153,8 @@ final class DailyCronJobTest extends CronJobTestCase
         ));
         $pauses = [];
 
-        new DailyCronJob($this->jobDatabase, static function (int $seconds) use ($sleeper, &$pauses): void {
+        $psnpPlus = new PsnpPlusClient(self::PSNP_PLUS_URL);
+        new DailyCronJob($this->jobDatabase, $psnpPlus, static function (int $seconds) use ($sleeper, &$pauses): void {
             $pauses[] = $seconds;
 
             // The job also rests for a second after every 100 players.
@@ -162,12 +168,45 @@ final class DailyCronJobTest extends CronJobTestCase
         $this->assertStringContainsString('Daily job (saving the rarity) failed, retrying in 3 s', $this->fetchLog()[0]);
     }
 
+    public function testTheListOfPsnpPlusIsReplaced(): void
+    {
+        new PsnpPlusList($this->database)->replace([new PsnpPlusGame(7, [1])]);
+
+        $this->runJob();
+
+        $this->assertSame(
+            [[12, '[1, 5]', 'Closed']],
+            $this->fetchRows('SELECT psnprofiles_id, trophies, note FROM psnp_plus_game')
+        );
+        $this->assertSame([], $this->fetchLog());
+    }
+
+    public function testTheListOfPsnpPlusStaysAsItWasWhenItCanNotBeDownloaded(): void
+    {
+        new PsnpPlusList($this->database)->replace([new PsnpPlusGame(7, [1])]);
+
+        $this->runJob(psnpPlusUrl: 'data:application/json,{}');
+
+        $this->assertSame(self::RARITY, $this->fetchRarity());
+        $this->assertSame([[7]], $this->fetchRows('SELECT psnprofiles_id FROM psnp_plus_game'));
+        $log = $this->fetchLog();
+        $this->assertCount(1, $log);
+        $this->assertStringContainsString(
+            'Daily job (downloading the list of PSNP+) failed, trying again the next time: PSNP+ sent a list without',
+            $log[0]
+        );
+    }
+
     /**
      * @param list<int> $pauses a second after every 100 players
      */
-    private function runJob(array $pauses = [1, 1, 1]): void
+    private function runJob(array $pauses = [1, 1, 1], string $psnpPlusUrl = self::PSNP_PLUS_URL): void
     {
-        new DailyCronJob($this->jobDatabase, $this->allowPauses(count($pauses)))->run();
+        new DailyCronJob(
+            $this->jobDatabase,
+            new PsnpPlusClient($psnpPlusUrl),
+            $this->allowPauses(count($pauses))
+        )->run();
 
         $this->assertSame($pauses, $this->pauses);
     }

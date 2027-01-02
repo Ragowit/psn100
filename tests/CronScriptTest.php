@@ -41,6 +41,9 @@ final class CronScriptTest extends MysqlTestCase
                 FROM trophy_title_meta ttm CROSS JOIN trophy_meta tm CROSS JOIN player p'
             )->fetch()
         );
+        $log = $this->database->query('SELECT message FROM log')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $log, implode("\n", $log));
+        $this->assertStringContainsString('Daily job (downloading the list of PSNP+) failed', $log[0]);
     }
 
     public function testAScanWorkerHasToKnowItsNumber(): void
@@ -90,6 +93,8 @@ final class CronScriptTest extends MysqlTestCase
     }
 
     /**
+     * Runs a script that can't download anything from other sites.
+     *
      * @param list<string> $arguments
      * @param array<string, string> $environment
      * @return array{int, string} the exit status, and everything that the script wrote
@@ -99,7 +104,15 @@ final class CronScriptTest extends MysqlTestCase
         $output = tmpfile();
         $this->assertTrue(is_resource($output));
         $process = proc_open(
-            [PHP_BINARY, '-d', 'display_errors=stderr', self::WEB_ROOT . "/cron/{$script}", ...$arguments],
+            [
+                PHP_BINARY,
+                '-d',
+                'display_errors=stderr',
+                '-d',
+                'allow_url_fopen=0',
+                self::WEB_ROOT . "/cron/{$script}",
+                ...$arguments,
+            ],
             [1 => $output, 2 => $output],
             $pipes,
             null,
